@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, Platform } from '../types';
-import catalogData from './data/catalog.json';
+import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 
 /**
@@ -41,6 +41,61 @@ const NJU_RULES: PathRule[] = [
   { match: 'https://go.dev/dl', replace: 'https://mirror.nju.edu.cn/golang' },
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirror.nju.edu.cn/python' },
 ];
+
+/**
+ * 下载代理目标域名白名单。
+ *
+ * 仅允许访问已知的软件官方源与镜像站，防止 Worker 被用作开放代理。
+ * 若 catalog 新增软件需从新域名下载，必须在此处同步添加。
+ */
+const ALLOWED_DOWNLOAD_HOSTS = new Set<string>([
+  // 官方源
+  'www.python.org',
+  'nodejs.org',
+  'go.dev',
+  'static.rust-lang.org',
+  'download.oracle.com',
+  'download-installer.cdn.mozilla.net',
+  'download.mozilla.org',
+  'update.code.visualstudio.com',
+  'vscode.download.prss.microsoft.com',
+  'download.jetbrains.com',
+  'github.com',
+  'objects.githubusercontent.com',
+  'codeload.github.com',
+  'desktop.githubusercontent.com',
+  'raw.githubusercontent.com',
+  'npmjs.com',
+  'registry.npmjs.org',
+  'downloads.gradle.org',
+  'services.gradle.org',
+  'dl.google.com',
+  'storage.googleapis.com',
+  'ftp.osuosl.org',
+  'mirrors.edge.kernel.org',
+  'cdn.jsdelivr.net',
+  // 镜像站
+  'mirrors.huaweicloud.com',
+  'mirror.nju.edu.cn',
+  'mirrors.tuna.tsinghua.edu.cn',
+  'mirrors.ustc.edu.cn',
+]);
+
+/**
+ * 校验 URL 的 host 是否在白名单内。
+ * 抛出 Error 表示不允许的域名，调用方应返回 403。
+ */
+function assertAllowedHost(url: string): void {
+  let host: string;
+  try {
+    host = new URL(url).hostname;
+  } catch {
+    throw new Error('invalid_url');
+  }
+  if (!ALLOWED_DOWNLOAD_HOSTS.has(host)) {
+    throw new Error(`host_not_allowed:${host}`);
+  }
+}
 
 /** 将规则应用到 originalUrl，返回镜像站 URL；无匹配规则返回 null */
 function applyRules(originalUrl: string, rules: PathRule[]): string | null {
@@ -90,6 +145,20 @@ function extractFilename(url: string): string {
       return lastSegment;
     }
   }
+}
+
+/**
+ * 清洗文件名：移除控制字符（CR/LF/Tab/NULL）、路径分隔符与引号，
+ * 防止 Content-Disposition 头注入与异常解析。
+ * 长度截断到 200 字符避免异常长文件名。
+ */
+function sanitizeFilename(name: string): string {
+  const cleaned = name
+    .replace(/[\r\n\t\x00-\x1f"\\/]/g, '_')
+    .replace(/\.\.+/g, '.')
+    .trim()
+    .slice(0, 200);
+  return cleaned || 'download';
 }
 
 /**
@@ -231,16 +300,30 @@ async function raceSources(
  *
  * 多源并行竞争流式代理下载流程：
  * 1. 查找 catalog，找不到返回 404
- * 2. 并行请求所有候选源（官方 → 华为云 → 南大），首个返回 2xx/206 的源胜出，
+ * 2. 校验下载 URL host 在白名单内（防 SSRF / 开放代理）
+ * 3. 并行请求所有候选源（官方 → 华为云 → 南大），首个返回 2xx/206 的源胜出，
  *    其余立即取消。相比顺序回退，最坏情况延迟从 N × timeout 降至 1 × timeout。
- * 3. 设置正确的 Content-Disposition / Cache-Control / Content-Type
- * 4. 透传 Range 请求头支持断点续传
- * 5. 所有源均失败返回 502（响应体含各源尝试结果便于诊断）
+ * 4. 设置正确的 Content-Disposition / Cache-Control / Content-Type
+ * 5. 透传 Range 请求头支持断点续传
+ * 6. 所有源均失败返回 502（响应体不泄露内部 URL，仅记录到日志）
  */
 download.get('/:softwareId', async (c) => {
   const softwareId = c.req.param('softwareId');
   const range = c.req.header('range') ?? null;
   const platform = c.req.query('platform') ?? null;
+
+  // 速率限制：每 IP 每分钟最多 60 次下载请求，防止滥用
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+  const rlKey = `dl:${ip}`;
+  try {
+    const cur = (await c.env.CATALOG_CACHE.get<number>(rlKey, 'json')) ?? 0;
+    if (cur >= 60) {
+      return c.json({ error: 'rate_limited', message: 'Too many download requests' }, 429);
+    }
+    await c.env.CATALOG_CACHE.put(rlKey, JSON.stringify(cur + 1), { expirationTtl: 60 });
+  } catch {
+    // KV 故障时放行
+  }
 
   // 1. 查找 catalog（优先同步后的目录，含多平台 URL）
   const syncedCatalog = await getSyncedCatalog(c.env, catalog as SoftwareEntry[]);
@@ -251,25 +334,47 @@ download.get('/:softwareId', async (c) => {
 
   // 2. 根据平台参数解析下载 URL
   const downloadUrl = resolveDownloadUrl(software, platform);
-  const candidateUrls = getCandidateUrls(downloadUrl);
-  const filename = extractFilename(downloadUrl);
 
-  // 2. 并行竞争所有候选源，收集每个源的尝试结果用于诊断
+  // 3. 域名白名单校验：防止 Worker 被用作开放代理访问任意 URL
+  try {
+    assertAllowedHost(downloadUrl);
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : 'unknown';
+    console.warn(`[download] host rejected: ${msg} (software=${softwareId})`);
+    return c.json({ error: 'forbidden_host', message: 'Download host not allowed' }, 403);
+  }
+
+  const candidateUrls = getCandidateUrls(downloadUrl);
+  // 所有候选源都必须通过白名单（镜像站 URL 也应已在白名单内）
+  for (const u of candidateUrls) {
+    try {
+      assertAllowedHost(u);
+    } catch {
+      console.warn(`[download] candidate host rejected: ${u}`);
+      return c.json({ error: 'forbidden_host', message: 'Download host not allowed' }, 403);
+    }
+  }
+
+  const rawFilename = extractFilename(downloadUrl);
+  const filename = sanitizeFilename(rawFilename);
+
+  // 4. 并行竞争所有候选源，收集每个源的尝试结果用于内部诊断
   const attempts: FetchAttempt[] = [];
   const upstreamRes = await raceSources(candidateUrls, range, attempts);
 
   if (!upstreamRes) {
+    // 仅记录到日志，不向客户端泄露上游 URL 与错误细节
+    console.error(`[download] all sources failed for ${softwareId}:`, JSON.stringify(attempts));
     return c.json(
       {
         error: 'upstream_error',
         message: 'All download sources failed',
-        attempts,
       },
       502,
     );
   }
 
-  // 3. 构建响应头
+  // 5. 构建响应头
   // 对于已知二进制文件类型（exe/msi/dmg/zip 等），优先使用本地推断的 Content-Type，
   // 避免上游镜像返回带 charset 的 Content-Type（如 application/octet-stream;charset=UTF-8）
   const localContentType = guessContentType(filename);
@@ -287,7 +392,9 @@ download.get('/:softwareId', async (c) => {
 
   const responseHeaders: Record<string, string> = {
     'Content-Type': contentType,
-    'Content-Disposition': `attachment; filename="${filename}"`,
+    // filename 已经过 sanitizeFilename 清洗（移除 CR/LF/Tab/引号/路径分隔符）
+    // 同时提供 RFC 5987 编码的 filename* 以支持非 ASCII 字符
+    'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
     'Cache-Control': 'public, max-age=86400',
     'Accept-Ranges': 'bytes',
     // 暴露 Content-Disposition 给前端 JS 读取（跨域时默认不可见）

@@ -99,6 +99,25 @@ stats.get('/top/ranked', async (c) => {
 stats.post('/:id', async (c) => {
   const softwareId = c.req.param('id');
 
+  // 速率限制：每 IP 每分钟最多 30 次下载计数上报，防止统计灌水
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+  const rlKey = `stats-post:${ip}`;
+  try {
+    const cur = (await c.env.CATALOG_CACHE.get<number>(rlKey, 'json')) ?? 0;
+    if (cur >= 30) {
+      return c.json({ error: 'rate_limited', message: 'Too many requests' }, 429);
+    }
+    await c.env.CATALOG_CACHE.put(rlKey, JSON.stringify(cur + 1), { expirationTtl: 60 });
+  } catch {
+    // KV 故障时放行
+  }
+
+  // 校验 softwareId 合法性：必须存在于 catalog 中，防止统计灌水
+  const valid = catalog.some((item) => item.id === softwareId);
+  if (!valid) {
+    return c.json({ error: 'not_found', message: `Software not found: ${softwareId}` }, 404);
+  }
+
   // 读取现有统计数据
   const global = (await c.env.CATALOG_CACHE.get<GlobalStats>(GLOBAL_KEY, 'json')) ?? {
     totalDownloads: 0,

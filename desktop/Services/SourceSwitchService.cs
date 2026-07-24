@@ -23,6 +23,37 @@ public class SourceSwitchService
     /// </summary>
     private static readonly string RecordFile = Path.Combine(BackupDir, "switch_records.json");
 
+    /// <summary>
+    /// 允许写入配置文件的根目录白名单（规范化后的全路径前缀）。
+    /// 任何解析后的配置路径必须落在其中之一，否则拒绝写入，防止路径遍历攻击。
+    /// </summary>
+    private static readonly HashSet<string> AllowedConfigRoots = BuildAllowedRoots();
+
+    private static HashSet<string> BuildAllowedRoots()
+    {
+        var roots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+        // 常见包管理器配置目录
+        roots.Add(Path.Combine(appData, "pip"));
+        roots.Add(Path.Combine(userProfile, ".npm"));
+        roots.Add(Path.Combine(userProfile, ".yarnrc"));
+        roots.Add(Path.Combine(userProfile, ".cargo"));
+        roots.Add(Path.Combine(userProfile, ".rustup"));
+        roots.Add(Path.Combine(userProfile, ".m2"));
+        roots.Add(Path.Combine(userProfile, ".gradle"));
+        roots.Add(Path.Combine(appData, "git"));
+        roots.Add(Path.Combine(home, ".gitconfig"));
+        roots.Add(Path.Combine(appData, "npm"));
+        roots.Add(Path.Combine(appData, "yarn"));
+        roots.Add(Path.Combine(home, ".docker"));
+        roots.Add(Path.Combine(home, ".condarc"));
+        roots.Add(Path.Combine(userProfile, ".conda"));
+        return roots;
+    }
+
     public SourceSwitchService(IApiClient apiClient)
     {
         _apiClient = apiClient;
@@ -31,6 +62,7 @@ public class SourceSwitchService
 
     /// <summary>
     /// 解析配置文件路径，将环境变量占位符展开为实际路径。
+    /// 返回 null 表示当前平台不支持；路径非法（不在白名单内）时也返回 null。
     /// </summary>
     public string? ResolveConfigPath(GuideEntry guide)
     {
@@ -41,7 +73,29 @@ public class SourceSwitchService
         }
 
         // 展开 %APPDATA% 等环境变量
-        return Environment.ExpandEnvironmentVariables(rawPath);
+        var expanded = Environment.ExpandEnvironmentVariables(rawPath);
+
+        // 解析为全路径，消除 .. 等相对路径片段
+        string fullPath;
+        try
+        {
+            fullPath = Path.GetFullPath(expanded);
+        }
+        catch
+        {
+            return null; // 路径格式非法
+        }
+
+        // 路径遍历防护：只允许写入白名单根目录下
+        bool isAllowed = AllowedConfigRoots.Any(root =>
+            fullPath.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(fullPath, root, StringComparison.OrdinalIgnoreCase));
+        if (!isAllowed)
+        {
+            return null; // 路径不在允许范围内，拒绝
+        }
+
+        return fullPath;
     }
 
     /// <summary>
@@ -54,7 +108,7 @@ public class SourceSwitchService
         var configPath = ResolveConfigPath(guide);
         if (configPath is null)
         {
-            return $"当前平台不支持 {guide.DisplayName} 的一键换源，请手动执行命令。";
+            return $"当前平台不支持 {guide.DisplayName} 的一键换源，或目标路径不在允许范围内，请手动执行命令。";
         }
 
         // 确保目录存在

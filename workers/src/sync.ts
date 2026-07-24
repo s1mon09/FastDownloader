@@ -210,6 +210,10 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
       }
     }
 
+    // 清空 sha256：版本号变更后旧哈希不再有效，保留会误导客户端校验失败。
+    // 若需要校验，应由 fetcher 重新拉取新版本的校验和（当前未实现）。
+    entry.sha256 = '';
+
     entry.lastSyncedAt = new Date().toISOString();
     return { id: entry.id, ok: true, oldVersion, newVersion };
   } catch (e) {

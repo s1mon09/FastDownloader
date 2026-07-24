@@ -17,15 +17,42 @@ import type { SoftwareEntry } from '../types';
  */
 const sync = new Hono<{ Bindings: Env }>();
 
-/** 鉴权中间件：校验 Bearer token */
+/**
+ * 常量时间字符串比较，防止时序侧信道攻击。
+ * 长度不同时仍遍历完较短的一方，避免通过长度差异泄露信息。
+ */
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) {
+    // 仍执行比较以平衡时间消耗
+    const max = Math.max(a.length, b.length);
+    let diff = 1;
+    for (let i = 0; i < max; i++) {
+      const ca = i < a.length ? a.charCodeAt(i) : 0;
+      const cb = i < b.length ? b.charCodeAt(i) : 0;
+      diff |= ca ^ cb;
+    }
+    return false && diff === 0; // 强制返回 false
+  }
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+/** 鉴权中间件：校验 Bearer token（常量时间比较防时序攻击） */
 sync.use('*', async (c, next) => {
   // GET / 不需要鉴权（只读状态）
   if (c.req.method === 'GET' && c.req.path === '/api/sync') {
     return next();
   }
+  // 未配置 SYNC_TOKEN 时拒绝所有写请求，避免无鉴权状态
+  if (!c.env.SYNC_TOKEN) {
+    return c.json({ error: 'server_misconfigured', message: 'SYNC_TOKEN not configured' }, 503);
+  }
   const auth = c.req.header('Authorization') ?? '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-  if (!token || token !== c.env.SYNC_TOKEN) {
+  if (!token || !constantTimeEqual(token, c.env.SYNC_TOKEN)) {
     return c.json({ error: 'unauthorized', message: 'Invalid or missing sync token' }, 401);
   }
   return next();

@@ -31,8 +31,29 @@ import type { SoftwareEntry } from './types';
  */
 const app = new Hono<{ Bindings: Env }>();
 
-// CORS：允许所有源
-app.use('*', cors());
+/**
+ * CORS 配置：限制允许的 origin 为已知前端域名，避免任意网站跨域调用 API。
+ * - Cloudflare Pages 前端
+ * - 自定义 API 域名（同源）
+ * - 本地开发地址
+ * 写接口（POST /api/sync、POST /api/stats/:id）受到保护，防止恶意网页滥用。
+ */
+const ALLOWED_ORIGINS = new Set<string>([
+  'https://mirror-download-station.pages.dev',
+  'https://api.kodao.site',
+  'http://localhost:5173', // Vite dev
+  'http://127.0.0.1:5173',
+  'http://localhost:8787', // Wrangler dev
+  'http://127.0.0.1:8787',
+]);
+
+app.use('*', cors({
+  origin: (origin) => (origin && ALLOWED_ORIGINS.has(origin)) ? origin : null,
+  allowMethods: ['GET', 'POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'Authorization'],
+  exposeHeaders: ['Content-Disposition', 'Content-Length', 'Content-Range'],
+  maxAge: 86400,
+}));
 
 // 安全响应头中间件：为所有响应注入安全头，防止 MIME 嗅探 / 点击劫持 / Referrer 泄漏
 app.use('*', async (c, next) => {
@@ -79,15 +100,15 @@ app.get('/', (c) => {
   });
 });
 
-// 404 兜底
+// 404 兜底：不回显完整路径，仅提示资源不存在
 app.notFound((c) => {
-  return c.json({ error: 'not_found', message: `路径不存在: ${c.req.path}` }, 404);
+  return c.json({ error: 'not_found', message: 'Resource not found' }, 404);
 });
 
-// 全局错误处理
+// 全局错误处理：对外返回通用错误信息，详细错误仅记录到日志，避免泄露内部实现
 app.onError((err, c) => {
   console.error('Unhandled error:', err);
-  return c.json({ error: 'internal_error', message: err.message }, 500);
+  return c.json({ error: 'internal_error', message: 'Internal server error' }, 500);
 });
 
 /**
