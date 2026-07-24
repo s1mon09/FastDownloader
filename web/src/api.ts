@@ -1,0 +1,213 @@
+/**
+ * API 请求封装
+ *
+ * 后端运行在 Cloudflare Workers，提供以下接口：
+ *   GET /api/catalog            获取软件目录（支持 ?category= / ?q= 过滤）
+ *   GET /api/catalog/:id        获取单个软件详情
+ *   GET /api/guides             获取换源指南列表
+ *   GET /api/guide/:manager     获取指定包管理器的换源指南
+ *   GET /download/:softwareId   流式代理下载（直接用作下载链接）
+ */
+import type { SoftwareEntry, GuideEntry, GuidesListResponse } from './types';
+
+/** 后端 API 基础地址，可通过环境变量 VITE_API_BASE 覆盖 */
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8787';
+
+/** 请求超时时间（毫秒），避免网络不通时页面卡死 */
+const REQUEST_TIMEOUT_MS = 8000;
+
+/** 自定义错误类型，携带状态码与后端错误信息 */
+export class ApiError extends Error {
+  status: number;
+  code: string;
+  constructor(message: string, status: number, code = 'request_failed') {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** 进行中的请求缓存，用于去重（同一时间只发一个相同请求） */
+const inflightRequests = new Map<string, Promise<Response>>();
+
+/**
+ * 带超时的 fetch 封装（含请求去重）。
+ * 超时后抛出 ApiError(code='timeout')，避免页面无限等待。
+ * 同一 URL 的并发请求自动合并为一个。
+ */
+async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
+  // 请求去重：仅对 GET 请求去重
+  const isGet = !init?.method || init.method === 'GET';
+  const cacheKey = isGet ? url : '';
+
+  if (cacheKey && inflightRequests.has(cacheKey)) {
+    const cached = await inflightRequests.get(cacheKey)!;
+    // 返回克隆的 Response，因为 Response 只能消费一次
+    return cached.clone();
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+
+  const promise = fetch(url, {
+    ...init,
+    cache: 'no-store',
+    signal: controller.signal,
+  }).finally(() => {
+    clearTimeout(timer);
+    if (cacheKey) inflightRequests.delete(cacheKey);
+  });
+
+  if (cacheKey) {
+    inflightRequests.set(cacheKey, promise);
+  }
+
+  try {
+    return await promise;
+  } catch (e) {
+    if (e instanceof DOMException && e.name === 'AbortError') {
+      throw new ApiError(
+        `请求超时（${REQUEST_TIMEOUT_MS / 1000}s），后端服务可能不可达。`,
+        0,
+        'timeout',
+      );
+    }
+    // 网络层错误（后端未启动 / 跨域被拦截等）
+    throw new ApiError(
+      `无法连接到后端服务 (${API_BASE})，请确认服务已启动。`,
+      0,
+      'network_error',
+    );
+  }
+}
+
+/** 统一的 JSON 请求方法，处理错误与解析 */
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  let resp: Response;
+  try {
+    resp = await fetchWithTimeout(`${API_BASE}${path}`, {
+      headers: { Accept: 'application/json' },
+      ...init,
+    });
+  } catch (e) {
+    if (e instanceof ApiError) throw e;
+    throw new ApiError(
+      `无法连接到后端服务 (${API_BASE})，请确认服务已启动。`,
+      0,
+      'network_error',
+    );
+  }
+
+  if (!resp.ok) {
+    let code = `http_${resp.status}`;
+    let message = `请求失败：${resp.status} ${resp.statusText}`;
+    try {
+      const body = await resp.json();
+      if (body?.message) message = body.message;
+      if (body?.error) code = body.error;
+    } catch {
+      /* 响应体非 JSON，使用默认错误信息 */
+    }
+    throw new ApiError(message, resp.status, code);
+  }
+
+  return (await resp.json()) as T;
+}
+
+/**
+ * 获取软件目录，可按类别过滤或关键词搜索。
+ * 后端支持 ?category=xxx 与 ?q=xxx，二者可组合。
+ */
+export async function getCatalog(params?: {
+  category?: string;
+  q?: string;
+}): Promise<SoftwareEntry[]> {
+  const query = new URLSearchParams();
+  if (params?.category) query.set('category', params.category);
+  if (params?.q && params.q.trim()) query.set('q', params.q.trim());
+  const qs = query.toString();
+  return request<SoftwareEntry[]>(`/api/catalog${qs ? `?${qs}` : ''}`);
+}
+
+/** 获取单个软件详情 */
+export async function getSoftwareById(id: string): Promise<SoftwareEntry> {
+  return request<SoftwareEntry>(`/api/catalog/${encodeURIComponent(id)}`);
+}
+
+/** 获取指定包管理器的换源指南 */
+export async function getGuide(manager: string): Promise<GuideEntry> {
+  return request<GuideEntry>(`/api/guide/${encodeURIComponent(manager)}`);
+}
+
+/** 获取换源指南列表（所有包管理器概览） */
+export async function getGuidesList(): Promise<GuidesListResponse> {
+  return request<GuidesListResponse>('/api/guides');
+}
+
+/** 构造镜像下载链接，直接用于 <a href> 或 window.open */
+export function getDownloadUrl(softwareId: string): string {
+  return `${API_BASE}/download/${encodeURIComponent(softwareId)}`;
+}
+
+// ===== 统计相关 API =====
+
+// 获取全局下载统计
+// lastUpdated 在没有任何下载记录时为 null
+export async function getGlobalStats(): Promise<{ totalDownloads: number; uniqueSoftware: number; lastUpdated: string | null }> {
+  return request<{ data: { totalDownloads: number; uniqueSoftware: number; lastUpdated: string | null } }>('/api/stats').then(r => r.data);
+}
+
+// ===== 镜像延迟测试 =====
+
+/**
+ * 测试镜像延迟：向镜像 URL 发送 HEAD 请求，测量响应时间。
+ * 使用 no-cors 模式避免跨域限制（实际只测量 TCP/TLS 握手 + 首字节时间）。
+ * 返回延迟毫秒数，超时或失败返回 -1。
+ */
+export async function testMirrorLatency(mirrorUrl: string, timeoutMs = 5000): Promise<number> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const start = performance.now();
+  try {
+    await fetch(mirrorUrl, {
+      method: 'HEAD',
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    return Math.round(performance.now() - start);
+  } catch {
+    return -1;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 历史版本信息 */
+export interface VersionInfo {
+  version: string;
+  date?: string;
+  url: string;
+  /** 各镜像站对应的下载 URL（按软件类型规则生成，无规则时为 undefined） */
+  mirrorUrls?: {
+    huawei?: string;
+    nju?: string;
+  };
+}
+
+/** 历史版本响应 */
+export interface VersionsResponse {
+  current: string;
+  versions: VersionInfo[];
+  fallback: boolean;
+  homepage: string;
+}
+
+/** 获取指定软件的历史版本列表（最多 10 个） */
+export async function getSoftwareVersions(id: string): Promise<VersionsResponse> {
+  return request<VersionsResponse>(`/api/catalog/${encodeURIComponent(id)}/versions`);
+}
+
+/** 导出 API 基础地址，供需要直接拼接路径的场景使用 */
+export { API_BASE };

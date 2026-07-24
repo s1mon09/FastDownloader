@@ -1,0 +1,224 @@
+/**
+ * 镜像下载加速平台 - 共享类型定义
+ *
+ * 这些类型同时被路由处理函数与后续任务（目录聚合、下载代理、换源指南）使用。
+ * 维护时请保持字段与 shared/catalog.json、shared/guides.json 的结构一致。
+ */
+
+/** 软件类别 */
+export type SoftwareCategory = 'language' | 'browser' | 'editor' | 'tool' | 'database' | 'runtime' | 'devops' | 'ai';
+
+/** 支持的平台标识 */
+export type Platform = 'windows' | 'macos' | 'linux';
+
+/**
+ * 各平台下载 URL 配置
+ *
+ * URL 中支持以下变量占位符，运行时由同步器替换：
+ *   {version}       软件版本号（如 3.12.0）
+ *   {version_no_v}  去除 v 前缀的版本号
+ *   {version_v}     带 v 前缀的版本号
+ */
+export interface PlatformUrls {
+  windows?: string;
+  macos?: string;
+  linux?: string;
+}
+
+/**
+ * 版本同步源配置
+ *
+ * 描述如何从官网/GitHub 自动获取最新版本号与各平台下载链接。
+ * 同步器根据 type 字段选择不同的抓取策略。
+ */
+export interface VersionSync {
+  /**
+   * 同步源类型：
+   * - github-releases  GitHub Releases API（最常用，自动解析 tag_name 与 assets）
+   * - json-api         通用 JSON API（配合 jsonPath 解析）
+   * - static           静态版本（不同步，使用 catalog 中固定版本）
+   */
+  type: 'github-releases' | 'json-api' | 'static';
+  /** GitHub repo（type=github-releases 时使用），例如 "oven-sh/bun" */
+  repo?: string;
+  /** API URL（type=json-api 时使用） */
+  url?: string;
+  /**
+   * JSON 路径配置（type=json-api 时使用）
+   * 使用简单的点分路径，例如 "latest.version"
+   */
+  jsonPath?: {
+    version?: string;
+  };
+  /**
+   * 资源名称匹配规则（type=github-releases 时使用）
+   * 用于从 release.assets 中匹配各平台的下载文件
+   * 留空则使用 platformUrls 模板 + {version} 替换
+   */
+  assetMatch?: {
+    windows?: string;
+    macos?: string;
+    linux?: string;
+  };
+}
+
+/**
+ * 软件目录条目
+ *
+ * 对应 `GET /api/catalog` 返回数组中的每一项，描述单个可下载软件的完整元数据。
+ */
+export interface SoftwareEntry {
+  /** 软件唯一标识，例如 "python-3.12.0" */
+  id: string;
+  /** 软件展示名称，例如 "Python" */
+  name: string;
+  /** 软件描述，用于前端展示 */
+  description: string;
+  /** 类别，例如 "language"、"browser"、"editor"、"tool"、"database"、"runtime"、"devops"、"ai" */
+  category: string;
+  /** 版本号，例如 "3.12.0" */
+  version: string;
+  /** 原始下载地址（上游源，向后兼容；优先使用 platformUrls） */
+  originalUrl: string;
+  /** 镜像下载地址（经 Worker 代理加速后的地址） */
+  mirrorUrl: string;
+  /** 文件大小，单位字节 */
+  size: number;
+  /** SHA256 校验和，用于下载完成后校验完整性 */
+  sha256: string;
+  /** 支持的平台列表，例如 ["windows","macos","linux"] */
+  platforms: string[];
+  /** 软件厂商/维护方 */
+  vendor: string;
+  /** 官方主页 */
+  homepage: string;
+  /**
+   * 各平台下载 URL 模板（支持 {version} / {version_no_v} / {version_v} 变量）
+   * 同步器会替换变量并覆盖 originalUrl。
+   * 留空时回退到 originalUrl（仅 Windows）。
+   */
+  platformUrls?: PlatformUrls;
+  /**
+   * 版本同步源配置。留空表示静态版本，不同步。
+   */
+  versionSync?: VersionSync;
+  /** 最后同步时间（ISO 字符串），由同步器写入 */
+  lastSyncedAt?: string;
+}
+
+/** 历史版本信息 */
+export interface VersionInfo {
+  version: string;
+  date?: string;
+  url: string;
+  /** 各镜像站对应的下载 URL（按软件类型规则生成，无规则时为 undefined） */
+  mirrorUrls?: {
+    huawei?: string;
+    nju?: string;
+  };
+}
+
+/** 历史版本响应 */
+export interface VersionsResponse {
+  current: string;
+  versions: VersionInfo[];
+  fallback: boolean;
+  homepage: string;
+}
+
+/**
+ * 换源指南条目
+ *
+ * 对应 `GET /api/guide/:manager` 返回的单个包管理器换源配置。
+ * 字段与 `shared/guides.json`、`shared/types.ts` 保持一致。
+ */
+export interface GuideEntry {
+  /** 包管理器标识，例如 "pip"、"npm"、"yarn" */
+  manager: string;
+  /** 显示名称，例如 "pip (Python)" */
+  displayName: string;
+  /** 包管理器说明 */
+  description: string;
+  /** 镜像源 URL */
+  mirror: string;
+  /** 换源命令列表，按顺序执行 */
+  commands: string[];
+  /** 配置文件内容，可写入对应配置文件 */
+  configFile: string;
+  /** 配置文件路径，按平台区分 */
+  configPath: {
+    windows: string;
+    macos: string;
+    linux: string;
+  };
+  /** 回滚命令 */
+  rollback: string;
+  /** 多镜像源选项列表 */
+  mirrors?: MirrorOption[];
+}
+
+/**
+ * 单个镜像源选项
+ *
+ * 用于 GuideEntry.mirrors 数组中，描述一个备选镜像源及其对应的换源命令与配置。
+ */
+export interface MirrorOption {
+  /** 镜像名称，例如 "清华大学" */
+  name: string;
+  /** 镜像源 URL */
+  url: string;
+  /** 换源命令列表（针对此镜像） */
+  commands: string[];
+  /** 配置文件内容（针对此镜像） */
+  configFile: string;
+  /** 镜像提供方描述 */
+  provider?: string;
+}
+
+/**
+ * 目录查询参数
+ *
+ * `GET /api/catalog` 支持的查询字符串参数。
+ */
+export interface CatalogQuery {
+  /** 按类别过滤，例如 "language" */
+  category?: string;
+  /** 关键词搜索，匹配 name 或 description */
+  q?: string;
+}
+
+/**
+ * 统一错误响应体
+ */
+export interface ErrorResponse {
+  error: string;
+  message: string;
+}
+
+/**
+ * Worker 运行时环境绑定
+ *
+ * 通过 `c.env` 访问，包含环境变量与 KV 命名空间。
+ */
+export interface Env {
+  /** 上游 API 地址，未配置时为空字符串，此时回退到内置目录 */
+  UPSTREAM_API: string;
+  /** KV 命名空间：缓存软件目录与换源配置，TTL 1 小时 */
+  CATALOG_CACHE: KVNamespace;
+  /** GitHub Personal Access Token（用于 Releases API 提升速率限制到 5000/h，未配置时为匿名 60/h） */
+  GITHUB_TOKEN?: string;
+  /** 同步触发密钥（手动调用 /api/sync 时需携带的 Bearer token） */
+  SYNC_TOKEN?: string;
+}
+
+/** 类别标签的中英文映射 */
+export const CATEGORY_LABELS: Record<string, string> = {
+  language: '编程语言',
+  browser: '浏览器',
+  editor: '编辑器',
+  tool: '开发工具',
+  database: '数据库',
+  runtime: '运行时',
+  devops: '运维工具',
+  ai: 'AI/ML',
+};

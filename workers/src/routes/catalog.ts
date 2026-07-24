@@ -1,0 +1,460 @@
+import { Hono } from 'hono';
+import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse } from '../types';
+import localCatalog from '../data/catalog.json';
+import { getSyncedCatalog } from '../sync';
+
+/**
+ * 目录路由
+ *
+ * 挂载于 `/api/catalog`：
+ * - GET /              获取软件目录列表（支持 ?category= 与 ?q= 过滤）
+ * - GET /:id           获取指定软件详情
+ * - GET /:id/versions  获取指定软件的历史版本列表
+ *
+ * 数据获取优先级：
+ *   1. KV 缓存 `catalog:full`（命中即用）
+ *   2. env.UPSTREAM_API 非空时调用上游（5s 超时），失败回退本地
+ *   3. env.UPSTREAM_API 为空时直接使用本地 ./data/catalog.json
+ *   结果写入 KV，TTL 1 小时。
+ */
+const catalog = new Hono<{ Bindings: Env }>();
+
+const CACHE_KEY = 'catalog:full:v6';
+const CACHE_TTL = 3600; // 1 小时
+const UPSTREAM_TIMEOUT_MS = 5000; // 5 秒
+const VERSIONS_TIMEOUT_MS = 8000; // 8 秒
+const VERSIONS_CACHE_TTL = 86400; // 24 小时
+const VERSIONS_CACHE_CONTROL = 'public, max-age=3600';
+const VERSIONS_MAX = 10;
+/** 目录列表/详情的边缘缓存：5 分钟。目录为静态数据，边缘缓存可减少 Worker 调用与 KV 读取。 */
+const CATALOG_CACHE_CONTROL = 'public, max-age=300';
+
+/**
+ * 从上游 API 拉取目录，带 5 秒超时。
+ * 返回 null 表示拉取失败，调用方应回退到本地目录。
+ */
+async function fetchUpstream(url: string): Promise<SoftwareEntry[] | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  try {
+    const resp = await fetch(url, { signal: controller.signal });
+    if (!resp.ok) {
+      return null;
+    }
+    const data = await resp.json();
+    if (!Array.isArray(data)) {
+      return null;
+    }
+    return data as SoftwareEntry[];
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * 获取完整目录（带缓存）。
+ * 优先级：
+ *   1. KV 同步缓存 `catalog:synced:v1`（由 sync.ts 写入，含官网最新版本）
+ *   2. KV 目录缓存 `catalog:full:v6`（向后兼容）
+ *   3. UPSTREAM_API（若配置）
+ *   4. 本地 catalog.json
+ */
+async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
+  // 1. 优先使用同步后的目录（含官网最新版本号与多平台 URL）
+  const synced = await getSyncedCatalog(env, localCatalog as SoftwareEntry[]);
+  if (synced && synced.length > 0) {
+    return synced;
+  }
+
+  // 2. 检查旧版 KV 缓存
+  const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(CACHE_KEY, 'json');
+  if (cached) {
+    return cached;
+  }
+
+  // 3/4. 上游或本地
+  let entries: SoftwareEntry[];
+  if (env.UPSTREAM_API) {
+    const upstream = await fetchUpstream(env.UPSTREAM_API);
+    entries = upstream ?? (localCatalog as SoftwareEntry[]);
+  } else {
+    entries = localCatalog as SoftwareEntry[];
+  }
+  // 5. 写入 KV 缓存（TTL 1 小时）
+  try {
+    await env.CATALOG_CACHE.put(CACHE_KEY, JSON.stringify(entries), {
+      expirationTtl: CACHE_TTL,
+    });
+  } catch {
+    // KV 写入失败不影响响应
+  }
+
+  return entries;
+}
+
+/**
+ * GET /api/catalog
+ *
+ * 查询参数：
+ * - category: 按类别过滤（精确匹配）
+ * - q:        关键词搜索（匹配 name / description，不区分大小写）
+ */
+catalog.get('/', async (c) => {
+  const category = c.req.query('category');
+  const q = c.req.query('q');
+
+  let entries = await getCatalog(c.env);
+
+  if (category) {
+    entries = entries.filter((e) => e.category === category);
+  }
+  if (q) {
+    const needle = q.toLowerCase();
+    entries = entries.filter(
+      (e) =>
+        e.name.toLowerCase().includes(needle) ||
+        e.description.toLowerCase().includes(needle),
+    );
+  }
+
+  c.header('Cache-Control', CATALOG_CACHE_CONTROL);
+  return c.json(entries satisfies SoftwareEntry[]);
+});
+
+/**
+ * GET /api/catalog/:id
+ *
+ * 返回单个软件详情，未找到返回 404。
+ */
+catalog.get('/:id', async (c) => {
+  const id = c.req.param('id');
+  const entries = await getCatalog(c.env);
+  const entry = entries.find((e) => e.id === id);
+
+  if (!entry) {
+    return c.json(
+      { error: 'not_found', message: `软件不存在: ${id}` } satisfies ErrorResponse,
+      404,
+    );
+  }
+
+  c.header('Cache-Control', CATALOG_CACHE_CONTROL);
+  return c.json(entry satisfies SoftwareEntry);
+});
+
+/**
+ * 带超时的 fetch（用于历史版本抓取）。
+ * 非 2xx 响应或网络错误时抛出，交由路由层 catch 后标记 fallback。
+ */
+async function fetchWithTimeout(url: string, timeoutMs = VERSIONS_TIMEOUT_MS): Promise<Response> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
+      },
+    });
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status} for ${url}`);
+    }
+    return resp;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * 去除前缀 v/V（用于 Node.js 版本号归一化比较）。
+ */
+function stripV(version: string): string {
+  return version.replace(/^v/i, '');
+}
+
+/**
+ * 按软件类型与版本号生成镜像站下载 URL。
+ *
+ * 仅对有明确镜像规则的软件（Python / Node.js / Go / Rust）返回有效 URL，
+ * 其他软件（VSCode / OpenJDK / Chrome 等）返回空对象，前端回退为官方下载。
+ */
+function buildMirrorUrls(
+  softwareName: string,
+  version: string,
+): { huawei?: string; nju?: string } {
+  const v = stripV(version).trim();
+  switch (softwareName) {
+    case 'Python': {
+      const file = `python-${v}-amd64.exe`;
+      return {
+        huawei: `https://mirrors.huaweicloud.com/python/${v}/${file}`,
+        nju: `https://mirror.nju.edu.cn/python/${v}/${file}`,
+      };
+    }
+    case 'Node.js': {
+      // Node.js 版本号在镜像站保留 v 前缀
+      const vTag = `v${v}`;
+      const file = `node-${vTag}-x64.msi`;
+      return {
+        huawei: `https://mirrors.huaweicloud.com/nodejs/${vTag}/${file}`,
+        nju: `https://mirror.nju.edu.cn/nodejs-release/${vTag}/${file}`,
+      };
+    }
+    case 'Go': {
+      const goVer = v.startsWith('go') ? v : `go${v}`;
+      const file = `${goVer}.windows-amd64.msi`;
+      return {
+        huawei: `https://mirrors.huaweicloud.com/golang/${file}`,
+      };
+    }
+    case 'Rust': {
+      return {
+        huawei: `https://mirrors.huaweicloud.com/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe`,
+      };
+    }
+    default:
+      return {};
+  }
+}
+
+/**
+ * Python 历史版本
+ *
+ * 数据源：https://www.python.org/api/v2/downloads/release/?is_published=true
+ * 响应为数组，每项含 `version`（如 "3.12.0"）与 `release_date`。
+ */
+async function fetchPythonVersions(currentVersion: string): Promise<VersionInfo[]> {
+  // CPython 无 GitHub releases，python.org API 屏蔽 Cloudflare Workers。
+  // 使用华为云镜像的 Python 目录列表（HTML 解析版本目录名）。
+  const resp = await fetchWithTimeout('https://mirrors.huaweicloud.com/python/');
+  const html = await resp.text();
+  // 匹配目录链接，支持相对(href="3.12.0/")和绝对(href="https://.../python/3.12.0/")URL
+  const versionRegex = /href="[^"]*?(\d+\.\d+\.\d+)\/"/g;
+  const versions: string[] = [];
+  let match: RegExpExecArray | null;
+  while ((match = versionRegex.exec(html)) !== null) {
+    versions.push(match[1]);
+  }
+  if (versions.length === 0) return [];
+  // 按版本号降序排序（语义化比较）
+  versions.sort((a, b) => {
+    const pa = a.split('.').map(Number);
+    const pb = b.split('.').map(Number);
+    for (let i = 0; i < 3; i++) {
+      const diff = (pb[i] || 0) - (pa[i] || 0);
+      if (diff !== 0) return diff;
+    }
+    return 0;
+  });
+  return versions
+    .filter((v) => v !== currentVersion)
+    .slice(0, VERSIONS_MAX)
+    .map((v) => ({
+      version: v,
+      url: `https://www.python.org/ftp/python/${v}/python-${v}-amd64.exe`,
+    }));
+}
+
+/**
+ * Node.js 历史版本
+ *
+ * 数据源：https://nodejs.org/dist/index.json
+ * 响应为数组，每项含 `version`（带 v 前缀，如 "v20.10.0"）与 `date`。
+ */
+async function fetchNodeVersions(currentVersion: string): Promise<VersionInfo[]> {
+  const resp = await fetchWithTimeout('https://nodejs.org/dist/index.json');
+  const data = (await resp.json()) as Array<{ version: string; date?: string }>;
+  if (!Array.isArray(data)) return [];
+  const current = stripV(currentVersion);
+  return data
+    .filter((item) => item.version && stripV(item.version) !== current)
+    .slice(0, VERSIONS_MAX)
+    .map((item) => ({
+      version: item.version,
+      date: item.date,
+      url: `https://nodejs.org/dist/${item.version}/node-${item.version}-x64.msi`,
+    }));
+}
+
+/**
+ * Go 历史版本
+ *
+ * 数据源：https://go.dev/dl/?mode=json
+ * 响应为 `[{ version, stable, files: [...] }]`，version 形如 "go1.24.4"。
+ */
+async function fetchGoVersions(currentVersion: string): Promise<VersionInfo[]> {
+  const resp = await fetchWithTimeout('https://go.dev/dl/?mode=json');
+  const data = (await resp.json()) as Array<{
+    version: string;
+    stable: boolean;
+  }>;
+  if (!Array.isArray(data)) return [];
+  const current = currentVersion.replace(/^go/i, '');
+  return data
+    .filter((item) => {
+      if (!item.stable || !item.version) return false;
+      return item.version.replace(/^go/i, '') !== current;
+    })
+    .slice(0, VERSIONS_MAX)
+    .map((item) => {
+      const ver = item.version.replace(/^go/i, '');
+      return {
+        version: ver,
+        url: `https://go.dev/dl/go${ver}.windows-amd64.msi`,
+      };
+    });
+}
+
+/**
+ * OpenJDK (Eclipse Temurin) 历史版本
+ *
+ * 数据源：https://api.adoptium.net/v3/assets/feature_releases/{featureVersion}?heap_size=normal&image_type=jdk
+ * 从 currentVersion 提取 feature version（如 "25.0.3+9" → 25）。
+ */
+async function fetchOpenJDKVersions(currentVersion: string): Promise<VersionInfo[]> {
+  const featureVersion = currentVersion.split('.')[0];
+  if (!featureVersion) return [];
+  const resp = await fetchWithTimeout(
+    `https://api.adoptium.net/v3/assets/feature_releases/${featureVersion}?heap_size=normal&image_type=jdk`,
+  );
+  const data = (await resp.json()) as Array<{
+    version_data?: { semver?: string };
+    timestamp?: string;
+    binary?: { package?: { link?: string } };
+  }>;
+  if (!Array.isArray(data)) return [];
+  const current = stripV(currentVersion).trim();
+  return data
+    .filter((item) => {
+      const semver = item.version_data?.semver;
+      if (!semver) return false;
+      return stripV(semver).trim() !== current;
+    })
+    .slice(0, VERSIONS_MAX)
+    .map((item) => {
+      const semver = item.version_data!.semver!;
+      const link = item.binary?.package?.link;
+      return {
+        version: semver,
+        date: item.timestamp,
+        url: link || `https://adoptium.net/temurin/releases?version=${encodeURIComponent(semver)}`,
+      };
+    });
+}
+
+/**
+ * Visual Studio Code 历史版本
+ *
+ * 数据源：https://update.code.visualstudio.com/api/releases/stable
+ * 响应为版本号字符串数组（如 ["1.95.0", ...]），无日期。
+ */
+async function fetchVscodeVersions(currentVersion: string): Promise<VersionInfo[]> {
+  const resp = await fetchWithTimeout('https://update.code.visualstudio.com/api/releases/stable');
+  const data = await resp.json();
+  if (!Array.isArray(data)) return [];
+  return data
+    .filter((v) => typeof v === 'string' && v !== currentVersion)
+    .slice(0, VERSIONS_MAX)
+    .map((v) => ({
+      version: v,
+      url: `https://update.code.visualstudio.com/${v}/win32-x64/stable`,
+    }));
+}
+
+/** 软件 name → 历史版本 fetcher 映射。未列出的软件视为无对应 API。 */
+const VERSION_FETCHERS: Record<string, (currentVersion: string) => Promise<VersionInfo[]>> = {
+  Python: fetchPythonVersions,
+  'Node.js': fetchNodeVersions,
+  Go: fetchGoVersions,
+  OpenJDK: fetchOpenJDKVersions,
+  'Visual Studio Code': fetchVscodeVersions,
+};
+
+/**
+ * GET /api/catalog/:id/versions
+ *
+ * 返回指定软件的历史版本列表：
+ * - software 不存在 → 404
+ * - 命中 KV `versions:{id}` → 直接返回
+ * - 按 software.name 分发到对应 fetcher；无 fetcher 时返回空 versions + fallback:false
+ * - fetcher 抛错时返回空 versions + fallback:true（且不写缓存）
+ * - 成功时写入 KV `versions:{id}`，TTL 24 小时
+ */
+catalog.get('/:id/versions', async (c) => {
+  const id = c.req.param('id');
+  const entries = await getCatalog(c.env);
+  const entry = entries.find((e) => e.id === id);
+
+  if (!entry) {
+    return c.json(
+      { error: 'not_found', message: `软件不存在: ${id}` } satisfies ErrorResponse,
+      404,
+    );
+  }
+
+  const cacheKey = `versions:v3:${id}`;
+
+  // 1. KV 缓存命中
+  const cached = await c.env.CATALOG_CACHE.get<VersionsResponse>(cacheKey, 'json');
+  if (cached) {
+    c.header('Cache-Control', VERSIONS_CACHE_CONTROL);
+    return c.json(cached satisfies VersionsResponse);
+  }
+
+  // 2. 无对应 fetcher：返回空 versions + fallback:false
+  const fetcher = VERSION_FETCHERS[entry.name];
+  if (!fetcher) {
+    const response: VersionsResponse = {
+      current: entry.version,
+      versions: [],
+      fallback: false,
+      homepage: entry.homepage,
+    };
+    c.header('Cache-Control', VERSIONS_CACHE_CONTROL);
+    return c.json(response satisfies VersionsResponse);
+  }
+
+  // 3. 调用 fetcher；失败则 fallback:true（不写缓存）
+  let versions: VersionInfo[] = [];
+  let fallback = false;
+  try {
+    versions = await fetcher(entry.version);
+  } catch {
+    fallback = true;
+    versions = [];
+  }
+
+  // 3.5 为每个版本填充 mirrorUrls（按软件类型与版本号规则映射）
+  if (!fallback && versions.length > 0) {
+    versions = versions.map((v) => ({
+      ...v,
+      mirrorUrls: buildMirrorUrls(entry.name, v.version),
+    }));
+  }
+
+  const response: VersionsResponse = {
+    current: entry.version,
+    versions,
+    fallback,
+    homepage: entry.homepage,
+  };
+
+  // 4. 成功结果写入 KV（失败结果不缓存），写入异常不影响响应
+  if (!fallback) {
+    try {
+      await c.env.CATALOG_CACHE.put(cacheKey, JSON.stringify(response), {
+        expirationTtl: VERSIONS_CACHE_TTL,
+      });
+    } catch {
+      // KV 写入失败不影响响应
+    }
+  }
+
+  // fallback 响应不缓存（避免边缘缓存住失败结果）；成功响应可缓存 1 小时
+  c.header('Cache-Control', fallback ? 'no-cache, no-store, must-revalidate' : VERSIONS_CACHE_CONTROL);
+  return c.json(response satisfies VersionsResponse);
+});
+
+export default catalog;

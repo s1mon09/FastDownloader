@@ -1,0 +1,32 @@
+name = "mirror-download-platform"
+main = "src/index.ts"
+compatibility_date = "2024-01-01"
+workers_dev = true
+
+# 自定义域名：Workers 后端 API
+# 部署后可通过 https://api.kodao.site 访问
+[[routes]]
+pattern = "api.kodao.site"
+custom_domain = true
+
+# 全局环境变量
+# - UPSTREAM_API：上游 API 地址（未配置时回退到内置 catalog.json）
+# - SYNC_TOKEN：手动触发 /api/sync 时的鉴权 token（请通过 `wrangler secret put SYNC_TOKEN` 设置）
+# - GITHUB_TOKEN：GitHub API token（提升速率限制，请通过 `wrangler secret put GITHUB_TOKEN` 设置）
+[vars]
+UPSTREAM_API = ""
+
+# KV 命名空间绑定：用于缓存软件目录与换源配置
+# 部署前请通过 `npx wrangler kv namespace create CATALOG_CACHE` 创建并替换下方 id
+[[kv_namespaces]]
+binding = "CATALOG_CACHE"
+id = "15c9157a3d5c4195a4349ac128b8f407"
+
+# Cron Trigger：每天 03:00 UTC（北京时间 11:00）自动同步所有软件版本
+# 在 wrangler.toml 中配置后，部署时自动注册到 Cloudflare
+[triggers]
+crons = ["0 3 * * *"]
+
+# 本地开发观察日志
+[observability]
+enabled = true

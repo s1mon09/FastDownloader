@@ -1,0 +1,554 @@
+[
+  {
+    "manager": "pip",
+    "displayName": "pip (Python)",
+    "description": "Python 包管理器，用于安装与管理 PyPI 上的第三方库。",
+    "mirror": "https://pypi.tuna.tsinghua.edu.cn/simple",
+    "commands": [
+      "pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple",
+      "pip config set install.trusted-host pypi.tuna.tsinghua.edu.cn"
+    ],
+    "configFile": "[global]\nindex-url = https://pypi.tuna.tsinghua.edu.cn/simple\ntrusted-host = pypi.tuna.tsinghua.edu.cn",
+    "mirrors": [
+      {
+        "name": "清华大学",
+        "url": "https://pypi.tuna.tsinghua.edu.cn/simple",
+        "commands": [
+          "pip config set global.index-url https://pypi.tuna.tsinghua.edu.cn/simple",
+          "pip config set install.trusted-host pypi.tuna.tsinghua.edu.cn"
+        ],
+        "configFile": "[global]\nindex-url = https://pypi.tuna.tsinghua.edu.cn/simple\ntrusted-host = pypi.tuna.tsinghua.edu.cn",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "中国科技大学",
+        "url": "https://pypi.mirrors.ustc.edu.cn/simple",
+        "commands": [
+          "pip config set global.index-url https://pypi.mirrors.ustc.edu.cn/simple",
+          "pip config set install.trusted-host pypi.mirrors.ustc.edu.cn"
+        ],
+        "configFile": "[global]\nindex-url = https://pypi.mirrors.ustc.edu.cn/simple\ntrusted-host = pypi.mirrors.ustc.edu.cn",
+        "provider": "中国科学技术大学"
+      },
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/pypi/simple/",
+        "commands": [
+          "pip config set global.index-url https://mirrors.aliyun.com/pypi/simple/",
+          "pip config set install.trusted-host mirrors.aliyun.com"
+        ],
+        "configFile": "[global]\nindex-url = https://mirrors.aliyun.com/pypi/simple/\ntrusted-host = mirrors.aliyun.com",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/pypi/simple",
+        "commands": [
+          "pip config set global.index-url https://mirrors.cloud.tencent.com/pypi/simple",
+          "pip config set install.trusted-host mirrors.cloud.tencent.com"
+        ],
+        "configFile": "[global]\nindex-url = https://mirrors.cloud.tencent.com/pypi/simple\ntrusted-host = mirrors.cloud.tencent.com",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      },
+      {
+        "name": "豆瓣",
+        "url": "https://pypi.douban.com/simple",
+        "commands": [
+          "pip config set global.index-url https://pypi.douban.com/simple",
+          "pip config set install.trusted-host pypi.douban.com"
+        ],
+        "configFile": "[global]\nindex-url = https://pypi.douban.com/simple\ntrusted-host = pypi.douban.com",
+        "provider": "豆瓣"
+      }
+    ],
+    "configPath": {
+      "windows": "%APPDATA%\\pip\\pip.ini",
+      "macos": "~/.pip/pip.conf",
+      "linux": "~/.pip/pip.conf"
+    },
+    "rollback": "pip config unset global.index-url"
+  },
+  {
+    "manager": "npm",
+    "displayName": "npm (Node.js)",
+    "description": "Node.js 默认包管理器，用于安装与管理 npm registry 上的包。",
+    "mirror": "https://registry.npmmirror.com",
+    "commands": [
+      "npm config set registry https://registry.npmmirror.com"
+    ],
+    "configFile": "registry=https://registry.npmmirror.com",
+    "mirrors": [
+      {
+        "name": "npmmirror (淘宝)",
+        "url": "https://registry.npmmirror.com",
+        "commands": [
+          "npm config set registry https://registry.npmmirror.com"
+        ],
+        "configFile": "registry=https://registry.npmmirror.com",
+        "provider": "阿里巴巴 (npmmirror)"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/npm/",
+        "commands": [
+          "npm config set registry https://mirrors.cloud.tencent.com/npm/"
+        ],
+        "configFile": "registry=https://mirrors.cloud.tencent.com/npm/",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      },
+      {
+        "name": "华为云",
+        "url": "https://mirrors.huaweicloud.com/repository/npm/",
+        "commands": [
+          "npm config set registry https://mirrors.huaweicloud.com/repository/npm/"
+        ],
+        "configFile": "registry=https://mirrors.huaweicloud.com/repository/npm/",
+        "provider": "华为云计算技术有限公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%USERPROFILE%\\.npmrc",
+      "macos": "~/.npmrc",
+      "linux": "~/.npmrc"
+    },
+    "rollback": "npm config delete registry"
+  },
+  {
+    "manager": "yarn",
+    "displayName": "yarn (Node.js)",
+    "description": "Facebook 出品的 Node.js 包管理器，与 npm registry 兼容。",
+    "mirror": "https://registry.npmmirror.com",
+    "commands": [
+      "yarn config set registry https://registry.npmmirror.com"
+    ],
+    "configFile": "registry \"https://registry.npmmirror.com\"",
+    "mirrors": [
+      {
+        "name": "npmmirror (淘宝)",
+        "url": "https://registry.npmmirror.com",
+        "commands": [
+          "yarn config set registry https://registry.npmmirror.com"
+        ],
+        "configFile": "registry \"https://registry.npmmirror.com\"",
+        "provider": "阿里巴巴 (npmmirror)"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/npm/",
+        "commands": [
+          "yarn config set registry https://mirrors.cloud.tencent.com/npm/"
+        ],
+        "configFile": "registry \"https://mirrors.cloud.tencent.com/npm/\"",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%USERPROFILE%\\.yarnrc",
+      "macos": "~/.yarnrc",
+      "linux": "~/.yarnrc"
+    },
+    "rollback": "yarn config delete registry"
+  },
+  {
+    "manager": "pnpm",
+    "displayName": "pnpm (Node.js)",
+    "description": "高性能磁盘共享型 Node.js 包管理器，复用 .npmrc 配置。",
+    "mirror": "https://registry.npmmirror.com",
+    "commands": [
+      "pnpm config set registry https://registry.npmmirror.com"
+    ],
+    "configFile": "registry=https://registry.npmmirror.com",
+    "mirrors": [
+      {
+        "name": "npmmirror (淘宝)",
+        "url": "https://registry.npmmirror.com",
+        "commands": [
+          "pnpm config set registry https://registry.npmmirror.com"
+        ],
+        "configFile": "registry=https://registry.npmmirror.com",
+        "provider": "阿里巴巴 (npmmirror)"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/npm/",
+        "commands": [
+          "pnpm config set registry https://mirrors.cloud.tencent.com/npm/"
+        ],
+        "configFile": "registry=https://mirrors.cloud.tencent.com/npm/",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%USERPROFILE%\\.npmrc",
+      "macos": "~/.npmrc",
+      "linux": "~/.npmrc"
+    },
+    "rollback": "pnpm config delete registry"
+  },
+  {
+    "manager": "composer",
+    "displayName": "composer (PHP)",
+    "description": "PHP 的依赖管理工具，用于管理 Packagist 上的包。",
+    "mirror": "https://mirrors.aliyun.com/composer/",
+    "commands": [
+      "composer config -g repo.packagist composer https://mirrors.aliyun.com/composer/"
+    ],
+    "configFile": "{\n  \"repositories\": {\n    \"packagist\": {\n      \"type\": \"composer\",\n      \"url\": \"https://mirrors.aliyun.com/composer/\"\n    }\n  }\n}",
+    "mirrors": [
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/composer/",
+        "commands": [
+          "composer config -g repo.packagist composer https://mirrors.aliyun.com/composer/"
+        ],
+        "configFile": "{\n  \"repositories\": {\n    \"packagist\": {\n      \"type\": \"composer\",\n      \"url\": \"https://mirrors.aliyun.com/composer/\"\n    }\n  }\n}",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/composer/",
+        "commands": [
+          "composer config -g repo.packagist composer https://mirrors.cloud.tencent.com/composer/"
+        ],
+        "configFile": "{\n  \"repositories\": {\n    \"packagist\": {\n      \"type\": \"composer\",\n      \"url\": \"https://mirrors.cloud.tencent.com/composer/\"\n    }\n  }\n}",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      },
+      {
+        "name": "华为云",
+        "url": "https://mirrors.huaweicloud.com/repository/php/",
+        "commands": [
+          "composer config -g repo.packagist composer https://mirrors.huaweicloud.com/repository/php/"
+        ],
+        "configFile": "{\n  \"repositories\": {\n    \"packagist\": {\n      \"type\": \"composer\",\n      \"url\": \"https://mirrors.huaweicloud.com/repository/php/\"\n    }\n  }\n}",
+        "provider": "华为云计算技术有限公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%APPDATA%\\Composer\\config.json",
+      "macos": "~/.composer/config.json",
+      "linux": "~/.composer/config.json"
+    },
+    "rollback": "composer config -g --unset repos.packagist"
+  },
+  {
+    "manager": "cargo",
+    "displayName": "cargo (Rust)",
+    "description": "Rust 的包管理器与构建工具，通过 crates.io 拉取依赖。",
+    "mirror": "https://mirrors.ustc.edu.cn/crates.io-index",
+    "commands": [
+      "mkdir -p ~/.cargo",
+      "cat > ~/.cargo/config.toml <<'EOF'\n[source.crates-io]\nreplace-with = \"ustc\"\n\n[source.ustc]\nregistry = \"sparse+https://mirrors.ustc.edu.cn/crates.io-index/\"\nEOF"
+    ],
+    "configFile": "[source.crates-io]\nreplace-with = \"ustc\"\n\n[source.ustc]\nregistry = \"sparse+https://mirrors.ustc.edu.cn/crates.io-index/\"",
+    "mirrors": [
+      {
+        "name": "中国科技大学",
+        "url": "https://mirrors.ustc.edu.cn/crates.io-index",
+        "commands": [
+          "mkdir -p ~/.cargo",
+          "cat > ~/.cargo/config.toml <<'EOF'\n[source.crates-io]\nreplace-with = \"ustc\"\n\n[source.ustc]\nregistry = \"sparse+https://mirrors.ustc.edu.cn/crates.io-index/\"\nEOF"
+        ],
+        "configFile": "[source.crates-io]\nreplace-with = \"ustc\"\n\n[source.ustc]\nregistry = \"sparse+https://mirrors.ustc.edu.cn/crates.io-index/\"",
+        "provider": "中国科学技术大学"
+      },
+      {
+        "name": "清华大学",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/crates.io-index",
+        "commands": [
+          "mkdir -p ~/.cargo",
+          "cat > ~/.cargo/config.toml <<'EOF'\n[source.crates-io]\nreplace-with = \"tuna\"\n\n[source.tuna]\nregistry = \"sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/\"\nEOF"
+        ],
+        "configFile": "[source.crates-io]\nreplace-with = \"tuna\"\n\n[source.tuna]\nregistry = \"sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/\"",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "字节跳动",
+        "url": "https://rsproxy.cn",
+        "commands": [
+          "mkdir -p ~/.cargo",
+          "cat > ~/.cargo/config.toml <<'EOF'\n[source.crates-io]\nreplace-with = \"rsproxy-sparse\"\n\n[source.rsproxy-sparse]\nregistry = \"sparse+https://rsproxy.cn/index/\"\nEOF"
+        ],
+        "configFile": "[source.crates-io]\nreplace-with = \"rsproxy-sparse\"\n\n[source.rsproxy-sparse]\nregistry = \"sparse+https://rsproxy.cn/index/\"",
+        "provider": "字节跳动"
+      }
+    ],
+    "configPath": {
+      "windows": "%USERPROFILE%\\.cargo\\config.toml",
+      "macos": "~/.cargo/config.toml",
+      "linux": "~/.cargo/config.toml"
+    },
+    "rollback": "rm ~/.cargo/config.toml"
+  },
+  {
+    "manager": "docker",
+    "displayName": "docker (Docker Engine)",
+    "description": "Docker 守护进程镜像源配置，加速镜像拉取。",
+    "mirror": "https://docker.mirrors.ustc.edu.cn",
+    "commands": [
+      "sudo mkdir -p /etc/docker",
+      "echo '{\"registry-mirrors\": [\"https://docker.mirrors.ustc.edu.cn\"]}' | sudo tee /etc/docker/daemon.json",
+      "sudo systemctl daemon-reload",
+      "sudo systemctl restart docker"
+    ],
+    "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.mirrors.ustc.edu.cn\"\n  ]\n}",
+    "mirrors": [
+      {
+        "name": "中国科技大学",
+        "url": "https://docker.mirrors.ustc.edu.cn",
+        "commands": [
+          "sudo mkdir -p /etc/docker",
+          "echo '{\"registry-mirrors\": [\"https://docker.mirrors.ustc.edu.cn\"]}' | sudo tee /etc/docker/daemon.json",
+          "sudo systemctl daemon-reload",
+          "sudo systemctl restart docker"
+        ],
+        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.mirrors.ustc.edu.cn\"\n  ]\n}",
+        "provider": "中国科学技术大学"
+      },
+      {
+        "name": "网易",
+        "url": "https://hub-mirror.c.163.com",
+        "commands": [
+          "sudo mkdir -p /etc/docker",
+          "echo '{\"registry-mirrors\": [\"https://hub-mirror.c.163.com\"]}' | sudo tee /etc/docker/daemon.json",
+          "sudo systemctl daemon-reload",
+          "sudo systemctl restart docker"
+        ],
+        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://hub-mirror.c.163.com\"\n  ]\n}",
+        "provider": "网易公司"
+      },
+      {
+        "name": "百度",
+        "url": "https://mirror.baidubce.com",
+        "commands": [
+          "sudo mkdir -p /etc/docker",
+          "echo '{\"registry-mirrors\": [\"https://mirror.baidubce.com\"]}' | sudo tee /etc/docker/daemon.json",
+          "sudo systemctl daemon-reload",
+          "sudo systemctl restart docker"
+        ],
+        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://mirror.baidubce.com\"\n  ]\n}",
+        "provider": "百度在线网络技术（北京）有限公司"
+      },
+      {
+        "name": "DaoCloud",
+        "url": "https://docker.m.daocloud.io",
+        "commands": [
+          "sudo mkdir -p /etc/docker",
+          "echo '{\"registry-mirrors\": [\"https://docker.m.daocloud.io\"]}' | sudo tee /etc/docker/daemon.json",
+          "sudo systemctl daemon-reload",
+          "sudo systemctl restart docker"
+        ],
+        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.m.daocloud.io\"\n  ]\n}",
+        "provider": "DaoCloud"
+      }
+    ],
+    "configPath": {
+      "windows": "%ProgramData%\\docker\\config\\daemon.json",
+      "macos": "~/.docker/daemon.json",
+      "linux": "/etc/docker/daemon.json"
+    },
+    "rollback": "sudo rm /etc/docker/daemon.json && sudo systemctl restart docker"
+  },
+  {
+    "manager": "apt",
+    "displayName": "apt (Debian/Ubuntu)",
+    "description": "Debian/Ubuntu 的 APT 软件源配置，加速 deb 包安装与更新。",
+    "mirror": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu/",
+    "commands": [
+      "sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak",
+      "sudo sed -i 's@//.*archive.ubuntu.com@//mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list",
+      "sudo sed -i 's@//.*security.ubuntu.com@//mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list",
+      "sudo apt update"
+    ],
+    "configFile": "deb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy main restricted universe multiverse\ndeb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy-updates main restricted universe multiverse\ndeb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy-security main restricted universe multiverse\ndeb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy-backports main restricted universe multiverse",
+    "mirrors": [
+      {
+        "name": "清华大学",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/ubuntu/",
+        "commands": [
+          "sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak",
+          "sudo sed -i 's@//.*archive.ubuntu.com@//mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list",
+          "sudo sed -i 's@//.*security.ubuntu.com@//mirrors.tuna.tsinghua.edu.cn@g' /etc/apt/sources.list",
+          "sudo apt update"
+        ],
+        "configFile": "deb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy main restricted universe multiverse\ndeb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy-updates main restricted universe multiverse\ndeb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy-security main restricted universe multiverse\ndeb https://mirrors.tuna.tsinghua.edu.cn/ubuntu/ jammy-backports main restricted universe multiverse",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "中国科技大学",
+        "url": "https://mirrors.ustc.edu.cn/ubuntu/",
+        "commands": [
+          "sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak",
+          "sudo sed -i 's@//.*archive.ubuntu.com@//mirrors.ustc.edu.cn@g' /etc/apt/sources.list",
+          "sudo sed -i 's@//.*security.ubuntu.com@//mirrors.ustc.edu.cn@g' /etc/apt/sources.list",
+          "sudo apt update"
+        ],
+        "configFile": "deb https://mirrors.ustc.edu.cn/ubuntu/ jammy main restricted universe multiverse\ndeb https://mirrors.ustc.edu.cn/ubuntu/ jammy-updates main restricted universe multiverse\ndeb https://mirrors.ustc.edu.cn/ubuntu/ jammy-security main restricted universe multiverse\ndeb https://mirrors.ustc.edu.cn/ubuntu/ jammy-backports main restricted universe multiverse",
+        "provider": "中国科学技术大学"
+      },
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/ubuntu/",
+        "commands": [
+          "sudo cp /etc/apt/sources.list /etc/apt/sources.list.bak",
+          "sudo sed -i 's@//.*archive.ubuntu.com@//mirrors.aliyun.com@g' /etc/apt/sources.list",
+          "sudo sed -i 's@//.*security.ubuntu.com@//mirrors.aliyun.com@g' /etc/apt/sources.list",
+          "sudo apt update"
+        ],
+        "configFile": "deb https://mirrors.aliyun.com/ubuntu/ jammy main restricted universe multiverse\ndeb https://mirrors.aliyun.com/ubuntu/ jammy-updates main restricted universe multiverse\ndeb https://mirrors.aliyun.com/ubuntu/ jammy-security main restricted universe multiverse\ndeb https://mirrors.aliyun.com/ubuntu/ jammy-backports main restricted universe multiverse",
+        "provider": "阿里云计算有限公司"
+      }
+    ],
+    "configPath": {
+      "windows": "",
+      "macos": "",
+      "linux": "/etc/apt/sources.list"
+    },
+    "rollback": "sudo cp /etc/apt/sources.list.bak /etc/apt/sources.list && sudo apt update"
+  },
+  {
+    "manager": "brew",
+    "displayName": "brew (macOS)",
+    "description": "macOS Homebrew 包管理器，通过 git 远程与 bottle 镜像加速。",
+    "mirror": "https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/",
+    "commands": [
+      "git -C \"$(brew --repo)\" remote set-url origin https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git",
+      "git -C \"$(brew --repo homebrew/core)\" remote set-url origin https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/homebrew-core.git",
+      "echo 'export HOMEBREW_BOTTLE_DOMAIN=https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles' >> ~/.zshrc",
+      "source ~/.zshrc",
+      "brew update"
+    ],
+    "configFile": "export HOMEBREW_BOTTLE_DOMAIN=https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles\nexport HOMEBREW_API_DOMAIN=https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api",
+    "mirrors": [
+      {
+        "name": "清华大学",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/",
+        "commands": [
+          "git -C \"$(brew --repo)\" remote set-url origin https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/brew.git",
+          "git -C \"$(brew --repo homebrew/core)\" remote set-url origin https://mirrors.tuna.tsinghua.edu.cn/git/homebrew/homebrew-core.git",
+          "echo 'export HOMEBREW_BOTTLE_DOMAIN=https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles' >> ~/.zshrc",
+          "source ~/.zshrc",
+          "brew update"
+        ],
+        "configFile": "export HOMEBREW_BOTTLE_DOMAIN=https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles\nexport HOMEBREW_API_DOMAIN=https://mirrors.tuna.tsinghua.edu.cn/homebrew-bottles/api",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "中国科技大学",
+        "url": "https://mirrors.ustc.edu.cn/brew.git",
+        "commands": [
+          "git -C \"$(brew --repo)\" remote set-url origin https://mirrors.ustc.edu.cn/brew.git",
+          "git -C \"$(brew --repo homebrew/core)\" remote set-url origin https://mirrors.ustc.edu.cn/homebrew-core.git",
+          "echo 'export HOMEBREW_BOTTLE_DOMAIN=https://mirrors.ustc.edu.cn/homebrew-bottles' >> ~/.zshrc",
+          "source ~/.zshrc",
+          "brew update"
+        ],
+        "configFile": "export HOMEBREW_BOTTLE_DOMAIN=https://mirrors.ustc.edu.cn/homebrew-bottles\nexport HOMEBREW_API_DOMAIN=https://mirrors.ustc.edu.cn/homebrew-bottles/api",
+        "provider": "中国科学技术大学"
+      }
+    ],
+    "configPath": {
+      "windows": "",
+      "macos": "~/.zshrc",
+      "linux": "~/.bashrc"
+    },
+    "rollback": "git -C \"$(brew --repo)\" remote set-url origin https://github.com/Homebrew/brew.git && git -C \"$(brew --repo homebrew/core)\" remote set-url origin https://github.com/Homebrew/homebrew-core.git && brew update"
+  },
+  {
+    "manager": "maven",
+    "displayName": "maven (Java)",
+    "description": "Java 项目构建与依赖管理工具，通过 settings.xml 配置镜像仓库。",
+    "mirror": "https://maven.aliyun.com/repository/public",
+    "commands": [
+      "mkdir -p ~/.m2",
+      "cat > ~/.m2/settings.xml <<'EOF'\n<settings>\n  <mirrors>\n    <mirror>\n      <id>aliyun</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://maven.aliyun.com/repository/public</url>\n    </mirror>\n  </mirrors>\n</settings>\nEOF"
+    ],
+    "configFile": "<settings>\n  <mirrors>\n    <mirror>\n      <id>aliyun</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://maven.aliyun.com/repository/public</url>\n    </mirror>\n  </mirrors>\n</settings>",
+    "mirrors": [
+      {
+        "name": "阿里云",
+        "url": "https://maven.aliyun.com/repository/public",
+        "commands": [
+          "mkdir -p ~/.m2",
+          "cat > ~/.m2/settings.xml <<'EOF'\n<settings>\n  <mirrors>\n    <mirror>\n      <id>aliyun</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://maven.aliyun.com/repository/public</url>\n    </mirror>\n  </mirrors>\n</settings>\nEOF"
+        ],
+        "configFile": "<settings>\n  <mirrors>\n    <mirror>\n      <id>aliyun</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://maven.aliyun.com/repository/public</url>\n    </mirror>\n  </mirrors>\n</settings>",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "华为云",
+        "url": "https://mirrors.huaweicloud.com/repository/maven/public/",
+        "commands": [
+          "mkdir -p ~/.m2",
+          "cat > ~/.m2/settings.xml <<'EOF'\n<settings>\n  <mirrors>\n    <mirror>\n      <id>huawei</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://mirrors.huaweicloud.com/repository/maven/public/</url>\n    </mirror>\n  </mirrors>\n</settings>\nEOF"
+        ],
+        "configFile": "<settings>\n  <mirrors>\n    <mirror>\n      <id>huawei</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://mirrors.huaweicloud.com/repository/maven/public/</url>\n    </mirror>\n  </mirrors>\n</settings>",
+        "provider": "华为云计算技术有限公司"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/nexus/repository/maven-public/",
+        "commands": [
+          "mkdir -p ~/.m2",
+          "cat > ~/.m2/settings.xml <<'EOF'\n<settings>\n  <mirrors>\n    <mirror>\n      <id>tencent</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://mirrors.cloud.tencent.com/nexus/repository/maven-public/</url>\n    </mirror>\n  </mirrors>\n</settings>\nEOF"
+        ],
+        "configFile": "<settings>\n  <mirrors>\n    <mirror>\n      <id>tencent</id>\n      <mirrorOf>central</mirrorOf>\n      <url>https://mirrors.cloud.tencent.com/nexus/repository/maven-public/</url>\n    </mirror>\n  </mirrors>\n</settings>",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%USERPROFILE%\\.m2\\settings.xml",
+      "macos": "~/.m2/settings.xml",
+      "linux": "~/.m2/settings.xml"
+    },
+    "rollback": "rm ~/.m2/settings.xml"
+  },
+  {
+    "manager": "go",
+    "displayName": "go (Go Modules)",
+    "description": "Go Modules 的 GOPROXY 配置，加速模块下载。",
+    "mirror": "https://goproxy.cn",
+    "commands": [
+      "go env -w GO111MODULE=on",
+      "go env -w GOPROXY=https://goproxy.cn,direct"
+    ],
+    "configFile": "GO111MODULE=on\nGOPROXY=https://goproxy.cn,direct",
+    "mirrors": [
+      {
+        "name": "goproxy.cn (七牛云)",
+        "url": "https://goproxy.cn",
+        "commands": [
+          "go env -w GO111MODULE=on",
+          "go env -w GOPROXY=https://goproxy.cn,direct"
+        ],
+        "configFile": "GO111MODULE=on\nGOPROXY=https://goproxy.cn,direct",
+        "provider": "七牛云"
+      },
+      {
+        "name": "goproxy.io (阿里云)",
+        "url": "https://goproxy.io",
+        "commands": [
+          "go env -w GO111MODULE=on",
+          "go env -w GOPROXY=https://goproxy.io,direct"
+        ],
+        "configFile": "GO111MODULE=on\nGOPROXY=https://goproxy.io,direct",
+        "provider": "阿里巴巴 (goproxy.io)"
+      },
+      {
+        "name": "雅典娜 (Athens)",
+        "url": "https://athens.azurefd.net",
+        "commands": [
+          "go env -w GO111MODULE=on",
+          "go env -w GOPROXY=https://athens.azurefd.net,direct"
+        ],
+        "configFile": "GO111MODULE=on\nGOPROXY=https://athens.azurefd.net,direct",
+        "provider": "Athens 开源项目（微软 Azure 公共实例）"
+      }
+    ],
+    "configPath": {
+      "windows": "%USERPROFILE%\\AppData\\Roaming\\go\\env",
+      "macos": "~/Library/Application Support/go/env",
+      "linux": "~/.config/go/env"
+    },
+    "rollback": "go env -u GOPROXY"
+  }
+]

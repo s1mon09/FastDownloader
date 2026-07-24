@@ -1,0 +1,697 @@
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { useParams, Link, useNavigate } from 'react-router-dom';
+import type { SoftwareEntry } from '../types';
+import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
+import { getSoftwareById, getCatalog, ApiError } from '../api';
+import { categoryTheme, formatFileSize } from '../utils';
+import { addRecentView } from '../recent';
+import { isFavorite, toggleFavorite } from '../favorites';
+import { getSoftwareTutorial } from '../softwareTutorials';
+import type { SwapCommand } from '../softwareTutorials';
+import { MIRROR_SOURCES, getMirrorUrl } from '../mirrors';
+import CopyButton from '../components/CopyButton';
+import Explainer, { StepsStrip } from '../components/Explainer';
+import DownloadDialog from '../components/DownloadDialog';
+import VersionHistory from '../components/VersionHistory';
+
+/** 详情页加载状态 — 骨架屏 */
+function DetailLoading() {
+  return (
+    <div className="detail-skeleton">
+      <div className="skeleton-line w-40" style={{ height: 28, marginBottom: 14 }} />
+      <div className="skeleton-line w-25" style={{ height: 12, marginBottom: 24 }} />
+      <div className="detail-skel-grid">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div className="skeleton-card reveal" key={i} style={{ animationDelay: `${i * 90}ms` }}>
+            <div className="skeleton-card-head">
+              <span className="sk-dot" />
+              <span className="sk-dot" />
+              <span className="sk-dot" />
+            </div>
+            <div className="skeleton-card-body">
+              <div className="skeleton-line w-50" />
+              <div className="skeleton-line w-90" />
+              <div className="skeleton-line w-60" />
+            </div>
+            <div className="skeleton-card-foot" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 换源命令分组类型 */
+type SwapKind = 'permanent' | 'temporary' | 'rollback' | 'other';
+
+/** 按标题关键字推断换源命令分组 */
+function classifySwap(title: string): SwapKind {
+  const t = title.toLowerCase();
+  if (t.includes('恢复') || t.includes('回滚') || t.includes('取消') || t.includes('unset')) return 'rollback';
+  if (t.includes('临时') || t.includes('单次') || t.includes('当次')) return 'temporary';
+  if (t.includes('永久') || t.includes('换源') || t.includes('代理') || t.includes('镜像')) return 'permanent';
+  return 'other';
+}
+
+const SWAP_GROUP_META: Record<SwapKind, { label: string; tagClass: string; order: number; hint: string }> = {
+  permanent: { label: '永久换源', tagClass: 'tag-green', order: 0, hint: '写入配置文件，所有后续安装默认走镜像' },
+  temporary: { label: '临时换源', tagClass: 'tag-yellow', order: 1, hint: '仅当次安装使用镜像，不修改全局配置' },
+  rollback: { label: '恢复官方源', tagClass: 'tag-cyan', order: 2, hint: '取消镜像配置，恢复默认上游源' },
+  other: { label: '其他配置', tagClass: 'tag-dim', order: 3, hint: '辅助配置项' },
+};
+
+/** 平台标签元数据 */
+const PLATFORM_META: Record<string, { label: string; tagClass: string }> = {
+  windows: { label: 'Windows', tagClass: 'pf-win' },
+  macos: { label: 'macOS', tagClass: 'pf-mac' },
+  linux: { label: 'Linux', tagClass: 'pf-linux' },
+};
+
+/** 获取命令在某平台下的实际命令文本 */
+function getPlatformCmd(c: SwapCommand, platform: 'windows' | 'macos' | 'linux'): string {
+  if (platform === 'windows' && c.winCmd) return c.winCmd;
+  if (platform === 'macos' && c.macCmd) return c.macCmd;
+  if (platform === 'linux' && c.linuxCmd) return c.linuxCmd;
+  return c.command;
+}
+
+/** 判断命令是否有平台变体 */
+function hasPlatformVariant(c: SwapCommand): boolean {
+  return !!(c.winCmd || c.macCmd || c.linuxCmd);
+}
+
+/** 单条换源命令卡 — 支持平台切换 */
+function SwapCommandCard({ cmd }: { cmd: SwapCommand }) {
+  const platforms = cmd.platforms ?? ['windows', 'macos', 'linux'];
+  const hasVariant = hasPlatformVariant(cmd);
+  // 默认选第一个适用平台
+  const [activePf, setActivePf] = useState<'windows' | 'macos' | 'linux'>(
+    platforms[0] as 'windows' | 'macos' | 'linux',
+  );
+  const currentCmd = getPlatformCmd(cmd, activePf);
+
+  return (
+    <div className="swap-flat-item">
+      <div className="swap-flat-title-row">
+        <span className="swap-flat-title">{cmd.title}</span>
+        <span className="swap-flat-platforms">
+          {platforms.map((p) => (
+            <span key={p} className={`pf-tag ${PLATFORM_META[p]?.tagClass ?? ''}`}>
+              {PLATFORM_META[p]?.label ?? p}
+            </span>
+          ))}
+        </span>
+      </div>
+      {cmd.desc && <div className="swap-flat-desc">{cmd.desc}</div>}
+      {hasVariant && platforms.length > 1 && (
+        <div className="swap-pf-tabs" role="tablist">
+          {platforms.map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              aria-selected={activePf === p}
+              className={`swap-pf-tab ${activePf === p ? 'active' : ''}`}
+              onClick={() => setActivePf(p as 'windows' | 'macos' | 'linux')}
+            >
+              {PLATFORM_META[p]?.label ?? p}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="swap-flat-cmd">
+        <code>{currentCmd}</code>
+        <CopyButton text={currentCmd} label="复制" copiedLabel="已复制" />
+      </div>
+    </div>
+  );
+}
+
+/** 换源命令分组平铺展示 — 永久/临时/恢复 分类标签 + 一键复制全部 */
+function SwapFlatList({ commands }: { commands: SwapCommand[] }) {
+  const groups = useMemo(() => {
+    const map = new Map<SwapKind, SwapCommand[]>();
+    for (const c of commands) {
+      const k = classifySwap(c.title);
+      if (!map.has(k)) map.set(k, []);
+      map.get(k)!.push(c);
+    }
+    return Array.from(map.entries())
+      .map(([k, items]) => ({ kind: k, items }))
+      .sort((a, b) => SWAP_GROUP_META[a.kind].order - SWAP_GROUP_META[b.kind].order);
+  }, [commands]);
+
+  const allCmdText = useMemo(
+    () => commands
+      .map((c) => {
+        const pfList = c.platforms ?? ['windows', 'macos', 'linux'];
+        const parts: string[] = [`# ${c.title}`];
+        for (const pf of pfList) {
+          const txt = getPlatformCmd(c, pf as 'windows' | 'macos' | 'linux');
+          if (txt) parts.push(`# [${PLATFORM_META[pf]?.label ?? pf}]\n${txt}`);
+        }
+        return parts.join('\n');
+      })
+      .join('\n\n'),
+    [commands],
+  );
+
+  if (commands.length === 0) return null;
+
+  return (
+    <div className="swap-groups">
+      <div className="swap-copy-all-bar">
+        <span className="swap-copy-all-hint">
+          共 {commands.length} 条命令，按类型分组展示，按需选用
+        </span>
+        <CopyButton text={allCmdText} label="复制全部" copiedLabel="已复制全部" />
+      </div>
+      {groups.map(({ kind, items }) => {
+        const meta = SWAP_GROUP_META[kind];
+        return (
+          <div className="swap-group" key={kind}>
+            <div className="swap-group-head">
+              <span className={`swap-tag ${meta.tagClass}`}>{meta.label}</span>
+              <span className="swap-group-count">{items.length} 条</span>
+              <span className="swap-group-hint">{meta.hint}</span>
+            </div>
+            <div className="swap-flat-list">
+              {items.map((c, i) => (
+                <SwapCommandCard key={i} cmd={c} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 侧边栏板块定义 */
+type DetailTab = 'swap' | 'related';
+
+interface TabDef {
+  id: DetailTab;
+  label: string;
+  icon: string;
+  count: number;
+  hint: string;
+  available: boolean;
+}
+
+/**
+ * 软件详情专题页 /software/:id
+ *
+ * 三段式布局：
+ * 1. 顶部：返回 + 面包屑 + 软件信息卡 + 下载与镜像源（始终可见固定区）
+ * 2. 左侧 sticky 侧边栏：板块切换（换源命令/相关软件）+ 软件元信息
+ * 3. 右侧主内容区：根据侧边栏选项切换内容
+ *
+ * SEO 适配：动态 document.title + meta description + 语义化 HTML
+ */
+export default function SoftwareDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
+  const [software, setSoftware] = useState<SoftwareEntry | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [dlDialogOpen, setDlDialogOpen] = useState(false);
+  const [favorited, setFavorited] = useState(false);
+  const [related, setRelated] = useState<SoftwareEntry[]>([]);
+  // 当前选中板块（默认 swap；若无 swap 数据则 related）
+  const [activeTab, setActiveTab] = useState<DetailTab>('swap');
+
+  const fetchDetail = useCallback(() => {
+    if (!id) {
+      setError('缺少软件 ID');
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    getSoftwareById(id)
+      .then((data) => {
+        if (!cancelled) {
+          setSoftware(data);
+          setFavorited(isFavorite(data.id));
+          addRecentView({ id: data.id, name: data.name, category: data.category });
+        }
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        if (e instanceof ApiError) setError(e.message);
+        else if (e instanceof Error) setError(e.message);
+        else setError('发生未知错误');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    const cleanup = fetchDetail();
+    return cleanup;
+  }, [fetchDetail]);
+
+  // 获取专题教程（换源命令）
+  const tutorial = useMemo(
+    () => (software ? getSoftwareTutorial(software) : null),
+    [software],
+  );
+
+  // 当前软件可用的镜像源数量（与下载对话框一致）
+  const mirrorCount = useMemo(() => {
+    if (!software) return 1;
+    const n = MIRROR_SOURCES.filter((s) => getMirrorUrl(s, software) !== null).length;
+    return n > 0 ? n : 1;
+  }, [software]);
+
+  // 获取同类别相关软件（排除当前，取前 6 个）
+  useEffect(() => {
+    if (!software) return;
+    let cancelled = false;
+    getCatalog({ category: software.category })
+      .then((list) => {
+        if (cancelled) return;
+        setRelated(list.filter((s) => s.id !== software.id).slice(0, 6));
+      })
+      .catch(() => {
+        if (cancelled) setRelated([]);
+      });
+    return () => { cancelled = true; };
+  }, [software]);
+
+  const swapCount = tutorial?.swapCommands?.length ?? 0;
+
+  // 板块定义
+  const tabs: TabDef[] = useMemo(() => [
+    {
+      id: 'swap',
+      label: '换源命令',
+      icon: '⇄',
+      count: swapCount,
+      hint: '切换到国内镜像源',
+      available: swapCount > 0,
+    },
+    {
+      id: 'related',
+      label: '相关软件',
+      icon: '◇',
+      count: related.length,
+      hint: '同类别其他软件',
+      available: related.length > 0,
+    },
+  ], [swapCount, related.length]);
+
+  // 初始选中可用板块（仅在软件首次加载时设置默认 tab，避免 related 异步到达后重置用户选择）
+  const [tabInitialized, setTabInitialized] = useState(false);
+  useEffect(() => {
+    if (!software || tabInitialized) return;
+    const first = tabs.find((t) => t.available);
+    if (first) {
+      setActiveTab(first.id);
+      setTabInitialized(true);
+    }
+  }, [software, tabs, tabInitialized]);
+
+  // SEO：动态设置 document.title 和 meta description
+  useEffect(() => {
+    if (!software) return;
+    const prevTitle = document.title;
+    const descMeta = document.querySelector('meta[name="description"]');
+    const prevDesc = descMeta?.getAttribute('content') ?? '';
+    const ogTitleMeta = document.querySelector('meta[property="og:title"]');
+    const prevOgTitle = ogTitleMeta?.getAttribute('content') ?? '';
+    const ogDescMeta = document.querySelector('meta[property="og:description"]');
+    const prevOgDesc = ogDescMeta?.getAttribute('content') ?? '';
+    const newTitle = `${software.name} ${software.version} 下载 · 国内镜像加速 · 换源命令 | MIRROR_STATION`;
+    const newDesc = `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}，附换源命令与安装指南。`;
+    document.title = newTitle;
+    if (descMeta) descMeta.setAttribute('content', newDesc);
+    if (ogTitleMeta) ogTitleMeta.setAttribute('content', newTitle);
+    if (ogDescMeta) ogDescMeta.setAttribute('content', newDesc);
+    return () => {
+      document.title = prevTitle;
+      if (descMeta) descMeta.setAttribute('content', prevDesc);
+      if (ogTitleMeta) ogTitleMeta.setAttribute('content', prevOgTitle);
+      if (ogDescMeta) ogDescMeta.setAttribute('content', prevOgDesc);
+    };
+  }, [software]);
+
+  // URL hash 同步：支持 #swap / #related 直接定位
+  useEffect(() => {
+    if (!software) return;
+    const hash = window.location.hash.slice(1);
+    if (hash === 'swap' || hash === 'related') {
+      const tab = tabs.find((t) => t.id === hash && t.available);
+      if (tab) setActiveTab(hash);
+    }
+  }, [software, tabs]);
+
+  // 切换板块时同步 URL hash
+  const handleTabChange = useCallback((tabId: DetailTab) => {
+    setActiveTab(tabId);
+    window.history.replaceState(null, '', `#${tabId}`);
+  }, []);
+
+  // 监听收藏变更（多标签页/卡片与详情页同步）
+  useEffect(() => {
+    if (!software) return;
+    const refresh = () => setFavorited(isFavorite(software.id));
+    window.addEventListener('favorites-change', refresh);
+    return () => window.removeEventListener('favorites-change', refresh);
+  }, [software]);
+
+  // 切换收藏
+  const handleToggleFav = useCallback(() => {
+    if (!software) return;
+    const next = toggleFavorite({
+      id: software.id,
+      name: software.name,
+      category: software.category,
+    });
+    setFavorited(next);
+  }, [software]);
+
+  if (loading) return <DetailLoading />;
+
+  if (error || !software) {
+    return (
+      <div className="state error">
+        <div className="empty-mark">[404]</div>
+        <h3>无法获取软件信息</h3>
+        <p>{error ?? '未找到该软件条目'}</p>
+        <Link className="btn btn-cyan" style={{ marginTop: 18 }} to="/">
+          返回目录
+        </Link>
+      </div>
+    );
+  }
+
+  const theme = categoryTheme(software.category);
+  const catStyle = {
+    '--cat-color': theme.color,
+    '--cat-glow': theme.glow,
+  } as CSSProperties;
+
+  const availableTabs = tabs.filter((t) => t.available);
+
+  const renderTabContent = (tabId: DetailTab): ReactNode => {
+    switch (tabId) {
+      case 'swap':
+        return (
+          <article className="content-card">
+            <header className="content-card-head">
+              <h2 className="content-card-title">
+                <span className="cc-icon">⇄</span>
+                换源命令
+                <span className="content-card-count">{swapCount} 条</span>
+              </h2>
+              <p className="content-card-sub">
+                装完软件后<b>切换到国内镜像源</b>，下载依赖速度可提升 10-50 倍。命令按<b>永久/临时/恢复</b>分组，永久写入配置、临时仅当次生效、恢复可还原官方源。
+              </p>
+            </header>
+            <div className="content-card-body">
+              <SwapFlatList commands={tutorial?.swapCommands ?? []} />
+            </div>
+          </article>
+        );
+      case 'related':
+        return (
+          <article className="content-card">
+            <header className="content-card-head">
+              <h2 className="content-card-title">
+                <span className="cc-icon">◇</span>
+                相关软件
+                <span className="content-card-count">{related.length} 个</span>
+              </h2>
+              <p className="content-card-sub">
+                同类别（{CATEGORY_LABELS[software.category] ?? software.category}）的其他软件，点击可查看详情与换源命令。
+              </p>
+            </header>
+            <div className="content-card-body">
+              {related.length === 0 ? (
+                <Explainer variant="warn" noMargin>暂无相关软件数据</Explainer>
+              ) : (
+                <div className="related-list">
+                  {related.map((s) => (
+                    <Link className="related-item" key={s.id} to={`/software/${s.id}`}>
+                      <div className="related-info">
+                        <div className="related-name-row">
+                          <span className="related-name">{s.name}</span>
+                          <span className="related-ver">v{s.version}</span>
+                        </div>
+                        <div className="related-desc">{s.description}</div>
+                      </div>
+                      <span className="related-arrow" aria-hidden="true">{'\u2192'}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </article>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <>
+      {/* 返回按钮 + 面包屑 */}
+      <div className="detail-topbar reveal" style={{ animationDelay: '0ms' }}>
+        <button
+          className="btn-back"
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label="返回"
+        >
+          <span className="back-arrow">{'\u2190'}</span> 返回
+        </button>
+        <nav className="breadcrumb" aria-label="路径">
+          <Link to="/">首页</Link>
+          <span className="sep">/</span>
+          <Link to={`/?category=${software.category}`}>
+            {CATEGORY_LABELS[software.category] ?? software.category}
+          </Link>
+          <span className="sep">/</span>
+          <span className="current">{software.name} v{software.version}</span>
+        </nav>
+      </div>
+
+      {/* 步骤指引条 */}
+      <StepsStrip
+        steps={[
+          { n: 1, label: '查看软件信息' },
+          { n: 2, label: '点下载按钮选镜像' },
+          { n: 3, label: '复制换源命令加速' },
+          { n: 4, label: '查看相关软件' },
+        ]}
+      />
+
+      {/* 软件信息卡 */}
+      <section className="panel reveal detail-header-panel" style={{ ...catStyle, animationDelay: '60ms' }}>
+        <div className="panel-head">
+          <span className="label">software_info</span>
+        </div>
+        <div className="panel-body detail-header">
+          <h1 className="detail-title">
+            {software.name}
+            <span className="ver">v{software.version}</span>
+            <button
+              type="button"
+              className={`fav-star fav-star-lg${favorited ? ' active' : ''}`}
+              onClick={handleToggleFav}
+              aria-pressed={favorited}
+              aria-label={favorited ? '取消收藏' : '收藏软件'}
+              title={favorited ? '取消收藏' : '收藏到收藏夹'}
+            >
+              {favorited ? '\u2605' : '\u2606'}
+            </button>
+          </h1>
+          <div className="detail-tags">
+            <span className="tag" style={catStyle}>
+              {CATEGORY_LABELS[software.category] ?? software.category}
+            </span>
+            {software.platforms.map((p) => (
+              <span key={p} className={`pf-tag ${PLATFORM_META[p]?.tagClass ?? ''}`}>
+                {PLATFORM_META[p]?.label ?? p}
+              </span>
+            ))}
+          </div>
+          <p className="detail-desc">{software.description}</p>
+        </div>
+      </section>
+
+      {/* 下载与镜像源 — 固定始终可见区域（不在选项里） */}
+      <section className="panel reveal download-zone" style={{ ...catStyle, animationDelay: '120ms' }} aria-label="下载与镜像源">
+        <div className="panel-head">
+          <span className="label">download_and_mirrors</span>
+          <span className="panel-head-hint">{mirrorCount} 个镜像源</span>
+        </div>
+        <div className="panel-body">
+          <Explainer variant="info" noMargin>
+            点击「下载」按钮会弹出<b>镜像源选择对话框</b>，可选华为云、南京大学等国内镜像加速下载，无需从国外源缓慢拉取。
+          </Explainer>
+          <button
+            className="dl-main-btn"
+            type="button"
+            onClick={() => setDlDialogOpen(true)}
+          >
+            下载 <span className="arrow">{'\u2193'}</span>
+          </button>
+          <div className="detail-meta-grid">
+            <div className="detail-meta-item">
+              <span className="k">文件大小</span>
+              <span className="v">{formatFileSize(software.size)}</span>
+            </div>
+            <div className="detail-meta-item">
+              <span className="k">支持平台</span>
+              <span className="v">
+                {software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')}
+              </span>
+            </div>
+            <div className="detail-meta-item">
+              <span className="k">厂商</span>
+              <span className="v">{software.vendor}</span>
+            </div>
+            <div className="detail-meta-item">
+              <span className="k">官方主页</span>
+              <span className="v link">
+                <a href={software.homepage} target="_blank" rel="noopener noreferrer">
+                  {software.homepage}
+                </a>
+              </span>
+            </div>
+          </div>
+          <div className="sha-block">
+            <div className="sha-head">
+              <span className="sha-label">SHA256 校验和</span>
+              {software.sha256 && <CopyButton text={software.sha256} label="复制" copiedLabel="已复制" />}
+            </div>
+            {software.sha256 ? (
+              <code className="sha-value">{software.sha256}</code>
+            ) : (
+              <code className="sha-value sha-empty">（后端暂未提供该校验和，下载后可自行计算核对）</code>
+            )}
+            <div className="sha-hint">
+              下载完成后可用此校验和验证文件完整性，防止下载损坏或被篡改。
+              <b>Windows PowerShell：</b><code>Get-FileHash 文件名 -Algorithm SHA256</code>
+              {' '}· <b>macOS/Linux：</b><code>shasum -a 256 文件名</code>
+              {' '}· <b>CMD：</b><code>certutil -hashfile 文件名 SHA256</code>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 左侧 sticky 侧边栏 + 右侧主内容区 */}
+      {availableTabs.length > 0 && (
+        <div className="detail-split reveal" style={{ animationDelay: '180ms' }}>
+          {/* 左侧侧边栏 */}
+          <aside className="detail-sidebar" aria-label="内容导航">
+            <div className="sidebar-section">
+              <span className="sidebar-title">内容板块</span>
+              <nav className="sidebar-nav">
+                {availableTabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    className={`sidebar-item ${activeTab === t.id ? 'active' : ''}`}
+                    onClick={() => handleTabChange(t.id)}
+                    aria-current={activeTab === t.id ? 'page' : undefined}
+                  >
+                    <span className="sidebar-item-icon">{t.icon}</span>
+                    <span className="sidebar-item-text">
+                      <span className="sidebar-item-label">{t.label}</span>
+                      <span className="sidebar-item-hint">{t.hint}</span>
+                    </span>
+                    <span className="sidebar-item-count">{t.count}</span>
+                  </button>
+                ))}
+              </nav>
+            </div>
+
+            <div className="sidebar-section">
+              <span className="sidebar-title">软件信息</span>
+              <dl className="sidebar-meta">
+                <div className="sidebar-meta-row">
+                  <dt>类别</dt>
+                  <dd>{CATEGORY_LABELS[software.category] ?? software.category}</dd>
+                </div>
+                <div className="sidebar-meta-row">
+                  <dt>版本</dt>
+                  <dd>{software.version}</dd>
+                </div>
+                <div className="sidebar-meta-row">
+                  <dt>大小</dt>
+                  <dd>{formatFileSize(software.size)}</dd>
+                </div>
+                <div className="sidebar-meta-row">
+                  <dt>厂商</dt>
+                  <dd>{software.vendor}</dd>
+                </div>
+                <div className="sidebar-meta-row">
+                  <dt>平台</dt>
+                  <dd>{software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')}</dd>
+                </div>
+                <div className="sidebar-meta-row">
+                  <dt>镜像源</dt>
+                  <dd>{mirrorCount} 个</dd>
+                </div>
+              </dl>
+            </div>
+
+            <div className="sidebar-section sidebar-actions">
+              <button
+                className="btn btn-primary btn-block"
+                type="button"
+                onClick={() => setDlDialogOpen(true)}
+              >
+                <span className="arrow">{'\u2193'}</span> 立即下载
+              </button>
+              <Link className="btn btn-ghost btn-block" to="/">
+                返回目录
+              </Link>
+            </div>
+          </aside>
+
+          {/* 右侧主内容区 */}
+          <div className="detail-main">
+            {renderTabContent(activeTab)}
+          </div>
+        </div>
+      )}
+
+      {/* 历史版本 — 平铺展示，始终可见 */}
+      <section className="reveal" style={{ animationDelay: '240ms' }}>
+        <article className="content-card">
+          <header className="content-card-head">
+            <h2 className="content-card-title">
+              <span className="cc-icon">{'\u22c5'}</span>
+              历史版本
+            </h2>
+            <p className="content-card-sub">
+              以下是该软件之前最多 10 个版本归档。每行主下载按钮<b>优先使用华为云镜像</b>（国内加速），
+              无镜像规则的软件回退为官方下载；点击「其他源 ▾」可查看官方与南京大学镜像源。
+            </p>
+          </header>
+          <div className="content-card-body">
+            <VersionHistory software={software} />
+          </div>
+        </article>
+      </section>
+
+      {/* 下载源选择弹窗 */}
+      <DownloadDialog
+        software={software}
+        open={dlDialogOpen}
+        onClose={() => setDlDialogOpen(false)}
+      />
+    </>
+  );
+}

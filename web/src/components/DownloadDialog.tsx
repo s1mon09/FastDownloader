@@ -1,0 +1,283 @@
+import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import type { MouseEvent } from 'react';
+import type { SoftwareEntry, Platform } from '../types';
+import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
+import { MIRROR_SOURCES, getMirrorUrl } from '../mirrors';
+import { formatFileSize } from '../utils';
+
+/**
+ * 下载源选择弹窗
+ *
+ * 简单直白的设计：
+ * - 头部展示软件名称、版本、大小
+ * - 源列表：每项一个徽章 + 名称 + 域名 + 下载按钮
+ * - 推荐源高亮置顶
+ * - 源项使用原生 <a target="_blank">，不会被弹窗拦截器阻止
+ * - ESC 键或点击遮罩关闭
+ * - 焦点陷阱：打开时焦点移入，Tab/Shift+Tab 限制在弹窗内，关闭后焦点返回触发元素
+ */
+
+export interface DownloadDialogProps {
+  /** 要下载的软件 */
+  software: SoftwareEntry;
+  /** 是否显示 */
+  open: boolean;
+  /** 关闭回调 */
+  onClose: () => void;
+}
+
+/** 从 URL 提取域名用于展示 */
+function getDomain(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return url;
+  }
+}
+
+/** 获取元素的所有可聚焦后代 */
+function getFocusable(container: HTMLElement): HTMLElement[] {
+  const selector = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(
+    (el) => el.offsetParent !== null || el.getClientRects().length > 0,
+  );
+}
+
+export default function DownloadDialog({ software, open, onClose }: DownloadDialogProps) {
+  const dialogRef = useRef<HTMLDivElement>(null);
+  // 保存打开弹窗前的焦点元素，关闭后恢复
+  const prevFocusRef = useRef<HTMLElement | null>(null);
+  // 当前选中的平台（默认 windows，向后兼容）
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>('windows');
+
+  // 弹窗打开时，自动检测用户操作系统选择默认平台
+  useEffect(() => {
+    if (!open) return;
+    const ua = navigator.userAgent.toLowerCase();
+    if (ua.includes('mac os')) {
+      setSelectedPlatform('macos');
+    } else if (ua.includes('linux')) {
+      setSelectedPlatform('linux');
+    } else {
+      setSelectedPlatform('windows');
+    }
+  }, [open, software.id]);
+
+  // ESC 键关闭 + Tab 焦点陷阱
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+        return;
+      }
+      // Tab 焦点陷阱：在弹窗内循环
+      if (e.key === 'Tab' && dialogRef.current) {
+        const focusable = getFocusable(dialogRef.current);
+        if (focusable.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (e.shiftKey) {
+          // Shift+Tab：从第一个跳到最后一个
+          if (active === first || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            last.focus();
+          }
+        } else {
+          // Tab：从最后一个跳到第一个
+          if (active === last || !dialogRef.current.contains(active)) {
+            e.preventDefault();
+            first.focus();
+          }
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
+
+  // 打开时：保存原焦点 → 移入焦点；关闭时：恢复焦点
+  useEffect(() => {
+    if (!open) return;
+    // 保存触发元素
+    prevFocusRef.current = document.activeElement as HTMLElement | null;
+    // 移入焦点到弹窗首个可聚焦元素（延迟一帧确保 DOM 已渲染）
+    const raf = requestAnimationFrame(() => {
+      if (dialogRef.current) {
+        const focusable = getFocusable(dialogRef.current);
+        // 优先聚焦关闭按钮（首个交互元素，符合弹窗习惯）
+        if (focusable.length > 0) focusable[0].focus();
+        else dialogRef.current.focus();
+      }
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      // 关闭后恢复焦点到触发元素
+      if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
+        prevFocusRef.current.focus();
+      }
+      prevFocusRef.current = null;
+    };
+  }, [open]);
+
+  // 阻止背景滚动
+  useEffect(() => {
+    if (!open) return;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [open]);
+
+  // 点击遮罩关闭（仅当点击的是遮罩本身而非内部弹窗时）
+  const handleOverlayClick = useCallback(
+    (e: MouseEvent<HTMLDivElement>) => {
+      if (e.target === e.currentTarget) onClose();
+    },
+    [onClose],
+  );
+
+  // 过滤出有有效 URL 的源，推荐源已通过 MIRROR_SOURCES 顺序置顶
+  // 平台切换时重新计算
+  const availableSources = useMemo(
+    () =>
+      MIRROR_SOURCES.map((source) => ({
+        source,
+        url: getMirrorUrl(source, software, selectedPlatform),
+      })).filter(
+        (item): item is { source: (typeof MIRROR_SOURCES)[number]; url: string } =>
+          item.url !== null,
+      ),
+    [software, selectedPlatform],
+  );
+
+  // 软件支持的平台列表（优先使用 platformUrls 的 key，回退到 platforms 字段）
+  const supportedPlatforms = useMemo<Platform[]>(() => {
+    const fromUrls = software.platformUrls ? Object.keys(software.platformUrls) as Platform[] : [];
+    if (fromUrls.length > 0) return fromUrls;
+    return (software.platforms?.length ? software.platforms : ['windows']) as Platform[];
+  }, [software]);
+
+  // 处理源点击：关闭弹窗即可，导航由 <a target="_blank"> 原生处理。
+  // 下载统计由 Worker 在 GET /download/:softwareId 路由内通过 waitUntil 自动记录，
+  // 此处无需再显式 POST，否则会造成同一下载被计数两次。
+  const handleSourceClick = useCallback(
+    (_sourceId: string) => {
+      onClose();
+    },
+    [onClose],
+  );
+
+  if (!open) return null;
+
+  const categoryLabel = CATEGORY_LABELS[software.category] ?? software.category;
+
+  // 使用 Portal 渲染到 document.body，避免父级 transform/overflow 影响 fixed 定位
+  // （卡片 .card:hover 的 transform 会创建包含块，导致 fixed 弹窗被限制在卡片内）
+  return createPortal(
+    <div className="dl-overlay" onClick={handleOverlayClick}>
+      <div
+        className="dl-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="dl-title"
+        ref={dialogRef}
+        tabIndex={-1}
+      >
+        {/* 头部：软件信息 */}
+        <div className="dl-dialog-header">
+          <div className="dl-header-info">
+            <h3 id="dl-title" className="dl-title">
+              {software.name}
+              <span className="dl-title-ver">v{software.version}</span>
+              {software.lastSyncedAt && (
+                <span className="dl-synced-badge" title={`最后同步：${new Date(software.lastSyncedAt).toLocaleString('zh-CN')}`}>
+                  {'\u21bb'} 已同步
+                </span>
+              )}
+            </h3>
+            <div className="dl-meta-row">
+              <span className="dl-meta-tag">{categoryLabel}</span>
+              <span className="dl-meta-sep">·</span>
+              <span className="dl-meta-text">{formatFileSize(software.size)}</span>
+            </div>
+          </div>
+          <button className="dl-close" onClick={onClose} aria-label="关闭" type="button">
+            <span aria-hidden="true">{'\u2715'}</span>
+          </button>
+        </div>
+
+        {/* 平台选择器 — 仅在多平台时显示 */}
+        {supportedPlatforms.length > 1 && (
+          <div className="dl-platform-bar" role="radiogroup" aria-label="选择下载平台">
+            {(['windows', 'macos', 'linux'] as Platform[]).map((p) => {
+              const supported = supportedPlatforms.includes(p);
+              const active = selectedPlatform === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  disabled={!supported}
+                  className={`dl-platform-btn${active ? ' active' : ''}${!supported ? ' disabled' : ''}`}
+                  onClick={() => setSelectedPlatform(p)}
+                  title={supported ? `下载 ${PLATFORM_LABELS[p]} 版本` : `${PLATFORM_LABELS[p]} 暂不支持`}
+                >
+                  <span className="dl-platform-icon" aria-hidden="true">
+                    {p === 'windows' ? 'W' : p === 'macos' ? 'M' : 'L'}
+                  </span>
+                  <span className="dl-platform-label">{PLATFORM_LABELS[p]}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
+        {/* 源列表 */}
+        <div className="dl-source-list">
+          {availableSources.map(({ source, url }) => {
+            const isHomepage = source.id === 'homepage';
+            const isRecommended = source.kind === 'recommended';
+            return (
+              <a
+                key={source.id}
+                className={`dl-source-item kind-${source.kind}`}
+                href={url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => handleSourceClick(source.id)}
+              >
+                <span className="dl-source-badge">{source.badge}</span>
+                <div className="dl-source-info">
+                  <span className="dl-source-name">
+                    {source.name}
+                    {isRecommended && <span className="dl-rec-mark">推荐</span>}
+                  </span>
+                  <span className="dl-source-domain mono">{getDomain(url)}</span>
+                </div>
+                <span className="dl-source-action">
+                  {isHomepage ? '访问' : '下载'}
+                  <span className="dl-action-arrow" aria-hidden="true">{isHomepage ? '→' : '↓'}</span>
+                </span>
+              </a>
+            );
+          })}
+        </div>
+
+        {/* 底部提示 */}
+        <div className="dl-footer">
+          <span className="dl-footer-hint">
+            推荐使用本平台镜像，下载失败可尝试其他源
+          </span>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}

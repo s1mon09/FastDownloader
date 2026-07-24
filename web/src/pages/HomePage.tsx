@@ -1,0 +1,733 @@
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import type { SoftwareEntry } from '../types';
+import { getCatalog, ApiError, getGlobalStats } from '../api';
+import {
+  clientSearch,
+  getSuggestions,
+  highlight,
+  getSearchHistory,
+  addSearchHistory,
+  clearSearchHistory,
+} from '../search';
+import SoftwareCard from '../components/SoftwareCard';
+import Explainer from '../components/Explainer';
+import { APP_VERSION } from '../components/Layout';
+import { getRecentViews, clearRecentViews, formatRelativeTime } from '../recent';
+import type { RecentItem } from '../recent';
+import { getFavorites, clearFavorites } from '../favorites';
+import type { FavoriteItem } from '../favorites';
+
+/** sessionStorage 缓存 key */
+const CATALOG_CACHE_KEY = 'ms_catalog_cache';
+const CATALOG_CACHE_TTL = 5 * 60 * 1000; // 5 分钟
+
+/** 从 sessionStorage 读取缓存的目录数据 */
+function readCachedCatalog(): SoftwareEntry[] | null {
+  try {
+    const raw = sessionStorage.getItem(CATALOG_CACHE_KEY);
+    if (!raw) return null;
+    const { ts, data } = JSON.parse(raw);
+    if (Date.now() - ts > CATALOG_CACHE_TTL) return null;
+    return data as SoftwareEntry[];
+  } catch {
+    return null;
+  }
+}
+
+/** 写入目录数据到 sessionStorage */
+function writeCachedCatalog(data: SoftwareEntry[]) {
+  try {
+    sessionStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
+  } catch {
+    /* sessionStorage 满了或不可用，忽略 */
+  }
+}
+
+/** 左侧专栏分组：按类别组织软件，便于用户按主题浏览 */
+const CATEGORY_GROUPS: { key: string; label: string }[] = [
+  { key: '', label: '全部软件' },
+  { key: 'language', label: '编程语言' },
+  { key: 'browser', label: '浏览器' },
+  { key: 'editor', label: '编辑器' },
+  { key: 'tool', label: '开发工具' },
+  { key: 'runtime', label: '运行时' },
+  { key: 'database', label: '数据库' },
+  { key: 'devops', label: 'DevOps' },
+  { key: 'ai', label: 'AI 工具' },
+];
+
+/** 全局统计类型 */
+type GlobalStatsData = {
+  totalDownloads: number;
+  uniqueSoftware: number;
+  lastUpdated: string | null;
+};
+
+/** 加载骨架屏 — 品牌感占位 */
+function LoadingState() {
+  return (
+    <div className="skeleton-grid">
+      {[0, 1, 2, 3].map((i) => (
+        <div className="skeleton-card" key={i} style={{ animationDelay: `${i * 80}ms` }}>
+          <div className="skeleton-card-head">
+            <span className="sk-dot" />
+            <span className="sk-dot" />
+            <span className="sk-dot" />
+          </div>
+          <div className="skeleton-card-body">
+            <div className="skeleton-line w-50" />
+            <div className="skeleton-line w-30" />
+            <div className="skeleton-line w-90" />
+            <div className="skeleton-line w-60" />
+          </div>
+          <div className="skeleton-card-foot" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** 空结果状态 */
+function EmptyState({ query }: { query: string }) {
+  return (
+    <div className="state">
+      <div className="empty-mark">{'\u00d7'}</div>
+      <h3>未找到匹配的软件</h3>
+      <p>
+        {query
+          ? `没有与 "${query}" 匹配的结果，请尝试其他关键词或清除筛选条件。`
+          : '当前筛选条件下暂无软件，请切换类别查看。'}
+      </p>
+    </div>
+  );
+}
+
+/** 错误状态 */
+function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
+  return (
+    <div className="state error">
+      <div className="empty-mark">[!]</div>
+      <h3>加载失败</h3>
+      <p>{message}</p>
+      <button className="btn btn-cyan" style={{ marginTop: 18 }} onClick={onRetry}>
+        重新加载
+      </button>
+    </div>
+  );
+}
+
+/**
+ * 首页：专栏式布局
+ *
+ * 顶部搜索框（含实时建议、搜索历史、键盘导航）+ Hero 标题区，
+ * 主体为左右两栏：左侧专栏导航（按类别分组，可展开软件列表），
+ * 右侧软件卡片网格，底部全局统计栏。
+ *
+ * 性能优化：
+ * - allItems 使用 useRef 避免 setState 引发无限请求循环
+ * - sessionStorage 缓存全量目录数据（5 分钟 TTL）
+ * - 初次加载优先使用缓存，后台静默刷新
+ * - SoftwareCard 使用 React.memo 避免不必要重渲染
+ */
+export default function HomePage() {
+  const [items, setItems] = useState<SoftwareEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [globalStats, setGlobalStats] = useState<GlobalStatsData | null>(null);
+
+  // allItems 使用 ref 避免将其作为依赖项导致无限循环
+  const allItemsRef = useRef<SoftwareEntry[]>([]);
+  // 防止初次加载重复请求
+  const initialFetchRef = useRef(false);
+
+  // 搜索建议状态
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [searchHistory, setSearchHistory] = useState<string[]>([]);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const suggestionsRef = useRef<HTMLDivElement>(null);
+
+  // 最近浏览记录（监听 recent-views-change 事件实时更新）
+  const [recentViews, setRecentViews] = useState<RecentItem[]>([]);
+  useEffect(() => {
+    const refresh = () => setRecentViews(getRecentViews());
+    refresh();
+    window.addEventListener('recent-views-change', refresh);
+    // 页面重新聚焦时也刷新（用户可能从详情页返回）
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('recent-views-change', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
+  // 收藏夹（监听 favorites-change 事件实时更新）
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
+  useEffect(() => {
+    const refresh = () => setFavorites(getFavorites());
+    refresh();
+    window.addEventListener('favorites-change', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('favorites-change', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
+  // 搜索输入防抖
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(query), 300);
+    return () => clearTimeout(t);
+  }, [query]);
+
+  // 获取全局统计（页面加载时请求一次）
+  useEffect(() => {
+    let cancelled = false;
+    getGlobalStats()
+      .then((data) => {
+        if (!cancelled) setGlobalStats(data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 搜索建议列表（依赖 query 和 allItemsRef.current，但 ref 不触发重渲染）
+  const [suggestionsVersion, setSuggestionsVersion] = useState(0);
+  const suggestions = useMemo(() => {
+    if (!query.trim() || !allItemsRef.current.length) return [];
+    return getSuggestions(allItemsRef.current, query, 6);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [query, suggestionsVersion]);
+
+  /**
+   * 获取目录数据（随类别与关键词变化）
+   * 关键修复：allItems 不在依赖数组中，避免无限循环
+   */
+  const fetchCatalog = useCallback(() => {
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    const currentAllItems = allItemsRef.current;
+
+    getCatalog({
+      category: category || undefined,
+      q: debouncedQuery || undefined,
+    })
+      .then((data) => {
+        if (cancelled) return;
+        // 缓存全量数据到 ref（仅在不搜索时不筛选时缓存全量）
+        if (!debouncedQuery && !category) {
+          allItemsRef.current = data;
+          writeCachedCatalog(data);
+          setSuggestionsVersion((v) => v + 1);
+        }
+        // 对 API 返回结果再进行客户端 fuzzy 搜索补充
+        if (debouncedQuery && currentAllItems.length > data.length) {
+          const apiIds = new Set(data.map((d) => d.id));
+          const clientResults = clientSearch(currentAllItems, debouncedQuery);
+          const extra = clientResults.filter((d) => !apiIds.has(d.id));
+          setItems([...data, ...extra]);
+        } else {
+          setItems(data);
+        }
+      })
+      .catch((e: unknown) => {
+        if (cancelled) return;
+        // 网络错误时尝试从全量缓存中做客户端搜索
+        if (currentAllItems.length > 0 && debouncedQuery) {
+          setItems(clientSearch(currentAllItems, debouncedQuery));
+          setError(null);
+        } else if (currentAllItems.length > 0 && category) {
+          setItems(currentAllItems.filter((sw) => sw.category === category));
+          setError(null);
+        } else if (currentAllItems.length > 0) {
+          setItems(currentAllItems);
+          setError(null);
+        } else if (e instanceof ApiError) {
+          setError(e.message);
+        } else if (e instanceof Error) {
+          setError(e.message);
+        } else {
+          setError('发生未知错误');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [category, debouncedQuery]);
+
+  // 初次加载：优先从 sessionStorage 缓存恢复，然后后台请求
+  useEffect(() => {
+    if (initialFetchRef.current) return;
+    initialFetchRef.current = true;
+
+    const cached = readCachedCatalog();
+    if (cached && cached.length > 0) {
+      allItemsRef.current = cached;
+      setItems(cached);
+      setLoading(false);
+      setSuggestionsVersion((v) => v + 1);
+      // 后台静默刷新（不显示 loading）
+      getCatalog({})
+        .then((data) => {
+          allItemsRef.current = data;
+          writeCachedCatalog(data);
+          setItems(data);
+          setSuggestionsVersion((v) => v + 1);
+        })
+        .catch(() => {});
+    }
+  }, []);
+
+  useEffect(() => {
+    const cleanup = fetchCatalog();
+    return cleanup;
+  }, [fetchCatalog]);
+
+  // 搜索框聚焦时加载搜索历史
+  const handleSearchFocus = () => {
+    setSearchHistory(getSearchHistory());
+    setShowSuggestions(true);
+  };
+
+  // 搜索框失焦时关闭建议（延迟以允许点击建议项）
+  const handleSearchBlur = () => {
+    setTimeout(() => {
+      setShowSuggestions(false);
+      setActiveSuggestion(-1);
+    }, 180);
+  };
+
+  // 键盘导航：↑↓ 选择建议，Enter 确认，Esc 关闭
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (!showSuggestions) return;
+
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      const maxIdx = query.trim() ? suggestions.length - 1 : searchHistory.length - 1;
+      setActiveSuggestion((prev) => (prev < maxIdx ? prev + 1 : 0));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      const maxIdx = query.trim() ? suggestions.length - 1 : searchHistory.length - 1;
+      setActiveSuggestion((prev) => (prev > 0 ? prev - 1 : maxIdx));
+    } else if (e.key === 'Enter') {
+      if (activeSuggestion >= 0) {
+        e.preventDefault();
+        if (query.trim() && suggestions[activeSuggestion]) {
+          const selected = suggestions[activeSuggestion];
+          setQuery(selected.name);
+          // 立即触发搜索，跳过 300ms 防抖延迟
+          setDebouncedQuery(selected.name);
+          addSearchHistory(selected.name);
+          setSearchHistory(getSearchHistory());
+          setShowSuggestions(false);
+          setActiveSuggestion(-1);
+        } else if (!query.trim() && searchHistory[activeSuggestion]) {
+          const hist = searchHistory[activeSuggestion];
+          setQuery(hist);
+          setDebouncedQuery(hist);
+          addSearchHistory(hist);
+          setSearchHistory(getSearchHistory());
+          setShowSuggestions(false);
+          setActiveSuggestion(-1);
+        }
+      } else if (query.trim()) {
+        // 直接回车搜索：立即同步防抖值，跳过 300ms 延迟
+        e.preventDefault();
+        setDebouncedQuery(query);
+        addSearchHistory(query);
+        setSearchHistory(getSearchHistory());
+        setShowSuggestions(false);
+        setActiveSuggestion(-1);
+      }
+    } else if (e.key === 'Escape') {
+      setShowSuggestions(false);
+      setActiveSuggestion(-1);
+    }
+  };
+
+  // 点击建议项
+  const handleSuggestionClick = (name: string) => {
+    setQuery(name);
+    // 立即触发搜索，跳过 300ms 防抖延迟
+    setDebouncedQuery(name);
+    addSearchHistory(name);
+    setSearchHistory(getSearchHistory());
+    setShowSuggestions(false);
+    setActiveSuggestion(-1);
+    searchInputRef.current?.focus();
+  };
+
+  // 清空搜索时清除历史
+  const handleClearHistory = () => {
+    clearSearchHistory();
+    setSearchHistory([]);
+  };
+
+  // 显示建议：有输入时显示匹配建议，无输入时显示搜索历史
+  const showHistory = showSuggestions && !query.trim() && searchHistory.length > 0;
+  const showSuggestionList = showSuggestions && query.trim() && suggestions.length > 0;
+
+  // 左侧栏：按类别分组的软件快捷入口（基于已加载的全量目录）
+  const sidebarGroups = useMemo(() => {
+    return CATEGORY_GROUPS.map((g) => ({
+      ...g,
+      items: g.key
+        ? allItemsRef.current.filter((s) => s.category === g.key)
+        : allItemsRef.current,
+    })).filter((g) => g.items.length > 0);
+  }, [suggestionsVersion]);
+
+  const activeCategory = CATEGORY_GROUPS.find((c) => c.key === category);
+
+  // 搜索建议是否展开（combobox aria-expanded）
+  const suggestionsExpanded = showSuggestionList || showHistory;
+  // 当前激活选项的 id（用于 aria-activedescendant）
+  const activeOptionId =
+    activeSuggestion >= 0
+      ? showSuggestionList
+        ? `sg-opt-${activeSuggestion}`
+        : showHistory
+          ? `sg-hist-${activeSuggestion}`
+          : undefined
+      : undefined;
+
+  return (
+    <>
+      {/* 搜索栏 — 置顶，第一眼看到 */}
+      <div className="search-wrap search-top">
+          <svg
+            className="search-icon"
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            ref={searchInputRef}
+            className="search-input"
+            type="text"
+            name="softwareSearch"
+            role="combobox"
+            aria-label="搜索软件"
+            aria-expanded={suggestionsExpanded}
+            aria-autocomplete="list"
+            aria-controls="sg-listbox"
+            aria-activedescendant={activeOptionId}
+            placeholder="搜索软件名称、描述或厂商，例如 python / vscode / git ..."
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveSuggestion(-1);
+            }}
+            onFocus={handleSearchFocus}
+            onBlur={handleSearchBlur}
+            onKeyDown={handleSearchKeyDown}
+            autoComplete="off"
+          />
+          {query && (
+            <button
+              className="search-clear"
+              type="button"
+              onClick={() => {
+                setQuery('');
+                searchInputRef.current?.focus();
+              }}
+              aria-label="清除搜索"
+              title="清除"
+            >
+              {'\u00d7'}
+            </button>
+          )}
+
+          {/* 搜索建议下拉 */}
+          {showSuggestionList && (
+            <div className="search-suggestions" ref={suggestionsRef} id="sg-listbox" role="listbox" aria-label="搜索建议">
+              <div className="suggestions-header">
+                <span>匹配结果</span>
+                <span className="suggestions-count">{suggestions.length}</span>
+              </div>
+              {suggestions.map((item, i) => (
+                <button
+                  key={item.id}
+                  id={`sg-opt-${i}`}
+                  role="option"
+                  aria-selected={activeSuggestion === i}
+                  className={`suggestion-item ${activeSuggestion === i ? 'active' : ''}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    handleSuggestionClick(item.name);
+                  }}
+                  onMouseEnter={() => setActiveSuggestion(i)}
+                >
+                  <span className="sug-icon" aria-hidden="true">{'\u2192'}</span>
+                  <span
+                    className="sug-name"
+                    dangerouslySetInnerHTML={{ __html: highlight(item.name, query) }}
+                  />
+                  <span className="sug-cat">{item.category}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* 搜索历史 */}
+          {showHistory && (
+            <div className="search-suggestions" id="sg-listbox" role="listbox" aria-label="搜索历史">
+              <div className="suggestions-header">
+                <span>搜索历史</span>
+                <button
+                  className="clear-history-btn"
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    handleClearHistory();
+                  }}
+                >
+                  清除
+                </button>
+              </div>
+              {searchHistory.map((h, i) => (
+                <button
+                  key={i}
+                  id={`sg-hist-${i}`}
+                  role="option"
+                  aria-selected={activeSuggestion === i}
+                  className={`suggestion-item ${activeSuggestion === i ? 'active' : ''}`}
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    handleSuggestionClick(h);
+                  }}
+                  onMouseEnter={() => setActiveSuggestion(i)}
+                >
+                  <span className="sug-icon" aria-hidden="true">{'\u29c9'}</span>
+                  <span className="sug-name">{h}</span>
+                </button>
+              ))}
+            </div>
+          )}
+      </div>
+
+      {/* 搜索结果计数（屏幕阅读器实时播报） */}
+      <div className="sr-only" aria-live="polite" role="status">
+        {!loading && !error && items.length > 0
+          ? `扫描到 ${items.length} 个结果`
+          : !loading && !error && items.length === 0
+            ? '未找到匹配结果'
+            : ''}
+      </div>
+
+      {/* Hero 标题区 */}
+      <section className="hero">
+        <div className="hero-eyebrow reveal" style={{ animationDelay: '0ms' }}>
+          MIRROR_STATION {APP_VERSION}
+        </div>
+        <h1 className="hero-title reveal" style={{ animationDelay: '90ms' }}>
+          镜像下载<span className="accent">加速站</span>
+        </h1>
+        <p className="hero-sub reveal" style={{ animationDelay: '180ms' }}>
+          汇集主流编程语言、浏览器、编辑器与开发工具的国内加速镜像，一键下载，告别龟速。
+        </p>
+        <div className="reveal" style={{ animationDelay: '220ms', marginBottom: 16 }}>
+          <Explainer variant="info" noMargin>
+            <b>怎么用？</b>① 顶部搜索框输入软件名 → ② 左侧选类别筛选 → ③ 点卡片进详情 → ④ 选镜像源下载。
+            {' '}<Link to="/guides" className="link-cyan">换源命令</Link> · <Link to="/tools" className="link-cyan">开发者工具箱</Link>
+          </Explainer>
+        </div>
+        <div className="hero-stats reveal" style={{ animationDelay: '270ms' }}>
+          <div className="hero-stat">
+            <span className="hero-stat-v">
+              {globalStats ? globalStats.uniqueSoftware.toLocaleString() : '--'}
+            </span>
+            <span className="hero-stat-k">软件数量</span>
+          </div>
+          <span className="hero-stat-sep" />
+          <div className="hero-stat">
+            <span className="hero-stat-v">
+              {globalStats ? globalStats.totalDownloads.toLocaleString() : '--'}
+            </span>
+            <span className="hero-stat-k">总下载</span>
+          </div>
+          <span className="hero-stat-sep" />
+          <div className="hero-stat">
+            <span className="hero-stat-v">5</span>
+            <span className="hero-stat-k">镜像源</span>
+          </div>
+        </div>
+      </section>
+
+      {/* 收藏夹（基于 localStorage，仅本机，用户主动收藏） */}
+      {favorites.length > 0 && !query && !category && (
+        <section className="recent-section fav-section reveal" aria-label="收藏夹">
+          <div className="recent-head">
+            <span className="recent-title fav-title">{'\u2605'} 收藏夹</span>
+            <button
+              type="button"
+              className="recent-clear-btn"
+              onClick={() => {
+                clearFavorites();
+                setFavorites([]);
+              }}
+            >
+              清空
+            </button>
+          </div>
+          <div className="recent-chips">
+            {favorites.slice(0, 12).map((fv) => (
+              <Link
+                key={fv.id}
+                to={`/software/${encodeURIComponent(fv.id)}`}
+                className="recent-chip fav-chip"
+                title={`${fv.name} · ${formatRelativeTime(fv.favoritedAt)}`}
+              >
+                <span className="recent-chip-name">{fv.name}</span>
+                <span className="recent-chip-time">{formatRelativeTime(fv.favoritedAt)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 最近浏览记录（基于 localStorage，仅本机） */}
+      {recentViews.length > 0 && !query && !category && (
+        <section className="recent-section reveal" aria-label="最近浏览">
+          <div className="recent-head">
+            <span className="recent-title">{'\u23f1'} 最近浏览</span>
+            <button
+              type="button"
+              className="recent-clear-btn"
+              onClick={() => {
+                clearRecentViews();
+                setRecentViews([]);
+              }}
+            >
+              清空
+            </button>
+          </div>
+          <div className="recent-chips">
+            {recentViews.slice(0, 8).map((rv) => (
+              <Link
+                key={rv.id}
+                to={`/software/${encodeURIComponent(rv.id)}`}
+                className="recent-chip"
+                title={`${rv.name} · ${formatRelativeTime(rv.visitedAt)}`}
+              >
+                <span className="recent-chip-name">{rv.name}</span>
+                <span className="recent-chip-time">{formatRelativeTime(rv.visitedAt)}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* 类别筛选条 — 水平 chip 形式，紧凑不占整列 */}
+      <div className="cat-bar reveal" aria-label="软件类别筛选">
+        <div className="cat-bar-scroll">
+          {sidebarGroups.map((g) => {
+            const active = category === g.key;
+            return (
+              <button
+                key={g.key || 'all'}
+                type="button"
+                className={`cat-chip${active ? ' active' : ''}`}
+                onClick={() => setCategory(g.key)}
+                aria-pressed={active}
+                title={g.label}
+              >
+                <span className="cat-chip-label">{g.label}</span>
+                <span className="cat-chip-count">{g.items.length}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 结果计数 */}
+      {!loading && !error && (
+        <div className="breadcrumb" style={{ marginBottom: 16 }}>
+          <span>
+            扫描到 <b style={{ color: 'var(--neon-cyan)' }}>{items.length}</b> 个结果
+          </span>
+          {activeCategory && activeCategory.key && (
+            <>
+              <span className="sep">|</span>
+              <span className="current">{activeCategory.label}</span>
+            </>
+          )}
+          {debouncedQuery && (
+            <>
+              <span className="sep">|</span>
+              <span className="current">关键词: {debouncedQuery}</span>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* 内容区 — 最新软件（单列全宽，无左侧栏挤压） */}
+      {loading ? (
+        <LoadingState />
+      ) : error ? (
+        <ErrorState message={error} onRetry={fetchCatalog} />
+      ) : items.length === 0 ? (
+        <EmptyState query={debouncedQuery} />
+      ) : (
+        <div className="grid">
+          {items.map((sw, i) => (
+            <div
+              key={sw.id}
+              className="reveal"
+              style={{ animationDelay: `${Math.min(i * 40, 600)}ms` }}
+            >
+              <SoftwareCard
+                software={sw}
+                highlightQuery={debouncedQuery}
+              />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* 全局统计栏 */}
+      {globalStats && (
+        <section className="stats-bar reveal" style={{ animationDelay: '120ms' }}>
+          <div className="stats-item">
+            <span className="stats-k">总下载次数</span>
+            <span className="stats-v">
+              {globalStats.totalDownloads.toLocaleString()}
+            </span>
+          </div>
+          <div className="stats-sep" />
+          <div className="stats-item">
+            <span className="stats-k">软件数量</span>
+            <span className="stats-v">{globalStats.uniqueSoftware}</span>
+          </div>
+          <div className="stats-sep" />
+          <div className="stats-item">
+            <span className="stats-k">最后更新</span>
+            <span className="stats-v stats-v-sm">
+              {globalStats.lastUpdated
+                ? new Date(globalStats.lastUpdated).toLocaleString('zh-CN')
+                : '--'}
+            </span>
+          </div>
+        </section>
+      )}
+    </>
+  );
+}

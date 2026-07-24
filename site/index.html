@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="镜像下载站 —— 多语言镜像源聚合下载平台，赛博朋克终端风格" />
+  <title>镜像下载站 // MDS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Space+Mono:ital,wght@0,400;0,700;1,400&family=Outfit:wght@200;300;400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- 全局扫描线 + 网格纹理层 -->
+  <div class="fx-scanlines" aria-hidden="true"></div>
+  <div class="fx-grid" aria-hidden="true"></div>
+  <div class="fx-vignette" aria-hidden="true"></div>
+
+  <!-- ============ 顶部标题栏 ============ -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="index.html" aria-label="返回首页">
+        <span class="brand-prompt">MDS&gt;</span>
+        <span class="brand-logo" aria-hidden="true">
+          <span class="brand-glyph">◢</span>
+          <span class="brand-glyph brand-glyph--alt">◣</span>
+        </span>
+        <span class="brand-title">
+          <span class="brand-title-main">镜像下载站</span>
+          <span class="brand-title-sub">MIRROR_DOWNLOAD_STATION</span>
+        </span>
+      </a>
+
+      <nav class="topbar-nav" aria-label="主导航">
+        <a href="#software-grid" class="nav-link">// 软件</a>
+        <a href="pages/swap-source.html" class="nav-link">// 换源</a>
+        <a href="#status-bar" class="nav-link">// 状态</a>
+      </nav>
+
+      <button class="hamburger" id="hamburger" aria-label="切换菜单" aria-expanded="false">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ============ 主体 ============ -->
+  <main class="main">
+    <!-- HERO 区域 -->
+    <section class="hero">
+      <div class="hero-line">
+        <span class="hero-prompt">root@mds:~$</span>
+        <span class="hero-cmd">init --station --online</span>
+        <span class="cursor-blink">_</span>
+      </div>
+
+      <h1 class="hero-title">
+        <span class="hero-title-text" id="hero-title-text">镜像下载站</span>
+        <span class="hero-title-cursor" aria-hidden="true">█</span>
+      </h1>
+
+      <p class="hero-subtitle">
+        <span class="hero-subtitle-text" id="hero-subtitle-text"></span>
+        <span class="hero-subtitle-cursor" aria-hidden="true">▋</span>
+      </p>
+
+      <div class="hero-tags" aria-hidden="true">
+        <span class="tag-chip">[ python ]</span>
+        <span class="tag-chip">[ node ]</span>
+        <span class="tag-chip">[ go ]</span>
+        <span class="tag-chip">[ rust ]</span>
+        <span class="tag-chip">[ openjdk ]</span>
+        <span class="tag-chip">[ +6 ]</span>
+      </div>
+    </section>
+
+    <!-- 搜索框 -->
+    <section class="search-section">
+      <label class="search-shell" for="search-input">
+        <span class="search-prompt" aria-hidden="true">&gt;</span>
+        <span class="search-cursor" aria-hidden="true">_</span>
+        <input
+          id="search-input"
+          type="search"
+          class="search-input"
+          placeholder="grep 软件名 / 描述 / 关键词 ..."
+          autocomplete="off"
+          spellcheck="false"
+        />
+        <kbd class="search-kbd">/</kbd>
+      </label>
+    </section>
+
+    <!-- 分类导航 -->
+    <section class="filter-bar" id="filter-bar" role="tablist" aria-label="软件分类">
+      <button class="filter-tab is-active" role="tab" data-filter="all" aria-selected="true">
+        <span class="filter-tab-bracket">[</span> 全部 <span class="filter-tab-bracket">]</span>
+        <span class="filter-count" data-count="all">0</span>
+      </button>
+      <button class="filter-tab" role="tab" data-filter="language" aria-selected="false">
+        <span class="filter-tab-bracket">[</span> 编程语言 <span class="filter-tab-bracket">]</span>
+        <span class="filter-count" data-count="language">0</span>
+      </button>
+      <button class="filter-tab" role="tab" data-filter="tool" aria-selected="false">
+        <span class="filter-tab-bracket">[</span> 开发工具 <span class="filter-tab-bracket">]</span>
+        <span class="filter-count" data-count="tool">0</span>
+      </button>
+      <button class="filter-tab" role="tab" data-filter="swap" aria-selected="false">
+        <span class="filter-tab-bracket">[</span> 换源工具 <span class="filter-tab-bracket">]</span>
+        <span class="filter-count" data-count="swap">1</span>
+      </button>
+      <button class="filter-tab filter-tab--fav" role="tab" data-filter="favorite" aria-selected="false">
+        <span class="filter-tab-bracket">[</span> ★ 收藏 <span class="filter-tab-bracket">]</span>
+        <span class="filter-count" data-count="favorite">0</span>
+      </button>
+    </section>
+
+    <!-- 加载状态 -->
+    <div class="loading-bar" id="loading-bar" aria-hidden="true">
+      <div class="loading-bar-text">
+        <span class="loading-prompt">&gt;</span> SCANNING_MIRRORS<span class="loading-dots"><span>.</span><span>.</span><span>.</span></span>
+      </div>
+      <div class="loading-bar-track"><div class="loading-bar-fill"></div></div>
+    </div>
+
+    <!-- 软件卡片网格 -->
+    <section class="grid-wrap">
+      <div class="grid" id="software-grid" aria-live="polite"></div>
+
+      <div class="empty-state" id="empty-state" hidden>
+        <div class="empty-glyph">▒▓▒</div>
+        <p class="empty-line"><span class="empty-prompt">&gt;</span> NO_MATCH_FOUND</p>
+        <p class="empty-hint">尝试其它关键词，或检查分类筛选</p>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ 底部状态栏 ============ -->
+  <footer class="statusbar" id="status-bar">
+    <div class="statusbar-inner">
+      <span class="status-cell status-cell--green">
+        <span class="status-dot"></span> ONLINE
+      </span>
+      <span class="status-cell">SHELL: <span class="status-val">zsh</span></span>
+      <span class="status-cell">HOST: <span class="status-val">mds.local</span></span>
+      <span class="status-cell">SOFTWARES: <span class="status-val" id="status-count">0</span></span>
+      <span class="status-cell">FAVORITES: <span class="status-val" id="status-fav">0</span></span>
+      <span class="status-cell status-cell--right" id="status-clock">--:--:--</span>
+    </div>
+  </footer>
+
+  <!-- 移动端汉堡菜单覆盖层 -->
+  <div class="mobile-menu" id="mobile-menu" aria-hidden="true">
+    <a href="#software-grid" class="mobile-menu-link">// 软件</a>
+    <a href="pages/swap-source.html" class="mobile-menu-link">// 换源</a>
+    <a href="#status-bar" class="mobile-menu-link">// 状态</a>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,65 @@
+<Application x:Class="MirrorDownloadClient.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="clr-namespace:MirrorDownloadClient.ViewModels"
+             xmlns:views="clr-namespace:MirrorDownloadClient.Views"
+             xmlns:conv="clr-namespace:MirrorDownloadClient.Converters">
+    <Application.Resources>
+        <!-- 值转换器 -->
+        <conv:StatusToColorConverter x:Key="StatusToColorConverter" />
+        <conv:StatusToPauseVisibilityConverter x:Key="StatusToPauseVisibilityConverter" />
+        <conv:StatusToResumeVisibilityConverter x:Key="StatusToResumeVisibilityConverter" />
+        <conv:StatusToCancelVisibilityConverter x:Key="StatusToCancelVisibilityConverter" />
+        <conv:StatusToOpenVisibilityConverter x:Key="StatusToOpenVisibilityConverter" />
+        <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter" />
+        <conv:StringToVisibilityConverter x:Key="StringToVisibilityConverter" />
+        <conv:EmptyToVisibilityConverter x:Key="EmptyToVisibilityConverter" />
+
+        <!-- 导航按钮样式 -->
+        <Style x:Key="NavButtonStyle" TargetType="Button">
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="#D1D5DB" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="16,10" />
+            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="NavButtonBorder"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="6"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="NavButtonBorder" Property="Background" Value="#374151" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="NavButtonBorder" Property="Background" Value="#4B5563" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- ViewModel -> View 数据模板映射 -->
+        <DataTemplate DataType="{x:Type vm:CatalogViewModel}">
+            <views:CatalogView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:DownloadsViewModel}">
+            <views:DownloadsView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:GuidesViewModel}">
+            <views:GuidesView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type vm:AboutViewModel}">
+            <views:AboutView />
+        </DataTemplate>
+    </Application.Resources>
+</Application>

@@ -1,0 +1,224 @@
+import { useState, useEffect, useCallback } from 'react';
+import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { API_BASE } from '../api';
+
+/** 应用版本号（统一管理，避免多处硬编码不一致） */
+export const APP_VERSION = 'v1.3.0';
+
+/** 从 API_BASE 中提取短主机名用于页脚显示 */
+function getBackendHost(): string {
+  try {
+    const url = new URL(API_BASE);
+    return url.host;
+  } catch {
+    return API_BASE;
+  }
+}
+
+/**
+ * 页面布局组件
+ *
+ * 包含顶部导航栏（品牌标识 + 导航链接 + 连接状态）、
+ * 页面内容出口（Outlet）与页脚。
+ * 整体采用暗色赛博朋克终端风格。
+ *
+ * 功能增强：
+ * - Ctrl+K 快捷键跳转首页搜索框
+ * - 返回顶部浮动按钮
+ * - 键盘快捷键帮助面板
+ */
+export default function Layout() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [showTop, setShowTop] = useState(false);
+  const [showHelp, setShowHelp] = useState(false);
+
+  // 路由切换时滚动到顶部（React Router v6 不自动滚动）
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [location.pathname]);
+
+  // 滚动监听：控制返回顶部按钮显隐
+  useEffect(() => {
+    const onScroll = () => setShowTop(window.scrollY > 400);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // 全局键盘快捷键
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Ctrl+K / Cmd+K → 跳转首页并聚焦搜索框
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+        e.preventDefault();
+        navigate('/');
+        setTimeout(() => {
+          const input = document.querySelector<HTMLInputElement>('.search-input');
+          input?.focus();
+        }, 100);
+      }
+      // ? → 显示/隐藏快捷键帮助
+      if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+          setShowHelp((v) => !v);
+        }
+      }
+      // Esc → 关闭帮助面板
+      if (e.key === 'Escape') {
+        setShowHelp(false);
+      }
+      // g h → 首页
+      if (e.key === 'g' && !e.ctrlKey && !e.metaKey) {
+        const tag = (e.target as HTMLElement)?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          const handler = (ev: KeyboardEvent) => {
+            if (ev.key === 'h') navigate('/');
+            window.removeEventListener('keydown', handler);
+          };
+          window.addEventListener('keydown', handler);
+          setTimeout(() => window.removeEventListener('keydown', handler), 1000);
+        }
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [navigate]);
+
+  const scrollToTop = useCallback(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  return (
+    <div className="app-shell">
+      {/* 无障碍：跳到主内容（键盘用户） */}
+      <a href="#main-content" className="skip-link">跳到主内容</a>
+
+      {/* 顶部导航栏 */}
+      <header className="topbar">
+        <div className="container topbar-inner">
+          <Link to="/" className="brand" aria-label="返回首页">
+            <span className="brand-mark">{'>'}_</span>
+            <span className="brand-name">
+              <b>MIRROR</b>
+              <span className="dim">_STATION</span>
+            </span>
+          </Link>
+
+          <nav className="nav-links" aria-label="主导航">
+            <NavLink to="/" end className="nav-link">
+              软件目录
+            </NavLink>
+            <NavLink to="/guides" className="nav-link">
+              换源指南
+            </NavLink>
+            <NavLink to="/tools" className="nav-link">
+              工具箱
+            </NavLink>
+          </nav>
+
+          <div className="topbar-status">
+            <button
+              className="kbd-hint-btn"
+              onClick={() => setShowHelp(true)}
+              title="键盘快捷键 (?)"
+              aria-label="键盘快捷键"
+            >
+              <kbd>?</kbd>
+            </button>
+            <span className="status-dot">
+              <span className="dot" />
+              ONLINE
+            </span>
+            <span className="sys">{APP_VERSION}</span>
+          </div>
+        </div>
+      </header>
+
+      {/* 页面内容 */}
+      <main className="main" id="main-content" tabIndex={-1}>
+        <div className="container">
+          <Outlet />
+        </div>
+      </main>
+
+      {/* 返回顶部按钮 */}
+      {showTop && (
+        <button
+          className="back-to-top"
+          onClick={scrollToTop}
+          title="返回顶部"
+          aria-label="返回顶部"
+        >
+          ↑
+        </button>
+      )}
+
+      {/* 键盘快捷键帮助面板 */}
+      {showHelp && (
+        <div
+          className="kbd-overlay"
+          onClick={() => setShowHelp(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="kbd-help-title"
+        >
+          <div className="kbd-help" onClick={(e) => e.stopPropagation()}>
+            <div className="kbd-help-header">
+              <h3 id="kbd-help-title">键盘快捷键</h3>
+              <button
+                className="kbd-close"
+                onClick={() => setShowHelp(false)}
+                aria-label="关闭快捷键帮助面板"
+              >
+                <span aria-hidden="true">{'\u2715'}</span>
+              </button>
+            </div>
+            <div className="kbd-help-list">
+              <div className="kbd-help-row">
+                <span className="kbd-help-desc">聚焦搜索框</span>
+                <span className="kbd-help-keys">
+                  <kbd>Ctrl</kbd>+<kbd>K</kbd>
+                </span>
+              </div>
+              <div className="kbd-help-row">
+                <span className="kbd-help-desc">返回首页</span>
+                <span className="kbd-help-keys">
+                  <kbd>g</kbd> <kbd>h</kbd>
+                </span>
+              </div>
+              <div className="kbd-help-row">
+                <span className="kbd-help-desc">显示/隐藏此面板</span>
+                <span className="kbd-help-keys">
+                  <kbd>?</kbd>
+                </span>
+              </div>
+              <div className="kbd-help-row">
+                <span className="kbd-help-desc">关闭面板</span>
+                <span className="kbd-help-keys">
+                  <kbd>Esc</kbd>
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 页脚 */}
+      <footer className="footer">
+        <div className="container footer-inner">
+          <div className="left">
+            <span className="brand-mark" style={{ width: 18, height: 18, fontSize: 10 }}>
+              {'>'}_
+            </span>
+            <span>MIRROR_STATION // 镜像下载加速平台</span>
+          </div>
+          <span className="sys">
+            backend: <b>{getBackendHost()}</b> · 提供国内加速镜像与换源指南
+          </span>
+        </div>
+      </footer>
+    </div>
+  );
+}

@@ -1,0 +1,27 @@
+{
+  "name": "mirror-download-platform",
+  "version": "0.1.0",
+  "description": "Cloudflare Workers backend for mirror download acceleration platform",
+  "main": "src/index.ts",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "types": "wrangler types"
+  },
+  "keywords": [
+    "cloudflare-workers",
+    "hono",
+    "mirror",
+    "download"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "hono": "^4.12.30"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260713.1",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.110.0"
+  }
+}

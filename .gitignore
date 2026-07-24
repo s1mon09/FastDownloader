@@ -1,0 +1,54 @@
+# ===== Node / npm =====
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ===== Cloudflare Wrangler 本地状态 =====
+.wrangler/
+
+# ===== 构建产物 =====
+dist/
+build/
+*.tsbuildinfo
+
+# ===== .NET / 桌面客户端 =====
+**/bin/
+**/obj/
+*.user
+*.suo
+*.userprefs
+*.pidb
+*.svclog
+*.scc
+
+# ===== IDE / 编辑器 =====
+.vscode/
+!.vscode/extensions.json
+.idea/
+*.swp
+*.swo
+*~
+
+# ===== 操作系统 =====
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 环境与密钥 =====
+.env
+.env.local
+.env.*.local
+.dev.vars
+*.pem
+*.key
+
+# ===== TRAE IDE 工作产物 =====
+.trae/
+
+# ===== Workers 本地状态（嵌套位置） =====
+workers/.wrangler/
+
+# ===== 本地验证脚本 =====
+scripts/verify-prod.ps1

@@ -1,0 +1,66 @@
+<Window x:Class="MirrorDownloadClient.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:vm="clr-namespace:MirrorDownloadClient.ViewModels"
+        mc:Ignorable="d"
+        Title="镜像下载加速客户端"
+        Height="700" Width="1100"
+        WindowStartupLocation="CenterScreen">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 左侧导航栏 -->
+        <Border Grid.Column="0" Background="#1F2937">
+            <DockPanel LastChildFill="False">
+                <TextBlock DockPanel.Dock="Top"
+                           Text="镜像下载"
+                           FontSize="20" FontWeight="Bold"
+                           Foreground="White"
+                           Margin="20,24,20,12" />
+                <TextBlock DockPanel.Dock="Top"
+                           Text="v1.1.0"
+                           FontSize="11"
+                           Foreground="#9CA3AF"
+                           Margin="20,0,20,20" />
+
+                <StackPanel DockPanel.Dock="Top" Margin="12,0">
+                    <Button Content="📦 软件目录"
+                            Command="{Binding NavigateToCatalogCommand}"
+                            Style="{StaticResource NavButtonStyle}" />
+                    <Button Content="⬇ 下载管理"
+                            Command="{Binding NavigateToDownloadsCommand}"
+                            Style="{StaticResource NavButtonStyle}" />
+                    <Button Content="🔧 换源指南"
+                            Command="{Binding NavigateToGuidesCommand}"
+                            Style="{StaticResource NavButtonStyle}" />
+                    <Button Content="ℹ 关于"
+                            Command="{Binding NavigateToAboutCommand}"
+                            Style="{StaticResource NavButtonStyle}" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- 右侧内容区 -->
+        <Grid Grid.Column="1" Background="#F9FAFB">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Padding="24,16" Background="White" BorderBrush="#E5E7EB" BorderThickness="0,0,0,1">
+                <TextBlock Text="{Binding CurrentTitle}"
+                           FontSize="20" FontWeight="SemiBold"
+                           Foreground="#111827" />
+            </Border>
+
+            <ContentControl Grid.Row="1"
+                            Content="{Binding CurrentView}"
+                            Margin="0" />
+        </Grid>
+    </Grid>
+</Window>

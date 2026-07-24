@@ -1,0 +1,124 @@
+/**
+ * 镜像下载加速平台 - 前端 TypeScript 类型定义
+ *
+ * 与后端 /shared/types.ts 保持一致，供前端各页面消费。
+ */
+
+/** 软件类别 */
+export type SoftwareCategory = 'language' | 'browser' | 'editor' | 'tool' | 'database' | 'runtime' | 'devops' | 'ai';
+
+/** 支持的目标平台 */
+export type Platform = 'windows' | 'macos' | 'linux';
+
+/** 各平台下载 URL 配置 */
+export interface PlatformUrls {
+  windows?: string;
+  macos?: string;
+  linux?: string;
+}
+
+/** 软件目录条目 */
+export interface SoftwareEntry {
+  /** 唯一标识，例如 `python-3.12.0` */
+  id: string;
+  /** 软件显示名称 */
+  name: string;
+  /** 软件描述 */
+  description: string;
+  /** 软件类别 */
+  category: SoftwareCategory;
+  /** 版本号 */
+  version: string;
+  /** 原始下载地址（上游源） */
+  originalUrl: string;
+  /** 镜像下载相对路径，例如 `/download/python-3.12.0` */
+  mirrorUrl: string;
+  /** 文件大小（字节） */
+  size: number;
+  /** SHA256 校验和 */
+  sha256: string;
+  /** 支持的平台列表 */
+  platforms: Platform[];
+  /** 软件厂商/维护方 */
+  vendor: string;
+  /** 官方主页 */
+  homepage: string;
+  /** 各平台下载 URL（由后端同步器填充，优先于 originalUrl） */
+  platformUrls?: PlatformUrls;
+  /** 最后同步时间（ISO 字符串） */
+  lastSyncedAt?: string;
+}
+
+/** 单个镜像源选项（多镜像支持） */
+export interface MirrorOption {
+  /** 镜像名称，例如 "清华大学" */
+  name: string;
+  /** 镜像源 URL */
+  url: string;
+  /** 换源命令列表（针对此镜像） */
+  commands: string[];
+  /** 配置文件内容（针对此镜像） */
+  configFile: string;
+  /** 镜像提供方描述 */
+  provider?: string;
+}
+
+/** 包管理器换源指南条目（支持多镜像） */
+export interface GuideEntry {
+  /** 包管理器标识，例如 `pip` */
+  manager: string;
+  /** 显示名称，例如 `pip (Python)` */
+  displayName: string;
+  /** 包管理器说明 */
+  description: string;
+  /** 默认/首选镜像源 URL（向后兼容） */
+  mirror: string;
+  /** 换源命令列表（默认镜像，向后兼容） */
+  commands: string[];
+  /** 配置文件内容（默认镜像，向后兼容） */
+  configFile: string;
+  /** 配置文件路径（按平台区分） */
+  configPath: {
+    windows: string;
+    macos: string;
+    linux: string;
+  };
+  /** 回滚命令 */
+  rollback: string;
+  /** 多镜像源选项列表 */
+  mirrors?: MirrorOption[];
+}
+
+/** 换源指南列表项（/api/guides 返回的精简结构） */
+export interface GuideListItem {
+  manager: string;
+  displayName: string;
+  description: string;
+  /** 镜像源数量 */
+  mirrorsCount?: number;
+}
+
+/** /api/guides 接口返回结构 */
+export interface GuidesListResponse {
+  data: GuideListItem[];
+  total: number;
+}
+
+/** 类别标签的中英文映射 */
+export const CATEGORY_LABELS: Record<string, string> = {
+  language: '编程语言',
+  browser: '浏览器',
+  editor: '编辑器',
+  tool: '开发工具',
+  database: '数据库',
+  runtime: '运行时',
+  devops: '运维工具',
+  ai: 'AI/ML',
+};
+
+/** 平台标签的中英文映射 */
+export const PLATFORM_LABELS: Record<Platform, string> = {
+  windows: 'Windows',
+  macos: 'macOS',
+  linux: 'Linux',
+};
