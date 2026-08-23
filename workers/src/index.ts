@@ -12,8 +12,6 @@ import localCatalog from './data/catalog.json';
 import type { SoftwareEntry } from './types';
 
 /**
- * 镜像下载加速平台 - Cloudflare Workers 入口
- *
  * 路由总览：
  *   GET /api/health            健康检查
  *   GET /api/catalog           获取软件目录（?category= / ?q=）
@@ -22,7 +20,6 @@ import type { SoftwareEntry } from './types';
  *   GET /api/guides            获取指南列表
  *   GET /api/stats             获取全局下载统计
  *   GET /api/stats/:id         获取指定软件下载统计
- *   POST /api/stats/:id        记录一次下载
  *   GET /api/stats/top/ranked  获取下载量排行
  *   GET /api/sync              获取同步状态
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
@@ -33,27 +30,39 @@ const app = new Hono<{ Bindings: Env }>();
 
 /**
  * CORS 配置：限制允许的 origin 为已知前端域名，避免任意网站跨域调用 API。
- * - Cloudflare Pages 前端
- * - 自定义 API 域名（同源）
- * - 本地开发地址
- * 写接口（POST /api/sync、POST /api/stats/:id）受到保护，防止恶意网页滥用。
+ * 生产域名通过环境变量 ALLOWED_ORIGINS（逗号分隔）注入，避免硬编码；
+ * 本地开发地址仅在未配置环境变量时默认放行，生产部署应显式配置。
+ * 写接口（POST /api/sync）受 SYNC_TOKEN 保护，防止恶意网页滥用。
  */
-const ALLOWED_ORIGINS = new Set<string>([
-  'https://mirror-download-station.pages.dev',
-  'https://api.kodao.site',
+const DEV_ORIGINS = [
   'http://localhost:5173', // Vite dev
   'http://127.0.0.1:5173',
   'http://localhost:8787', // Wrangler dev
   'http://127.0.0.1:8787',
-]);
+];
 
-app.use('*', cors({
-  origin: (origin) => (origin && ALLOWED_ORIGINS.has(origin)) ? origin : null,
-  allowMethods: ['GET', 'POST', 'OPTIONS'],
-  allowHeaders: ['Content-Type', 'Authorization'],
-  exposeHeaders: ['Content-Disposition', 'Content-Length', 'Content-Range'],
-  maxAge: 86400,
-}));
+const DEFAULT_PRODUCTION_ORIGINS = [
+  'https://mirror-download-station.pages.dev',
+  'https://api.kodao.site',
+];
+
+function buildAllowedOrigins(env: { ALLOWED_ORIGINS?: string }): Set<string> {
+  const configured = (env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
+  // 显式配置了环境变量时以其为准；否则使用生产域名 + 本地开发地址（便于开箱即用）
+  const origins = configured.length > 0 ? configured : [...DEFAULT_PRODUCTION_ORIGINS, ...DEV_ORIGINS];
+  return new Set<string>(origins);
+}
+
+app.use('*', async (c, next) => {
+  const allowedOrigins = buildAllowedOrigins(c.env as { ALLOWED_ORIGINS?: string });
+  return cors({
+    origin: (origin) => (origin && allowedOrigins.has(origin)) ? origin : null,
+    allowMethods: ['GET', 'POST', 'OPTIONS'],
+    allowHeaders: ['Content-Type', 'Authorization'],
+    exposeHeaders: ['Content-Disposition', 'Content-Length', 'Content-Range'],
+    maxAge: 86400,
+  })(c, next);
+});
 
 // 安全响应头中间件：为所有响应注入安全头，防止 MIME 嗅探 / 点击劫持 / Referrer 泄漏
 app.use('*', async (c, next) => {

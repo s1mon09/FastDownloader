@@ -209,6 +209,8 @@ export interface Env {
   GITHUB_TOKEN?: string;
   /** 同步触发密钥（手动调用 /api/sync 时需携带的 Bearer token） */
   SYNC_TOKEN?: string;
+  /** CORS 允许的 origin 白名单（逗号分隔），未配置时使用内置默认值 */
+  ALLOWED_ORIGINS?: string;
 }
 
 /** 类别标签的中英文映射 */

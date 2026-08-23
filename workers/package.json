@@ -5,6 +5,7 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "wrangler dev",
+    "test:local": "node scripts/test-local.mjs",
     "deploy": "wrangler deploy",
     "types": "wrangler types"
   },

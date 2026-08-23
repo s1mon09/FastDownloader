@@ -19,11 +19,11 @@ const sync = new Hono<{ Bindings: Env }>();
 
 /**
  * 常量时间字符串比较，防止时序侧信道攻击。
- * 长度不同时仍遍历完较短的一方，避免通过长度差异泄露信息。
+ * 长度不同时仍遍历完较长的一方，避免通过长度差异泄露信息。
  */
 function constantTimeEqual(a: string, b: string): boolean {
   if (a.length !== b.length) {
-    // 仍执行比较以平衡时间消耗
+    // 仍执行比较以平衡时间消耗，但长度不同必然不相等
     const max = Math.max(a.length, b.length);
     let diff = 1;
     for (let i = 0; i < max; i++) {
@@ -31,7 +31,7 @@ function constantTimeEqual(a: string, b: string): boolean {
       const cb = i < b.length ? b.charCodeAt(i) : 0;
       diff |= ca ^ cb;
     }
-    return false && diff === 0; // 强制返回 false
+    return false;
   }
   let diff = 0;
   for (let i = 0; i < a.length; i++) {
