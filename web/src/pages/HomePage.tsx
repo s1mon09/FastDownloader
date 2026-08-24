@@ -1,7 +1,8 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
-import { getCatalog, ApiError, getGlobalStats } from '../api';
+import { getCatalog, ApiError, getGlobalStats, getTopRanked } from '../api';
+import type { RankedItem } from '../api';
 import {
   clientSearch,
   getSuggestions,
@@ -63,6 +64,37 @@ type GlobalStatsData = {
   uniqueSoftware: number;
   lastUpdated: string | null;
 };
+
+/** 热门下载排行榜 — 展示下载量 Top 5（仅统计有下载记录的软件） */
+function TopRanking({ items }: { items: RankedItem[] }) {
+  const ranked = items.filter((r) => r.downloads > 0).slice(0, 5);
+  if (ranked.length === 0) return null;
+
+  return (
+    <section className="recent-section rank-section reveal" aria-label="热门下载排行">
+      <div className="recent-head">
+        <span className="recent-title rank-title">{'\u2666'} 热门下载</span>
+        <span className="rank-hint">按下载量实时排序</span>
+      </div>
+      <div className="recent-chips">
+        {ranked.map((r, i) => (
+          <Link
+            key={r.id}
+            to={`/software/${encodeURIComponent(r.id)}`}
+            className="recent-chip rank-chip"
+            title={`${r.name} · ${r.downloads} 次下载`}
+          >
+            <span className={`rank-badge${i < 3 ? ` rank-${i + 1}` : ''}`} aria-hidden="true">
+              {String(i + 1).padStart(2, '0')}
+            </span>
+            <span className="recent-chip-name">{r.name}</span>
+            <span className="recent-chip-time">{r.downloads} 次</span>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 /** 加载骨架屏 — 品牌感占位 */
 function LoadingState() {
@@ -138,6 +170,7 @@ export default function HomePage() {
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [category, setCategory] = useState('');
   const [globalStats, setGlobalStats] = useState<GlobalStatsData | null>(null);
+  const [topRanked, setTopRanked] = useState<RankedItem[]>([]);
 
   // allItems 使用 ref 避免将其作为依赖项导致无限循环
   const allItemsRef = useRef<SoftwareEntry[]>([]);
@@ -184,12 +217,17 @@ export default function HomePage() {
     return () => clearTimeout(t);
   }, [query]);
 
-  // 获取全局统计（页面加载时请求一次）
+  // 获取全局统计与下载排行（页面加载时请求一次）
   useEffect(() => {
     let cancelled = false;
     getGlobalStats()
       .then((data) => {
         if (!cancelled) setGlobalStats(data);
+      })
+      .catch(() => {});
+    getTopRanked()
+      .then((data) => {
+        if (!cancelled) setTopRanked(data);
       })
       .catch(() => {});
     return () => {
@@ -571,6 +609,9 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+
+      {/* 热门下载排行（基于服务端统计，无搜索/筛选时展示） */}
+      {!query && !category && <TopRanking items={topRanked} />}
 
       {/* 收藏夹（基于 localStorage，仅本机，用户主动收藏） */}
       {favorites.length > 0 && !query && !category && (

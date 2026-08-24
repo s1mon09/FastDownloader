@@ -3032,6 +3032,57 @@ mark.hl {
   color: rgba(111, 213, 255, 0.7);
 }
 
+/* ===== 热门下载排行 ===== */
+.rank-title {
+  color: var(--neon-pink);
+}
+.rank-hint {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.rank-chip {
+  padding: 6px 14px 6px 8px;
+}
+.rank-badge {
+  flex-shrink: 0;
+  min-width: 26px;
+  padding: 2px 5px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-faint);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+}
+.rank-badge.rank-1 {
+  color: #ffd700;
+  border-color: rgba(255, 215, 0, 0.55);
+  background: rgba(255, 215, 0, 0.08);
+}
+.rank-badge.rank-2 {
+  color: #c0c8d8;
+  border-color: rgba(192, 200, 216, 0.5);
+  background: rgba(192, 200, 216, 0.08);
+}
+.rank-badge.rank-3 {
+  color: #e0a070;
+  border-color: rgba(224, 160, 112, 0.5);
+  background: rgba(224, 160, 112, 0.08);
+}
+.rank-chip:hover .rank-badge {
+  color: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+}
+.rank-chip:hover .rank-badge.rank-1,
+.rank-chip:hover .rank-badge.rank-2,
+.rank-chip:hover .rank-badge.rank-3 {
+  color: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+  background: rgba(111, 213, 255, 0.08);
+}
+
 /* ===== 收藏星标按钮（卡片/详情页） ===== */
 .fav-star {
   flex-shrink: 0;

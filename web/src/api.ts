@@ -158,6 +158,19 @@ export async function getGlobalStats(): Promise<{ totalDownloads: number; unique
   return request<{ data: { totalDownloads: number; uniqueSoftware: number; lastUpdated: string | null } }>('/api/stats').then(r => r.data);
 }
 
+/** 下载排行条目 */
+export interface RankedItem {
+  id: string;
+  name: string;
+  downloads: number;
+  lastDownloaded: string | null;
+}
+
+/** 获取下载量排行 Top 10（按下载次数降序） */
+export async function getTopRanked(): Promise<RankedItem[]> {
+  return request<{ data: RankedItem[] }>('/api/stats/top/ranked').then(r => r.data);
+}
+
 // ===== 镜像延迟测试 =====
 
 /**
