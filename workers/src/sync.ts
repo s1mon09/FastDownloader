@@ -97,7 +97,7 @@ function stripV(version: string): string {
  *   {version_v}     带 v 前缀
  *   {version_no_v_dot} 去除 v 前缀且去除点（如 26.02 → 2602）
  */
-function replaceVars(template: string, version: string): string {
+export function replaceVars(template: string, version: string): string {
   const noV = stripV(version);
   const withV = version.startsWith('v') ? version : `v${version}`;
   const noDot = noV.replace(/\./g, '');

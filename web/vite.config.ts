@@ -1,10 +1,33 @@
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
+// 将当前 VITE_API_BASE 的源注入 index.html 的 CSP connect-src，
+// 否则本地开发（localhost:8787）会被硬编码的生产域名白名单拦截。
+function cspApiOrigin(apiOrigin: string): Plugin {
+  return {
+    name: 'csp-api-origin',
+    transformIndexHtml(html) {
+      return html.replace(/connect-src([^;]*);/, (match, sources) =>
+        sources.includes(apiOrigin) ? match : `connect-src${sources} ${apiOrigin};`
+      )
+    },
+  }
+}
+
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, process.cwd(), '')
+  const apiBase = env.VITE_API_BASE || 'http://localhost:8787'
+  let apiOrigin = 'http://localhost:8787'
+  try {
+    apiOrigin = new URL(apiBase).origin
+  } catch {
+    // 保留默认本地源
+  }
+  return {
   plugins: [
+    cspApiOrigin(apiOrigin),
     react(),
     VitePWA({
       registerType: 'autoUpdate',
@@ -95,4 +118,5 @@ export default defineConfig({
       },
     },
   },
+  }
 })

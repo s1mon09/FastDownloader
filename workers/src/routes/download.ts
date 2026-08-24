@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, Platform } from '../types';
 import catalogData from '../data/catalog.json';
-import { getSyncedCatalog } from '../sync';
+import { getSyncedCatalog, replaceVars } from '../sync';
 
 /**
  * 代理下载路由
@@ -194,7 +194,7 @@ function resolveDownloadUrl(software: SoftwareEntry, platform: string | null): s
   if (platform && validPlatforms.includes(platform as Platform)) {
     const p = platform as Platform;
     const url = software.platformUrls?.[p];
-    if (url) return url;
+    if (url) return replaceVars(url, software.version);
   }
   // 回退到 originalUrl（向后兼容）
   return software.originalUrl;
