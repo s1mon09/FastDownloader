@@ -95,11 +95,84 @@ async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
 }
 
 /**
+ * 搜索别名表：常见缩写/俗称 → catalog 中的规范名称片段。
+ * 用于弥补子串匹配无法命中的情况（如 "vscode" 搜 "Visual Studio Code"）。
+ * 与 web/src/search.ts 中的 SEARCH_ALIASES 保持同步。
+ */
+const SEARCH_ALIASES: Record<string, string> = {
+  vscode: 'visual studio code',
+  'vs code': 'visual studio code',
+  'vs-code': 'visual studio code',
+  java: 'openjdk',
+  jdk: 'openjdk',
+  '7z': '7-zip',
+  nodejs: 'node.js',
+  postgres: 'postgresql',
+  psql: 'postgresql',
+  mongo: 'mongodb',
+  chrome: 'google chrome',
+  ff: 'firefox',
+  ie: 'microsoft edge',
+  tb: 'jetbrains toolbox',
+  intellij: 'jetbrains toolbox',
+  pycharm: 'jetbrains toolbox',
+};
+
+/** 类别 key → 中文标签（让中文关键词可按类别命中，如搜"浏览器"） */
+const CATEGORY_LABELS: Record<string, string> = {
+  language: '编程语言 语言',
+  browser: '浏览器',
+  editor: '编辑器 代码',
+  tool: '开发工具 工具',
+  runtime: '运行时',
+  database: '数据库',
+  devops: '运维 部署 容器',
+  ai: '人工智能 AI',
+};
+
+/** 判断单个关键词是否命中条目的任一可搜索字段（别名文本同样参与命中判断） */
+function matchesKeyword(e: SoftwareEntry, keyword: string): boolean {
+  const k = keyword.toLowerCase();
+  const alias = SEARCH_ALIASES[k];
+  const haystacks = [
+    e.name,
+    e.description,
+    e.id,
+    e.vendor,
+    e.category,
+    CATEGORY_LABELS[e.category] ?? '',
+    // 平台关键词（如 "python windows" 的第二词命中 platforms）
+    (e.platforms ?? []).join(' '),
+  ].map((s) => s.toLowerCase());
+
+  return haystacks.some((h) => h.includes(k) || (alias ? h.includes(alias) : false));
+}
+
+/** 搜索相关度：name 前缀(0) > name 子串(1) > 别名/其他字段(2) */
+function relevanceScore(e: SoftwareEntry, keywords: string[]): number {
+  let score = 0;
+  for (const k of keywords) {
+    const key = k.toLowerCase();
+    const alias = SEARCH_ALIASES[key];
+    const name = e.name.toLowerCase();
+    if (name.startsWith(key) || (alias && name.startsWith(alias))) {
+      score += 0;
+    } else if (name.includes(key) || (alias && name.includes(alias))) {
+      score += 1;
+    } else {
+      score += 2; // 命中的是 description/id/vendor/category
+    }
+  }
+  return score;
+}
+
+/**
  * GET /api/catalog
  *
  * 查询参数：
  * - category: 按类别过滤（精确匹配）
- * - q:        关键词搜索（匹配 name / description，不区分大小写）
+ * - q:        关键词搜索，支持空格分隔多关键词（AND 语义），
+ *             匹配 name / description / id / vendor / category（含中文类别标签）与别名表
  */
 catalog.get('/', async (c) => {
   const category = c.req.query('category');
@@ -110,13 +183,17 @@ catalog.get('/', async (c) => {
   if (category) {
     entries = entries.filter((e) => e.category === category);
   }
-  if (q) {
-    const needle = q.toLowerCase();
-    entries = entries.filter(
-      (e) =>
-        e.name.toLowerCase().includes(needle) ||
-        e.description.toLowerCase().includes(needle),
-    );
+  if (q && q.trim()) {
+    const raw = q.trim().toLowerCase();
+    // 整体别名优先于分词："vs code" 整体映射 VSCode，而非拆成 vs/code 两词
+    const keywords = SEARCH_ALIASES[raw]
+      ? [raw]
+      : raw.split(/\s+/).filter(Boolean);
+    const matched = entries.filter((e) => keywords.every((k) => matchesKeyword(e, k)));
+    // 按相关度排序（稳定排序，同分保持 catalog 原序）
+    const indexed = matched.map((e, i) => ({ e, i, s: relevanceScore(e, keywords) }));
+    indexed.sort((a, b) => a.s - b.s || a.i - b.i);
+    entries = indexed.map((x) => x.e);
   }
 
   c.header('Cache-Control', CATALOG_CACHE_CONTROL);

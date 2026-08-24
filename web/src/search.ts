@@ -13,6 +13,41 @@ const HISTORY_KEY = 'mirror_station_search_history';
 const MAX_HISTORY = 8;
 
 /**
+ * 搜索别名表：常见缩写/俗称 → catalog 中的规范名称片段。
+ * 与 workers/src/routes/catalog.ts 中的 SEARCH_ALIASES 保持同步。
+ */
+const SEARCH_ALIASES: Record<string, string> = {
+  vscode: 'visual studio code',
+  'vs code': 'visual studio code',
+  'vs-code': 'visual studio code',
+  java: 'openjdk',
+  jdk: 'openjdk',
+  '7z': '7-zip',
+  nodejs: 'node.js',
+  postgres: 'postgresql',
+  psql: 'postgresql',
+  mongo: 'mongodb',
+  chrome: 'google chrome',
+  ff: 'firefox',
+  ie: 'microsoft edge',
+  tb: 'jetbrains toolbox',
+  intellij: 'jetbrains toolbox',
+  pycharm: 'jetbrains toolbox',
+};
+
+/** 类别 key → 中文标签（让中文关键词可按类别命中，如搜"浏览器"） */
+const CATEGORY_LABELS: Record<string, string> = {
+  language: '编程语言 语言',
+  browser: '浏览器',
+  editor: '编辑器 代码',
+  tool: '开发工具 工具',
+  runtime: '运行时',
+  database: '数据库',
+  devops: '运维 部署 容器',
+  ai: '人工智能 AI',
+};
+
+/**
  * 简单的 fuzzy match：判断 query 是否以（大小写不敏感的）子序列形式出现在 text 中。
  * 返回 -1 表示不匹配，否则返回匹配度分数（越小越好）。
  */
@@ -43,7 +78,37 @@ export function fuzzyScore(text: string, query: string): number {
 }
 
 /**
+ * 单关键词对单个条目的最佳匹配分。
+ * 在 name / id / description / vendor / category（含中文类别标签）上 fuzzy 匹配；
+ * 关键词有别名时（如 vscode → visual studio code），别名文本同样参与匹配。
+ * 返回 -1 表示不匹配。
+ */
+function keywordScore(item: SoftwareEntry, keyword: string): number {
+  const alias = SEARCH_ALIASES[keyword];
+  const fields = [
+    item.name,
+    item.id,
+    item.description,
+    item.vendor,
+    item.category,
+    CATEGORY_LABELS[item.category] ?? '',
+    (item.platforms ?? []).join(' '),
+  ];
+
+  let best = -1;
+  for (const field of fields) {
+    for (const term of alias ? [keyword, alias] : [keyword]) {
+      const s = fuzzyScore(field, term);
+      if (s >= 0 && (best < 0 || s < best)) best = s;
+    }
+  }
+  return best;
+}
+
+/**
  * 对软件列表进行客户端搜索，返回按匹配度排序的结果。
+ * 支持空格分隔多关键词（AND 语义，如 "python windows"），
+ * 整体别名（如 "vs code"）优先于分词，与后端搜索行为一致。
  */
 export function clientSearch(
   items: SoftwareEntry[],
@@ -51,25 +116,19 @@ export function clientSearch(
 ): SoftwareEntry[] {
   if (!query.trim()) return items;
 
-  const q = query.trim();
+  const raw = query.trim().toLowerCase();
+  const keywords = SEARCH_ALIASES[raw]
+    ? [raw]
+    : raw.split(/\s+/).filter(Boolean);
+
   const results = items
     .map((item) => {
-      // 在 name、id、description、vendor 中搜索
-      const nameScore = fuzzyScore(item.name, q);
-      const idScore = fuzzyScore(item.id, q);
-      const descScore = fuzzyScore(item.description, q);
-      const vendorScore = fuzzyScore(item.vendor, q);
-
-      const bestScore = Math.min(
-        nameScore >= 0 ? nameScore : Infinity,
-        idScore >= 0 ? idScore : Infinity,
-        descScore >= 0 ? descScore : Infinity,
-        vendorScore >= 0 ? vendorScore : Infinity,
-      );
-
-      return { item, score: bestScore };
+      // AND 语义：任一关键词不匹配即排除；排序分取最差关键词的分
+      const scores = keywords.map((k) => keywordScore(item, k));
+      if (scores.some((s) => s < 0)) return null;
+      return { item, score: Math.max(...scores) };
     })
-    .filter((r) => r.score !== Infinity)
+    .filter((r): r is { item: SoftwareEntry; score: number } => r !== null)
     .sort((a, b) => a.score - b.score);
 
   return results.map((r) => r.item);
