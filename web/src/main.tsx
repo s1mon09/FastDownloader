@@ -19,9 +19,8 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // 注册 PWA Service Worker
-// autoUpdate 模式：新 SW 自动 skipWaiting + clientsClaim 接管
-// onNeedRefresh 回调在新 SW 就绪时触发，自动刷新加载最新资源
-// 避免用户看到旧的预缓存资源
+// autoUpdate + workbox(skipWaiting/clientsClaim)：新 SW 安装后立即激活并接管本页
+// controllerchange 触发时重载一次，加载新版预缓存资源（防重入标志避免刷新循环）
 registerSW({
   onNeedRefresh() {
     window.location.reload();
@@ -29,4 +28,12 @@ registerSW({
   onOfflineReady() {
     // SW 已就绪
   },
+});
+
+// 新 SW 接管（controllerchange）时自动重载一次，确保当前会话立即用上新版本
+let refreshingAfterTakeover = false;
+navigator.serviceWorker?.addEventListener('controllerchange', () => {
+  if (refreshingAfterTakeover) return;
+  refreshingAfterTakeover = true;
+  window.location.reload();
 });

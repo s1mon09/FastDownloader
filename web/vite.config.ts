@@ -65,6 +65,12 @@ export default defineConfig(({ mode }) => {
       workbox: {
         // 预缓存应用 shell
         navigateFallback: '/index.html',
+        // 新版本 SW 立即激活并接管所有已打开页面（配合 main.tsx 的
+        // controllerchange 重载，确保发版后用户秒级看到新版本，
+        // 而不是停留在旧预缓存 shell 直到手动刷新/重开）
+        skipWaiting: true,
+        clientsClaim: true,
+        cleanupOutdatedCaches: true,
         // 运行时缓存 API 请求
         runtimeCaching: [
           {
