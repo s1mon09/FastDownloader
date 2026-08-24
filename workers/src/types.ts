@@ -211,6 +211,11 @@ export interface Env {
   SYNC_TOKEN?: string;
   /** CORS 允许的 origin 白名单（逗号分隔），未配置时使用内置默认值 */
   ALLOWED_ORIGINS?: string;
+  /**
+   * 原生速率限制绑定（wrangler.toml 中 [[unsafe.bindings]] type="ratelimit"）。
+   * 用于下载接口限流：原子计数、跨实例精确、不消耗 KV 配额。未配置时跳过限流。
+   */
+  DOWNLOAD_RATE_LIMIT?: RateLimit;
 }
 
 /** 类别标签的中英文映射 */

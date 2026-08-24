@@ -22,6 +22,14 @@ UPSTREAM_API = ""
 binding = "CATALOG_CACHE"
 id = "15c9157a3d5c4195a4349ac128b8f407"
 
+# 原生速率限制绑定：下载接口每 IP 每分钟 60 次
+# 相比 KV 计数器：原子计数（无竞态）、零 KV 读写消耗（免费版 KV 每日仅 1000 次写入）
+[[unsafe.bindings]]
+name = "DOWNLOAD_RATE_LIMIT"
+type = "ratelimit"
+namespace_id = "1001"
+simple = { limit = 60, period = 60 }
+
 # Cron Trigger：每天 03:00 UTC（北京时间 11:00）自动同步所有软件版本
 # 在 wrangler.toml 中配置后，部署时自动注册到 Cloudflare
 [triggers]

@@ -313,16 +313,20 @@ download.get('/:softwareId', async (c) => {
   const platform = c.req.query('platform') ?? null;
 
   // 速率限制：每 IP 每分钟最多 60 次下载请求，防止滥用
-  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
-  const rlKey = `dl:${ip}`;
-  try {
-    const cur = (await c.env.CATALOG_CACHE.get<number>(rlKey, 'json')) ?? 0;
-    if (cur >= 60) {
-      return c.json({ error: 'rate_limited', message: 'Too many download requests' }, 429);
+  // 使用 Cloudflare 原生 RateLimit binding：
+  //   - 原子计数，修复 KV get+put 非原子导致的并发绕过
+  //   - 零 KV 读写消耗（KV 免费版每日仅 1000 次写入，此前每次下载消耗 1 次）
+  // binding 未配置（如本地 wrangler dev 未声明）时跳过限流
+  if (c.env.DOWNLOAD_RATE_LIMIT) {
+    const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+    try {
+      const result = await c.env.DOWNLOAD_RATE_LIMIT.limit({ key: `dl:${ip}` });
+      if (!result.success) {
+        return c.json({ error: 'rate_limited', message: 'Too many download requests' }, 429);
+      }
+    } catch {
+      // 限流服务故障时放行（fail-open），避免可用性受损
     }
-    await c.env.CATALOG_CACHE.put(rlKey, JSON.stringify(cur + 1), { expirationTtl: 60 });
-  } catch {
-    // KV 故障时放行
   }
 
   // 1. 查找 catalog（优先同步后的目录，含多平台 URL）
