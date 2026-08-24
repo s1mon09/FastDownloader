@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import catalogData from '../data/catalog.json';
+import { getStats } from '../statsStore';
 
 /**
  * 下载统计路由
@@ -13,30 +14,15 @@ import catalogData from '../data/catalog.json';
  * 统计由下载代理（routes/download.ts）按实际代理流量自动递增，
  * 不提供手动上报接口，避免外部刷量与统计口径不一致。
  *
- * 统计数据存储在 KV 中，key 格式：
- *   stats:global          → { totalDownloads: number, uniqueSoftware: number, lastUpdated: string }
- *   stats:software:{id}   → { downloads: number, lastDownloaded: string }
+ * 数据存储见 statsStore.ts：单 key `stats:v2` 聚合，
+ * 所有读取仅 1 次 KV 读（旧版 top 排行需 N 次读）。
  */
 const stats = new Hono<{ Bindings: Env }>();
-
-const GLOBAL_KEY = 'stats:global';
-const SOFTWARE_KEY_PREFIX = 'stats:software:';
 
 /** 动态统计接口的缓存策略：禁止缓存，避免浏览器/CDN 持有陈旧计数。 */
 const STATS_CACHE_CONTROL = 'no-cache, no-store, must-revalidate';
 
 const catalog = catalogData as Array<{ id: string; name: string }>;
-
-interface GlobalStats {
-  totalDownloads: number;
-  uniqueSoftware: number;
-  lastUpdated: string;
-}
-
-interface SoftwareStats {
-  downloads: number;
-  lastDownloaded: string;
-}
 
 /**
  * GET /api/stats — 获取全局下载统计
@@ -44,13 +30,13 @@ interface SoftwareStats {
  * 无数据时返回 lastUpdated: null，避免用当前时间戳误导调用方以为已有数据。
  */
 stats.get('/', async (c) => {
-  const global = await c.env.CATALOG_CACHE.get<GlobalStats>(GLOBAL_KEY, 'json');
+  const s = await getStats(c.env);
   c.header('Cache-Control', STATS_CACHE_CONTROL);
   return c.json({
-    data: global ?? {
-      totalDownloads: 0,
-      uniqueSoftware: 0,
-      lastUpdated: null,
+    data: {
+      totalDownloads: s.totalDownloads ?? 0,
+      uniqueSoftware: Object.keys(s.software ?? {}).length,
+      lastUpdated: s.lastUpdated ?? null,
     },
   });
 });
@@ -58,27 +44,20 @@ stats.get('/', async (c) => {
 /**
  * GET /api/stats/top/ranked — 获取下载量排行
  *
- * 由于 KV 不支持范围查询，这里通过扫描已知 catalog 中的 id 来获取排名。
- * 这是一个简化实现，适用于软件数量有限的场景。
- *
- * 使用 Promise.all 并行读取所有软件的统计，将 N 次串行 KV 往返
- * 压缩为 1 次并行往返，显著降低延迟（catalog 13 项时约 13x 加速）。
- *
+ * 统计已聚合在单 key 中，一次 KV 读即可获得全部软件计数。
  * 路由注册顺序：放在 `/:id` 之前，避免参数路由意外捕获 "top"。
  */
 stats.get('/top/ranked', async (c) => {
-  const entries = await Promise.all(
-    catalog.map(async (item) => {
-      const softwareKey = `${SOFTWARE_KEY_PREFIX}${item.id}`;
-      const s = await c.env.CATALOG_CACHE.get<SoftwareStats>(softwareKey, 'json');
-      return {
-        id: item.id,
-        name: item.name,
-        downloads: s?.downloads ?? 0,
-        lastDownloaded: s?.lastDownloaded ?? null,
-      };
-    }),
-  );
+  const s = await getStats(c.env);
+  const entries = catalog.map((item) => {
+    const st = s.software?.[item.id];
+    return {
+      id: item.id,
+      name: item.name,
+      downloads: st?.downloads ?? 0,
+      lastDownloaded: st?.lastDownloaded ?? null,
+    };
+  });
 
   // 按下载量降序排列
   entries.sort((a, b) => b.downloads - a.downloads);
@@ -98,12 +77,12 @@ stats.get('/top/ranked', async (c) => {
  */
 stats.get('/:id', async (c) => {
   const softwareId = c.req.param('id');
-  const softwareKey = `${SOFTWARE_KEY_PREFIX}${softwareId}`;
-  const software = await c.env.CATALOG_CACHE.get<SoftwareStats>(softwareKey, 'json');
+  const s = await getStats(c.env);
+  const st = s.software?.[softwareId];
 
   c.header('Cache-Control', STATS_CACHE_CONTROL);
   return c.json({
-    data: software ?? {
+    data: st ?? {
       downloads: 0,
       lastDownloaded: null,
     },

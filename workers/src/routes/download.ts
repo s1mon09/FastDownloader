@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env, SoftwareEntry, Platform } from '../types';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog, replaceVars } from '../sync';
+import { recordDownload } from '../statsStore';
 
 /**
  * 代理下载路由
@@ -416,49 +417,11 @@ download.get('/:softwareId', async (c) => {
   }
 
   // 4. 流式转发上游响应体，透传状态码（200 或 206）
-  // 异步记录下载统计（不阻塞响应）
-  // 同时维护 per-software 与 global 计数，确保实际下载流量驱动统计，
-  // 而非依赖前端按钮点击（前端已移除显式 POST，避免重复计数）。
+  // 异步记录下载统计（不阻塞响应）：单 key 聚合写入，
+  // 每次下载 1 读 + 1 写（旧版为 2 读 + 2 写，KV 写配额消耗减半）。
+  // 统计由实际代理流量驱动，而非前端按钮点击（前端已移除显式 POST，避免重复计数）。
   c.executionCtx.waitUntil(
-    (async () => {
-      const now = new Date().toISOString();
-      const statsKey = `stats:software:${softwareId}`;
-      const GLOBAL_KEY = 'stats:global';
-      const STATS_TTL = 86400 * 30;
-
-      // per-software：若该软件此前无记录则视为新增
-      const existing = await c.env.CATALOG_CACHE.get<{ downloads?: number }>(statsKey, 'json');
-      const isNew = !existing || (existing.downloads ?? 0) === 0;
-      await c.env.CATALOG_CACHE.put(
-        statsKey,
-        JSON.stringify({
-          downloads: (existing?.downloads ?? 0) + 1,
-          lastDownloaded: now,
-        }),
-        { expirationTtl: STATS_TTL },
-      );
-
-      // global：totalDownloads +1，uniqueSoftware 仅在首次下载该软件时 +1
-      const global =
-        (await c.env.CATALOG_CACHE.get<{
-          totalDownloads?: number;
-          uniqueSoftware?: number;
-          lastUpdated?: string;
-        }>(GLOBAL_KEY, 'json')) ?? {
-          totalDownloads: 0,
-          uniqueSoftware: 0,
-          lastUpdated: now,
-        };
-      await c.env.CATALOG_CACHE.put(
-        GLOBAL_KEY,
-        JSON.stringify({
-          totalDownloads: (global.totalDownloads ?? 0) + 1,
-          uniqueSoftware: (global.uniqueSoftware ?? 0) + (isNew ? 1 : 0),
-          lastUpdated: now,
-        }),
-        { expirationTtl: STATS_TTL },
-      );
-    })().catch(() => {}),
+    recordDownload(c.env, softwareId).catch(() => {}),
   );
 
   return new Response(upstreamRes.body, {

@@ -1,0 +1,104 @@
+/**
+ * 下载统计存储（v2：单 key 聚合）
+ *
+ * 旧版实现每次下载写 2 个 KV key（stats:software:{id} + stats:global），
+ * 免费版每日 1000 次 KV 写入配额只能支撑 500 次下载。
+ * v2 将全部统计聚合到单 key `stats:v2`，每次下载仅 1 读 + 1 写，
+ * 配额内可支撑的下载量翻倍，且 top 排行从 N 次读降为 1 次读。
+ *
+ * 首次读取时若 v2 key 不存在，自动从旧版 key 自愈迁移（一次性），
+ * 保证线上已有计数不清零。
+ *
+ * 注意：KV 读改写非原子，并发下载可能丢失个别计数（旧实现同样存在），
+ * 对展示型统计而言可接受。
+ */
+import type { Env, SoftwareEntry } from './types';
+import catalogData from './data/catalog.json';
+
+const STATS_KEY = 'stats:v2';
+const LEGACY_GLOBAL_KEY = 'stats:global';
+const LEGACY_SOFTWARE_PREFIX = 'stats:software:';
+const STATS_TTL = 86400 * 30; // 30 天
+
+export interface SoftwareStats {
+  downloads: number;
+  lastDownloaded: string | null;
+}
+
+export interface StatsV2 {
+  totalDownloads: number;
+  lastUpdated: string | null;
+  /** 仅包含 downloads > 0 的软件，键为 software id */
+  software: Record<string, SoftwareStats>;
+}
+
+/** 从旧版分散 key 读取并合并为 v2 结构 */
+async function readLegacy(env: Env, ids: string[]): Promise<StatsV2> {
+  const global = await env.CATALOG_CACHE.get<{
+    totalDownloads?: number;
+    lastUpdated?: string;
+  }>(LEGACY_GLOBAL_KEY, 'json');
+
+  const pairs = await Promise.all(
+    ids.map(async (id) => {
+      const s = await env.CATALOG_CACHE.get<SoftwareStats>(
+        `${LEGACY_SOFTWARE_PREFIX}${id}`,
+        'json',
+      );
+      return [id, s] as const;
+    }),
+  );
+
+  const software: Record<string, SoftwareStats> = {};
+  for (const [id, s] of pairs) {
+    if (s && (s.downloads ?? 0) > 0) {
+      software[id] = { downloads: s.downloads, lastDownloaded: s.lastDownloaded ?? null };
+    }
+  }
+
+  return {
+    totalDownloads: global?.totalDownloads ?? 0,
+    lastUpdated: global?.lastUpdated ?? null,
+    software,
+  };
+}
+
+/**
+ * 读取聚合统计。
+ * v2 key 缺失时从旧版 key 迁移并回写（best-effort），保证计数连续。
+ */
+export async function getStats(env: Env): Promise<StatsV2> {
+  const current = await env.CATALOG_CACHE.get<StatsV2>(STATS_KEY, 'json');
+  if (current && typeof current === 'object' && current.software) {
+    return current;
+  }
+
+  const ids = (catalogData as SoftwareEntry[]).map((s) => s.id);
+  const migrated = await readLegacy(env, ids);
+  try {
+    await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(migrated), {
+      expirationTtl: STATS_TTL,
+    });
+  } catch {
+    // 回写失败不影响本次读取，下次读取会再次尝试迁移
+  }
+  return migrated;
+}
+
+/**
+ * 记录一次下载（单 key 读改写）。
+ * 新软件 id 自动加入 software map，uniqueSoftware 语义（去重计数）由此自然保持。
+ */
+export async function recordDownload(env: Env, softwareId: string): Promise<void> {
+  const stats = await getStats(env);
+  const now = new Date().toISOString();
+  const prev = stats.software[softwareId] ?? { downloads: 0, lastDownloaded: null };
+
+  stats.software[softwareId] = { downloads: prev.downloads + 1, lastDownloaded: now };
+  stats.totalDownloads = (stats.totalDownloads ?? 0) + 1;
+  stats.lastUpdated = now;
+
+  await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(stats), {
+    expirationTtl: STATS_TTL,
+  });
+}
