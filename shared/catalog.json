@@ -442,7 +442,7 @@
     "description": "MySQL 关系型数据库管理系统，广泛用于 Web 应用和企业级数据存储。",
     "category": "database",
     "version": "8.2.0",
-    "originalUrl": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-8.2.0-winx64.msi",
+    "originalUrl": "https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-8.2.0-winx64.msi",
     "mirrorUrl": "/download/mysql-8.2.0",
     "size": 400000000,
     "sha256": "",
@@ -454,9 +454,9 @@
     "vendor": "Oracle Corporation",
     "homepage": "https://www.mysql.com/",
     "platformUrls": {
-      "windows": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-winx64.msi",
-      "macos": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg",
-      "linux": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz"
+      "windows": "https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-winx64.msi",
+      "macos": "https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg",
+      "linux": "https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz"
     },
     "versionSync": {
       "type": "static"

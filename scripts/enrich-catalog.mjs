@@ -229,11 +229,13 @@ const ENRICHMENTS = {
     },
   },
   'mysql-8.2.0': {
-    // MySQL 8.2 属 innovation release，归档目录为 MySQL-8.2（非 MySQL-8.0）
+    // MySQL 8.2 属 innovation release，归档目录为 MySQL-8.2（非 MySQL-8.0）。
+    // 直连官方 CDN（cdn.mysql.com）而非 dev.mysql.com/get 跳转器：
+    // 后者对数据中心 IP 有反爬限制，Worker 侧会稳定失败。
     platformUrls: {
-      windows: 'https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-winx64.msi',
-      macos: 'https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg',
-      linux: 'https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz',
+      windows: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-winx64.msi',
+      macos: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg',
+      linux: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz',
     },
     versionSync: { type: 'static' },
   },
