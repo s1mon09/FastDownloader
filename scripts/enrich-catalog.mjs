@@ -212,14 +212,20 @@ const ENRICHMENTS = {
     },
   },
   'redis-7.2.3': {
+    // Windows 无官方构建，采用社区维护的 redis-windows（跟随上游版本，当前 8.x）；
+    // macOS/Linux 走 redis.io 官方源码包。两者版本号同源，故可共用一个 version。
     platformUrls: {
-      windows: 'https://github.com/tporadowski/redis/releases/download/{version}/Redis-x64-{version_no_v}.msi',
+      windows: 'https://github.com/redis-windows/redis-windows/releases/download/{version}/Redis-{version}-Windows-x64-msys2-with-Service.zip',
       macos: 'https://download.redis.io/releases/redis-{version_no_v}.tar.gz',
       linux: 'https://download.redis.io/releases/redis-{version_no_v}.tar.gz',
     },
     versionSync: {
       type: 'github-releases',
-      repo: 'tporadowski/redis',
+      repo: 'redis-windows/redis-windows',
+      // 发行版资产名随版本变化，用正则自愈，避免模板拼错
+      assetMatch: {
+        windows: '^Redis-[\\d.]+-Windows-x64-msys2-with-Service\\.zip$',
+      },
     },
   },
   'mysql-8.2.0': {

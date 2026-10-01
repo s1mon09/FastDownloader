@@ -411,10 +411,10 @@
     "name": "Redis",
     "description": "Redis 高性能内存键值数据库（内存数据结构存储），支持字符串、哈希、列表、集合等数据类型。",
     "category": "database",
-    "version": "7.2.3",
-    "originalUrl": "https://github.com/tporadowski/redis/releases/download/v7.2.3/Redis-x64-7.2.3.msi",
+    "version": "8.10.2",
+    "originalUrl": "https://github.com/redis-windows/redis-windows/releases/download/8.10.2/Redis-8.10.2-Windows-x64-msys2-with-Service.zip",
     "mirrorUrl": "/download/redis-7.2.3",
-    "size": 8000000,
+    "size": 20342374,
     "sha256": "",
     "platforms": [
       "windows",
@@ -424,13 +424,16 @@
     "vendor": "Redis Ltd.",
     "homepage": "https://redis.io/",
     "platformUrls": {
-      "windows": "https://github.com/tporadowski/redis/releases/download/{version}/Redis-x64-{version_no_v}.msi",
+      "windows": "https://github.com/redis-windows/redis-windows/releases/download/{version}/Redis-{version}-Windows-x64-msys2-with-Service.zip",
       "macos": "https://download.redis.io/releases/redis-{version_no_v}.tar.gz",
       "linux": "https://download.redis.io/releases/redis-{version_no_v}.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "tporadowski/redis"
+      "repo": "redis-windows/redis-windows",
+      "assetMatch": {
+        "windows": "^Redis-[\\d.]+-Windows-x64-msys2-with-Service\\.zip$"
+      }
     }
   },
   {
