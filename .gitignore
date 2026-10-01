@@ -13,16 +13,6 @@ dist/
 build/
 *.tsbuildinfo
 
-# ===== .NET / 桌面客户端 =====
-**/bin/
-**/obj/
-*.user
-*.suo
-*.userprefs
-*.pidb
-*.svclog
-*.scc
-
 # ===== IDE / 编辑器 =====
 .vscode/
 !.vscode/extensions.json

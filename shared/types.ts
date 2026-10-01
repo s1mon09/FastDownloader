@@ -1,10 +1,10 @@
 /**
  * 共享类型定义
  *
- * 由后端 (Cloudflare Workers `workers/src`)、Web 前端 (`web/src`) 与桌面客户端
- * (.NET `desktop/`) 三端共同消费，作为契约的"单一真相来源"。
+ * 由后端 (Cloudflare Workers `workers/src`) 与 Web 前端 (`web/src`) 共同消费，
+ * 作为契约的"单一真相来源"。
  *
- * 实际运行时各端会复制一份副本（Workers 通过 `workers/src/types.ts`，
+ * 实际运行时两端会各复制一份副本（Workers 通过 `workers/src/types.ts`，
  * Web 通过 `web/src/types.ts`），修改本文件后请同步两端的副本。
  */
 

@@ -4,17 +4,16 @@
 通过 Cloudflare Workers 全球边缘网络提供**软件目录查询**、**代理下载加速**与**一键换源指南**，
 帮助开发者绕开访问缓慢的官方源。
 
-提供三种使用形态：**Web 站点**（PWA，可安装）、**桌面客户端**（Windows）、以及供第三方集成的 **HTTP API**。
+提供两种使用形态：**Web 站点**（PWA，可安装）、以及供第三方集成的 **HTTP API**。
 
 ## 项目结构
 
-本仓库为 monorepo，四部分各自独立构建、独立部署：
+本仓库为 monorepo，三部分各自独立构建、独立部署：
 
 | 目录 | 说明 | 技术栈 |
 | --- | --- | --- |
 | [`workers/`](workers/) | 后端 API 与下载代理 | Cloudflare Workers · Hono · TypeScript · KV · RateLimit · Cron |
 | [`web/`](web/) | Web 前端（可安装 PWA） | React 19 · React Router 7 · Vite · TypeScript |
-| [`desktop/`](desktop/) | Windows 桌面客户端 | .NET 8 · WPF · CommunityToolkit.Mvvm |
 | [`shared/`](shared/) | 目录与指南的字段结构参考副本，供前后端对齐数据结构 | JSON · TypeScript |
 | [`scripts/`](scripts/) | 数据维护脚本（批量补充多平台下载 URL 与版本同步配置） | Node.js |
 
@@ -23,7 +22,7 @@
 
 ## 快速开始
 
-**环境要求**：Node.js ≥ 18.17（含 npm）。桌面客户端额外需要 .NET 8 SDK，且仅支持 Windows。
+**环境要求**：Node.js ≥ 18.17（含 npm）。
 
 ```powershell
 # 1. 安装依赖（后端与前端各自独立）
@@ -38,13 +37,6 @@ npm run dev:web
 ```
 
 前端开发服务器会把 `/api` 与 `/download` 代理到 `http://localhost:8787`，因此本地无需处理跨域。
-
-桌面客户端默认连接线上 API，可指向本地后端：
-
-```powershell
-dotnet run --project desktop
-# 指向本地：$env:UPSTREAM_API="http://localhost:8787"; dotnet run --project desktop
-```
 
 ## 根目录脚本
 
@@ -122,7 +114,6 @@ npm run build:web           # 前端类型检查 + 构建
 | KV 绑定 | `CATALOG_CACHE` | 目录与统计缓存 |
 | RateLimit 绑定 | `DOWNLOAD_RATE_LIMIT` | 下载接口限流（每 IP 每分钟 60 次） |
 | `web/.env.production` | `VITE_API_BASE` | 前端使用的后端地址 |
-| 系统环境变量 | `UPSTREAM_API` | 桌面客户端覆盖后端地址（仅允许 HTTPS 或 localhost） |
 
 ## 数据维护
 
@@ -136,8 +127,8 @@ node scripts/enrich-catalog.mjs
 ## 版本
 
 各端版本号统一为 **1.3.0**。后端运行时版本由单一数据源
-[`workers/src/version.ts`](workers/src/version.ts) 提供，桌面的版本号读取程序集元数据，
-发版时请同步更新各 `package.json` 与 `MirrorDownloadClient.csproj`。
+[`workers/src/version.ts`](workers/src/version.ts) 提供，发版时请同步更新根目录与
+`workers/`、`web/` 的 `package.json`。
 
 ## 许可证
 
