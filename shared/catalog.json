@@ -322,13 +322,16 @@
     "vendor": "Software Freedom Conservancy",
     "homepage": "https://git-scm.com/",
     "platformUrls": {
-      "windows": "https://github.com/git-for-windows/git/releases/download/{version}/Git-{version_no_v}-64-bit.exe",
-      "macos": "https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz",
-      "linux": "https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz"
+      "windows": "https://github.com/git-for-windows/git/releases/download/v{version_no_v}.windows.1/Git-{version_no_v}-64-bit.exe",
+      "macos": "https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz",
+      "linux": "https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "git-for-windows/git"
+      "repo": "git-for-windows/git",
+      "assetMatch": {
+        "windows": "^Git-[\\d.]+-64-bit\\.exe$"
+      }
     }
   },
   {
@@ -482,7 +485,7 @@
     "platformUrls": {
       "windows": "https://get.enterprisedb.com/postgresql/postgresql-{version}-1-windows-x64.exe",
       "macos": "https://get.enterprisedb.com/postgresql/postgresql-{version}-1-osx.dmg",
-      "linux": "https://get.enterprisedb.com/postgresql/postgresql-{version}-1-linux-x64.run"
+      "linux": "https://ftp.postgresql.org/pub/source/v{version}/postgresql-{version}.tar.gz"
     },
     "versionSync": {
       "type": "static"
@@ -629,7 +632,7 @@
         "linux": "^bun-linux-x64\\.zip$"
       },
       "checksum": {
-        "url": "https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/SHASUMS256.txt",
+        "url": "https://github.com/oven-sh/bun/releases/download/{version}/SHASUMS256.txt",
         "fileMatch": {
           "windows": "bun-windows-x64\\.zip$",
           "macos": "bun-darwin-x64\\.zip$",
@@ -656,13 +659,23 @@
     "vendor": "Deno Land Inc.",
     "homepage": "https://deno.land/",
     "platformUrls": {
-      "windows": "https://github.com/denoland/deno/releases/download/{version}/deno-x86_64-pc-windows-msvc.zip",
-      "macos": "https://github.com/denoland/deno/releases/download/{version}/deno-x86_64-apple-darwin.zip",
-      "linux": "https://github.com/denoland/deno/releases/download/{version}/deno-x86_64-unknown-linux-gnu.zip"
+      "windows": "https://github.com/denoland/deno/releases/download/v{version_no_v}/deno-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/denoland/deno/releases/download/v{version_no_v}/deno-x86_64-apple-darwin.zip",
+      "linux": "https://github.com/denoland/deno/releases/download/v{version_no_v}/deno-x86_64-unknown-linux-gnu.zip"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "denoland/deno"
+      "repo": "denoland/deno",
+      "assetMatch": {
+        "windows": "^deno-x86_64-pc-windows-msvc\\.zip$",
+        "macos": "^deno-x86_64-apple-darwin\\.zip$",
+        "linux": "^deno-x86_64-unknown-linux-gnu\\.zip$"
+      },
+      "checksumMatch": {
+        "windows": "^deno-x86_64-pc-windows-msvc\\.zip\\.sha256sum$",
+        "macos": "^deno-x86_64-apple-darwin\\.zip\\.sha256sum$",
+        "linux": "^deno-x86_64-unknown-linux-gnu\\.zip\\.sha256sum$"
+      }
     }
   },
   {
@@ -789,13 +802,23 @@
     "vendor": "Brave Software, Inc.",
     "homepage": "https://brave.com/",
     "platformUrls": {
-      "windows": "https://github.com/brave/brave-browser/releases/download/{version}/BraveBrowserStandaloneSilentSetup.exe",
-      "macos": "https://github.com/brave/brave-browser/releases/download/{version}/Brave-Browser-universal.dmg",
-      "linux": "https://github.com/brave/brave-browser/releases/download/{version}/brave-browser-{version_no_v}-linux-x64.rpm"
+      "windows": "https://github.com/brave/brave-browser/releases/download/v{version_no_v}/BraveBrowserStandaloneSilentSetup.exe",
+      "macos": "https://github.com/brave/brave-browser/releases/download/v{version_no_v}/Brave-Browser-universal.dmg",
+      "linux": "https://github.com/brave/brave-browser/releases/download/v{version_no_v}/brave-browser_{version_no_v}_amd64.deb"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "brave/brave-browser"
+      "repo": "brave/brave-browser",
+      "assetMatch": {
+        "windows": "^BraveBrowserStandaloneSilentSetup\\.exe$",
+        "macos": "^Brave-Browser-universal\\.dmg$",
+        "linux": "^brave-browser_[\\d.]+_amd64\\.deb$"
+      },
+      "checksumMatch": {
+        "windows": "^BraveBrowserStandaloneSilentSetup\\.exe\\.sha256$",
+        "macos": "^Brave-Browser-universal\\.dmg\\.sha256$",
+        "linux": "^brave-browser_[\\d.]+_amd64\\.deb\\.sha256$"
+      }
     }
   },
   {
@@ -881,8 +904,8 @@
     "name": "Vim",
     "description": "Vim 高度可定制文本编辑器，以高效键盘操作著称，适用于代码与文本编辑。",
     "category": "editor",
-    "version": "9.0",
-    "originalUrl": "https://github.com/vim/vim-win32-installer/releases/download/v9.0.2188/gvim_9.0.2188_x64.exe",
+    "version": "9.2.1161",
+    "originalUrl": "https://github.com/vim/vim-win32-installer/releases/download/v9.2.1161/gvim_9.2.1161_x64.exe",
     "mirrorUrl": "/download/vim-9.0",
     "size": 10000000,
     "sha256": "",
@@ -894,13 +917,16 @@
     "vendor": "Vim Project",
     "homepage": "https://www.vim.org/",
     "platformUrls": {
-      "windows": "https://github.com/vim/vim-win32-installer/releases/download/{version}/gvim_{version_no_v}_x64.exe",
-      "macos": "https://github.com/vim/vim-win32-installer/releases/download/{version}/vim-{version_no_v}_macos.tar.gz",
-      "linux": "https://github.com/vim/vim-win32-installer/releases/download/{version}/vim-{version_no_v}_linux.tar.gz"
+      "windows": "https://github.com/vim/vim-win32-installer/releases/download/v{version_no_v}/gvim_{version_no_v}_x64.exe",
+      "macos": "https://github.com/vim/vim/archive/refs/tags/v{version_no_v}.tar.gz",
+      "linux": "https://github.com/vim/vim/archive/refs/tags/v{version_no_v}.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "vim/vim-win32-installer"
+      "repo": "vim/vim-win32-installer",
+      "assetMatch": {
+        "windows": "^gvim_[\\d.]+_x64\\.exe$"
+      }
     }
   }
 ]

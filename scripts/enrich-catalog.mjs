@@ -176,14 +176,20 @@ const ENRICHMENTS = {
     },
   },
   'git-2.54.0': {
+    // git-for-windows 的 tag 形如 v2.54.0.windows.1，与 kernel.org 的
+    // git 版本号体系不同。故 Windows 走 assetMatch 自愈，macOS/Linux 固定
+    // 指向 kernel.org 的 2.54.0 官方源码包（不含变量，不随上游漂移）。
     platformUrls: {
-      windows: 'https://github.com/git-for-windows/git/releases/download/{version}/Git-{version_no_v}-64-bit.exe',
-      macos: 'https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz',
-      linux: 'https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz',
+      windows: 'https://github.com/git-for-windows/git/releases/download/v{version_no_v}.windows.1/Git-{version_no_v}-64-bit.exe',
+      macos: 'https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz',
+      linux: 'https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz',
     },
     versionSync: {
       type: 'github-releases',
       repo: 'git-for-windows/git',
+      assetMatch: {
+        windows: '^Git-[\\d.]+-64-bit\\.exe$',
+      },
     },
   },
   'docker-desktop-4.67.0': {
@@ -240,10 +246,12 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'postgresql-16.1': {
+    // Windows/macOS 用 EDB 官方安装包；EDB 不提供 Linux 安装包
+    // （其 linux 路径恒定 403），故 Linux 改指 postgresql.org 官方源码包。
     platformUrls: {
       windows: 'https://get.enterprisedb.com/postgresql/postgresql-{version}-1-windows-x64.exe',
       macos: 'https://get.enterprisedb.com/postgresql/postgresql-{version}-1-osx.dmg',
-      linux: 'https://get.enterprisedb.com/postgresql/postgresql-{version}-1-linux-x64.run',
+      linux: 'https://ftp.postgresql.org/pub/source/v{version}/postgresql-{version}.tar.gz',
     },
     versionSync: { type: 'static' },
   },
@@ -308,7 +316,9 @@ const ENRICHMENTS = {
         linux: '^bun-linux-x64\\.zip$',
       },
       checksum: {
-        url: 'https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/SHASUMS256.txt',
+        // bun 的 tag 形如 bun-v1.4.2，{version_no_v} 只能去掉前导单个 v，
+        // 故此处必须用 {version}（同步时 newVersion 即为完整 tag）。
+        url: 'https://github.com/oven-sh/bun/releases/download/{version}/SHASUMS256.txt',
         fileMatch: {
           windows: 'bun-windows-x64\\.zip$',
           macos: 'bun-darwin-x64\\.zip$',
@@ -318,14 +328,26 @@ const ENRICHMENTS = {
     },
   },
   'deno-1.39.0': {
+    // deno 的 tag 形如 v1.39.0，模板需补 v 前缀
     platformUrls: {
-      windows: 'https://github.com/denoland/deno/releases/download/{version}/deno-x86_64-pc-windows-msvc.zip',
-      macos: 'https://github.com/denoland/deno/releases/download/{version}/deno-x86_64-apple-darwin.zip',
-      linux: 'https://github.com/denoland/deno/releases/download/{version}/deno-x86_64-unknown-linux-gnu.zip',
+      windows: 'https://github.com/denoland/deno/releases/download/v{version_no_v}/deno-x86_64-pc-windows-msvc.zip',
+      macos: 'https://github.com/denoland/deno/releases/download/v{version_no_v}/deno-x86_64-apple-darwin.zip',
+      linux: 'https://github.com/denoland/deno/releases/download/v{version_no_v}/deno-x86_64-unknown-linux-gnu.zip',
     },
     versionSync: {
       type: 'github-releases',
       repo: 'denoland/deno',
+      assetMatch: {
+        windows: '^deno-x86_64-pc-windows-msvc\\.zip$',
+        macos: '^deno-x86_64-apple-darwin\\.zip$',
+        linux: '^deno-x86_64-unknown-linux-gnu\\.zip$',
+      },
+      // 每个 zip 旁附 .sha256sum（PowerShell Get-FileHash 风格，含 64 位 hex）
+      checksumMatch: {
+        windows: '^deno-x86_64-pc-windows-msvc\\.zip\\.sha256sum$',
+        macos: '^deno-x86_64-apple-darwin\\.zip\\.sha256sum$',
+        linux: '^deno-x86_64-unknown-linux-gnu\\.zip\\.sha256sum$',
+      },
     },
   },
   'gradle-8.5': {
@@ -365,14 +387,27 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'brave-1.61.101': {
+    // brave-browser 的 release tag 带 v 前缀（如 v1.96.60），故模板统一用
+    // v{version_no_v}；资产名无版本段，用 assetMatch 从 release.assets 精确解析，
+    // 并对每个安装包附带的 .sha256 文件解析校验和。
     platformUrls: {
-      windows: 'https://github.com/brave/brave-browser/releases/download/{version}/BraveBrowserStandaloneSilentSetup.exe',
-      macos: 'https://github.com/brave/brave-browser/releases/download/{version}/Brave-Browser-universal.dmg',
-      linux: 'https://github.com/brave/brave-browser/releases/download/{version}/brave-browser-{version_no_v}-linux-x64.rpm',
+      windows: 'https://github.com/brave/brave-browser/releases/download/v{version_no_v}/BraveBrowserStandaloneSilentSetup.exe',
+      macos: 'https://github.com/brave/brave-browser/releases/download/v{version_no_v}/Brave-Browser-universal.dmg',
+      linux: 'https://github.com/brave/brave-browser/releases/download/v{version_no_v}/brave-browser_{version_no_v}_amd64.deb',
     },
     versionSync: {
       type: 'github-releases',
       repo: 'brave/brave-browser',
+      assetMatch: {
+        windows: '^BraveBrowserStandaloneSilentSetup\\.exe$',
+        macos: '^Brave-Browser-universal\\.dmg$',
+        linux: '^brave-browser_[\\d.]+_amd64\\.deb$',
+      },
+      checksumMatch: {
+        windows: '^BraveBrowserStandaloneSilentSetup\\.exe\\.sha256$',
+        macos: '^Brave-Browser-universal\\.dmg\\.sha256$',
+        linux: '^brave-browser_[\\d.]+_amd64\\.deb\\.sha256$',
+      },
     },
   },
   'windsurf-1.0.0': {
@@ -404,14 +439,19 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'vim-9.0': {
+    // vim-win32-installer 的 tag 形如 v9.2.1161（与 catalog 展示的 9.0 无关），
+    // 且仓库只提供 Windows 资产；macOS/Linux 改指 vim/vim 源码 tag 包。
     platformUrls: {
-      windows: 'https://github.com/vim/vim-win32-installer/releases/download/{version}/gvim_{version_no_v}_x64.exe',
-      macos: 'https://github.com/vim/vim-win32-installer/releases/download/{version}/vim-{version_no_v}_macos.tar.gz',
-      linux: 'https://github.com/vim/vim-win32-installer/releases/download/{version}/vim-{version_no_v}_linux.tar.gz',
+      windows: 'https://github.com/vim/vim-win32-installer/releases/download/v{version_no_v}/gvim_{version_no_v}_x64.exe',
+      macos: 'https://github.com/vim/vim/archive/refs/tags/v{version_no_v}.tar.gz',
+      linux: 'https://github.com/vim/vim/archive/refs/tags/v{version_no_v}.tar.gz',
     },
     versionSync: {
       type: 'github-releases',
       repo: 'vim/vim-win32-installer',
+      assetMatch: {
+        windows: '^gvim_[\\d.]+_x64\\.exe$',
+      },
     },
   },
 };
