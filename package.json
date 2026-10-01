@@ -1,6 +1,6 @@
 {
   "name": "mirror-download-station",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "private": true,
   "description": "镜像下载加速平台 monorepo：Cloudflare Workers 后端 (workers/) + React Web 前端 (web/) + .NET 桌面客户端 (desktop/)",
   "scripts": {
@@ -8,8 +8,10 @@
     "dev:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
     "deploy:worker": "npm --prefix workers run deploy",
-    "typecheck:worker": "npm --prefix workers run types",
-    "typecheck:web": "npm --prefix web run build"
+    "test": "npm --prefix workers test",
+    "typecheck:worker": "npm --prefix workers run typecheck",
+    "typecheck:web": "npm --prefix web run build",
+    "types:worker": "npm --prefix workers run types"
   },
   "devDependencies": {}
 }

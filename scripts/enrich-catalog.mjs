@@ -3,15 +3,17 @@
  *
  * 运行：node scripts/enrich-catalog.mjs
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
+// 后端运行时使用的目录数据
 const catalogPath = join(__dirname, '..', 'workers', 'src', 'data', 'catalog.json');
-const routesCatalogPath = join(__dirname, '..', 'workers', 'src', 'routes', 'data', 'catalog.json');
+// 字段结构参考副本：需与后端数据保持一致，避免两处漂移
+const sharedCatalogPath = join(__dirname, '..', 'shared', 'catalog.json');
 
 /** 每个软件的多平台 URL 模板与版本同步配置 */
 const ENRICHMENTS = {
@@ -330,6 +332,21 @@ function enrichCatalog(filePath) {
   console.log(`✓ ${filePath.split(/[\\/]/).pop()} enriched: ${enriched}/${catalog.length}`);
 }
 
+/**
+ * 将后端数据文件整文件复制到 shared/ 参考副本。
+ *
+ * shared/ 不参与运行时，只是字段结构的参考，因此直接整文件复制即可保证两边一致。
+ * 早期按字段合并的写法会让副本逐渐落后（曾落后后端约两年），故改为强制镜像。
+ */
+function mirrorToShared(sourcePath, targetPath) {
+  copyFileSync(sourcePath, targetPath);
+  console.log(`✓ mirrored -> ${targetPath}`);
+}
+
 enrichCatalog(catalogPath);
-enrichCatalog(routesCatalogPath);
+mirrorToShared(catalogPath, sharedCatalogPath);
+mirrorToShared(
+  join(__dirname, '..', 'workers', 'src', 'data', 'guides.json'),
+  join(__dirname, '..', 'shared', 'guides.json'),
+);
 console.log('Done.');

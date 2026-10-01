@@ -12,17 +12,18 @@ namespace MirrorDownloadClient.ViewModels;
 /// </summary>
 public partial class AboutViewModel : ObservableObject
 {
-    private const string GitHubUrlValue = "https://github.com/s1mon09/mirror-download-platform";
-    private const string WorkerUrlValue = "https://mirror-download-platform.s1mon09.workers.dev";
-    private const string WebUrlValue = "https://mirror-download-station-web.pages.dev";
+    private const string GitHubUrlValue = "https://github.com/s1mon09/FastDownloader";
+    private const string WorkerUrlValue = "https://api.kodao.site";
+    private const string WebUrlValue = "https://mirror-download-station.pages.dev";
 
     private readonly HttpClient _httpClient;
 
     /// <summary>
-    /// 应用版本号。
+    /// 应用版本号，从程序集元数据读取（由 MirrorDownloadClient.csproj 的 Version 决定），
+    /// 避免与项目版本号脱节。
     /// </summary>
     [ObservableProperty]
-    private string _version = "1.1.0";
+    private string _version = typeof(AboutViewModel).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
 
     /// <summary>
     /// 后端 API 基础地址（来自 DI 配置的 HttpClient BaseAddress）。

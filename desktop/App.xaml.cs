@@ -12,7 +12,7 @@ namespace MirrorDownloadClient;
 /// </summary>
 public partial class App : Application
 {
-    private const string DefaultApiBaseAddress = "https://mirror-download-platform.s1mon09.workers.dev";
+    private const string DefaultApiBaseAddress = "https://api.kodao.site";
 
     private readonly IHost _host;
 

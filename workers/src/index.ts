@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import type { Env } from './types';
+import { APP_VERSION } from './version';
 import catalogRoute from './routes/catalog';
 import guide from './routes/guide';
 import download from './routes/download';
@@ -89,7 +90,7 @@ app.route('/api/health', health);
 app.get('/', (c) => {
   return c.json({
     name: 'mirror-download-platform',
-    version: '1.3.0',
+    version: APP_VERSION,
     endpoints: [
       'GET /api/health',
       'GET /api/catalog',

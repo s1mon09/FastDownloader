@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
+import { APP_VERSION } from '../version';
 import catalogData from '../data/catalog.json';
 
 /**
@@ -14,7 +15,7 @@ health.get('/', (c) => {
   const catalog = catalogData as unknown[];
   return c.json({
     status: 'ok',
-    version: '1.2.0',
+    version: APP_VERSION,
     uptime: 'n/a',
     upstreamConfigured: Boolean(c.env.UPSTREAM_API),
     catalogCount: catalog.length,
