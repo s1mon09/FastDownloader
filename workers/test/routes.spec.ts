@@ -3,6 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
+import { matchAssetUrls } from '../src/sync';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
@@ -232,5 +233,35 @@ describe('同步接口鉴权 /api/sync', () => {
     expect(res.status).toBe(200);
     const body = await readJson(res);
     expect(body.total).toBe(catalog.length);
+  });
+});
+
+describe('GitHub Release 资产匹配 matchAssetUrls', () => {
+  const assets = [
+    { name: 'OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip', browser_download_url: 'https://example.com/win.zip' },
+    { name: 'OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip.sha256.txt', browser_download_url: 'https://example.com/win.txt' },
+    { name: 'OpenJDK25U-jdk_x64_mac_hotspot_25.0.4.1_1.tar.gz', browser_download_url: 'https://example.com/mac.tar.gz' },
+    { name: 'OpenJDK25U-jdk_x64_linux_hotspot_25.0.4.1_1.tar.gz', browser_download_url: 'https://example.com/linux.tar.gz' },
+  ];
+
+  it('按正则精确匹配各平台资产，并忽略 .sha256.txt 附属文件', () => {
+    const urls = matchAssetUrls(assets, {
+      windows: '^OpenJDK25U-jdk_x64_windows_hotspot_.*\\.zip$',
+      macos: '^OpenJDK25U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$',
+      linux: '^OpenJDK25U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$',
+    });
+    expect(urls.windows).toBe('https://example.com/win.zip');
+    expect(urls.macos).toBe('https://example.com/mac.tar.gz');
+    expect(urls.linux).toBe('https://example.com/linux.tar.gz');
+  });
+
+  it('非法正则跳过该平台且不抛错', () => {
+    const urls = matchAssetUrls(assets, { windows: '(' });
+    expect(urls.windows).toBeUndefined();
+  });
+
+  it('无匹配资产时返回空对象', () => {
+    const urls = matchAssetUrls(assets, { windows: '^not-exist.*$' });
+    expect(Object.keys(urls)).toHaveLength(0);
   });
 });

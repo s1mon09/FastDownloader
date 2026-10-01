@@ -129,19 +129,51 @@ function getByPath(obj: unknown, path: string): unknown {
 }
 
 /**
+ * 按 assetMatch 规则从 release.assets 中匹配各平台下载文件 URL。
+ *
+ * 每个平台用一个正则匹配 asset 名称（如 openjdk 的
+ * `^OpenJDK25U-jdk_x64_windows_hotspot_.*\.zip$`），命中即取其
+ * browser_download_url。正则非法或无匹配时该平台留空，由调用方回退模板。
+ */
+export function matchAssetUrls(
+  assets: Array<{ name: string; browser_download_url: string }>,
+  assetMatch: { windows?: string; macos?: string; linux?: string },
+): Record<string, string> {
+  const urls: Record<string, string> = {};
+  for (const plat of ['windows', 'macos', 'linux'] as const) {
+    const pattern = assetMatch[plat];
+    if (!pattern) continue;
+    let re: RegExp;
+    try {
+      re = new RegExp(pattern);
+    } catch {
+      continue;
+    }
+    const hit = assets.find((a) => re.test(a.name));
+    if (hit) urls[plat] = hit.browser_download_url;
+  }
+  return urls;
+}
+
+/**
  * GitHub Releases fetcher
  *
  * 调用 GET /repos/{repo}/releases/latest，解析 tag_name 作为版本号。
  * 若配置了 assetMatch，则从 assets 中匹配各平台文件 URL；
  * 否则使用 platformUrls 模板 + {version} 替换。
  */
-async function fetchGitHubLatest(repo: string, env: Env): Promise<{ version: string; assetUrls?: Record<string, string> }> {
+async function fetchGitHubLatest(
+  repo: string,
+  env: Env,
+  assetMatch?: VersionSync['assetMatch'],
+): Promise<{ version: string; assetUrls?: Record<string, string> }> {
   const resp = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/releases/latest`, env);
   const data = (await resp.json()) as GitHubRelease;
   if (!data.tag_name) {
     throw new Error('GitHub release missing tag_name');
   }
-  return { version: data.tag_name };
+  const assetUrls = assetMatch ? matchAssetUrls(data.assets ?? [], assetMatch) : undefined;
+  return { version: data.tag_name, assetUrls };
 }
 
 /**
@@ -181,7 +213,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     let assetUrls: Record<string, string> | undefined;
 
     if (sync.type === 'github-releases' && sync.repo) {
-      const result = await fetchGitHubLatest(sync.repo, env);
+      const result = await fetchGitHubLatest(sync.repo, env, sync.assetMatch);
       newVersion = result.version;
       assetUrls = result.assetUrls;
     } else if (sync.type === 'json-api' && sync.url && sync.jsonPath?.version) {
@@ -194,15 +226,23 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     // 对于 id 含版本号的软件（如 python-3.14.6），不更新 id（保持稳定）
     entry.version = newVersion;
 
-    // 用新版本号替换 platformUrls 模板变量
-    if (entry.platformUrls) {
-      const resolved: PlatformUrls = {};
-      for (const plat of ['windows', 'macos', 'linux'] as const) {
-        const tpl = entry.platformUrls[plat];
-        if (tpl) {
-          resolved[plat] = assetUrls?.[plat] ?? replaceVars(tpl, newVersion);
-        }
+    // 解析各平台下载 URL：
+    //   1. assetUrls[plat]（assetMatch 命中的精确文件，优先级最高）
+    //   2. platformUrls[plat] 模板 + 新版本号变量替换
+    // 注意：即使 entry.platformUrls 缺失，只要 assetMatch 命中也会填充。
+    const resolved: PlatformUrls = { ...(entry.platformUrls ?? {}) };
+    for (const plat of ['windows', 'macos', 'linux'] as const) {
+      const fromAsset = assetUrls?.[plat];
+      if (fromAsset) {
+        resolved[plat] = fromAsset;
+        continue;
       }
+      const tpl = entry.platformUrls?.[plat];
+      if (tpl) {
+        resolved[plat] = replaceVars(tpl, newVersion);
+      }
+    }
+    if (Object.keys(resolved).length > 0) {
       entry.platformUrls = resolved;
       // 向后兼容：originalUrl 同步为 windows 平台 URL
       if (resolved.windows) {

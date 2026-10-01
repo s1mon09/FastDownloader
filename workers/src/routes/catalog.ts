@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse } from '../types';
+import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS } from '../../../shared/constants';
 import localCatalog from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 
@@ -95,42 +96,8 @@ async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
 }
 
 /**
- * 搜索别名表：常见缩写/俗称 → catalog 中的规范名称片段。
- * 用于弥补子串匹配无法命中的情况（如 "vscode" 搜 "Visual Studio Code"）。
- * 与 web/src/search.ts 中的 SEARCH_ALIASES 保持同步。
+ * 判断单个关键词是否命中条目的任一可搜索字段（别名文本同样参与命中判断）
  */
-const SEARCH_ALIASES: Record<string, string> = {
-  vscode: 'visual studio code',
-  'vs code': 'visual studio code',
-  'vs-code': 'visual studio code',
-  java: 'openjdk',
-  jdk: 'openjdk',
-  '7z': '7-zip',
-  nodejs: 'node.js',
-  postgres: 'postgresql',
-  psql: 'postgresql',
-  mongo: 'mongodb',
-  chrome: 'google chrome',
-  ff: 'firefox',
-  ie: 'microsoft edge',
-  tb: 'jetbrains toolbox',
-  intellij: 'jetbrains toolbox',
-  pycharm: 'jetbrains toolbox',
-};
-
-/** 类别 key → 中文标签（让中文关键词可按类别命中，如搜"浏览器"） */
-const CATEGORY_LABELS: Record<string, string> = {
-  language: '编程语言 语言',
-  browser: '浏览器',
-  editor: '编辑器 代码',
-  tool: '开发工具 工具',
-  runtime: '运行时',
-  database: '数据库',
-  devops: '运维 部署 容器',
-  ai: '人工智能 AI',
-};
-
-/** 判断单个关键词是否命中条目的任一可搜索字段（别名文本同样参与命中判断） */
 function matchesKeyword(e: SoftwareEntry, keyword: string): boolean {
   const k = keyword.toLowerCase();
   const alias = SEARCH_ALIASES[k];
@@ -385,38 +352,61 @@ async function fetchGoVersions(currentVersion: string): Promise<VersionInfo[]> {
 }
 
 /**
+ * 提取 Temurin 版本的核心三段（major.minor.patch）。
+ * 用于跨格式比较，例：
+ *   "jdk-25.0.4.1+1"     → "25.0.4"
+ *   "25.0.4+101.0.LTS"   → "25.0.4"
+ * 两者指向同一发布，核心段一致即可判定为"当前版本"。
+ */
+function temurinCoreVersion(v: string): string {
+  const m = v.match(/\d+(?:\.\d+){0,2}/);
+  return m ? m[0] : v;
+}
+
+/**
  * OpenJDK (Eclipse Temurin) 历史版本
  *
- * 数据源：https://api.adoptium.net/v3/assets/feature_releases/{featureVersion}?heap_size=normal&image_type=jdk
- * 从 currentVersion 提取 feature version（如 "25.0.3+9" → 25）。
+ * 数据源：https://api.adoptium.net/v3/assets/feature_releases/{featureVersion}/ga
+ * 注意路径中的 /ga（正式版）不可省略，否则接口返回 404。
+ * 从 currentVersion 提取 feature version（如 "25.0.4.1+1" / "jdk-25.0.4.1+1" → 25）。
  */
 async function fetchOpenJDKVersions(currentVersion: string): Promise<VersionInfo[]> {
-  const featureVersion = currentVersion.split('.')[0];
-  if (!featureVersion) return [];
+  // 版本号可能是纯 semver 或 GitHub tag（jdk-25.0.4.1+1），用首个数字段作 feature version
+  const featureMatch = /(\d+)/.exec(currentVersion);
+  if (!featureMatch) return [];
+  const featureVersion = featureMatch[1];
   const resp = await fetchWithTimeout(
-    `https://api.adoptium.net/v3/assets/feature_releases/${featureVersion}?heap_size=normal&image_type=jdk`,
+    `https://api.adoptium.net/v3/assets/feature_releases/${featureVersion}/ga?heap_size=normal&image_type=jdk`,
   );
   const data = (await resp.json()) as Array<{
     version_data?: { semver?: string };
     timestamp?: string;
-    binary?: { package?: { link?: string } };
+    binaries?: Array<{
+      os?: string;
+      architecture?: string;
+      package?: { link?: string };
+    }>;
   }>;
   if (!Array.isArray(data)) return [];
-  const current = stripV(currentVersion).trim();
+  const current = temurinCoreVersion(currentVersion);
   return data
     .filter((item) => {
       const semver = item.version_data?.semver;
       if (!semver) return false;
-      return stripV(semver).trim() !== current;
+      return temurinCoreVersion(semver) !== current;
     })
     .slice(0, VERSIONS_MAX)
     .map((item) => {
       const semver = item.version_data!.semver!;
-      const link = item.binary?.package?.link;
+      // 优先取 Windows x64 直链，缺失时回退到 Temurin 下载页
+      const win = (item.binaries ?? []).find(
+        (b) => b.os === 'windows' && b.architecture === 'x64',
+      );
       return {
         version: semver,
         date: item.timestamp,
-        url: link || `https://adoptium.net/temurin/releases?version=${encodeURIComponent(semver)}`,
+        url: win?.package?.link
+          || `https://adoptium.net/temurin/releases?version=${encodeURIComponent(semver)}`,
       };
     });
 }

@@ -1,5 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, Platform } from '../types';
+import type { PathRule } from '../../../shared/constants';
+import { HUAWEI_RULES, NJU_RULES } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog, replaceVars } from '../sync';
 import { recordDownload } from '../statsStore';
@@ -11,76 +13,62 @@ import { recordDownload } from '../statsStore';
  * - GET /:softwareId   流式代理下载（多源回退）
  *
  * 实现：
- * - 依次尝试：官方源 → 清华镜像 → 中科大镜像，首个成功（2xx/3xx）的源用于流式转发
+ * - 并行竞争：官方源 → 华为云镜像 → 南京大学镜像，首个返回 2xx/206 的源胜出，其余立即取消
  * - 设置 Content-Disposition: attachment、Cache-Control: public, max-age=86400、正确的 Content-Type
  * - 透传 Range 请求头支持断点续传（透传上游 206 Partial Content 状态码）
- * - 所有源均失败返回 502，超时（10s/源）返回 504
+ * - 所有源均失败返回 502，单源响应头超时（8s）触发取消
  */
 const download = new Hono<{ Bindings: Env }>();
 
 const catalog = catalogData as SoftwareEntry[];
 
-/** 路径映射规则：匹配 originalUrl 前缀 → 替换为镜像站前缀 */
-interface PathRule {
-  match: string;
-  replace: string;
-}
-
-/** 华为云镜像站路径映射规则 */
-const HUAWEI_RULES: PathRule[] = [
-  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirrors.huaweicloud.com/rustup' },
-  { match: 'https://nodejs.org/dist', replace: 'https://mirrors.huaweicloud.com/nodejs' },
-  { match: 'https://go.dev/dl', replace: 'https://mirrors.huaweicloud.com/golang' },
-  { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.huaweicloud.com/python' },
-  { match: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases', replace: 'https://mirrors.huaweicloud.com/mozilla/firefox/releases' },
-];
-
-/** 南京大学镜像站路径映射规则 */
-const NJU_RULES: PathRule[] = [
-  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirror.nju.edu.cn/rustup' },
-  { match: 'https://nodejs.org/dist', replace: 'https://mirror.nju.edu.cn/nodejs-release' },
-  { match: 'https://go.dev/dl', replace: 'https://mirror.nju.edu.cn/golang' },
-  { match: 'https://www.python.org/ftp/python', replace: 'https://mirror.nju.edu.cn/python' },
-];
-
 /**
- * 下载代理目标域名白名单。
+ * 镜像站与重定向目标域名（非 catalog 直出）。
  *
- * 仅允许访问已知的软件官方源与镜像站，防止 Worker 被用作开放代理。
- * 若 catalog 新增软件需从新域名下载，必须在此处同步添加。
+ * 路径规则会生成镜像站 URL，GitHub Releases 下载会 302 到
+ * *.githubusercontent.com，这些域名不在 catalog 里，需在此显式声明。
  */
-const ALLOWED_DOWNLOAD_HOSTS = new Set<string>([
-  // 官方源
-  'www.python.org',
-  'nodejs.org',
-  'go.dev',
-  'static.rust-lang.org',
-  'download.oracle.com',
-  'download-installer.cdn.mozilla.net',
-  'download.mozilla.org',
-  'update.code.visualstudio.com',
-  'vscode.download.prss.microsoft.com',
-  'download.jetbrains.com',
-  'github.com',
-  'objects.githubusercontent.com',
-  'codeload.github.com',
-  'desktop.githubusercontent.com',
-  'raw.githubusercontent.com',
-  'npmjs.com',
-  'registry.npmjs.org',
-  'downloads.gradle.org',
-  'services.gradle.org',
-  'dl.google.com',
-  'storage.googleapis.com',
-  'ftp.osuosl.org',
-  'mirrors.edge.kernel.org',
-  'cdn.jsdelivr.net',
+const EXTRA_ALLOWED_HOSTS: string[] = [
   // 镜像站
   'mirrors.huaweicloud.com',
   'mirror.nju.edu.cn',
   'mirrors.tuna.tsinghua.edu.cn',
   'mirrors.ustc.edu.cn',
-]);
+  // GitHub / CDN 重定向目标
+  'objects.githubusercontent.com',
+  'codeload.github.com',
+  'desktop.githubusercontent.com',
+  'raw.githubusercontent.com',
+  'cdn.jsdelivr.net',
+  'storage.googleapis.com',
+  'ftp.osuosl.org',
+  'mirrors.edge.kernel.org',
+  'registry.npmjs.org',
+  'npmjs.com',
+];
+
+/** 从 URL 模板中提取 host（占位符只出现在路径/查询中，不影响 authority 段） */
+function hostOf(url: string): string | null {
+  const m = /^https?:\/\/([^/?#]+)/i.exec(url);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/**
+ * 下载代理目标域名白名单。
+ *
+ * 由「静态 catalog 中所有下载 URL 的域名」+「镜像站/CDN 域名」自动构建，
+ * 避免 catalog 新增软件时白名单漂移导致对应软件恒定 403。
+ * 仅基于打包的静态 catalog 推导（不信任 KV/上游注入的 URL），
+ * 因此仍可防止 Worker 被用作开放代理。
+ */
+const ALLOWED_DOWNLOAD_HOSTS = new Set<string>(EXTRA_ALLOWED_HOSTS);
+for (const entry of catalog) {
+  for (const url of [entry.originalUrl, ...Object.values(entry.platformUrls ?? {})]) {
+    if (!url) continue;
+    const host = hostOf(url);
+    if (host) ALLOWED_DOWNLOAD_HOSTS.add(host);
+  }
+}
 
 /**
  * 校验 URL 的 host 是否在白名单内。

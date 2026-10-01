@@ -62,14 +62,22 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'openjdk-25.0.3': {
+    // Temurin 的下载文件名带下划线形式的版本（25.0.4.1_1），无法由 tag
+    // （jdk-25.0.4.1+1）直接模板化，故平台 URL 直接写死为已验证的最新构建；
+    // 版本漂移由下面的 github-releases + assetMatch 在同步时自愈。
     platformUrls: {
-      windows: 'https://github.com/adoptium/temurin25-binaries/releases/download/{version}/OpenJDK25U-jdk_x64_windows_hotspot_{version_no_v}.zip',
-      macos: 'https://github.com/adoptium/temurin25-binaries/releases/download/{version}/OpenJDK25U-jdk_x64_mac_hotspot_{version_no_v}.tar.gz',
-      linux: 'https://github.com/adoptium/temurin25-binaries/releases/download/{version}/OpenJDK25U-jdk_x64_linux_hotspot_{version_no_v}.tar.gz',
+      windows: 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip',
+      macos: 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_mac_hotspot_25.0.4.1_1.tar.gz',
+      linux: 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_linux_hotspot_25.0.4.1_1.tar.gz',
     },
     versionSync: {
       type: 'github-releases',
       repo: 'adoptium/temurin25-binaries',
+      assetMatch: {
+        windows: '^OpenJDK25U-jdk_x64_windows_hotspot_.*\\.zip$',
+        macos: '^OpenJDK25U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$',
+        linux: '^OpenJDK25U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$',
+      },
     },
   },
   'chrome-150.0.7871.124': {
@@ -113,7 +121,9 @@ const ENRICHMENTS = {
     versionSync: {
       type: 'json-api',
       url: 'https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release',
-      jsonPath: { version: 'TBA.0.version' },
+      // 用 build（如 3.8.1.88030）而非 version（3.8.1）：
+      // 下载文件名带 build 号（jetbrains-toolbox-3.8.1.88030.exe），仅有 version 会 404。
+      jsonPath: { version: 'TBA.0.build' },
     },
   },
   'git-2.54.0': {
@@ -196,18 +206,29 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'redis-insight-2.56.0': {
+    // 旧版直链（download.redis.io/...v2...）已全 404；改用官方 GitHub Releases。
+    // 资产名无版本规律可循，assetMatch 用宽松后缀匹配（win=.exe / mac=.dmg / linux=.AppImage），
+    // 具体文件名由同步器从 release.assets 解析；platformUrls 仅作同步失败时的兜底模板。
     platformUrls: {
-      windows: 'https://download.redis.io/redisinsight/RedisInsight-v2-windows-installer.exe',
-      macos: 'https://download.redis.io/redisinsight/RedisInsight-v2-macos.dmg',
-      linux: 'https://download.redis.io/redisinsight/RedisInsight-v2-linux.AppImage',
+      windows: 'https://github.com/redis/RedisInsight/releases/download/{version}/Redis-Insight-win-installer.exe',
+      macos: 'https://github.com/redis/RedisInsight/releases/download/{version}/Redis-Insight-mac-x64.dmg',
+      linux: 'https://github.com/redis/RedisInsight/releases/download/{version}/Redis-Insight-linux-x86_64.AppImage',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'redis/RedisInsight',
+      assetMatch: {
+        windows: 'Redis-Insight-win.*\\.exe$',
+        macos: 'Redis-Insight-mac-x64\\.dmg$',
+        linux: 'Redis-Insight-linux-x86_64\\.AppImage$',
+      },
+    },
   },
   'miniconda-23.1.0': {
     platformUrls: {
-      windows: 'https://repo.anaconda.com/miniconda/Miniconda3-py310-{version}-Windows-x86_64.exe',
-      macos: 'https://repo.anaconda.com/miniconda/Miniconda3-py310-{version}-MacOSX-x86_64.pkg',
-      linux: 'https://repo.anaconda.com/miniconda/Miniconda3-py310-{version}-Linux-x86_64.sh',
+      windows: 'https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Windows-x86_64.exe',
+      macos: 'https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-MacOSX-x86_64.pkg',
+      linux: 'https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Linux-x86_64.sh',
     },
     versionSync: { type: 'static' },
   },
@@ -254,10 +275,10 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'edge-120.0.2210.91': {
+    // fwlink 恒指向最新 Edge 稳定版（自适应架构），无需版本模板；
+    // macOS/Linux 暂无稳定可验证的直链，故只保留 Windows，避免给出失效链接。
     platformUrls: {
-      windows: 'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/MicrosoftEdge_X64_{version}.exe',
-      macos: 'https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/MicrosoftEdge_{version}.dmg',
-      linux: 'https://packages.microsoft.com/repos/edge/pool/main/m/microsoft-edge-stable/microsoft-edge-stable_{version}-1_amd64.deb',
+      windows: 'https://go.microsoft.com/fwlink/?linkid=2093437',
     },
     versionSync: { type: 'static' },
   },
@@ -289,18 +310,22 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'cursor-0.42.0': {
+    // Cursor 官方更新 CDN 的 URL 版本段只需主次版本（3.5），
+    // 且各平台路径固定，故直接写死为已验证可用的 golden 链接。
     platformUrls: {
-      windows: 'https://download.todesktop.com/230313mzcz4yj4u/Cursor%20Setup%20{version}%20-%20Build%20240128cl9x1p0f1.exe',
-      macos: 'https://download.todesktop.com/230313mzcz4yj4u/Cursor-darwin-x64.dmg',
-      linux: 'https://download.todesktop.com/230313mzcz4yj4u/Cursor-{version}.AppImage',
+      windows: 'https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/3.5',
+      macos: 'https://api2.cursor.sh/updates/download/golden/darwin-universal/cursor/3.5',
+      linux: 'https://api2.cursor.sh/updates/download/golden/linux-x64/cursor/3.5',
     },
     versionSync: { type: 'static' },
   },
   'sublime-text-4.4169': {
+    // Sublime 下载文件名用 build 号（4169），与展示版本（4.4169）不同，
+    // 且 mac 包为 .zip，故此处直接写死各平台 URL（该条目为 static，无需模板变量）。
     platformUrls: {
-      windows: 'https://download.sublimetext.com/sublime_text_build_{version_no_v}_x64_setup.exe',
-      macos: 'https://download.sublimetext.com/sublime_text_build_{version_no_v}_mac.dmg',
-      linux: 'https://download.sublimetext.com/sublime_text_build_{version_no_v}_x64.tar.xz',
+      windows: 'https://download.sublimetext.com/sublime_text_build_4169_x64_setup.exe',
+      macos: 'https://download.sublimetext.com/sublime_text_build_4169_mac.zip',
+      linux: 'https://download.sublimetext.com/sublime_text_build_4169_x64.tar.xz',
     },
     versionSync: { type: 'static' },
   },

@@ -7,45 +7,11 @@
  */
 
 import type { SoftwareEntry } from './types';
+import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS } from '../../shared/constants';
 
 /** 搜索历史存储 key */
 const HISTORY_KEY = 'mirror_station_search_history';
 const MAX_HISTORY = 8;
-
-/**
- * 搜索别名表：常见缩写/俗称 → catalog 中的规范名称片段。
- * 与 workers/src/routes/catalog.ts 中的 SEARCH_ALIASES 保持同步。
- */
-const SEARCH_ALIASES: Record<string, string> = {
-  vscode: 'visual studio code',
-  'vs code': 'visual studio code',
-  'vs-code': 'visual studio code',
-  java: 'openjdk',
-  jdk: 'openjdk',
-  '7z': '7-zip',
-  nodejs: 'node.js',
-  postgres: 'postgresql',
-  psql: 'postgresql',
-  mongo: 'mongodb',
-  chrome: 'google chrome',
-  ff: 'firefox',
-  ie: 'microsoft edge',
-  tb: 'jetbrains toolbox',
-  intellij: 'jetbrains toolbox',
-  pycharm: 'jetbrains toolbox',
-};
-
-/** 类别 key → 中文标签（让中文关键词可按类别命中，如搜"浏览器"） */
-const CATEGORY_LABELS: Record<string, string> = {
-  language: '编程语言 语言',
-  browser: '浏览器',
-  editor: '编辑器 代码',
-  tool: '开发工具 工具',
-  runtime: '运行时',
-  database: '数据库',
-  devops: '运维 部署 容器',
-  ai: '人工智能 AI',
-};
 
 /**
  * 简单的 fuzzy match：判断 query 是否以（大小写不敏感的）子序列形式出现在 text 中。

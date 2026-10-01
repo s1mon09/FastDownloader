@@ -64,7 +64,7 @@
     "name": "Go",
     "description": "Go 编程语言工具包，提供编译器、标准库与工具链。",
     "category": "language",
-    "version": "1.24.4",
+    "version": "go1.24.4",
     "originalUrl": "https://go.dev/dl/go1.24.4.windows-amd64.msi",
     "mirrorUrl": "/download/go-1.24.4",
     "size": 90000000,
@@ -120,8 +120,8 @@
     "name": "OpenJDK",
     "description": "Eclipse Temurin OpenJDK 25 LTS 官方构建，包含 JDK 与 JRE。",
     "category": "language",
-    "version": "25.0.3+9",
-    "originalUrl": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.3%2B9/OpenJDK25U-jdk_x64_windows_hotspot_25.0.3_9.zip",
+    "version": "25.0.4.1+1",
+    "originalUrl": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip",
     "mirrorUrl": "/download/openjdk-25.0.3",
     "size": 141000000,
     "sha256": "",
@@ -133,13 +133,18 @@
     "vendor": "Eclipse Foundation (Adoptium)",
     "homepage": "https://adoptium.net/",
     "platformUrls": {
-      "windows": "https://github.com/adoptium/temurin25-binaries/releases/download/{version}/OpenJDK25U-jdk_x64_windows_hotspot_{version_no_v}.zip",
-      "macos": "https://github.com/adoptium/temurin25-binaries/releases/download/{version}/OpenJDK25U-jdk_x64_mac_hotspot_{version_no_v}.tar.gz",
-      "linux": "https://github.com/adoptium/temurin25-binaries/releases/download/{version}/OpenJDK25U-jdk_x64_linux_hotspot_{version_no_v}.tar.gz"
+      "windows": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip",
+      "macos": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_mac_hotspot_25.0.4.1_1.tar.gz",
+      "linux": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_linux_hotspot_25.0.4.1_1.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "adoptium/temurin25-binaries"
+      "repo": "adoptium/temurin25-binaries",
+      "assetMatch": {
+        "windows": "^OpenJDK25U-jdk_x64_windows_hotspot_.*\\.zip$",
+        "macos": "^OpenJDK25U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$",
+        "linux": "^OpenJDK25U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$"
+      }
     }
   },
   {
@@ -233,7 +238,7 @@
     "name": "JetBrains Toolbox",
     "description": "JetBrains 全系列 IDE 安装与管理工具，一键安装 IntelliJ IDEA、PyCharm 等。",
     "category": "editor",
-    "version": "3.6.1",
+    "version": "3.6.1.85592",
     "originalUrl": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.6.1.85592.exe",
     "mirrorUrl": "/download/jetbrains-toolbox-3.6.1",
     "size": 159000000,
@@ -254,7 +259,7 @@
       "type": "json-api",
       "url": "https://data.services.jetbrains.com/products/releases?code=TBA&latest=true&type=release",
       "jsonPath": {
-        "version": "TBA.0.version"
+        "version": "TBA.0.build"
       }
     }
   },
@@ -496,8 +501,8 @@
     "name": "Redis Insight",
     "description": "RedisInsight Redis 官方可视化管理工具，支持数据浏览、性能监控与查询分析。",
     "category": "tool",
-    "version": "2.56.0",
-    "originalUrl": "https://download.redis.io/redisinsight/RedisInsight-v2-windows-installer.exe",
+    "version": "3.8.0",
+    "originalUrl": "https://github.com/redis/RedisInsight/releases/download/3.8.0/Redis-Insight-win-installer.exe",
     "mirrorUrl": "/download/redis-insight-2.56.0",
     "size": 200000000,
     "sha256": "",
@@ -509,12 +514,18 @@
     "vendor": "Redis Ltd.",
     "homepage": "https://redis.io/insight/",
     "platformUrls": {
-      "windows": "https://download.redis.io/redisinsight/RedisInsight-v2-windows-installer.exe",
-      "macos": "https://download.redis.io/redisinsight/RedisInsight-v2-macos.dmg",
-      "linux": "https://download.redis.io/redisinsight/RedisInsight-v2-linux.AppImage"
+      "windows": "https://github.com/redis/RedisInsight/releases/download/{version}/Redis-Insight-win-installer.exe",
+      "macos": "https://github.com/redis/RedisInsight/releases/download/{version}/Redis-Insight-mac-x64.dmg",
+      "linux": "https://github.com/redis/RedisInsight/releases/download/{version}/Redis-Insight-linux-x86_64.AppImage"
     },
     "versionSync": {
-      "type": "static"
+      "type": "github-releases",
+      "repo": "redis/RedisInsight",
+      "assetMatch": {
+        "windows": "Redis-Insight-win.*\\.exe$",
+        "macos": "Redis-Insight-mac-x64\\.dmg$",
+        "linux": "Redis-Insight-linux-x86_64\\.AppImage$"
+      }
     }
   },
   {
@@ -535,9 +546,9 @@
     "vendor": "Anaconda, Inc.",
     "homepage": "https://docs.conda.io/en/latest/miniconda.html",
     "platformUrls": {
-      "windows": "https://repo.anaconda.com/miniconda/Miniconda3-py310-{version}-Windows-x86_64.exe",
-      "macos": "https://repo.anaconda.com/miniconda/Miniconda3-py310-{version}-MacOSX-x86_64.pkg",
-      "linux": "https://repo.anaconda.com/miniconda/Miniconda3-py310-{version}-Linux-x86_64.sh"
+      "windows": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Windows-x86_64.exe",
+      "macos": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-MacOSX-x86_64.pkg",
+      "linux": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Linux-x86_64.sh"
     },
     "versionSync": {
       "type": "static"
@@ -659,7 +670,7 @@
     "description": "Microsoft Edge 浏览器，基于 Chromium 内核，集成微软服务与 AI 功能。",
     "category": "browser",
     "version": "120.0.2210.91",
-    "originalUrl": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/MicrosoftEdge_X64_120.0.2210.91.exe",
+    "originalUrl": "https://go.microsoft.com/fwlink/?linkid=2093437",
     "mirrorUrl": "/download/edge-120.0.2210.91",
     "size": 170000000,
     "sha256": "",
@@ -671,9 +682,7 @@
     "vendor": "Microsoft Corporation",
     "homepage": "https://www.microsoft.com/edge",
     "platformUrls": {
-      "windows": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/MicrosoftEdge_X64_{version}.exe",
-      "macos": "https://msedge.sf.dl.delivery.mp.microsoft.com/filestreamingservice/files/MicrosoftEdge_{version}.dmg",
-      "linux": "https://packages.microsoft.com/repos/edge/pool/main/m/microsoft-edge-stable/microsoft-edge-stable_{version}-1_amd64.deb"
+      "windows": "https://go.microsoft.com/fwlink/?linkid=2093437"
     },
     "versionSync": {
       "type": "static"
@@ -763,8 +772,8 @@
     "name": "Cursor",
     "description": "Cursor 基于 AI 的代码编辑器，内置智能代码生成与重构功能。",
     "category": "editor",
-    "version": "0.42.0",
-    "originalUrl": "https://download.todesktop.com/230313mzcz4yj4u/Cursor%20Setup%200.42.0%20-%20Build%20240128cl9x1p0f1.exe",
+    "version": "3.5",
+    "originalUrl": "https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/3.5",
     "mirrorUrl": "/download/cursor-0.42.0",
     "size": 90000000,
     "sha256": "",
@@ -776,9 +785,9 @@
     "vendor": "Anysphere Inc.",
     "homepage": "https://www.cursor.com/",
     "platformUrls": {
-      "windows": "https://download.todesktop.com/230313mzcz4yj4u/Cursor%20Setup%20{version}%20-%20Build%20240128cl9x1p0f1.exe",
-      "macos": "https://download.todesktop.com/230313mzcz4yj4u/Cursor-darwin-x64.dmg",
-      "linux": "https://download.todesktop.com/230313mzcz4yj4u/Cursor-{version}.AppImage"
+      "windows": "https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/3.5",
+      "macos": "https://api2.cursor.sh/updates/download/golden/darwin-universal/cursor/3.5",
+      "linux": "https://api2.cursor.sh/updates/download/golden/linux-x64/cursor/3.5"
     },
     "versionSync": {
       "type": "static"
@@ -802,9 +811,9 @@
     "vendor": "Sublime HQ Pty Ltd",
     "homepage": "https://www.sublimetext.com/",
     "platformUrls": {
-      "windows": "https://download.sublimetext.com/sublime_text_build_{version_no_v}_x64_setup.exe",
-      "macos": "https://download.sublimetext.com/sublime_text_build_{version_no_v}_mac.dmg",
-      "linux": "https://download.sublimetext.com/sublime_text_build_{version_no_v}_x64.tar.xz"
+      "windows": "https://download.sublimetext.com/sublime_text_build_4169_x64_setup.exe",
+      "macos": "https://download.sublimetext.com/sublime_text_build_4169_mac.zip",
+      "linux": "https://download.sublimetext.com/sublime_text_build_4169_x64.tar.xz"
     },
     "versionSync": {
       "type": "static"

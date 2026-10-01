@@ -8,6 +8,8 @@
  * 前后端规则保持一致（后端 download.ts 用同样规则做多源回退）。
  */
 import type { SoftwareEntry, Platform } from './types';
+import type { PathRule } from '../../shared/constants';
+import { HUAWEI_RULES, NJU_RULES } from '../../shared/constants';
 import { getDownloadUrl } from './api';
 
 /** 源类型，用于 UI 配色区分 */
@@ -40,29 +42,6 @@ export const MIRROR_SOURCES: MirrorSource[] = [
   { id: 'nju',      name: '南京大学镜像', desc: '南京大学开源镜像站，教育网速度快', kind: 'mirror', badge: '镜像' },
   { id: 'official', name: '官方下载',     desc: '从软件官方服务器下载，可能较慢', kind: 'official', badge: '官方' },
   { id: 'homepage', name: '官方主页',     desc: '访问软件官方主页获取最新版本', kind: 'link', badge: '链接' },
-];
-
-/** 路径映射规则：匹配下载 URL 前缀 → 替换为镜像站前缀 */
-interface PathRule {
-  match: string;
-  replace: string;
-}
-
-/** 华为云镜像站路径映射规则 */
-const HUAWEI_RULES: PathRule[] = [
-  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirrors.huaweicloud.com/rustup' },
-  { match: 'https://nodejs.org/dist', replace: 'https://mirrors.huaweicloud.com/nodejs' },
-  { match: 'https://go.dev/dl', replace: 'https://mirrors.huaweicloud.com/golang' },
-  { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.huaweicloud.com/python' },
-  { match: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases', replace: 'https://mirrors.huaweicloud.com/mozilla/firefox/releases' },
-];
-
-/** 南京大学镜像站路径映射规则 */
-const NJU_RULES: PathRule[] = [
-  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirror.nju.edu.cn/rustup' },
-  { match: 'https://nodejs.org/dist', replace: 'https://mirror.nju.edu.cn/nodejs-release' },
-  { match: 'https://go.dev/dl', replace: 'https://mirror.nju.edu.cn/golang' },
-  { match: 'https://www.python.org/ftp/python', replace: 'https://mirror.nju.edu.cn/python' },
 ];
 
 /** 将规则应用到下载 URL，返回镜像站 URL；无匹配规则返回 null */
