@@ -156,6 +156,138 @@ export function matchAssetUrls(
 }
 
 /**
+ * 从校验和文件内容中解析出 SHA256 十六进制摘要。
+ *
+ * 兼容多种官方格式：
+ *   "<hash>  <filename>"            （Node.js SHASUMS256.txt、GitHub .sha256.txt）
+ *   "<hash> *<filename>"            （二进制模式标记）
+ *   "<hash>"                        （纯摘要）
+ *   "SHA256 (<file>) = <hash>"      （OpenSSL 风格）
+ */
+export function parseChecksumFile(content: string): string | null {
+  const text = content.trim();
+  if (!text) return null;
+  // OpenSSL 风格：SHA256 (file) = <hash>
+  const openssl = /SHA256\s*\([^)]*\)\s*=\s*([a-fA-F0-9]{64})/.exec(text);
+  if (openssl) return openssl[1].toLowerCase();
+  // 取首个 64 位十六进制串
+  const hex = /(?:^|[^a-fA-F0-9])([a-fA-F0-9]{64})(?:[^a-fA-F0-9]|$)/.exec(text);
+  return hex ? hex[1].toLowerCase() : null;
+}
+
+/**
+ * 按 checksumMatch 规则匹配校验和文件资产，并下载解析出各平台 SHA256。
+ *
+ * 与 matchAssetUrls 不同，这里需要真正 GET 校验和文件的内容（体积很小）。
+ * 单个平台解析失败不影响其他平台。
+ */
+export async function fetchChecksums(
+  assets: Array<{ name: string; browser_download_url: string }>,
+  checksumMatch: { windows?: string; macos?: string; linux?: string },
+  env: Env,
+): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
+  const result: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
+  await Promise.all(
+    (['windows', 'macos', 'linux'] as const).map(async (plat) => {
+      const pattern = checksumMatch[plat];
+      if (!pattern) return;
+      let re: RegExp;
+      try {
+        re = new RegExp(pattern);
+      } catch {
+        return;
+      }
+      const hit = assets.find((a) => re.test(a.name));
+      if (!hit) return;
+      try {
+        const resp = await fetchWithTimeout(hit.browser_download_url, env, 5000);
+        const hash = parseChecksumFile(await resp.text());
+        if (hash) result[plat] = hash;
+      } catch {
+        // 单个校验和文件拉取失败：静默跳过，不阻断版本同步
+      }
+    }),
+  );
+  return result;
+}
+
+/**
+ * 从「多行校验和文本文件」中按文件名正则挑出各平台 SHA256。
+ *
+ * 文件格式：每行「<hash>  <filename>」（Node.js SHASUMS256.txt 等）。
+ * 版本号可能出现在文件名中，故 url 与 fileMatch 均先做变量替换。
+ */
+export async function fetchChecksumsFromText(
+  urlTemplate: string,
+  fileMatch: { windows?: string; macos?: string; linux?: string },
+  version: string,
+  env: Env,
+): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
+  const url = replaceVars(urlTemplate, version);
+  const resp = await fetchWithTimeout(url, env, 8000);
+  const lines = (await resp.text()).split(/\r?\n/);
+  const result: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
+  for (const plat of ['windows', 'macos', 'linux'] as const) {
+    const pattern = fileMatch[plat];
+    if (!pattern) continue;
+    let re: RegExp;
+    try {
+      re = new RegExp(replaceVars(pattern, version));
+    } catch {
+      continue;
+    }
+    const line = lines.find((l) => re.test(l));
+    if (!line) continue;
+    const hash = parseChecksumFile(line);
+    if (hash) result[plat] = hash;
+  }
+  return result;
+}
+
+/**
+ * 从「内联 sha256 的 JSON 文件列表」中按文件名正则挑出各平台 SHA256。
+ *
+ * 适用于 Go 的 `?mode=json`（`0.files[].{filename,sha256}`）等结构。
+ */
+export async function fetchChecksumsFromJson(
+  url: string,
+  cfg: {
+    array: string;
+    filenameField?: string;
+    hashField?: string;
+    match: { windows?: string; macos?: string; linux?: string };
+  },
+  env: Env,
+): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
+  const resp = await fetchWithTimeout(url, env, 8000);
+  const root = (await resp.json()) as unknown;
+  const arr = getByPath(root, cfg.array);
+  if (!Array.isArray(arr)) return {};
+  const nameField = cfg.filenameField ?? 'filename';
+  const hashField = cfg.hashField ?? 'sha256';
+  const result: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
+  for (const plat of ['windows', 'macos', 'linux'] as const) {
+    const pattern = cfg.match[plat];
+    if (!pattern) continue;
+    let re: RegExp;
+    try {
+      re = new RegExp(pattern);
+    } catch {
+      continue;
+    }
+    const hit = arr.find((item) => {
+      const name = (item as Record<string, unknown>)?.[nameField];
+      return typeof name === 'string' && re.test(name);
+    }) as Record<string, unknown> | undefined;
+    const hash = hit?.[hashField];
+    if (typeof hash === 'string' && /^[a-fA-F0-9]{64}$/.test(hash)) {
+      result[plat] = hash.toLowerCase();
+    }
+  }
+  return result;
+}
+
+/**
  * GitHub Releases fetcher
  *
  * 调用 GET /repos/{repo}/releases/latest，解析 tag_name 作为版本号。
@@ -166,14 +298,21 @@ async function fetchGitHubLatest(
   repo: string,
   env: Env,
   assetMatch?: VersionSync['assetMatch'],
-): Promise<{ version: string; assetUrls?: Record<string, string> }> {
+  checksumMatch?: VersionSync['checksumMatch'],
+): Promise<{
+  version: string;
+  assetUrls?: Record<string, string>;
+  checksums?: Partial<Record<'windows' | 'macos' | 'linux', string>>;
+}> {
   const resp = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/releases/latest`, env);
   const data = (await resp.json()) as GitHubRelease;
   if (!data.tag_name) {
     throw new Error('GitHub release missing tag_name');
   }
-  const assetUrls = assetMatch ? matchAssetUrls(data.assets ?? [], assetMatch) : undefined;
-  return { version: data.tag_name, assetUrls };
+  const assets = data.assets ?? [];
+  const assetUrls = assetMatch ? matchAssetUrls(assets, assetMatch) : undefined;
+  const checksums = checksumMatch ? await fetchChecksums(assets, checksumMatch, env) : undefined;
+  return { version: data.tag_name, assetUrls, checksums };
 }
 
 /**
@@ -211,15 +350,38 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
   try {
     let newVersion: string;
     let assetUrls: Record<string, string> | undefined;
+    let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
 
     if (sync.type === 'github-releases' && sync.repo) {
-      const result = await fetchGitHubLatest(sync.repo, env, sync.assetMatch);
+      const result = await fetchGitHubLatest(sync.repo, env, sync.assetMatch, sync.checksumMatch);
       newVersion = result.version;
       assetUrls = result.assetUrls;
+      checksums = result.checksums;
     } else if (sync.type === 'json-api' && sync.url && sync.jsonPath?.version) {
       newVersion = await fetchJsonApi(sync.url, sync.jsonPath.version, env);
     } else {
       throw new Error(`Invalid versionSync config for ${entry.id}`);
+    }
+
+    // 校验和解析（与版本获取解耦，失败不影响版本同步）
+    if (!checksums) {
+      try {
+        if (sync.checksumMatch) {
+          // 已在 GitHub fetcher 内处理
+        } else if (sync.checksum) {
+          checksums = await fetchChecksumsFromText(
+            sync.checksum.url,
+            sync.checksum.fileMatch ?? {},
+            newVersion,
+            env,
+          );
+        } else if (sync.checksumJson && sync.url) {
+          checksums = await fetchChecksumsFromJson(sync.url, sync.checksumJson, env);
+        }
+      } catch {
+        // 校验和拉取失败：保持原值不写入新值，避免误标
+        checksums = undefined;
+      }
     }
 
     // 版本号归一化：保留原始 tag（可能含 v 前缀），但在 URL 模板中按需替换
@@ -250,9 +412,16 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
       }
     }
 
-    // 清空 sha256：版本号变更后旧哈希不再有效，保留会误导客户端校验失败。
-    // 若需要校验，应由 fetcher 重新拉取新版本的校验和（当前未实现）。
-    entry.sha256 = '';
+    // SHA256 校验和：
+    //   - 若从官方校验和文件解析到结果，按平台写入 checksums
+    //   - 版本号变更后旧哈希必然失效，未解析到新值的平台一律清空，避免误导客户端校验失败
+    if (checksums && Object.keys(checksums).length > 0) {
+      entry.checksums = { ...(entry.checksums ?? {}), ...checksums };
+    } else {
+      delete entry.checksums;
+    }
+    // 向后兼容：sha256 等价于 windows 平台的校验和（无则清空）
+    entry.sha256 = entry.checksums?.windows ?? '';
 
     entry.lastSyncedAt = new Date().toISOString();
     return { id: entry.id, ok: true, oldVersion, newVersion };

@@ -1,9 +1,9 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
 import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson } from '../src/sync';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
@@ -263,5 +263,120 @@ describe('GitHub Release 资产匹配 matchAssetUrls', () => {
   it('无匹配资产时返回空对象', () => {
     const urls = matchAssetUrls(assets, { windows: '^not-exist.*$' });
     expect(Object.keys(urls)).toHaveLength(0);
+  });
+});
+
+describe('校验和文件解析 parseChecksumFile', () => {
+  const H = 'a'.repeat(64);
+
+  it('解析「<hash>  <filename>」格式（Node SHASUMS）', () => {
+    expect(parseChecksumFile(`${H}  node-v24.18.0-x64.msi`)).toBe(H);
+  });
+
+  it('解析二进制模式「<hash> *<filename>」', () => {
+    expect(parseChecksumFile(`${H} *node-v24.18.0-x64.msi`)).toBe(H);
+  });
+
+  it('解析纯摘要行', () => {
+    expect(parseChecksumFile(`  ${H}  `)).toBe(H);
+  });
+
+  it('解析 OpenSSL 风格「SHA256 (file) = <hash>」', () => {
+    expect(parseChecksumFile(`SHA256 (pkg.zip) = ${H}`)).toBe(H);
+  });
+
+  it('大写十六进制归一化为小写', () => {
+    expect(parseChecksumFile(`${H.toUpperCase()}  file.zip`)).toBe(H);
+  });
+
+  it('非法内容返回 null', () => {
+    expect(parseChecksumFile('not a checksum')).toBeNull();
+    expect(parseChecksumFile('')).toBeNull();
+  });
+});
+
+describe('校验和来源解析（无网络，stub fetch）', () => {
+  const W = '1'.repeat(64);
+  const M = '2'.repeat(64);
+  const L = '3'.repeat(64);
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** 用固定文本/JSON 响应替换全局 fetch */
+  function stubFetch(body: string, json = false) {
+    globalThis.fetch = (async () =>
+      json
+        ? new Response(JSON.stringify(JSON.parse(body)), {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+        : new Response(body, { status: 200 })) as typeof fetch;
+  }
+
+  it('fetchChecksumsFromText 从 SHASUMS 文本中按文件名挑出各平台哈希', async () => {
+    stubFetch(
+      [
+        `${W}  node-v24.18.0-x64.msi`,
+        `${M}  node-v24.18.0.pkg`,
+        `${L}  node-v24.18.0-linux-x64.tar.xz`,
+        `${'9'.repeat(64)}  node-v24.18.0-win-x86.zip`,
+      ].join('\n'),
+    );
+    const out = await fetchChecksumsFromText(
+      'https://example.com/{version_v}/SHASUMS256.txt',
+      {
+        windows: 'node-{version_v}-x64\\.msi',
+        macos: 'node-{version_v}\\.pkg',
+        linux: 'node-{version_v}-linux-x64\\.tar\\.xz',
+      },
+      'v24.18.0',
+      {} as Parameters<typeof fetchChecksumsFromText>[3],
+    );
+    expect(out).toEqual({ windows: W, macos: M, linux: L });
+  });
+
+  it('fetchChecksumsFromJson 从内联 sha256 的文件列表挑出各平台哈希（Go 结构）', async () => {
+    stubFetch(
+      JSON.stringify([
+        {
+          version: 'go1.27.1',
+          files: [
+            { filename: 'go1.27.1.windows-amd64.msi', sha256: W },
+            { filename: 'go1.27.1.darwin-amd64.pkg', sha256: M },
+            { filename: 'go1.27.1.linux-amd64.tar.gz', sha256: L },
+            { filename: 'go1.27.1.src.tar.gz', sha256: '8'.repeat(64) },
+          ],
+        },
+      ]),
+      true,
+    );
+    const out = await fetchChecksumsFromJson(
+      'https://go.dev/dl/?mode=json',
+      {
+        array: '0.files',
+        filenameField: 'filename',
+        hashField: 'sha256',
+        match: {
+          windows: '^go[\\d.]+\\.windows-amd64\\.msi$',
+          macos: '^go[\\d.]+\\.darwin-amd64\\.pkg$',
+          linux: '^go[\\d.]+\\.linux-amd64\\.tar\\.gz$',
+        },
+      },
+      {} as Parameters<typeof fetchChecksumsFromJson>[2],
+    );
+    expect(out).toEqual({ windows: W, macos: M, linux: L });
+  });
+
+  it('数组路径不存在时返回空对象', async () => {
+    stubFetch(JSON.stringify({ nope: 1 }), true);
+    const out = await fetchChecksumsFromJson(
+      'https://example.com',
+      { array: '0.files', match: { windows: '.*' } },
+      {} as Parameters<typeof fetchChecksumsFromJson>[2],
+    );
+    expect(out).toEqual({});
   });
 });

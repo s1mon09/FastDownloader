@@ -35,8 +35,10 @@ export interface SoftwareEntry {
   mirrorUrl: string;
   /** 文件大小（字节） */
   size: number;
-  /** SHA256 校验和 */
+  /** SHA256 校验和（等价于 checksums.windows，向后兼容） */
   sha256: string;
+  /** 各平台 SHA256 校验和（由后端同步器从官方校验和文件解析） */
+  checksums?: Partial<Record<Platform, string>>;
   /** 支持的平台列表 */
   platforms: Platform[];
   /** 软件厂商/维护方 */

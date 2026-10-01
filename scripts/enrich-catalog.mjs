@@ -39,6 +39,22 @@ const ENRICHMENTS = {
       type: 'json-api',
       url: 'https://nodejs.org/dist/index.json',
       jsonPath: { version: '0.version' },
+      // 官方校验和汇总文件（多行「<hash>  <filename>」）；fileMatch 按文件名挑行。
+      // 注意：{version_v} 由同步器替换，切勿转义花括号，否则会破坏替换结果。
+      checksum: {
+        url: 'https://nodejs.org/dist/{version_v}/SHASUMS256.txt',
+        fileMatch: {
+          windows: 'node-{version_v}-x64\\.msi',
+          macos: 'node-{version_v}\\.pkg',
+          linux: 'node-{version_v}-linux-x64\\.tar\\.xz',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: 'e30cd4ca15529583afe0efc978f1ae3ab3a93c2400c222d0752d17900552ebb3',
+      macos: 'e5a6701100066156d69da48878e4b95986733b0688e0b83afbe1093778e3fffd',
+      linux: '55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742',
     },
   },
   'go-1.24.4': {
@@ -51,6 +67,17 @@ const ENRICHMENTS = {
       type: 'json-api',
       url: 'https://go.dev/dl/?mode=json',
       jsonPath: { version: '0.version' },
+      // Go 的 JSON 在文件列表内联了 sha256：0.files[].{filename,sha256}
+      checksumJson: {
+        array: '0.files',
+        filenameField: 'filename',
+        hashField: 'sha256',
+        match: {
+          windows: '^go[\\d.]+\\.windows-amd64\\.msi$',
+          macos: '^go[\\d.]+\\.darwin-amd64\\.pkg$',
+          linux: '^go[\\d.]+\\.linux-amd64\\.tar\\.gz$',
+        },
+      },
     },
   },
   'rust-latest': {
@@ -78,6 +105,12 @@ const ENRICHMENTS = {
         macos: '^OpenJDK25U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$',
         linux: '^OpenJDK25U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$',
       },
+      // Temurin 为每个安装包附带同名 .sha256.txt，直接下载解析即可
+      checksumMatch: {
+        windows: '^OpenJDK25U-jdk_x64_windows_hotspot_.*\\.zip\\.sha256\\.txt$',
+        macos: '^OpenJDK25U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$',
+        linux: '^OpenJDK25U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$',
+      },
     },
   },
   'chrome-150.0.7871.124': {
@@ -92,12 +125,28 @@ const ENRICHMENTS = {
     platformUrls: {
       windows: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/win64/zh-CN/Firefox%20Setup%20{version}.exe',
       macos: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/mac/zh-CN/Firefox%20{version}.dmg',
-      linux: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/linux-x86_64/zh-CN/firefox-{version}.tar.bz2',
+      linux: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/linux-x86_64/zh-CN/firefox-{version}.tar.xz',
     },
     versionSync: {
       type: 'json-api',
       url: 'https://product-details.mozilla.org/1.0/firefox_versions.json',
       jsonPath: { version: 'LATEST_FIREFOX_VERSION' },
+      // 官方 SHA256SUMS：单文件汇总所有平台的「<hash>  <相对路径>」，按相对路径挑行。
+      // 注意：{version} 由同步器替换，切勿转义花括号。
+      checksum: {
+        url: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/SHA256SUMS',
+        fileMatch: {
+          windows: 'win64/zh-CN/Firefox Setup {version}\\.exe$',
+          macos: 'mac/zh-CN/Firefox {version}\\.dmg$',
+          linux: 'linux-x86_64/zh-CN/firefox-{version}\\.tar\\.xz$',
+        },
+      },
+    },
+    // 冷启动校验和（对应下方 platformUrls 的 150.0.3；同步器每日刷新）
+    checksums: {
+      windows: 'd0403cc6e9c8dca4be14e8ac605b3386b7a4d8ef9ff89c35916025eff2b8cc04',
+      macos: '9d87f092b3763947aa2a3ac5921742c8f4fd1e20eda9a297b15593142a7c815c',
+      linux: '6a9bd9c8c197826c1fccc8a5823ca6f81c04eb685d07fc65d3e494dad773d7bd',
     },
   },
   'vscode-1.127.0': {
@@ -129,7 +178,7 @@ const ENRICHMENTS = {
   'git-2.54.0': {
     platformUrls: {
       windows: 'https://github.com/git-for-windows/git/releases/download/{version}/Git-{version_no_v}-64-bit.exe',
-      macos: 'https://sourceware.org/pub/git/git-{version_no_v}.tar.gz',
+      macos: 'https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz',
       linux: 'https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz',
     },
     versionSync: {
@@ -165,8 +214,8 @@ const ENRICHMENTS = {
   'redis-7.2.3': {
     platformUrls: {
       windows: 'https://github.com/tporadowski/redis/releases/download/{version}/Redis-x64-{version_no_v}.msi',
-      macos: 'https://download.redis.io/redis-{version_no_v}.tar.gz',
-      linux: 'https://download.redis.io/redis-{version_no_v}.tar.gz',
+      macos: 'https://download.redis.io/releases/redis-{version_no_v}.tar.gz',
+      linux: 'https://download.redis.io/releases/redis-{version_no_v}.tar.gz',
     },
     versionSync: {
       type: 'github-releases',
@@ -286,7 +335,7 @@ const ENRICHMENTS = {
     platformUrls: {
       windows: 'https://download3.operacdn.com/pub/opera/desktop/{version}/win/Opera_{version}_Setup_x64.exe',
       macos: 'https://download3.operacdn.com/pub/opera/desktop/{version}/mac/Opera_{version}_Setup.dmg',
-      linux: 'https://download3.operacdn.com/pub/opera/desktop/{version}/linux/Opera_{version}_Setup_amd64.deb',
+      linux: 'https://download3.operacdn.com/pub/opera/desktop/{version}/linux/opera-stable_{version}_amd64.deb',
     },
     versionSync: { type: 'static' },
   },
@@ -350,6 +399,12 @@ function enrichCatalog(filePath) {
     if (config) {
       entry.platformUrls = config.platformUrls;
       entry.versionSync = config.versionSync;
+      // 初始校验和（同步器每日会用官方校验和文件刷新；此处提供冷启动值）
+      if (config.checksums) {
+        entry.checksums = config.checksums;
+        // 向后兼容：sha256 等价于 windows 平台
+        entry.sha256 = config.checksums.windows ?? '';
+      }
       enriched++;
     }
   }

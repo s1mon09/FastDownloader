@@ -38,7 +38,7 @@
     "originalUrl": "https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi",
     "mirrorUrl": "/download/node-v24.18.0",
     "size": 33000000,
-    "sha256": "",
+    "sha256": "e30cd4ca15529583afe0efc978f1ae3ab3a93c2400c222d0752d17900552ebb3",
     "platforms": [
       "windows",
       "macos",
@@ -56,7 +56,20 @@
       "url": "https://nodejs.org/dist/index.json",
       "jsonPath": {
         "version": "0.version"
+      },
+      "checksum": {
+        "url": "https://nodejs.org/dist/{version_v}/SHASUMS256.txt",
+        "fileMatch": {
+          "windows": "node-{version_v}-x64\\.msi",
+          "macos": "node-{version_v}\\.pkg",
+          "linux": "node-{version_v}-linux-x64\\.tar\\.xz"
+        }
       }
+    },
+    "checksums": {
+      "windows": "e30cd4ca15529583afe0efc978f1ae3ab3a93c2400c222d0752d17900552ebb3",
+      "macos": "e5a6701100066156d69da48878e4b95986733b0688e0b83afbe1093778e3fffd",
+      "linux": "55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742"
     }
   },
   {
@@ -86,6 +99,16 @@
       "url": "https://go.dev/dl/?mode=json",
       "jsonPath": {
         "version": "0.version"
+      },
+      "checksumJson": {
+        "array": "0.files",
+        "filenameField": "filename",
+        "hashField": "sha256",
+        "match": {
+          "windows": "^go[\\d.]+\\.windows-amd64\\.msi$",
+          "macos": "^go[\\d.]+\\.darwin-amd64\\.pkg$",
+          "linux": "^go[\\d.]+\\.linux-amd64\\.tar\\.gz$"
+        }
       }
     }
   },
@@ -144,6 +167,11 @@
         "windows": "^OpenJDK25U-jdk_x64_windows_hotspot_.*\\.zip$",
         "macos": "^OpenJDK25U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$",
         "linux": "^OpenJDK25U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^OpenJDK25U-jdk_x64_windows_hotspot_.*\\.zip\\.sha256\\.txt$",
+        "macos": "^OpenJDK25U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
+        "linux": "^OpenJDK25U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
     }
   },
@@ -182,7 +210,7 @@
     "originalUrl": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/150.0.3/win64/zh-CN/Firefox%20Setup%20150.0.3.exe",
     "mirrorUrl": "/download/firefox-150.0.3",
     "size": 60000000,
-    "sha256": "",
+    "sha256": "d0403cc6e9c8dca4be14e8ac605b3386b7a4d8ef9ff89c35916025eff2b8cc04",
     "platforms": [
       "windows",
       "macos",
@@ -193,14 +221,27 @@
     "platformUrls": {
       "windows": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/win64/zh-CN/Firefox%20Setup%20{version}.exe",
       "macos": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/mac/zh-CN/Firefox%20{version}.dmg",
-      "linux": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/linux-x86_64/zh-CN/firefox-{version}.tar.bz2"
+      "linux": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/linux-x86_64/zh-CN/firefox-{version}.tar.xz"
     },
     "versionSync": {
       "type": "json-api",
       "url": "https://product-details.mozilla.org/1.0/firefox_versions.json",
       "jsonPath": {
         "version": "LATEST_FIREFOX_VERSION"
+      },
+      "checksum": {
+        "url": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/SHA256SUMS",
+        "fileMatch": {
+          "windows": "win64/zh-CN/Firefox Setup {version}\\.exe$",
+          "macos": "mac/zh-CN/Firefox {version}\\.dmg$",
+          "linux": "linux-x86_64/zh-CN/firefox-{version}\\.tar\\.xz$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "d0403cc6e9c8dca4be14e8ac605b3386b7a4d8ef9ff89c35916025eff2b8cc04",
+      "macos": "9d87f092b3763947aa2a3ac5921742c8f4fd1e20eda9a297b15593142a7c815c",
+      "linux": "6a9bd9c8c197826c1fccc8a5823ca6f81c04eb685d07fc65d3e494dad773d7bd"
     }
   },
   {
@@ -282,7 +323,7 @@
     "homepage": "https://git-scm.com/",
     "platformUrls": {
       "windows": "https://github.com/git-for-windows/git/releases/download/{version}/Git-{version_no_v}-64-bit.exe",
-      "macos": "https://sourceware.org/pub/git/git-{version_no_v}.tar.gz",
+      "macos": "https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz",
       "linux": "https://www.kernel.org/pub/software/scm/git/git-{version_no_v}.tar.gz"
     },
     "versionSync": {
@@ -384,8 +425,8 @@
     "homepage": "https://redis.io/",
     "platformUrls": {
       "windows": "https://github.com/tporadowski/redis/releases/download/{version}/Redis-x64-{version_no_v}.msi",
-      "macos": "https://download.redis.io/redis-{version_no_v}.tar.gz",
-      "linux": "https://download.redis.io/redis-{version_no_v}.tar.gz"
+      "macos": "https://download.redis.io/releases/redis-{version_no_v}.tar.gz",
+      "linux": "https://download.redis.io/releases/redis-{version_no_v}.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
@@ -708,7 +749,7 @@
     "platformUrls": {
       "windows": "https://download3.operacdn.com/pub/opera/desktop/{version}/win/Opera_{version}_Setup_x64.exe",
       "macos": "https://download3.operacdn.com/pub/opera/desktop/{version}/mac/Opera_{version}_Setup.dmg",
-      "linux": "https://download3.operacdn.com/pub/opera/desktop/{version}/linux/Opera_{version}_Setup_amd64.deb"
+      "linux": "https://download3.operacdn.com/pub/opera/desktop/{version}/linux/opera-stable_{version}_amd64.deb"
     },
     "versionSync": {
       "type": "static"

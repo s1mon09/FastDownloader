@@ -401,6 +401,17 @@ export default function SoftwareDetailPage() {
 
   const availableTabs = tabs.filter((t) => t.available);
 
+  // 校验和列表：优先按平台展示 checksums，回退到旧字段 sha256（视为 windows）
+  const checksumEntries = Object.entries(
+    software.checksums && Object.keys(software.checksums).length > 0
+      ? software.checksums
+      : software.sha256
+        ? { windows: software.sha256 }
+        : {},
+  )
+    .filter(([, hash]) => Boolean(hash))
+    .map(([platform, hash]) => ({ platform: platform as 'windows' | 'macos' | 'linux', hash: hash as string }));
+
   const renderTabContent = (tabId: DetailTab): ReactNode => {
     switch (tabId) {
       case 'swap':
@@ -572,10 +583,24 @@ export default function SoftwareDetailPage() {
           <div className="sha-block">
             <div className="sha-head">
               <span className="sha-label">SHA256 校验和</span>
-              {software.sha256 && <CopyButton text={software.sha256} label="复制" copiedLabel="已复制" />}
+              {checksumEntries.length === 1 && (
+                <CopyButton text={checksumEntries[0].hash} label="复制" copiedLabel="已复制" />
+              )}
             </div>
-            {software.sha256 ? (
-              <code className="sha-value">{software.sha256}</code>
+            {checksumEntries.length > 0 ? (
+              checksumEntries.length === 1 ? (
+                <code className="sha-value">{checksumEntries[0].hash}</code>
+              ) : (
+                <ul className="sha-list">
+                  {checksumEntries.map(({ platform, hash }) => (
+                    <li className="sha-row" key={platform}>
+                      <span className="sha-platform">{PLATFORM_LABELS[platform] ?? platform}</span>
+                      <code className="sha-value">{hash}</code>
+                      <CopyButton text={hash} label="复制" copiedLabel="已复制" />
+                    </li>
+                  ))}
+                </ul>
+              )
             ) : (
               <code className="sha-value sha-empty">（后端暂未提供该校验和，下载后可自行计算核对）</code>
             )}

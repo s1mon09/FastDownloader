@@ -60,6 +60,50 @@ export interface VersionSync {
     macos?: string;
     linux?: string;
   };
+  /**
+   * 校验和资源匹配规则（type=github-releases 时使用）
+   *
+   * 正则匹配 release.assets 中的「校验和文件」名称（如
+   * `^OpenJDK25U-jdk_x64_windows_hotspot_.*\.zip\.sha256\.txt$`），
+   * 同步器会下载该文件内容并解析出 SHA256 写入 checksums。
+   */
+  checksumMatch?: {
+    windows?: string;
+    macos?: string;
+    linux?: string;
+  };
+  /**
+   * 校验和文本文件来源（type=json-api / static 时使用）
+   *
+   * 某些官方源将各平台校验和汇总在一个文本文件中（如 Node.js 的
+   * `SHASUMS256.txt`），格式为「<hash>  <filename>」多行。
+   * url 支持 {version} 等模板变量；fileMatch 用正则从所有行中挑出各平台行。
+   */
+  checksum?: {
+    url: string;
+    fileMatch?: {
+      windows?: string;
+      macos?: string;
+      linux?: string;
+    };
+  };
+  /**
+   * 校验和 JSON 来源（type=json-api 时使用）
+   *
+   * 部分 JSON API 在文件列表内联了 sha256（如 Go 的 `?mode=json`，
+   * `0.files[].{filename,sha256}`）。用 array 指定数组路径，
+   * 再用 match 正则按 filename 挑出各平台条目。
+   */
+  checksumJson?: {
+    array: string;
+    filenameField?: string;
+    hashField?: string;
+    match: {
+      windows?: string;
+      macos?: string;
+      linux?: string;
+    };
+  };
 }
 
 /**
@@ -84,8 +128,13 @@ export interface SoftwareEntry {
   mirrorUrl: string;
   /** 文件大小，单位字节 */
   size: number;
-  /** SHA256 校验和，用于下载完成后校验完整性 */
+  /** SHA256 校验和，用于下载完成后校验完整性（等价于 checksums.windows，向后兼容） */
   sha256: string;
+  /**
+   * 各平台 SHA256 校验和（由同步器从官方校验和文件解析）
+   * 各平台安装包不同，校验和也不同，故按平台分别存储。
+   */
+  checksums?: Partial<Record<Platform, string>>;
   /** 支持的平台列表，例如 ["windows","macos","linux"] */
   platforms: string[];
   /** 软件厂商/维护方 */
