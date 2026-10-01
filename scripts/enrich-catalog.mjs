@@ -229,10 +229,11 @@ const ENRICHMENTS = {
     },
   },
   'mysql-8.2.0': {
+    // MySQL 8.2 属 innovation release，归档目录为 MySQL-8.2（非 MySQL-8.0）
     platformUrls: {
-      windows: 'https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-{version}-winx64.msi',
-      macos: 'https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-{version}-macos13-arm64.dmg',
-      linux: 'https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-{version}-linux-glibc2.17-x86_64.tar.xz',
+      windows: 'https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-winx64.msi',
+      macos: 'https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg',
+      linux: 'https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz',
     },
     versionSync: { type: 'static' },
   },
@@ -288,14 +289,30 @@ const ENRICHMENTS = {
     versionSync: { type: 'static' },
   },
   'bun-1.0.20': {
+    // bun 的 release tag 形如 bun-v1.4.2，故模板需补 bun-v 前缀；
+    // 早期版本（1.0.x）未提供 Windows 资产，故版本已随上游推进。
     platformUrls: {
-      windows: 'https://github.com/oven-sh/bun/releases/download/{version}/bun-windows-x64.zip',
-      macos: 'https://github.com/oven-sh/bun/releases/download/{version}/bun-darwin-x64.zip',
-      linux: 'https://github.com/oven-sh/bun/releases/download/{version}/bun-linux-x64.zip',
+      windows: 'https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/bun-windows-x64.zip',
+      macos: 'https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/bun-darwin-x64.zip',
+      linux: 'https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/bun-linux-x64.zip',
     },
     versionSync: {
       type: 'github-releases',
       repo: 'oven-sh/bun',
+      // 资产名稳定，用正则自愈（避免 -baseline / -profile 变体误匹配）
+      assetMatch: {
+        windows: '^bun-windows-x64\\.zip$',
+        macos: '^bun-darwin-x64\\.zip$',
+        linux: '^bun-linux-x64\\.zip$',
+      },
+      checksum: {
+        url: 'https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/SHASUMS256.txt',
+        fileMatch: {
+          windows: 'bun-windows-x64\\.zip$',
+          macos: 'bun-darwin-x64\\.zip$',
+          linux: 'bun-linux-x64\\.zip$',
+        },
+      },
     },
   },
   'deno-1.39.0': {

@@ -442,7 +442,7 @@
     "description": "MySQL 关系型数据库管理系统，广泛用于 Web 应用和企业级数据存储。",
     "category": "database",
     "version": "8.2.0",
-    "originalUrl": "https://dev.mysql.com/get/Downloads/MySQL-8.2.0/mysql-8.2.0-winx64.msi",
+    "originalUrl": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-8.2.0-winx64.msi",
     "mirrorUrl": "/download/mysql-8.2.0",
     "size": 400000000,
     "sha256": "",
@@ -454,9 +454,9 @@
     "vendor": "Oracle Corporation",
     "homepage": "https://www.mysql.com/",
     "platformUrls": {
-      "windows": "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-{version}-winx64.msi",
-      "macos": "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-{version}-macos13-arm64.dmg",
-      "linux": "https://dev.mysql.com/get/Downloads/MySQL-8.0/mysql-{version}-linux-glibc2.17-x86_64.tar.xz"
+      "windows": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-winx64.msi",
+      "macos": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg",
+      "linux": "https://dev.mysql.com/get/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz"
     },
     "versionSync": {
       "type": "static"
@@ -603,8 +603,8 @@
     "name": "Bun",
     "description": "Bun 高性能 JavaScript/TypeScript 运行时与工具链，替代 Node.js 与 npm/yarn。",
     "category": "runtime",
-    "version": "1.0.20",
-    "originalUrl": "https://github.com/oven-sh/bun/releases/download/bun-v1.0.20/bun-windows-x64.zip",
+    "version": "1.4.2",
+    "originalUrl": "https://github.com/oven-sh/bun/releases/download/bun-v1.4.2/bun-windows-x64.zip",
     "mirrorUrl": "/download/bun-1.0.20",
     "size": 50000000,
     "sha256": "",
@@ -616,13 +616,26 @@
     "vendor": "Oven Corporation",
     "homepage": "https://bun.sh/",
     "platformUrls": {
-      "windows": "https://github.com/oven-sh/bun/releases/download/{version}/bun-windows-x64.zip",
-      "macos": "https://github.com/oven-sh/bun/releases/download/{version}/bun-darwin-x64.zip",
-      "linux": "https://github.com/oven-sh/bun/releases/download/{version}/bun-linux-x64.zip"
+      "windows": "https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/bun-windows-x64.zip",
+      "macos": "https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/bun-darwin-x64.zip",
+      "linux": "https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/bun-linux-x64.zip"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "oven-sh/bun"
+      "repo": "oven-sh/bun",
+      "assetMatch": {
+        "windows": "^bun-windows-x64\\.zip$",
+        "macos": "^bun-darwin-x64\\.zip$",
+        "linux": "^bun-linux-x64\\.zip$"
+      },
+      "checksum": {
+        "url": "https://github.com/oven-sh/bun/releases/download/bun-v{version_no_v}/SHASUMS256.txt",
+        "fileMatch": {
+          "windows": "bun-windows-x64\\.zip$",
+          "macos": "bun-darwin-x64\\.zip$",
+          "linux": "bun-linux-x64\\.zip$"
+        }
+      }
     }
   },
   {
