@@ -66,6 +66,7 @@ export const HUAWEI_RULES: PathRule[] = [
   { match: 'https://repo.anaconda.com/miniconda', replace: 'https://mirrors.huaweicloud.com/anaconda/miniconda' },
   { match: 'https://services.gradle.org/distributions', replace: 'https://mirrors.huaweicloud.com/gradle' },
   { match: 'https://archive.apache.org/dist', replace: 'https://mirrors.huaweicloud.com/apache' },
+  { match: 'https://download.redis.io/releases', replace: 'https://mirrors.huaweicloud.com/redis' },
 ];
 
 /** 南京大学镜像站路径映射规则 */
