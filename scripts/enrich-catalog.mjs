@@ -25,8 +25,17 @@ const ENRICHMENTS = {
     },
     versionSync: {
       type: 'json-api',
-      url: 'https://www.python.org/api/v2/downloads/release/?is_published=true&ordering=-release_date',
-      jsonPath: { version: '0.version' },
+      url: 'https://www.python.org/api/v2/downloads/release/?is_published=true',
+      // python.org 该接口返回全量列表（约 500 条）且顺序按发布日期升序、
+      // ordering 参数无效；version 字段只是主版本号（数字，如 3），
+      // 故改为：按 is_latest 挑出最新稳定版，再用正则从 name（"Python 3.14.8"）
+      // 中提取版本号。where 里的 '^Python 3\\.' 用于排除
+      // "Python 2.7.18" 与 "Python install manager"。
+      pick: {
+        where: { is_latest: true, name: '^Python 3\\.' },
+        extract: '([\\d.]+)$',
+      },
+      jsonPath: { version: 'name' },
     },
   },
   'node-v24.18.0': {
@@ -38,7 +47,11 @@ const ENRICHMENTS = {
     versionSync: {
       type: 'json-api',
       url: 'https://nodejs.org/dist/index.json',
-      jsonPath: { version: '0.version' },
+      // index[0] 是最新的 Current 版（如 v26.10.0，非 LTS），而本条目定位为
+      // LTS；lts 字段为 false 或 LTS 代号（如 "Krypton"），故用 '^.' 匹配
+      // 任意非空字符串筛掉非 LTS 项，取列表中第一个（即最新）LTS 版本。
+      pick: { where: { lts: '^.' } },
+      jsonPath: { version: 'version' },
       // 官方校验和汇总文件（多行「<hash>  <filename>」）；fileMatch 按文件名挑行。
       // 注意：{version_v} 由同步器替换，切勿转义花括号，否则会破坏替换结果。
       checksum: {

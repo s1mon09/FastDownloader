@@ -3,7 +3,8 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi } from '../src/sync';
+import { resolvePlatformUrl, replaceVars } from '../../shared/constants';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
@@ -378,5 +379,116 @@ describe('校验和来源解析（无网络，stub fetch）', () => {
       {} as Parameters<typeof fetchChecksumsFromJson>[2],
     );
     expect(out).toEqual({});
+  });
+});
+
+describe('下载 URL 模板变量替换 resolvePlatformUrl', () => {
+  it('platformUrls 模板中的 {version} 必须被替换（否则镜像链接全是无效链接）', () => {
+    const entry = {
+      version: '3.14.8',
+      originalUrl: 'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+      platformUrls: {
+        windows: 'https://www.python.org/ftp/python/{version}/python-{version}-amd64.exe',
+        linux: 'https://www.python.org/ftp/python/{version}/Python-{version}.tgz',
+      },
+    };
+    expect(resolvePlatformUrl(entry, 'windows')).toBe(
+      'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+    );
+    expect(resolvePlatformUrl(entry, 'linux')).toBe(
+      'https://www.python.org/ftp/python/3.14.8/Python-3.14.8.tgz',
+    );
+  });
+
+  it('带 v 前缀的 tag 同时支持 {version_v} 与 {version_no_v}', () => {
+    const entry = {
+      version: 'v1.96.60',
+      originalUrl: 'https://example.com/fallback.exe',
+      platformUrls: {
+        windows: 'https://github.com/brave/brave-browser/releases/download/v{version_no_v}/setup.exe',
+        linux: 'https://example.com/{version_v}/x.deb',
+      },
+    };
+    expect(resolvePlatformUrl(entry, 'windows')).toBe(
+      'https://github.com/brave/brave-browser/releases/download/v1.96.60/setup.exe',
+    );
+    expect(resolvePlatformUrl(entry, 'linux')).toBe('https://example.com/v1.96.60/x.deb');
+  });
+
+  it('无 platformUrls 时回退 originalUrl', () => {
+    expect(
+      resolvePlatformUrl({ version: '1.0.0', originalUrl: 'https://example.com/a.exe' }, 'macos'),
+    ).toBe('https://example.com/a.exe');
+  });
+
+  it('替换后的 URL 不再含任何占位符（可安全用于镜像规则映射）', () => {
+    const out = replaceVars(
+      'https://www.python.org/ftp/python/{version}/python-{version}-amd64.exe',
+      '3.14.8',
+    );
+    expect(out).not.toContain('{');
+  });
+});
+
+describe('json-api 列表元素选择 pick（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  function stubFetch(body: unknown) {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+  }
+
+  /** python.org 真实结构：全量列表、顺序按日期升序、version 字段是主版本号（数字） */
+  const PY_RELEASES = [
+    { name: 'Python 2.0.1', version: 2, is_latest: false },
+    { name: 'Python 2.7.18', version: 2, is_latest: true },
+    { name: 'Python install manager 26.3', version: 100, is_latest: true },
+    { name: 'Python 3.14.7', version: 3, is_latest: false },
+    { name: 'Python 3.14.8', version: 3, is_latest: true },
+  ];
+  const PY_PICK = {
+    where: { is_latest: true, name: '^Python 3\\.' },
+    extract: '([\\d.]+)$',
+  };
+
+  it('按 where 挑出最新稳定版并 extract 出纯版本号（Python）', async () => {
+    stubFetch(PY_RELEASES);
+    const v = await fetchJsonApi(
+      'https://www.python.org/api/v2/downloads/release/?is_published=true',
+      'name',
+      {} as Env,
+      PY_PICK,
+    );
+    expect(v).toBe('3.14.8');
+  });
+
+  it('where 无匹配项时报错（不静默写入错误版本号）', async () => {
+    stubFetch([{ name: 'Python 2.7.18', is_latest: true }]);
+    await expect(
+      fetchJsonApi('https://example.com', 'name', {} as Env, PY_PICK),
+    ).rejects.toThrow(/No item matched/);
+  });
+
+  it('extract 不匹配时报错', async () => {
+    stubFetch([{ name: 'Python Pre-Release', is_latest: true }]);
+    await expect(
+      fetchJsonApi('https://example.com', 'name', {} as Env, {
+        where: { is_latest: true },
+        extract: '([\\d.]+)$',
+      }),
+    ).rejects.toThrow(/did not match extract/);
+  });
+
+  it('未配置 pick 时按点分路径直接取值（保持既有行为）', async () => {
+    stubFetch({ TBA: [{ build: '3.8.1.88030' }] });
+    const v = await fetchJsonApi('https://example.com', 'TBA.0.build', {} as Env);
+    expect(v).toBe('3.8.1.88030');
   });
 });

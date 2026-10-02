@@ -14,6 +14,9 @@
  *   6. 结果写入 KV `catalog:synced:v1`，TTL 25 小时（略大于同步周期）
  */
 import type { Env, SoftwareEntry, PlatformUrls, VersionSync } from './types';
+import { replaceVars } from '../../shared/constants';
+
+export { replaceVars };
 
 /** KV key：同步后的目录（覆盖本地 catalog） */
 const SYNCED_CATALOG_KEY = 'catalog:synced:v1';
@@ -60,17 +63,22 @@ export interface SyncBatchResult {
 
 /**
  * 带超时的 fetch
+ *
+ * Accept 头按目标站点区分：GitHub API 需要 application/vnd.github+json，
+ * 而其他站点（如 python.org）会对该 Accept 值直接返回 406 Not Acceptable，
+ * 故仅对 api.github.com 发送 GitHub 专用 Accept。
  */
 async function fetchWithTimeout(url: string, env: Env, timeoutMs = FETCHER_TIMEOUT_MS): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
+    const isGitHub = url.startsWith(GITHUB_API);
     const headers: Record<string, string> = {
       'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
-      'Accept': 'application/vnd.github+json',
+      'Accept': isGitHub ? 'application/vnd.github+json' : 'application/json',
     };
     // 注入 GitHub Token 提升速率限制（匿名 60/h → 授权 5000/h）
-    if (env.GITHUB_TOKEN) {
+    if (isGitHub && env.GITHUB_TOKEN) {
       headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
     }
     const resp = await fetch(url, { signal: controller.signal, headers });
@@ -81,31 +89,6 @@ async function fetchWithTimeout(url: string, env: Env, timeoutMs = FETCHER_TIMEO
   } finally {
     clearTimeout(timeout);
   }
-}
-
-/**
- * 去除版本号前缀 v/V
- */
-function stripV(version: string): string {
-  return version.replace(/^v/i, '');
-}
-
-/**
- * 替换 URL 模板中的变量占位符
- *   {version}       原始版本号
- *   {version_no_v}  去除 v 前缀
- *   {version_v}     带 v 前缀
- *   {version_no_v_dot} 去除 v 前缀且去除点（如 26.02 → 2602）
- */
-export function replaceVars(template: string, version: string): string {
-  const noV = stripV(version);
-  const withV = version.startsWith('v') ? version : `v${version}`;
-  const noDot = noV.replace(/\./g, '');
-  return template
-    .replaceAll('{version_no_v_dot}', noDot)
-    .replaceAll('{version_no_v}', noV)
-    .replaceAll('{version_v}', withV)
-    .replaceAll('{version}', version);
 }
 
 /**
@@ -316,14 +299,63 @@ async function fetchGitHubLatest(
 }
 
 /**
+ * 按 pick.where 从数组响应中挑出目标元素。
+ *
+ * 支持两种条件值：
+ *   - 字面量（string/number/boolean）：严格相等
+ *   - 以 `^` 开头的字符串：按正则匹配（用于排除同类但不相关的前缀，
+ *     如 python.org 的列表里同时有 "Python 3.14.8" 与 "Python install manager"）
+ */
+function pickFromArray(
+  data: unknown,
+  where: Record<string, string | number | boolean>,
+): unknown {
+  if (!Array.isArray(data)) {
+    throw new Error('pick.where requires an array response');
+  }
+  const conditions = Object.entries(where);
+  const hit = data.find((item) =>
+    conditions.every(([key, expected]) => {
+      if (item == null || typeof item !== 'object') return false;
+      const actual = (item as Record<string, unknown>)[key];
+      if (typeof expected === 'string' && expected.startsWith('^')) {
+        return typeof actual === 'string' && new RegExp(expected).test(actual);
+      }
+      return actual === expected;
+    }),
+  );
+  if (hit === undefined) {
+    throw new Error(`No item matched pick.where (${conditions.map(([k]) => k).join(',')})`);
+  }
+  return hit;
+}
+
+/**
  * JSON API fetcher
  *
  * 调用任意 JSON API，按 jsonPath.version 提取版本号。
+ *
+ * 可选 pick 用于「响应是列表且顺序不可控」的接口：先按 where 挑元素，
+ * 再从该元素按 jsonPath 取值；若取到的是含版本号的长字符串（如
+ * "Python 3.14.8"），可用 extract 正则提取出纯版本号。
  */
-async function fetchJsonApi(url: string, versionPath: string, env: Env): Promise<string> {
+export async function fetchJsonApi(
+  url: string,
+  versionPath: string,
+  env: Env,
+  pick?: VersionSync['pick'],
+): Promise<string> {
   const resp = await fetchWithTimeout(url, env);
-  const data = await resp.json();
-  const version = getByPath(data, versionPath);
+  const data: unknown = await resp.json();
+  const root = pick?.where ? pickFromArray(data, pick.where) : data;
+  let version = getByPath(root, versionPath);
+  if (typeof version === 'string' && pick?.extract) {
+    const matched = new RegExp(pick.extract).exec(version);
+    if (!matched) {
+      throw new Error(`Version "${version}" did not match extract "${pick.extract}"`);
+    }
+    version = matched[1] ?? matched[0];
+  }
   if (typeof version !== 'string') {
     throw new Error(`Version path "${versionPath}" did not resolve to string`);
   }
@@ -358,7 +390,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
       assetUrls = result.assetUrls;
       checksums = result.checksums;
     } else if (sync.type === 'json-api' && sync.url && sync.jsonPath?.version) {
-      newVersion = await fetchJsonApi(sync.url, sync.jsonPath.version, env);
+      newVersion = await fetchJsonApi(sync.url, sync.jsonPath.version, env, sync.pick);
     } else {
       throw new Error(`Invalid versionSync config for ${entry.id}`);
     }

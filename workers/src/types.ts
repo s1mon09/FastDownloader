@@ -51,6 +51,19 @@ export interface VersionSync {
     version?: string;
   };
   /**
+   * 列表元素选择器（type=json-api 可选）
+   *
+   * 部分接口返回「全量列表且顺序不可控、版本字段不是版本串」，
+   * 无法用单纯的点分路径取值。此时用 where 挑出目标元素
+   * （字符串以 `^` 开头视为正则，其余为严格相等），
+   * 再从该元素按 jsonPath 取值；extract 可进一步用正则从长字符串
+   * （如 "Python 3.14.8"）中提取纯版本号。
+   */
+  pick?: {
+    where?: Record<string, string | number | boolean>;
+    extract?: string;
+  };
+  /**
    * 资源名称匹配规则（type=github-releases 时使用）
    * 用于从 release.assets 中匹配各平台的下载文件
    * 留空则使用 platformUrls 模板 + {version} 替换

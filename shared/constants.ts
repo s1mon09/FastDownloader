@@ -50,6 +50,56 @@ export const CATEGORY_SEARCH_LABELS: Record<string, string> = {
   ai: '人工智能 AI',
 };
 
+/**
+ * 去除版本号前缀 v/V
+ */
+export function stripV(version: string): string {
+  return version.replace(/^v/i, '');
+}
+
+/**
+ * 替换 URL 模板中的变量占位符
+ *   {version}           原始版本号
+ *   {version_no_v}      去除 v 前缀
+ *   {version_v}         带 v 前缀
+ *   {version_no_v_dot}  去除 v 前缀且去除点（如 26.02 → 2602）
+ *
+ * 前后端必须使用同一份实现：后端在同步/代理下载时替换，
+ * 前端在生成镜像源链接时替换，否则链接会残留 {version} 而全部失效。
+ */
+export function replaceVars(template: string, version: string): string {
+  const noV = stripV(version);
+  const withV = version.startsWith('v') ? version : `v${version}`;
+  const noDot = noV.replace(/\./g, '');
+  return template
+    .replaceAll('{version_no_v_dot}', noDot)
+    .replaceAll('{version_no_v}', noV)
+    .replaceAll('{version_v}', withV)
+    .replaceAll('{version}', version);
+}
+
+/** 平台类型（与前后端 Platform 保持一致的最小定义） */
+export type UrlPlatform = 'windows' | 'macos' | 'linux';
+
+/** 解析下载 URL 所需的最小字段集合 */
+export interface PlatformUrlEntry {
+  version: string;
+  originalUrl: string;
+  platformUrls?: Partial<Record<UrlPlatform, string>>;
+}
+
+/**
+ * 解析某平台的实际下载 URL：优先 platformUrls[platform] 模板，
+ * 回退 originalUrl，并统一替换版本号变量。
+ *
+ * 注意：platformUrls 是模板（含 {version} 等占位符），必须替换后才能请求，
+ * 否则会得到字面量 {version} 的无效链接。
+ */
+export function resolvePlatformUrl(entry: PlatformUrlEntry, platform: UrlPlatform): string {
+  const template = entry.platformUrls?.[platform] ?? entry.originalUrl;
+  return replaceVars(template, entry.version);
+}
+
 /** 路径映射规则：匹配下载 URL 前缀 → 替换为镜像站前缀 */
 export interface PathRule {
   match: string;

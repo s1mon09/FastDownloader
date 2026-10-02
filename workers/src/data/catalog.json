@@ -4,8 +4,8 @@
     "name": "Python",
     "description": "Python 编程语言官方解释器（CPython），广泛用于 Web、数据科学、自动化、AI 等领域。",
     "category": "language",
-    "version": "3.14.6",
-    "originalUrl": "https://www.python.org/ftp/python/3.14.6/python-3.14.6-amd64.exe",
+    "version": "3.14.8",
+    "originalUrl": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe",
     "mirrorUrl": "/download/python-3.14.6",
     "size": 30000000,
     "sha256": "",
@@ -23,9 +23,16 @@
     },
     "versionSync": {
       "type": "json-api",
-      "url": "https://www.python.org/api/v2/downloads/release/?is_published=true&ordering=-release_date",
+      "url": "https://www.python.org/api/v2/downloads/release/?is_published=true",
+      "pick": {
+        "where": {
+          "is_latest": true,
+          "name": "^Python 3\\."
+        },
+        "extract": "([\\d.]+)$"
+      },
       "jsonPath": {
-        "version": "0.version"
+        "version": "name"
       }
     }
   },
@@ -54,8 +61,13 @@
     "versionSync": {
       "type": "json-api",
       "url": "https://nodejs.org/dist/index.json",
+      "pick": {
+        "where": {
+          "lts": "^."
+        }
+      },
       "jsonPath": {
-        "version": "0.version"
+        "version": "version"
       },
       "checksum": {
         "url": "https://nodejs.org/dist/{version_v}/SHASUMS256.txt",
