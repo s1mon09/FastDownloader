@@ -14,36 +14,13 @@ import {
 import SoftwareCard from '../components/SoftwareCard';
 import Explainer from '../components/Explainer';
 import { APP_VERSION } from '../components/Layout';
+import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import { getRecentViews, clearRecentViews, formatRelativeTime } from '../recent';
 import type { RecentItem } from '../recent';
 import { getFavorites, clearFavorites } from '../favorites';
 import type { FavoriteItem } from '../favorites';
-
-/** sessionStorage 缓存 key */
-const CATALOG_CACHE_KEY = 'ms_catalog_cache';
-const CATALOG_CACHE_TTL = 5 * 60 * 1000; // 5 分钟
-
-/** 从 sessionStorage 读取缓存的目录数据 */
-function readCachedCatalog(): SoftwareEntry[] | null {
-  try {
-    const raw = sessionStorage.getItem(CATALOG_CACHE_KEY);
-    if (!raw) return null;
-    const { ts, data } = JSON.parse(raw);
-    if (Date.now() - ts > CATALOG_CACHE_TTL) return null;
-    return data as SoftwareEntry[];
-  } catch {
-    return null;
-  }
-}
-
-/** 写入目录数据到 sessionStorage */
-function writeCachedCatalog(data: SoftwareEntry[]) {
-  try {
-    sessionStorage.setItem(CATALOG_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }));
-  } catch {
-    /* sessionStorage 满了或不可用，忽略 */
-  }
-}
+import { getDownloadHistory, clearDownloadHistory } from '../downloads';
+import type { DownloadRecord } from '../downloads';
 
 /** 左侧专栏分组：按类别组织软件，便于用户按主题浏览 */
 const CATEGORY_GROUPS: { key: string; label: string }[] = [
@@ -58,6 +35,39 @@ const CATEGORY_GROUPS: { key: string; label: string }[] = [
   { key: 'devops', label: 'DevOps' },
   { key: 'ai', label: 'AI 工具' },
 ];
+
+/** 排序方式 */
+type SortKey = 'default' | 'name' | 'size-asc' | 'size-desc';
+
+/** 可选的排序方式 */
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: 'default', label: '默认排序' },
+  { key: 'name', label: '名称 A-Z' },
+  { key: 'size-asc', label: '体积 小→大' },
+  { key: 'size-desc', label: '体积 大→小' },
+];
+
+const SORT_STORAGE_KEY = 'ms_sort_pref';
+
+/** 读取持久化的排序偏好 */
+function readSortPref(): SortKey {
+  try {
+    const v = localStorage.getItem(SORT_STORAGE_KEY);
+    if (v && SORT_OPTIONS.some((o) => o.key === v)) return v as SortKey;
+  } catch {
+    /* ignore */
+  }
+  return 'default';
+}
+
+/** 写入排序偏好 */
+function writeSortPref(key: SortKey): void {
+  try {
+    localStorage.setItem(SORT_STORAGE_KEY, key);
+  } catch {
+    /* ignore */
+  }
+}
 
 /** 全局统计类型 */
 type GlobalStatsData = {
@@ -211,6 +221,25 @@ export default function HomePage() {
       window.removeEventListener('focus', refresh);
     };
   }, []);
+
+  // 下载历史（监听 downloads-change 事件实时更新）
+  const [downloads, setDownloads] = useState<DownloadRecord[]>([]);
+  useEffect(() => {
+    const refresh = () => setDownloads(getDownloadHistory());
+    refresh();
+    window.addEventListener('downloads-change', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('downloads-change', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
+  // 排序方式（持久化到 localStorage）
+  const [sortBy, setSortBy] = useState<SortKey>(readSortPref);
+  useEffect(() => {
+    writeSortPref(sortBy);
+  }, [sortBy]);
 
   // 搜索输入防抖
   useEffect(() => {
@@ -439,6 +468,25 @@ export default function HomePage() {
         : allItemsRef.current,
     })).filter((g) => g.items.length > 0);
   }, [suggestionsVersion]);
+
+  // 根据排序偏好对结果排序（不修改原数组）
+  const sortedItems = useMemo(() => {
+    const arr = [...items];
+    switch (sortBy) {
+      case 'name':
+        arr.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+        break;
+      case 'size-asc':
+        arr.sort((a, b) => (a.size || 0) - (b.size || 0));
+        break;
+      case 'size-desc':
+        arr.sort((a, b) => (b.size || 0) - (a.size || 0));
+        break;
+      default:
+        break;
+    }
+    return arr;
+  }, [items, sortBy]);
 
   const activeCategory = CATEGORY_GROUPS.find((c) => c.key === category);
 
@@ -698,6 +746,40 @@ export default function HomePage() {
         </section>
       )}
 
+      {/* 我的下载（基于 localStorage，仅本机） */}
+      {downloads.length > 0 && !query && !category && (
+        <section className="recent-section dl-hist-section reveal" aria-label="我的下载">
+          <div className="recent-head">
+            <span className="recent-title dl-hist-title">{'\u2913'} 我的下载</span>
+            <button
+              type="button"
+              className="recent-clear-btn"
+              onClick={() => {
+                clearDownloadHistory();
+                setDownloads([]);
+              }}
+            >
+              清空
+            </button>
+          </div>
+          <div className="recent-chips">
+            {downloads.slice(0, 8).map((d) => (
+              <Link
+                key={`${d.id}-${d.platform}`}
+                to={`/software/${encodeURIComponent(d.id)}`}
+                className="recent-chip dl-hist-chip"
+                title={`${d.name} v${d.version} · ${d.platform} · ${d.source}`}
+              >
+                <span className="recent-chip-name">{d.name}</span>
+                <span className="recent-chip-time">
+                  {d.platform} · {formatRelativeTime(d.downloadedAt)}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* 类别筛选条 — 水平 chip 形式，紧凑不占整列 */}
       <div className="cat-bar reveal" aria-label="软件类别筛选">
         <div className="cat-bar-scroll">
@@ -738,6 +820,23 @@ export default function HomePage() {
               <span className="current">关键词: {debouncedQuery}</span>
             </>
           )}
+          {items.length > 1 && (
+            <label className="sort-control">
+              <span className="sort-label">排序</span>
+              <select
+                className="sort-select"
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as SortKey)}
+                aria-label="结果排序方式"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.key} value={o.key}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
       )}
 
@@ -750,7 +849,7 @@ export default function HomePage() {
         <EmptyState query={debouncedQuery} />
       ) : (
         <div className="grid">
-          {items.map((sw, i) => (
+          {sortedItems.map((sw, i) => (
             <div
               key={sw.id}
               className="reveal"

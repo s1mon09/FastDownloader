@@ -7,6 +7,7 @@ import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload } from '../mirr
 import { getSoftwareVersions } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize } from '../utils';
+import { recordDownload } from '../downloads';
 
 /**
  * 下载源选择弹窗
@@ -201,14 +202,24 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return (software.platforms?.length ? software.platforms : ['windows']) as Platform[];
   }, [software]);
 
-  // 处理源点击：关闭弹窗即可，导航由 <a target="_blank"> 原生处理。
+  // 处理源点击：记录下载历史（官网访问不计入）后关闭弹窗，导航由 <a target="_blank"> 原生处理。
   // 下载统计由 Worker 在 GET /download/:softwareId 路由内通过 waitUntil 自动记录，
   // 此处无需再显式 POST，否则会造成同一下载被计数两次。
   const handleSourceClick = useCallback(
-    (_sourceId: string) => {
+    (sourceName: string, isHomepage: boolean) => {
+      if (!isHomepage) {
+        recordDownload({
+          id: software.id,
+          name: software.name,
+          category: software.category,
+          version: displayVersion,
+          platform: selectedPlatform,
+          source: sourceName,
+        });
+      }
       onClose();
     },
-    [onClose],
+    [onClose, software, displayVersion, selectedPlatform],
   );
 
   if (!open) return null;
@@ -314,7 +325,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                 href={url}
                 target="_blank"
                 rel="noopener noreferrer"
-                onClick={() => handleSourceClick(source.id)}
+                onClick={() => handleSourceClick(source.name, isHomepage)}
               >
                 <span className="dl-source-badge">{source.badge}</span>
                 <div className="dl-source-info">

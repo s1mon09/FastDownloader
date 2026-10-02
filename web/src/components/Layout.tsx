@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { API_BASE } from '../api';
+import CommandPalette from './CommandPalette';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
 export const APP_VERSION = 'v1.5.0';
@@ -32,6 +33,7 @@ export default function Layout() {
   const location = useLocation();
   const [showTop, setShowTop] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
 
   // 路由切换时滚动到顶部（React Router v6 不自动滚动）
   useEffect(() => {
@@ -48,14 +50,11 @@ export default function Layout() {
   // 全局键盘快捷键
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      // Ctrl+K / Cmd+K → 跳转首页并聚焦搜索框
+      // Ctrl+K / Cmd+K → 打开/关闭全局命令面板
       if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
         e.preventDefault();
-        navigate('/');
-        setTimeout(() => {
-          const input = document.querySelector<HTMLInputElement>('.search-input');
-          input?.focus();
-        }, 100);
+        setShowHelp(false);
+        setPaletteOpen((v) => !v);
       }
       // ? → 显示/隐藏快捷键帮助
       if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
@@ -129,6 +128,17 @@ export default function Layout() {
 
           <div className="topbar-status">
             <button
+              className="cmd-trigger"
+              onClick={() => setPaletteOpen(true)}
+              title="搜索软件 / 快速跳转 (Ctrl+K)"
+              aria-label="打开命令面板"
+            >
+              <span className="cmd-trigger-icon" aria-hidden="true">{'\u2315'}</span>
+              <span className="cmd-trigger-label">搜索</span>
+              <kbd>Ctrl</kbd>
+              <kbd>K</kbd>
+            </button>
+            <button
               className="kbd-hint-btn"
               onClick={() => setShowHelp(true)}
               title="键盘快捷键 (?)"
@@ -186,9 +196,15 @@ export default function Layout() {
             </div>
             <div className="kbd-help-list">
               <div className="kbd-help-row">
-                <span className="kbd-help-desc">聚焦搜索框</span>
+                <span className="kbd-help-desc">打开命令面板（搜软件 / 跳页面）</span>
                 <span className="kbd-help-keys">
                   <kbd>Ctrl</kbd>+<kbd>K</kbd>
+                </span>
+              </div>
+              <div className="kbd-help-row">
+                <span className="kbd-help-desc">聚焦首页搜索框</span>
+                <span className="kbd-help-keys">
+                  <kbd>/</kbd>
                 </span>
               </div>
               <div className="kbd-help-row">
@@ -213,6 +229,9 @@ export default function Layout() {
           </div>
         </div>
       )}
+
+      {/* 全局命令面板（Ctrl/Cmd+K） */}
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       {/* 页脚 */}
       <footer className="footer">
