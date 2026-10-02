@@ -3,7 +3,9 @@ import { createPortal } from 'react-dom';
 import type { MouseEvent } from 'react';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
-import { MIRROR_SOURCES, getMirrorUrl } from '../mirrors';
+import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload } from '../mirrors';
+import { getSoftwareVersions } from '../api';
+import type { VersionInfo } from '../api';
 import { formatFileSize } from '../utils';
 
 /**
@@ -50,6 +52,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const prevFocusRef = useRef<HTMLElement | null>(null);
   // 当前选中的平台（默认 windows，向后兼容）
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>('windows');
+  // 历史版本列表（仅部分软件提供）与当前选中的版本（空串表示最新版）
+  const [versions, setVersions] = useState<VersionInfo[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState('');
 
   // 弹窗打开时，自动检测用户操作系统选择默认平台
   useEffect(() => {
@@ -62,6 +67,24 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     } else {
       setSelectedPlatform('windows');
     }
+  }, [open, software.id]);
+
+  // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
+  useEffect(() => {
+    if (!open) return;
+    let cancelled = false;
+    setVersions([]);
+    setSelectedVersion('');
+    getSoftwareVersions(software.id)
+      .then((data) => {
+        if (!cancelled) setVersions(data.versions ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setVersions([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [open, software.id]);
 
   // ESC 键关闭 + Tab 焦点陷阱
@@ -142,18 +165,33 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [onClose],
   );
 
+  // 版本选择：仅有历史版本、且当前平台支持按版本重建 URL 时才提供
+  const canSelectVersion =
+    versions.length > 0 &&
+    supportsVersionedDownload(software, selectedPlatform, versions[0].version);
+  const activeVersion = canSelectVersion ? selectedVersion : '';
+  const isHistorical = activeVersion !== '' && activeVersion !== software.version;
+  // 当前实际下载的版本号（用于头部展示与源链接生成）
+  const displayVersion = isHistorical ? activeVersion : software.version;
+
   // 过滤出有有效 URL 的源，推荐源已通过 MIRROR_SOURCES 顺序置顶
-  // 平台切换时重新计算
+  // 平台/版本切换时重新计算；指定历史版本时无对应镜像规则的源会被过滤掉
   const availableSources = useMemo(
     () =>
-      MIRROR_SOURCES.map((source) => ({
-        source,
-        url: getMirrorUrl(source, software, selectedPlatform),
-      })).filter(
+      MIRROR_SOURCES.map((source) => {
+        // 历史版本在该平台不受支持时隐藏代理源（后端会返回 400）
+        if (
+          source.id === 'platform' &&
+          !supportsVersionedDownload(software, selectedPlatform, activeVersion)
+        ) {
+          return null;
+        }
+        return { source, url: getMirrorUrl(source, software, selectedPlatform, activeVersion) };
+      }).filter(
         (item): item is { source: (typeof MIRROR_SOURCES)[number]; url: string } =>
-          item.url !== null,
+          item !== null && item.url !== null,
       ),
-    [software, selectedPlatform],
+    [software, selectedPlatform, activeVersion],
   );
 
   // 软件支持的平台列表（优先使用 platformUrls 的 key，回退到 platforms 字段）
@@ -194,7 +232,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
           <div className="dl-header-info">
             <h3 id="dl-title" className="dl-title">
               {software.name}
-              <span className="dl-title-ver">v{software.version}</span>
+              <span className="dl-title-ver">v{displayVersion}</span>
+              {isHistorical && <span className="dl-history-badge">历史版本</span>}
               {software.lastSyncedAt && (
                 <span className="dl-synced-badge" title={`最后同步：${new Date(software.lastSyncedAt).toLocaleString('zh-CN')}`}>
                   {'\u21bb'} 已同步
@@ -236,6 +275,30 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                 </button>
               );
             })}
+          </div>
+        )}
+
+        {/* 版本选择器 — 有历史版本且当前软件支持按版本下载时显示 */}
+        {canSelectVersion && (
+          <div className="dl-version-bar">
+            <span className="dl-version-label">下载版本</span>
+            <select
+              className="dl-version-select"
+              value={activeVersion}
+              onChange={(e) => setSelectedVersion(e.target.value)}
+              aria-label="选择要下载的版本"
+            >
+              <option value="">最新版 v{software.version}</option>
+              {versions.map((v) => (
+                <option key={v.version} value={v.version}>
+                  v{v.version}
+                  {v.date ? ` · ${v.date.slice(0, 10)}` : ''}
+                </option>
+              ))}
+            </select>
+            {isHistorical && (
+              <span className="dl-version-note">历史版本建议使用「本平台镜像」下载</span>
+            )}
           </div>
         )}
 

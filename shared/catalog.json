@@ -940,5 +940,69 @@
         "windows": "^gvim_[\\d.]+_x64\\.exe$"
       }
     }
+  },
+  {
+    "id": "yt-dlp-2026.08.19",
+    "name": "yt-dlp",
+    "description": "yt-dlp 视频下载命令行工具（youtube-dl 的活跃分支），支持上千个视频网站。",
+    "category": "tool",
+    "version": "2026.08.19",
+    "originalUrl": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp.exe",
+    "mirrorUrl": "/download/yt-dlp-2026.08.19",
+    "size": 18000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "yt-dlp",
+    "homepage": "https://github.com/yt-dlp/yt-dlp",
+    "platformUrls": {
+      "windows": "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp.exe",
+      "macos": "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp_macos",
+      "linux": "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp_linux"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "yt-dlp/yt-dlp",
+      "assetMatch": {
+        "windows": "^yt-dlp\\.exe$",
+        "macos": "^yt-dlp_macos$",
+        "linux": "^yt-dlp_linux$"
+      }
+    }
+  },
+  {
+    "id": "ripgrep-15.2.0",
+    "name": "ripgrep",
+    "description": "ripgrep (rg) 高性能递归文本搜索工具，比 grep 快数倍，自动尊重 .gitignore。",
+    "category": "tool",
+    "version": "15.2.0",
+    "originalUrl": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/ripgrep-15.2.0",
+    "size": 5000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Andrew Gallant (BurntSushi)",
+    "homepage": "https://github.com/BurntSushi/ripgrep",
+    "platformUrls": {
+      "windows": "https://github.com/BurntSushi/ripgrep/releases/download/{version}/ripgrep-{version}-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/BurntSushi/ripgrep/releases/download/{version}/ripgrep-{version}-x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/BurntSushi/ripgrep/releases/download/{version}/ripgrep-{version}-x86_64-unknown-linux-musl.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "BurntSushi/ripgrep",
+      "assetMatch": {
+        "windows": "^ripgrep-[\\d.]+-x86_64-pc-windows-msvc\\.zip$",
+        "macos": "^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$",
+        "linux": "^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$"
+      }
+    }
   }
 ]

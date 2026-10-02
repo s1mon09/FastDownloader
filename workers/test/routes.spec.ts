@@ -6,6 +6,7 @@ import type { SoftwareEntry } from '../src/types';
 import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi } from '../src/sync';
 import {
   resolvePlatformUrl,
+  resolveVersionedPlatformUrl,
   replaceVars,
   applyRules,
   pickRedirectTarget,
@@ -465,6 +466,68 @@ describe('下载 URL 模板变量替换 resolvePlatformUrl', () => {
       '3.14.8',
     );
     expect(out).not.toContain('{');
+  });
+});
+
+describe('按历史版本重建平台 URL resolveVersionedPlatformUrl', () => {
+  const python = {
+    version: '3.14.8',
+    originalUrl: 'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+    platformUrls: {
+      windows: 'https://www.python.org/ftp/python/{version}/python-{version}-amd64.exe',
+      macos: 'https://www.python.org/ftp/python/{version}/python-{version}-macos11.pkg',
+    },
+  };
+
+  it('模板含 {version} 时按请求版本重建（Python）', () => {
+    expect(resolveVersionedPlatformUrl(python, 'windows', '3.12.0')).toBe(
+      'https://www.python.org/ftp/python/3.12.0/python-3.12.0-amd64.exe',
+    );
+  });
+
+  it('请求版本等于当前版本时返回当前 URL', () => {
+    expect(resolveVersionedPlatformUrl(python, 'windows', '3.14.8')).toBe(
+      'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+    );
+  });
+
+  it('前缀风格归一：{version_v} 模板 + 去 v 前缀的请求版本不产生 vv 双前缀', () => {
+    const node = {
+      version: '24.18.0',
+      originalUrl: 'https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi',
+      platformUrls: {
+        windows: 'https://nodejs.org/dist/{version_v}/node-{version_v}-x64.msi',
+      },
+    };
+    expect(resolveVersionedPlatformUrl(node, 'windows', 'v20.10.0')).toBe(
+      'https://nodejs.org/dist/v20.10.0/node-v20.10.0-x64.msi',
+    );
+  });
+
+  it('前缀风格归一：go 前缀版本的请求版本自动补 go', () => {
+    const go = {
+      version: 'go1.24.4',
+      originalUrl: 'https://go.dev/dl/go1.24.4.windows-amd64.msi',
+      platformUrls: { windows: 'https://go.dev/dl/{version}.windows-amd64.msi' },
+    };
+    expect(resolveVersionedPlatformUrl(go, 'windows', '1.24.3')).toBe(
+      'https://go.dev/dl/go1.24.3.windows-amd64.msi',
+    );
+  });
+
+  it('模板不含版本占位符（如 OpenJDK 资产直链）时返回 null', () => {
+    const jdk = {
+      version: '25.0.4.1+1',
+      originalUrl: 'https://github.com/adoptium/x/releases/download/jdk-25.0.4.1/x.zip',
+      platformUrls: {
+        windows: 'https://github.com/adoptium/x/releases/download/jdk-25.0.4.1/x.zip',
+      },
+    };
+    expect(resolveVersionedPlatformUrl(jdk, 'windows', '25.0.3')).toBeNull();
+  });
+
+  it('请求版本不含数字（如 latest）时返回 null', () => {
+    expect(resolveVersionedPlatformUrl(python, 'windows', 'latest')).toBeNull();
   });
 });
 

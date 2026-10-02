@@ -1,7 +1,10 @@
 import { useState, useEffect } from 'react';
 import type { SoftwareEntry } from '../types';
-import { getSoftwareVersions } from '../api';
+import { getSoftwareVersions, getDownloadUrl } from '../api';
 import type { VersionInfo, VersionsResponse } from '../api';
+import { supportsVersionedDownload } from '../mirrors';
+import { softwareSlug } from '../../../shared/constants';
+import CopyButton from './CopyButton';
 import Explainer from './Explainer';
 
 /**
@@ -81,21 +84,29 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
       <div className="version-history">
         <div className="version-history-head">
           <span className="vh-count">共 {versions.length} 个版本</span>
-          <span className="vh-hint">国内用户推荐使用华为云镜像下载</span>
+          <span className="vh-hint">主按钮优先「本平台镜像」（服务端多源竞争，最稳）</span>
         </div>
         {versions.map((v, idx) => {
           const huawei = v.mirrorUrls?.huawei;
           const nju = v.mirrorUrls?.nju;
           const official = v.url;
-          // 主按钮：华为云优先，无则官方
-          const primaryUrl = huawei ?? official;
-          const primaryLabel = huawei ? '华为云镜像下载' : '官方下载';
-          // 次级源：官方 + 南京大学（去重与主按钮相同的源）
+          // 本平台镜像：走服务端多源竞争代理，最稳定（需该软件支持按版本重建 URL）
+          const platformSupported = supportsVersionedDownload(software, 'windows', v.version);
+          const platformUrl = platformSupported
+            ? `${getDownloadUrl(softwareSlug(software.id))}?platform=windows&version=${encodeURIComponent(v.version)}`
+            : null;
+          // 主按钮：本平台镜像优先，其次华为云，最后官方
+          const primaryUrl = platformUrl ?? huawei ?? official;
+          const primaryLabel = platformUrl ? '本平台镜像下载' : huawei ? '华为云镜像下载' : '官方下载';
+          // 次级源：官方 + 华为云 + 南京大学（去重与主按钮相同的源）
           const others: { label: string; url: string }[] = [];
-          if (huawei && official !== huawei) {
+          if (official && official !== primaryUrl) {
             others.push({ label: '官方下载', url: official });
           }
-          if (nju && nju !== huawei && nju !== official) {
+          if (huawei && huawei !== primaryUrl && huawei !== official) {
+            others.push({ label: '华为云镜像', url: huawei });
+          }
+          if (nju && nju !== primaryUrl && nju !== official && nju !== huawei) {
             others.push({ label: '南京大学镜像', url: nju });
           }
           const hasOthers = others.length > 0;
@@ -117,6 +128,9 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
                 >
                   <span className="arrow" aria-hidden="true">{'\u2193'}</span> {primaryLabel}
                 </a>
+                {platformUrl && (
+                  <CopyButton text={platformUrl} label="复制链接" copiedLabel="已复制" />
+                )}
                 {hasOthers && (
                   <>
                     <button

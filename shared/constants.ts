@@ -31,6 +31,11 @@ export const SEARCH_ALIASES: Record<string, string> = {
   火狐: 'firefox',
   微软浏览器: 'microsoft edge',
   代码编辑器: 'editor',
+  // 新增软件的俗称映射
+  视频下载: 'yt-dlp',
+  下载视频: 'yt-dlp',
+  文本搜索: 'ripgrep',
+  代码搜索: 'ripgrep',
 };
 
 /**
@@ -98,6 +103,42 @@ export interface PlatformUrlEntry {
 export function resolvePlatformUrl(entry: PlatformUrlEntry, platform: UrlPlatform): string {
   const template = entry.platformUrls?.[platform] ?? entry.originalUrl;
   return replaceVars(template, entry.version);
+}
+
+/**
+ * 按「指定版本」重建某平台的实际下载 URL（用于历史版本下载）。
+ *
+ * 与 `resolvePlatformUrl` 的区别：本函数接受一个非当前的请求版本号。
+ * 实现方式是在「当前版本的成品 URL」中，把当前版本串整体替换为请求版本串——
+ * 之所以不在模板上做替换，是因为同步器会把 platformUrls 模板提前展开为成品 URL
+ * 写入 KV（占位符已丢失），按成品 URL 重建对「模板态 / 展开态」两种目录都成立。
+ *
+ * 两道守卫，避免生成错误链接：
+ *   1. 前缀风格对齐：当前版本可能带字母前缀（如 `go1.24.4` / `v1.96.60`），
+ *      请求版本可能不带或带不同前缀，替换前统一为当前版本的前缀风格，
+ *      避免拼出 `go1.24.4`→`1.24.3`（缺 go）之类的无效链接。
+ *   2. 版本串必须真实出现在 URL 中：OpenJDK 的 GitHub 资产直链、rust 的 `latest`
+ *      等 URL 不含当前版本串，无法安全重建，此时返回 null 表示「不支持按版本下载」，
+ *      调用方应回退或不显示该入口，避免下载到错误版本。
+ *
+ * @returns 重建后的 URL；请求版本等于当前版本时返回当前 URL；不支持时返回 null
+ */
+export function resolveVersionedPlatformUrl(
+  entry: PlatformUrlEntry,
+  platform: UrlPlatform,
+  requestedVersion: string,
+): string | null {
+  const base = resolvePlatformUrl(entry, platform);
+  if (!requestedVersion || requestedVersion === entry.version) return base;
+  // 提取当前版本的字母前缀（如 "go" / "v"），并剥离请求版本可能自带的前缀
+  const prefix = /^[a-zA-Z]+/.exec(entry.version)?.[0] ?? '';
+  const numeric = requestedVersion.replace(/^[a-zA-Z]+/, '');
+  // 请求版本必须含数字，否则无法构成有效版本号（如 "latest"）
+  if (!/\d/.test(numeric)) return null;
+  // 当前版本串必须真实出现在 URL 中，否则无法安全重建（如资产直链 / 不含版本号的静态链接）
+  if (!base.includes(entry.version)) return null;
+  const rebuilt = base.replaceAll(entry.version, prefix + numeric);
+  return rebuilt === base ? null : rebuilt;
 }
 
 /**

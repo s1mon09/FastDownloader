@@ -10,6 +10,7 @@ import {
   applyRules,
   hostFromUrl,
   pickRedirectTarget,
+  resolveVersionedPlatformUrl,
   softwareSlug,
 } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
@@ -357,6 +358,11 @@ async function raceSources(
 /**
  * GET /download/:softwareId
  *
+ * 查询参数：
+ * - platform: windows | macos | linux（缺省回退 windows）
+ * - version:  可选，指定历史版本；catalog 的 platformUrls 为模板，可按版本重建官方 URL。
+ *             模板不含版本占位符的软件返回 400 version_unsupported。
+ *
  * 多源并行竞争流式代理下载流程：
  * 1. 查找 catalog，找不到返回 404
  * 2. 校验下载 URL host 在白名单内（防 SSRF / 开放代理）
@@ -372,6 +378,8 @@ download.get('/:softwareId', async (c) => {
   const softwareId = c.req.param('softwareId');
   const range = c.req.header('range') ?? null;
   const platform = c.req.query('platform') ?? null;
+  // 可选：指定历史版本下载（catalog 的 platformUrls 为模板，可按版本重建官方 URL）
+  const requestedVersion = c.req.query('version') ?? null;
 
   // 速率限制：每 IP 每分钟最多 60 次下载请求，防止滥用
   // 使用 Cloudflare 原生 RateLimit binding：
@@ -397,8 +405,27 @@ download.get('/:softwareId', async (c) => {
     return c.json({ error: 'not_found', message: 'Software not found' }, 404);
   }
 
-  // 2. 根据平台参数解析下载 URL
-  const downloadUrl = resolveDownloadUrl(software, platform);
+  // 2. 根据平台参数解析下载 URL；带 ?version= 时按指定历史版本重建
+  //    规范化平台：downloadUrl 与候选源生成须按同一平台处理，
+  //    否则按平台分目录的镜像规则（如阿里云 python-release/windows）会不一致。
+  const normalizedPlatform: UrlPlatform =
+    platform === 'macos' || platform === 'linux' ? platform : 'windows';
+
+  let downloadUrl: string;
+  if (requestedVersion && requestedVersion !== software.version) {
+    const rebuilt = resolveVersionedPlatformUrl(software, normalizedPlatform, requestedVersion);
+    if (!rebuilt) {
+      // 模板不含版本占位符（如 OpenJDK 的 GitHub 资产直链），无法按版本重建，
+      // 明确拒绝而非回退到当前版本，避免用户误下到错误版本
+      return c.json(
+        { error: 'version_unsupported', message: `该软件不支持按版本下载: ${requestedVersion}` },
+        400,
+      );
+    }
+    downloadUrl = rebuilt;
+  } else {
+    downloadUrl = resolveDownloadUrl(software, platform);
+  }
 
   // 3. 域名白名单校验：防止 Worker 被用作开放代理访问任意 URL
   try {
@@ -409,10 +436,6 @@ download.get('/:softwareId', async (c) => {
     return c.json({ error: 'forbidden_host', message: 'Download host not allowed' }, 403);
   }
 
-  // 规范化平台：downloadUrl 在 platform 非法/缺省时按 Windows 回退，
-  // 故候选源生成也统一按 Windows 处理，保证按平台分目录的镜像规则一致。
-  const normalizedPlatform: UrlPlatform =
-    platform === 'macos' || platform === 'linux' ? platform : 'windows';
   const candidateUrls = getCandidateUrls(downloadUrl, normalizedPlatform);
   // 所有候选源都必须通过白名单（镜像站 URL 也应已在白名单内）
   for (const u of candidateUrls) {

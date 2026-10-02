@@ -14,6 +14,7 @@ import {
   ALIYUN_RULES,
   applyRules,
   resolvePlatformUrl,
+  resolveVersionedPlatformUrl,
   softwareSlug,
 } from '../../shared/constants';
 import { getDownloadUrl } from './api';
@@ -71,31 +72,57 @@ export function resolveDownloadUrl(software: SoftwareEntry, platform: Platform):
 }
 
 /**
+ * 判断某软件在指定平台是否支持「按历史版本下载」。
+ *
+ * 版本重建依赖 platformUrls 中的版本占位符：模板不含占位符时（如 OpenJDK 的
+ * GitHub 资产直链）无法重建出目标版本 URL，此时不提供版本选择，避免下载到错误版本。
+ */
+export function supportsVersionedDownload(
+  software: SoftwareEntry,
+  platform: Platform,
+  version: string,
+): boolean {
+  if (!version || version === software.version) return true;
+  return resolveVersionedPlatformUrl(software, platform, version) !== null;
+}
+
+/**
  * 根据镜像源与软件信息生成实际下载 URL。
  *
  * 返回 null 表示该源对此软件无有效 URL，调用方应过滤掉。
  *
  * @param platform  目标平台（windows/macos/linux），影响下载 URL 选择
+ * @param version   可选，指定历史版本；缺省或等于当前版本时按当前版本处理
  */
-export function getMirrorUrl(source: MirrorSource, software: SoftwareEntry, platform: Platform = 'windows'): string | null {
-  // 解析当前平台的下载 URL
-  const downloadUrl = resolveDownloadUrl(software, platform);
+export function getMirrorUrl(
+  source: MirrorSource,
+  software: SoftwareEntry,
+  platform: Platform = 'windows',
+  version?: string,
+): string | null {
+  const useVersion = !!version && version !== software.version;
+  // 指定历史版本时按版本重建官方 URL；不支持重建（null）时，除本平台镜像外的源均不可用
+  const downloadUrl = useVersion
+    ? resolveVersionedPlatformUrl(software, platform, version!)
+    : resolveDownloadUrl(software, platform);
 
   switch (source.id) {
-    case 'platform':
+    case 'platform': {
       // 本平台镜像代理：用「版本无关 slug」构造链接，避免链接里出现 id 内嵌的过期版本号
       // （如 /download/python-3.14.6 与页面显示的 3.14.8 不一致），路由同时接受 id 与 slug
-      return `${getDownloadUrl(softwareSlug(software.id))}?platform=${platform}`;
+      const versionQuery = useVersion ? `&version=${encodeURIComponent(version!)}` : '';
+      return `${getDownloadUrl(softwareSlug(software.id))}?platform=${platform}${versionQuery}`;
+    }
     case 'official':
       return downloadUrl;
     case 'homepage':
       return software.homepage;
     case 'huawei':
-      return applyRules(downloadUrl, HUAWEI_RULES, platform);
+      return downloadUrl ? applyRules(downloadUrl, HUAWEI_RULES, platform) : null;
     case 'nju':
-      return applyRules(downloadUrl, NJU_RULES, platform);
+      return downloadUrl ? applyRules(downloadUrl, NJU_RULES, platform) : null;
     case 'aliyun':
-      return applyRules(downloadUrl, ALIYUN_RULES, platform);
+      return downloadUrl ? applyRules(downloadUrl, ALIYUN_RULES, platform) : null;
     default:
       return null;
   }

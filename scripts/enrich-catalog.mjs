@@ -467,6 +467,39 @@ const ENRICHMENTS = {
       },
     },
   },
+  'yt-dlp-2026.08.19': {
+    // tag 即日期版本号（如 2026.08.19），无 v 前缀，直接用 {version}
+    platformUrls: {
+      windows: 'https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp.exe',
+      macos: 'https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp_macos',
+      linux: 'https://github.com/yt-dlp/yt-dlp/releases/download/{version}/yt-dlp_linux',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'yt-dlp/yt-dlp',
+      assetMatch: {
+        windows: '^yt-dlp\\.exe$',
+        macos: '^yt-dlp_macos$',
+        linux: '^yt-dlp_linux$',
+      },
+    },
+  },
+  'ripgrep-15.2.0': {
+    platformUrls: {
+      windows: 'https://github.com/BurntSushi/ripgrep/releases/download/{version}/ripgrep-{version}-x86_64-pc-windows-msvc.zip',
+      macos: 'https://github.com/BurntSushi/ripgrep/releases/download/{version}/ripgrep-{version}-x86_64-apple-darwin.tar.gz',
+      linux: 'https://github.com/BurntSushi/ripgrep/releases/download/{version}/ripgrep-{version}-x86_64-unknown-linux-musl.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'BurntSushi/ripgrep',
+      assetMatch: {
+        windows: '^ripgrep-[\\d.]+-x86_64-pc-windows-msvc\\.zip$',
+        macos: '^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$',
+        linux: '^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$',
+      },
+    },
+  },
 };
 
 function enrichCatalog(filePath) {
