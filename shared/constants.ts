@@ -127,3 +127,15 @@ export const NJU_RULES: PathRule[] = [
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirror.nju.edu.cn/python' },
   { match: 'https://services.gradle.org/distributions', replace: 'https://mirror.nju.edu.cn/gradle' },
 ];
+
+/**
+ * 清华 TUNA 镜像站路径映射规则
+ *
+ * 目前只覆盖 Python：python.org 的安装包 CDN 对 Cloudflare 出口 IP 不友好，
+ * 而华为云镜像对新版本有 1-3 天同步延迟（如 3.14.8 尚未同步），
+ * 此时代理会因「三个候选源同时不可用」返回 502。TUNA 同步最快，
+ * 作为额外候选源可消除该空窗。仅保留已验证可达的路径，避免产生无效链接。
+ */
+export const TUNA_RULES: PathRule[] = [
+  { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.tuna.tsinghua.edu.cn/python' },
+];

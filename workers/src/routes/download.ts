@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, Platform } from '../types';
 import type { PathRule } from '../../../shared/constants';
-import { HUAWEI_RULES, NJU_RULES } from '../../../shared/constants';
+import { HUAWEI_RULES, NJU_RULES, TUNA_RULES } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog, replaceVars } from '../sync';
 import { recordDownload } from '../statsStore';
@@ -97,15 +97,19 @@ function applyRules(originalUrl: string, rules: PathRule[]): string | null {
 }
 
 /**
- * 构建候选下载源列表（按优先级排序，多源回退提升可用性）：
+ * 构建候选下载源列表（并行竞争，多源提升可用性）：
  * 1. 官方 originalUrl
- * 2. 华为云镜像（对 CDN 友好，CF Workers 可访问性最高）
+ * 2. 华为云镜像（对 CDN 友好，且同步较稳定）
  * 3. 南京大学镜像
+ * 4. 清华 TUNA 镜像
+ *
+ * 四者并发请求、首个返回 2xx/206 者胜出，因此单个源 404（镜像站尚未同步
+ * 最新版本）或被上游拒绝都不影响整体可用性，只要有一个源可用即可。
  */
 function getCandidateUrls(originalUrl: string): string[] {
   const urls = [originalUrl];
   const seen = new Set([originalUrl]);
-  const ruleSets = [HUAWEI_RULES, NJU_RULES];
+  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES];
   for (const rules of ruleSets) {
     const mirror = applyRules(originalUrl, rules);
     if (mirror && !seen.has(mirror)) {
