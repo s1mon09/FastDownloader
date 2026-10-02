@@ -7,6 +7,7 @@ import HomePage from './pages/HomePage';
 const SoftwareDetailPage = lazy(() => import('./pages/SoftwareDetailPage'));
 const GuidesPage = lazy(() => import('./pages/GuidesPage'));
 const ToolsPage = lazy(() => import('./pages/ToolsPage'));
+const DocsPage = lazy(() => import('./pages/DocsPage'));
 
 /** 懒加载回退：紧凑型骨架屏 */
 function PageSkeleton() {
@@ -61,6 +62,14 @@ export default function App() {
           element={
             <Suspense fallback={<PageSkeleton />}>
               <ToolsPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/docs"
+          element={
+            <Suspense fallback={<PageSkeleton />}>
+              <DocsPage />
             </Suspense>
           }
         />
