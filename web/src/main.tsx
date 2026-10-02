@@ -19,21 +19,10 @@ createRoot(document.getElementById('root')!).render(
 );
 
 // 注册 PWA Service Worker
-// autoUpdate + workbox(skipWaiting/clientsClaim)：新 SW 安装后立即激活并接管本页
-// controllerchange 触发时重载一次，加载新版预缓存资源（防重入标志避免刷新循环）
-registerSW({
-  onNeedRefresh() {
-    window.location.reload();
-  },
-  onOfflineReady() {
-    // SW 已就绪
-  },
-});
-
-// 新 SW 接管（controllerchange）时自动重载一次，确保当前会话立即用上新版本
-let refreshingAfterTakeover = false;
-navigator.serviceWorker?.addEventListener('controllerchange', () => {
-  if (refreshingAfterTakeover) return;
-  refreshingAfterTakeover = true;
-  window.location.reload();
-});
+//
+// registerType: 'autoUpdate' 已由 vite-plugin-pwa 负责「检测更新 → skipWaiting 激活 →
+// 接管页面 → 刷新」的完整流程。此前额外挂载的 onNeedRefresh 重载与 controllerchange
+// 重载属于重复路径：在页面加载过程中触发 window.location.reload() 会中断正在进行的
+// 文档导航，导致控制台出现 net::ERR_ABORTED（针对当前页面 URL）。
+// 这里只做注册，把更新时机交还给插件，避免重复刷新。
+registerSW();

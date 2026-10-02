@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import type { GuideEntry, GuideListItem, Platform, MirrorOption } from '../types';
 import { getGuidesList, getGuide, ApiError, testMirrorLatency } from '../api';
 import CopyButton from '../components/CopyButton';
+import ScriptGenerator from '../components/ScriptGenerator';
 import Explainer, { StepsStrip, SectionExplainer, CmdExplain } from '../components/Explainer';
 
 /* ---------- guides 列表/详情 sessionStorage 缓存 ---------- */
@@ -287,6 +288,11 @@ export default function GuidesPage() {
             { n: 5, label: '出问题用回滚命令' },
           ]}
         />
+      </div>
+
+      {/* 一键换源脚本生成器：把逐个复制的命令合成为一份可执行脚本 */}
+      <div className="reveal" style={{ animationDelay: '90ms' }}>
+        <ScriptGenerator managers={managers} platform={platform} onPlatformChange={setPlatform} />
       </div>
 
       {listError ? (

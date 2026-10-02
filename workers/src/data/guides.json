@@ -42,23 +42,23 @@
       },
       {
         "name": "腾讯云",
-        "url": "https://mirrors.cloud.tencent.com/pypi/simple",
+        "url": "https://mirrors.cloud.tencent.com/pypi/simple/",
         "commands": [
-          "pip config set global.index-url https://mirrors.cloud.tencent.com/pypi/simple",
+          "pip config set global.index-url https://mirrors.cloud.tencent.com/pypi/simple/",
           "pip config set install.trusted-host mirrors.cloud.tencent.com"
         ],
-        "configFile": "[global]\nindex-url = https://mirrors.cloud.tencent.com/pypi/simple\ntrusted-host = mirrors.cloud.tencent.com",
+        "configFile": "[global]\nindex-url = https://mirrors.cloud.tencent.com/pypi/simple/\ntrusted-host = mirrors.cloud.tencent.com",
         "provider": "腾讯云计算（北京）有限责任公司"
       },
       {
-        "name": "豆瓣",
-        "url": "https://pypi.douban.com/simple",
+        "name": "北京外国语大学",
+        "url": "https://mirrors.bfsu.edu.cn/pypi/web/simple",
         "commands": [
-          "pip config set global.index-url https://pypi.douban.com/simple",
-          "pip config set install.trusted-host pypi.douban.com"
+          "pip config set global.index-url https://mirrors.bfsu.edu.cn/pypi/web/simple",
+          "pip config set install.trusted-host mirrors.bfsu.edu.cn"
         ],
-        "configFile": "[global]\nindex-url = https://pypi.douban.com/simple\ntrusted-host = pypi.douban.com",
-        "provider": "豆瓣"
+        "configFile": "[global]\nindex-url = https://mirrors.bfsu.edu.cn/pypi/web/simple\ntrusted-host = mirrors.bfsu.edu.cn",
+        "provider": "北京外国语大学"
       }
     ],
     "configPath": {
@@ -283,51 +283,15 @@
     "manager": "docker",
     "displayName": "docker (Docker Engine)",
     "description": "Docker 守护进程镜像源配置，加速镜像拉取。",
-    "mirror": "https://docker.mirrors.ustc.edu.cn",
+    "mirror": "https://docker.m.daocloud.io",
     "commands": [
       "sudo mkdir -p /etc/docker",
-      "echo '{\"registry-mirrors\": [\"https://docker.mirrors.ustc.edu.cn\"]}' | sudo tee /etc/docker/daemon.json",
+      "echo '{\"registry-mirrors\": [\"https://docker.m.daocloud.io\", \"https://docker.1ms.run\", \"https://docker.xuanyuan.me\"]}' | sudo tee /etc/docker/daemon.json",
       "sudo systemctl daemon-reload",
       "sudo systemctl restart docker"
     ],
-    "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.mirrors.ustc.edu.cn\"\n  ]\n}",
+    "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.m.daocloud.io\",\n    \"https://docker.1ms.run\",\n    \"https://docker.xuanyuan.me\"\n  ]\n}",
     "mirrors": [
-      {
-        "name": "中国科技大学",
-        "url": "https://docker.mirrors.ustc.edu.cn",
-        "commands": [
-          "sudo mkdir -p /etc/docker",
-          "echo '{\"registry-mirrors\": [\"https://docker.mirrors.ustc.edu.cn\"]}' | sudo tee /etc/docker/daemon.json",
-          "sudo systemctl daemon-reload",
-          "sudo systemctl restart docker"
-        ],
-        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.mirrors.ustc.edu.cn\"\n  ]\n}",
-        "provider": "中国科学技术大学"
-      },
-      {
-        "name": "网易",
-        "url": "https://hub-mirror.c.163.com",
-        "commands": [
-          "sudo mkdir -p /etc/docker",
-          "echo '{\"registry-mirrors\": [\"https://hub-mirror.c.163.com\"]}' | sudo tee /etc/docker/daemon.json",
-          "sudo systemctl daemon-reload",
-          "sudo systemctl restart docker"
-        ],
-        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://hub-mirror.c.163.com\"\n  ]\n}",
-        "provider": "网易公司"
-      },
-      {
-        "name": "百度",
-        "url": "https://mirror.baidubce.com",
-        "commands": [
-          "sudo mkdir -p /etc/docker",
-          "echo '{\"registry-mirrors\": [\"https://mirror.baidubce.com\"]}' | sudo tee /etc/docker/daemon.json",
-          "sudo systemctl daemon-reload",
-          "sudo systemctl restart docker"
-        ],
-        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://mirror.baidubce.com\"\n  ]\n}",
-        "provider": "百度在线网络技术（北京）有限公司"
-      },
       {
         "name": "DaoCloud",
         "url": "https://docker.m.daocloud.io",
@@ -339,6 +303,42 @@
         ],
         "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.m.daocloud.io\"\n  ]\n}",
         "provider": "DaoCloud"
+      },
+      {
+        "name": "毫秒镜像",
+        "url": "https://docker.1ms.run",
+        "commands": [
+          "sudo mkdir -p /etc/docker",
+          "echo '{\"registry-mirrors\": [\"https://docker.1ms.run\"]}' | sudo tee /etc/docker/daemon.json",
+          "sudo systemctl daemon-reload",
+          "sudo systemctl restart docker"
+        ],
+        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.1ms.run\"\n  ]\n}",
+        "provider": "毫秒镜像"
+      },
+      {
+        "name": "轩辕镜像",
+        "url": "https://docker.xuanyuan.me",
+        "commands": [
+          "sudo mkdir -p /etc/docker",
+          "echo '{\"registry-mirrors\": [\"https://docker.xuanyuan.me\"]}' | sudo tee /etc/docker/daemon.json",
+          "sudo systemctl daemon-reload",
+          "sudo systemctl restart docker"
+        ],
+        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.xuanyuan.me\"\n  ]\n}",
+        "provider": "轩辕镜像"
+      },
+      {
+        "name": "1Panel",
+        "url": "https://docker.1panel.live",
+        "commands": [
+          "sudo mkdir -p /etc/docker",
+          "echo '{\"registry-mirrors\": [\"https://docker.1panel.live\"]}' | sudo tee /etc/docker/daemon.json",
+          "sudo systemctl daemon-reload",
+          "sudo systemctl restart docker"
+        ],
+        "configFile": "{\n  \"registry-mirrors\": [\n    \"https://docker.1panel.live\"\n  ]\n}",
+        "provider": "1Panel"
       }
     ],
     "configPath": {
