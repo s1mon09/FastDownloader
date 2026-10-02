@@ -1295,7 +1295,7 @@
     "id": "ollama-0.35.0",
     "name": "Ollama",
     "description": "Ollama 本地大模型运行工具，一键下载并运行 Llama、Qwen 等开源模型。",
-    "category": "cli",
+    "category": "ai",
     "version": "0.35.0",
     "originalUrl": "https://github.com/ollama/ollama/releases/download/v0.35.0/OllamaSetup.exe",
     "mirrorUrl": "/download/ollama-0.35.0",
@@ -1320,6 +1320,198 @@
         "windows": "^OllamaSetup.exe$",
         "macos": "^Ollama-darwin.zip$",
         "linux": "^ollama-linux-amd64.tar.zst$"
+      }
+    }
+  },
+  {
+    "id": "helm-3.19.0",
+    "name": "Helm",
+    "description": "Helm 是 Kubernetes 的包管理器，通过 Chart 简化应用的安装、升级与回滚。",
+    "category": "devops",
+    "version": "3.19.0",
+    "originalUrl": "https://github.com/helm/helm/releases/download/v3.19.0/helm-v3.19.0-windows-amd64.zip",
+    "mirrorUrl": "/download/helm-3.19.0",
+    "size": 18000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Cloud Native Computing Foundation (CNCF)",
+    "homepage": "https://helm.sh/",
+    "platformUrls": {
+      "windows": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-windows-amd64.zip",
+      "macos": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-darwin-amd64.tar.gz",
+      "linux": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-linux-amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "helm/helm",
+      "assetMatch": {
+        "windows": "^helm-v[\\d.]+-windows-amd64\\.zip$",
+        "macos": "^helm-v[\\d.]+-darwin-amd64\\.tar\\.gz$",
+        "linux": "^helm-v[\\d.]+-linux-amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "terraform-1.14.0",
+    "name": "Terraform",
+    "description": "HashiCorp Terraform 基础设施即代码工具，用声明式配置管理云资源。",
+    "category": "devops",
+    "version": "1.14.0",
+    "originalUrl": "https://github.com/hashicorp/terraform/releases/download/v1.14.0/terraform_1.14.0_windows_amd64.zip",
+    "mirrorUrl": "/download/terraform-1.14.0",
+    "size": 32000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "HashiCorp",
+    "homepage": "https://www.terraform.io/",
+    "platformUrls": {
+      "windows": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_windows_amd64.zip",
+      "macos": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip",
+      "linux": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_linux_amd64.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "hashicorp/terraform",
+      "assetMatch": {
+        "windows": "^terraform_[\\d.]+_windows_amd64\\.zip$",
+        "macos": "^terraform_[\\d.]+_darwin_amd64\\.zip$",
+        "linux": "^terraform_[\\d.]+_linux_amd64\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "k9s-0.51.0",
+    "name": "k9s",
+    "description": "k9s 终端 Kubernetes 集群管理界面，可视化浏览与操作 Pod、Deployment 等资源。",
+    "category": "devops",
+    "version": "0.51.0",
+    "originalUrl": "https://github.com/derailed/k9s/releases/download/v0.51.0/k9s_Windows_x86_64.zip",
+    "mirrorUrl": "/download/k9s-0.51.0",
+    "size": 40000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Derailed",
+    "homepage": "https://k9scli.io/",
+    "platformUrls": {
+      "windows": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Windows_x86_64.zip",
+      "macos": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Darwin_amd64.tar.gz",
+      "linux": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Linux_amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "derailed/k9s",
+      "assetMatch": {
+        "windows": "^k9s_Windows_x86_64\\.zip$",
+        "macos": "^k9s_Darwin_amd64\\.tar\\.gz$",
+        "linux": "^k9s_Linux_amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "docker-compose-2.41.0",
+    "name": "Docker Compose",
+    "description": "Docker Compose 单机多容器编排命令行工具（Compose V2），用 YAML 定义并运行多容器应用。",
+    "category": "devops",
+    "version": "2.41.0",
+    "originalUrl": "https://github.com/docker/compose/releases/download/v2.41.0/docker-compose-windows-x86_64.exe",
+    "mirrorUrl": "/download/docker-compose-2.41.0",
+    "size": 62000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Docker Inc.",
+    "homepage": "https://docs.docker.com/compose/",
+    "platformUrls": {
+      "windows": "https://github.com/docker/compose/releases/download/v{version_no_v}/docker-compose-windows-x86_64.exe",
+      "macos": "https://github.com/docker/compose/releases/download/v{version_no_v}/docker-compose-darwin-x86_64",
+      "linux": "https://github.com/docker/compose/releases/download/v{version_no_v}/docker-compose-linux-x86_64"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "docker/compose",
+      "assetMatch": {
+        "windows": "^docker-compose-windows-x86_64\\.exe$",
+        "macos": "^docker-compose-darwin-x86_64$",
+        "linux": "^docker-compose-linux-x86_64$"
+      }
+    }
+  },
+  {
+    "id": "uv-0.10.0",
+    "name": "uv",
+    "description": "uv 是 Astral 出品的极速 Python 包管理器与解析器，可替代 pip / pip-tools / virtualenv。",
+    "category": "cli",
+    "version": "0.10.0",
+    "originalUrl": "https://github.com/astral-sh/uv/releases/download/0.10.0/uv-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/uv-0.10.0",
+    "size": 20000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Astral Software Inc.",
+    "homepage": "https://docs.astral.sh/uv/",
+    "platformUrls": {
+      "windows": "https://github.com/astral-sh/uv/releases/download/{version_no_v}/uv-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/astral-sh/uv/releases/download/{version_no_v}/uv-x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/astral-sh/uv/releases/download/{version_no_v}/uv-x86_64-unknown-linux-gnu.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "astral-sh/uv",
+      "assetMatch": {
+        "windows": "^uv-x86_64-pc-windows-msvc\\.zip$",
+        "macos": "^uv-x86_64-apple-darwin\\.tar\\.gz$",
+        "linux": "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "gh-2.81.0",
+    "name": "GitHub CLI",
+    "description": "GitHub 官方命令行工具 (gh)，在终端管理仓库、Issue、PR、Actions 与 Release。",
+    "category": "cli",
+    "version": "2.81.0",
+    "originalUrl": "https://github.com/cli/cli/releases/download/v2.81.0/gh_2.81.0_windows_amd64.zip",
+    "mirrorUrl": "/download/gh-2.81.0",
+    "size": 13000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "GitHub, Inc.",
+    "homepage": "https://cli.github.com/",
+    "platformUrls": {
+      "windows": "https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_windows_amd64.zip",
+      "macos": "https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_macOS_amd64.zip",
+      "linux": "https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_linux_amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "cli/cli",
+      "assetMatch": {
+        "windows": "^gh_[\\d.]+_windows_amd64\\.zip$",
+        "macos": "^gh_[\\d.]+_macOS_amd64\\.zip$",
+        "linux": "^gh_[\\d.]+_linux_amd64\\.tar\\.gz$"
       }
     }
   }

@@ -767,5 +767,396 @@
       "linux": "~/.gemrc"
     },
     "rollback": "gem sources --add https://rubygems.org/ --remove https://mirrors.tuna.tsinghua.edu.cn/rubygems/"
+  },
+  {
+    "manager": "uv",
+    "displayName": "uv (Astral / Python)",
+    "description": "uv 高性能 Python 包管理器，通过 UV_DEFAULT_INDEX 环境变量或 uv.toml 指定国内 PyPI 镜像。",
+    "mirror": "https://pypi.tuna.tsinghua.edu.cn/simple",
+    "commands": [
+      "echo 'export UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple' >> ~/.bashrc",
+      "source ~/.bashrc"
+    ],
+    "configFile": "[[index]]\nurl = \"https://pypi.tuna.tsinghua.edu.cn/simple\"\ndefault = true",
+    "mirrors": [
+      {
+        "name": "清华大学",
+        "url": "https://pypi.tuna.tsinghua.edu.cn/simple",
+        "commands": [
+          "echo 'export UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple' >> ~/.bashrc",
+          "source ~/.bashrc"
+        ],
+        "configFile": "[[index]]\nurl = \"https://pypi.tuna.tsinghua.edu.cn/simple\"\ndefault = true",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/pypi/simple/",
+        "commands": [
+          "echo 'export UV_DEFAULT_INDEX=https://mirrors.aliyun.com/pypi/simple/' >> ~/.bashrc",
+          "source ~/.bashrc"
+        ],
+        "configFile": "[[index]]\nurl = \"https://mirrors.aliyun.com/pypi/simple/\"\ndefault = true",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/pypi/simple/",
+        "commands": [
+          "echo 'export UV_DEFAULT_INDEX=https://mirrors.cloud.tencent.com/pypi/simple/' >> ~/.bashrc",
+          "source ~/.bashrc"
+        ],
+        "configFile": "[[index]]\nurl = \"https://mirrors.cloud.tencent.com/pypi/simple/\"\ndefault = true",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%APPDATA%\\uv\\uv.toml",
+      "macos": "~/.config/uv/uv.toml",
+      "linux": "~/.config/uv/uv.toml"
+    },
+    "rollback": "sed -i '/UV_DEFAULT_INDEX/d' ~/.bashrc && source ~/.bashrc"
+  },
+  {
+    "manager": "poetry",
+    "displayName": "poetry (Python)",
+    "description": "Python 依赖管理与打包工具，通过 source 配置把 PyPI 源替换为国内镜像。",
+    "mirror": "https://pypi.tuna.tsinghua.edu.cn/simple",
+    "commands": [
+      "poetry source add --priority=primary tuna https://pypi.tuna.tsinghua.edu.cn/simple"
+    ],
+    "configFile": "[[tool.poetry.source]]\nname = \"tuna\"\nurl = \"https://pypi.tuna.tsinghua.edu.cn/simple\"\npriority = \"primary\"",
+    "mirrors": [
+      {
+        "name": "清华大学",
+        "url": "https://pypi.tuna.tsinghua.edu.cn/simple",
+        "commands": [
+          "poetry source add --priority=primary tuna https://pypi.tuna.tsinghua.edu.cn/simple"
+        ],
+        "configFile": "[[tool.poetry.source]]\nname = \"tuna\"\nurl = \"https://pypi.tuna.tsinghua.edu.cn/simple\"\npriority = \"primary\"",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/pypi/simple/",
+        "commands": [
+          "poetry source add --priority=primary aliyun https://mirrors.aliyun.com/pypi/simple/"
+        ],
+        "configFile": "[[tool.poetry.source]]\nname = \"aliyun\"\nurl = \"https://mirrors.aliyun.com/pypi/simple/\"\npriority = \"primary\"",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/pypi/simple/",
+        "commands": [
+          "poetry source add --priority=primary tencent https://mirrors.cloud.tencent.com/pypi/simple/"
+        ],
+        "configFile": "[[tool.poetry.source]]\nname = \"tencent\"\nurl = \"https://mirrors.cloud.tencent.com/pypi/simple/\"\npriority = \"primary\"",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      }
+    ],
+    "configPath": {
+      "windows": "pyproject.toml",
+      "macos": "pyproject.toml",
+      "linux": "pyproject.toml"
+    },
+    "rollback": "poetry source remove tuna"
+  },
+  {
+    "manager": "bun",
+    "displayName": "bun (Node.js)",
+    "description": "Bun 内置包管理器，通过全局 ~/.bunfig.toml 的 [install] registry 指定镜像加速安装。",
+    "mirror": "https://registry.npmmirror.com",
+    "commands": [
+      "echo '[install]' > ~/.bunfig.toml",
+      "echo 'registry = \"https://registry.npmmirror.com\"' >> ~/.bunfig.toml"
+    ],
+    "configFile": "[install]\nregistry = \"https://registry.npmmirror.com\"",
+    "mirrors": [
+      {
+        "name": "npmmirror (淘宝)",
+        "url": "https://registry.npmmirror.com",
+        "commands": [
+          "echo '[install]' > ~/.bunfig.toml",
+          "echo 'registry = \"https://registry.npmmirror.com\"' >> ~/.bunfig.toml"
+        ],
+        "configFile": "[install]\nregistry = \"https://registry.npmmirror.com\"",
+        "provider": "阿里巴巴 (npmmirror)"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/npm/",
+        "commands": [
+          "echo '[install]' > ~/.bunfig.toml",
+          "echo 'registry = \"https://mirrors.cloud.tencent.com/npm/\"' >> ~/.bunfig.toml"
+        ],
+        "configFile": "[install]\nregistry = \"https://mirrors.cloud.tencent.com/npm/\"",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      },
+      {
+        "name": "华为云",
+        "url": "https://mirrors.huaweicloud.com/repository/npm/",
+        "commands": [
+          "echo '[install]' > ~/.bunfig.toml",
+          "echo 'registry = \"https://mirrors.huaweicloud.com/repository/npm/\"' >> ~/.bunfig.toml"
+        ],
+        "configFile": "[install]\nregistry = \"https://mirrors.huaweicloud.com/repository/npm/\"",
+        "provider": "华为云计算技术有限公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%USERPROFILE%\\.bunfig.toml",
+      "macos": "~/.bunfig.toml",
+      "linux": "~/.bunfig.toml"
+    },
+    "rollback": "rm ~/.bunfig.toml"
+  },
+  {
+    "manager": "nuget",
+    "displayName": "nuget (.NET)",
+    "description": ".NET / NuGet 包源配置，加速 dotnet restore 与 NuGet 包还原。",
+    "mirror": "https://mirrors.huaweicloud.com/repository/nuget/v3/index.json",
+    "commands": [
+      "dotnet nuget add source https://mirrors.huaweicloud.com/repository/nuget/v3/index.json -n huawei"
+    ],
+    "configFile": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key=\"huawei\" value=\"https://mirrors.huaweicloud.com/repository/nuget/v3/index.json\" />\n  </packageSources>\n</configuration>",
+    "mirrors": [
+      {
+        "name": "华为云",
+        "url": "https://mirrors.huaweicloud.com/repository/nuget/v3/index.json",
+        "commands": [
+          "dotnet nuget add source https://mirrors.huaweicloud.com/repository/nuget/v3/index.json -n huawei"
+        ],
+        "configFile": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key=\"huawei\" value=\"https://mirrors.huaweicloud.com/repository/nuget/v3/index.json\" />\n  </packageSources>\n</configuration>",
+        "provider": "华为云计算技术有限公司"
+      },
+      {
+        "name": "腾讯云",
+        "url": "https://mirrors.cloud.tencent.com/nuget/",
+        "commands": [
+          "dotnet nuget add source https://mirrors.cloud.tencent.com/nuget/ -n tencent"
+        ],
+        "configFile": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<configuration>\n  <packageSources>\n    <clear />\n    <add key=\"tencent\" value=\"https://mirrors.cloud.tencent.com/nuget/\" />\n  </packageSources>\n</configuration>",
+        "provider": "腾讯云计算（北京）有限责任公司"
+      }
+    ],
+    "configPath": {
+      "windows": "%APPDATA%\\NuGet\\NuGet.Config",
+      "macos": "~/.nuget/NuGet/NuGet.Config",
+      "linux": "~/.nuget/NuGet/NuGet.Config"
+    },
+    "rollback": "dotnet nuget remove source huawei"
+  },
+  {
+    "manager": "dnf",
+    "displayName": "dnf / yum (CentOS / Rocky / Alma)",
+    "description": "RHEL 系发行版（CentOS / Rocky / AlmaLinux）的 DNF/YUM 软件源替换为国内镜像，加速系统包安装。",
+    "mirror": "https://mirrors.aliyun.com/centos/",
+    "commands": [
+      "sudo cp -r /etc/yum.repos.d /etc/yum.repos.d.bak",
+      "sudo sed -i 's@//.*mirror.centos.org@//mirrors.aliyun.com@g; s@//.*mirrors.centos.org@//mirrors.aliyun.com@g' /etc/yum.repos.d/*.repo",
+      "sudo dnf makecache"
+    ],
+    "configFile": "# 已将 /etc/yum.repos.d/*.repo 中的 mirror.centos.org 替换为 mirrors.aliyun.com",
+    "mirrors": [
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/centos/",
+        "commands": [
+          "sudo cp -r /etc/yum.repos.d /etc/yum.repos.d.bak",
+          "sudo sed -i 's@//.*mirror.centos.org@//mirrors.aliyun.com@g; s@//.*mirrors.centos.org@//mirrors.aliyun.com@g' /etc/yum.repos.d/*.repo",
+          "sudo dnf makecache"
+        ],
+        "configFile": "# 已将 /etc/yum.repos.d/*.repo 中的 mirror.centos.org 替换为 mirrors.aliyun.com",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "清华大学",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/centos/",
+        "commands": [
+          "sudo cp -r /etc/yum.repos.d /etc/yum.repos.d.bak",
+          "sudo sed -i 's@//.*mirror.centos.org@//mirrors.tuna.tsinghua.edu.cn@g; s@//.*mirrors.centos.org@//mirrors.tuna.tsinghua.edu.cn@g' /etc/yum.repos.d/*.repo",
+          "sudo dnf makecache"
+        ],
+        "configFile": "# 已将 /etc/yum.repos.d/*.repo 中的 mirror.centos.org 替换为 mirrors.tuna.tsinghua.edu.cn",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "中国科技大学",
+        "url": "https://mirrors.ustc.edu.cn/centos/",
+        "commands": [
+          "sudo cp -r /etc/yum.repos.d /etc/yum.repos.d.bak",
+          "sudo sed -i 's@//.*mirror.centos.org@//mirrors.ustc.edu.cn@g; s@//.*mirrors.centos.org@//mirrors.ustc.edu.cn@g' /etc/yum.repos.d/*.repo",
+          "sudo dnf makecache"
+        ],
+        "configFile": "# 已将 /etc/yum.repos.d/*.repo 中的 mirror.centos.org 替换为 mirrors.ustc.edu.cn",
+        "provider": "中国科学技术大学"
+      }
+    ],
+    "configPath": {
+      "windows": "",
+      "macos": "",
+      "linux": "/etc/yum.repos.d/*.repo"
+    },
+    "rollback": "sudo rm -rf /etc/yum.repos.d && sudo mv /etc/yum.repos.d.bak /etc/yum.repos.d && sudo dnf makecache"
+  },
+  {
+    "manager": "apk",
+    "displayName": "apk (Alpine Linux)",
+    "description": "Alpine Linux 的 APK 软件源替换为国内镜像，加速 apk add 安装。",
+    "mirror": "https://mirrors.aliyun.com/alpine/",
+    "commands": [
+      "sudo cp /etc/apk/repositories /etc/apk/repositories.bak",
+      "sudo sed -i 's@//dl-cdn.alpinelinux.org@//mirrors.aliyun.com@g' /etc/apk/repositories",
+      "sudo apk update"
+    ],
+    "configFile": "https://mirrors.aliyun.com/alpine/v3.21/main\nhttps://mirrors.aliyun.com/alpine/v3.21/community",
+    "mirrors": [
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/alpine/",
+        "commands": [
+          "sudo cp /etc/apk/repositories /etc/apk/repositories.bak",
+          "sudo sed -i 's@//dl-cdn.alpinelinux.org@//mirrors.aliyun.com@g' /etc/apk/repositories",
+          "sudo apk update"
+        ],
+        "configFile": "https://mirrors.aliyun.com/alpine/v3.21/main\nhttps://mirrors.aliyun.com/alpine/v3.21/community",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "清华大学",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/alpine/",
+        "commands": [
+          "sudo cp /etc/apk/repositories /etc/apk/repositories.bak",
+          "sudo sed -i 's@//dl-cdn.alpinelinux.org@//mirrors.tuna.tsinghua.edu.cn@g' /etc/apk/repositories",
+          "sudo apk update"
+        ],
+        "configFile": "https://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/main\nhttps://mirrors.tuna.tsinghua.edu.cn/alpine/v3.21/community",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "中国科技大学",
+        "url": "https://mirrors.ustc.edu.cn/alpine/",
+        "commands": [
+          "sudo cp /etc/apk/repositories /etc/apk/repositories.bak",
+          "sudo sed -i 's@//dl-cdn.alpinelinux.org@//mirrors.ustc.edu.cn@g' /etc/apk/repositories",
+          "sudo apk update"
+        ],
+        "configFile": "https://mirrors.ustc.edu.cn/alpine/v3.21/main\nhttps://mirrors.ustc.edu.cn/alpine/v3.21/community",
+        "provider": "中国科学技术大学"
+      }
+    ],
+    "configPath": {
+      "windows": "",
+      "macos": "",
+      "linux": "/etc/apk/repositories"
+    },
+    "rollback": "sudo cp /etc/apk/repositories.bak /etc/apk/repositories && sudo apk update"
+  },
+  {
+    "manager": "pacman",
+    "displayName": "pacman (Arch Linux)",
+    "description": "Arch Linux 的 pacman 镜像列表（mirrorlist）替换为国内镜像，加速 pacman 更新。",
+    "mirror": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch",
+    "commands": [
+      "sudo cp /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.bak",
+      "echo 'Server = https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch' | sudo tee /etc/pacman.d/mirrorlist",
+      "sudo pacman -Sy"
+    ],
+    "configFile": "Server = https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch",
+    "mirrors": [
+      {
+        "name": "清华大学",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch",
+        "commands": [
+          "sudo cp /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.bak",
+          "echo 'Server = https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch' | sudo tee /etc/pacman.d/mirrorlist",
+          "sudo pacman -Sy"
+        ],
+        "configFile": "Server = https://mirrors.tuna.tsinghua.edu.cn/archlinux/$repo/os/$arch",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/archlinux/$repo/os/$arch",
+        "commands": [
+          "sudo cp /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.bak",
+          "echo 'Server = https://mirrors.aliyun.com/archlinux/$repo/os/$arch' | sudo tee /etc/pacman.d/mirrorlist",
+          "sudo pacman -Sy"
+        ],
+        "configFile": "Server = https://mirrors.aliyun.com/archlinux/$repo/os/$arch",
+        "provider": "阿里云计算有限公司"
+      },
+      {
+        "name": "中国科技大学",
+        "url": "https://mirrors.ustc.edu.cn/archlinux/$repo/os/$arch",
+        "commands": [
+          "sudo cp /etc/pacman.d/mirrorlist /etc/pacman.d/mirrorlist.bak",
+          "echo 'Server = https://mirrors.ustc.edu.cn/archlinux/$repo/os/$arch' | sudo tee /etc/pacman.d/mirrorlist",
+          "sudo pacman -Sy"
+        ],
+        "configFile": "Server = https://mirrors.ustc.edu.cn/archlinux/$repo/os/$arch",
+        "provider": "中国科学技术大学"
+      }
+    ],
+    "configPath": {
+      "windows": "",
+      "macos": "",
+      "linux": "/etc/pacman.d/mirrorlist"
+    },
+    "rollback": "sudo cp /etc/pacman.d/mirrorlist.bak /etc/pacman.d/mirrorlist && sudo pacman -Sy"
+  },
+  {
+    "manager": "rustup",
+    "displayName": "rustup (Rust 工具链)",
+    "description": "配置 RUSTUP_DIST_SERVER / RUSTUP_UPDATE_ROOT，加速 Rust 工具链与组件下载安装。",
+    "mirror": "https://mirrors.tuna.tsinghua.edu.cn/rustup",
+    "commands": [
+      "echo 'export RUSTUP_DIST_SERVER=https://mirrors.tuna.tsinghua.edu.cn/rustup' >> ~/.bashrc",
+      "echo 'export RUSTUP_UPDATE_ROOT=https://mirrors.tuna.tsinghua.edu.cn/rustup/rustup' >> ~/.bashrc",
+      "source ~/.bashrc"
+    ],
+    "configFile": "export RUSTUP_DIST_SERVER=https://mirrors.tuna.tsinghua.edu.cn/rustup\nexport RUSTUP_UPDATE_ROOT=https://mirrors.tuna.tsinghua.edu.cn/rustup/rustup",
+    "mirrors": [
+      {
+        "name": "清华大学",
+        "url": "https://mirrors.tuna.tsinghua.edu.cn/rustup",
+        "commands": [
+          "echo 'export RUSTUP_DIST_SERVER=https://mirrors.tuna.tsinghua.edu.cn/rustup' >> ~/.bashrc",
+          "echo 'export RUSTUP_UPDATE_ROOT=https://mirrors.tuna.tsinghua.edu.cn/rustup/rustup' >> ~/.bashrc",
+          "source ~/.bashrc"
+        ],
+        "configFile": "export RUSTUP_DIST_SERVER=https://mirrors.tuna.tsinghua.edu.cn/rustup\nexport RUSTUP_UPDATE_ROOT=https://mirrors.tuna.tsinghua.edu.cn/rustup/rustup",
+        "provider": "清华大学TUNA协会"
+      },
+      {
+        "name": "中国科技大学",
+        "url": "https://mirrors.ustc.edu.cn/rust-static",
+        "commands": [
+          "echo 'export RUSTUP_DIST_SERVER=https://mirrors.ustc.edu.cn/rust-static' >> ~/.bashrc",
+          "echo 'export RUSTUP_UPDATE_ROOT=https://mirrors.ustc.edu.cn/rust-static/rustup' >> ~/.bashrc",
+          "source ~/.bashrc"
+        ],
+        "configFile": "export RUSTUP_DIST_SERVER=https://mirrors.ustc.edu.cn/rust-static\nexport RUSTUP_UPDATE_ROOT=https://mirrors.ustc.edu.cn/rust-static/rustup",
+        "provider": "中国科学技术大学"
+      },
+      {
+        "name": "阿里云",
+        "url": "https://mirrors.aliyun.com/rustup",
+        "commands": [
+          "echo 'export RUSTUP_DIST_SERVER=https://mirrors.aliyun.com/rustup' >> ~/.bashrc",
+          "echo 'export RUSTUP_UPDATE_ROOT=https://mirrors.aliyun.com/rustup/rustup' >> ~/.bashrc",
+          "source ~/.bashrc"
+        ],
+        "configFile": "export RUSTUP_DIST_SERVER=https://mirrors.aliyun.com/rustup\nexport RUSTUP_UPDATE_ROOT=https://mirrors.aliyun.com/rustup/rustup",
+        "provider": "阿里云计算有限公司"
+      }
+    ],
+    "configPath": {
+      "windows": "系统环境变量：RUSTUP_DIST_SERVER / RUSTUP_UPDATE_ROOT",
+      "macos": "~/.zshrc",
+      "linux": "~/.bashrc"
+    },
+    "rollback": "sed -i '/RUSTUP_DIST_SERVER/d;/RUSTUP_UPDATE_ROOT/d' ~/.bashrc && source ~/.bashrc"
   }
 ]

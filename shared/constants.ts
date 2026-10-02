@@ -59,6 +59,17 @@ export const SEARCH_ALIASES: Record<string, string> = {
   sql分析: 'duckdb',
   pwsh: 'powershell',
   vim: 'neovim',
+  // 新增：DevOps / 命令行工具俗称
+  k8s: 'k9s',
+  k8s管理: 'k9s',
+  集群管理: 'k9s',
+  k8s包管理: 'helm',
+  tf: 'terraform',
+  基础设施即代码: 'terraform',
+  compose: 'docker compose',
+  容器编排: 'docker compose',
+  gh: 'github cli',
+  github命令: 'github cli',
 };
 
 /**
