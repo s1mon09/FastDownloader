@@ -129,7 +129,7 @@ function getCandidateUrls(originalUrl: string, platform: UrlPlatform): string[] 
 /**
  * 从 URL 提取最后一段作为文件名（URL 解码后）
  */
-function extractFilename(url: string): string {
+export function extractFilename(url: string): string {
   try {
     const urlObj = new URL(url);
     const segments = urlObj.pathname.split('/').filter(Boolean);
@@ -151,7 +151,7 @@ function extractFilename(url: string): string {
  * 防止 Content-Disposition 头注入与异常解析。
  * 长度截断到 200 字符避免异常长文件名。
  */
-function sanitizeFilename(name: string): string {
+export function sanitizeFilename(name: string): string {
   const cleaned = name
     .replace(/[\r\n\t\x00-\x1f"\\/]/g, '_')
     .replace(/\.\.+/g, '.')
@@ -214,7 +214,7 @@ interface FetchAttempt {
 const SOURCE_HEADER_TIMEOUT_MS = 8000;
 
 /** 伪装常见浏览器 User-Agent，避免部分源拦截无 UA / Cloudflare Workers 请求 */
-const BROWSER_UA =
+export const BROWSER_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
 
 /** 候选源可用性探测的超时时间（毫秒）。Workers 出口到镜像站的响应头通常 <1.5s，留出余量。 */

@@ -1,0 +1,159 @@
+import { Hono } from 'hono';
+import type { Env } from '../types';
+import { BROWSER_UA, extractFilename, sanitizeFilename } from './download';
+
+/**
+ * GitHub 加速代理路由
+ *
+ * 挂载于 `/api/gh`：
+ * - GET /?url=<encoded GitHub URL>   流式代理 GitHub 资产 / raw 文件
+ *
+ * 用途：GitHub Releases 资产、raw 源码文件、源码归档在国内直连常常几 KB/s 甚至超时。
+ * 本路由把请求经 Worker 中转，配合国内可达的 Cloudflare 边缘节点改善下载体验，
+ * 并通过 `Range` 透传支持断点续传。
+ *
+ * 安全：仅允许 GitHub 自有域名（含资产重定向目标 *.githubusercontent.com），
+ * 避免 Worker 沦为开放代理（SSRF）。校验同时作用于「用户传入 URL」与「fetch 跟随
+ * 重定向后的最终 URL」。
+ */
+const gh = new Hono<{ Bindings: Env }>();
+
+/** 精确允许的 GitHub 域名 */
+const ALLOWED_EXACT_HOSTS = new Set(['github.com', 'www.github.com', 'codeload.github.com']);
+
+/** 允许的域名后缀（GitHub 自有 CDN：raw / gist / release-assets / objects / media / assets） */
+const ALLOWED_HOST_SUFFIXES = ['.githubusercontent.com', '.githubassets.com'];
+
+/** 单次代理的响应头超时（毫秒）。仅作用于响应头阶段，不影响流式传输。 */
+const UPSTREAM_HEADER_TIMEOUT_MS = 10000;
+
+/**
+ * 判断 host 是否属于允许代理的 GitHub 域名。
+ * 导出以便单测直接校验白名单，无需发起网络请求。
+ */
+export function isAllowedGithubHost(host: string): boolean {
+  const h = host.toLowerCase();
+  if (ALLOWED_EXACT_HOSTS.has(h)) return true;
+  return ALLOWED_HOST_SUFFIXES.some((suffix) => h.endsWith(suffix));
+}
+
+/**
+ * 校验 URL 是否为允许代理的 GitHub 地址（http/https + 域名白名单）。
+ * 导出以便单测覆盖。
+ */
+export function isAllowedGithubUrl(raw: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+  return isAllowedGithubHost(url.hostname);
+}
+
+/**
+ * GET /api/gh
+ *
+ * 查询参数：
+ * - url:     必填，要加速的 GitHub 地址（需 URL 编码）
+ * - inline=1: 可选，不附加 Content-Disposition: attachment（用于 <script src> 等场景）
+ *
+ * 响应：
+ * - 200/206  流式转发上游内容（透传 Range / Content-Range / Content-Length / ETag）
+ * - 400      缺少 url 或 url 非法
+ * - 403      url 域名不在 GitHub 白名单内
+ * - 429      触发限流
+ * - 502      上游不可达或返回非 2xx
+ */
+gh.get('/', async (c) => {
+  const target = c.req.query('url');
+  if (!target) {
+    return c.json({ error: 'missing_url', message: '缺少 url 参数' }, 400);
+  }
+  if (!isAllowedGithubUrl(target)) {
+    return c.json(
+      { error: 'forbidden_host', message: '仅支持 github.com 与 *.githubusercontent.com 域名' },
+      403,
+    );
+  }
+
+  // 限流：复用下载限流 binding，防止被当作免费 CDN 滥用
+  if (c.env.DOWNLOAD_RATE_LIMIT) {
+    const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+    try {
+      const result = await c.env.DOWNLOAD_RATE_LIMIT.limit({ key: `gh:${ip}` });
+      if (!result.success) {
+        return c.json({ error: 'rate_limited', message: 'Too many requests' }, 429);
+      }
+    } catch {
+      // 限流服务故障时放行（fail-open），避免可用性受损
+    }
+  }
+
+  const range = c.req.header('range') ?? null;
+  const upstreamHeaders: Record<string, string> = {
+    'User-Agent': BROWSER_UA,
+    Accept: '*/*',
+  };
+  if (range) upstreamHeaders['Range'] = range;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_HEADER_TIMEOUT_MS);
+  let upstream: Response;
+  try {
+    // redirect: 'follow' —— GitHub 下载地址会 302 到 *.githubusercontent.com
+    upstream = await fetch(target, {
+      method: 'GET',
+      headers: upstreamHeaders,
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+  } catch {
+    return c.json({ error: 'upstream_error', message: '上游请求失败或超时' }, 502);
+  } finally {
+    clearTimeout(timer);
+  }
+
+  if (!(upstream.ok || upstream.status === 206)) {
+    await upstream.body?.cancel();
+    console.warn(`[gh] upstream ${upstream.status} for ${target}`);
+    return c.json({ error: 'upstream_error', message: `上游返回 ${upstream.status}` }, 502);
+  }
+
+  // 重定向后可能落到其他域名（GitHub 会跳到 *.githubusercontent.com），需再次校验
+  if (upstream.url && !isAllowedGithubUrl(upstream.url)) {
+    await upstream.body?.cancel();
+    console.warn(`[gh] redirect host rejected: ${upstream.url}`);
+    return c.json({ error: 'forbidden_host', message: '重定向目标不在允许域名内' }, 403);
+  }
+
+  const filename = sanitizeFilename(extractFilename(target));
+  const inline = c.req.query('inline') === '1';
+  const upstreamContentType = upstream.headers.get('Content-Type') ?? 'application/octet-stream';
+
+  const responseHeaders: Record<string, string> = {
+    'Content-Type': upstreamContentType,
+    'Cache-Control': 'public, max-age=600',
+    'Accept-Ranges': 'bytes',
+    'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length, Content-Range',
+  };
+  if (!inline) {
+    responseHeaders['Content-Disposition'] =
+      `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`;
+  }
+
+  const contentLength = upstream.headers.get('Content-Length');
+  const contentRange = upstream.headers.get('Content-Range');
+  const etag = upstream.headers.get('ETag');
+  if (contentLength !== null) responseHeaders['Content-Length'] = contentLength;
+  if (contentRange !== null) responseHeaders['Content-Range'] = contentRange;
+  if (etag !== null) responseHeaders['ETag'] = etag;
+
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: responseHeaders,
+  });
+});
+
+export default gh;

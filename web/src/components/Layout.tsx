@@ -3,7 +3,7 @@ import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-do
 import { API_BASE } from '../api';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
-export const APP_VERSION = 'v1.4.0';
+export const APP_VERSION = 'v1.5.0';
 
 /** 从 API_BASE 中提取短主机名用于页脚显示 */
 function getBackendHost(): string {
@@ -112,6 +112,9 @@ export default function Layout() {
             </NavLink>
             <NavLink to="/guides" className="nav-link">
               换源指南
+            </NavLink>
+            <NavLink to="/github" className="nav-link">
+              GitHub 加速
             </NavLink>
             <NavLink to="/tools" className="nav-link">
               工具箱

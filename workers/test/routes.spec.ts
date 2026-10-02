@@ -17,6 +17,7 @@ import {
   CN_REDIRECT_HOSTS,
   softwareSlug,
 } from '../../shared/constants';
+import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
@@ -770,5 +771,49 @@ describe('json-api 列表元素选择 pick（无网络，stub fetch）', () => {
     stubFetch({ TBA: [{ build: '3.8.1.88030' }] });
     const v = await fetchJsonApi('https://example.com', 'TBA.0.build', {} as Env);
     expect(v).toBe('3.8.1.88030');
+  });
+});
+
+describe('GitHub 加速代理 /api/gh', () => {
+  it('缺少 url 参数返回 400', async () => {
+    const res = await request('/api/gh');
+    expect(res.status).toBe(400);
+    const body = await readJson(res);
+    expect(body.error).toBe('missing_url');
+  });
+
+  it('非 GitHub 域名返回 403（防止沦为开放代理）', async () => {
+    const res = await request(`/api/gh?url=${encodeURIComponent('https://example.com/file.zip')}`);
+    expect(res.status).toBe(403);
+    const body = await readJson(res);
+    expect(body.error).toBe('forbidden_host');
+  });
+
+  it('非法 URL 返回 403', async () => {
+    const res = await request('/api/gh?url=not-a-url');
+    expect(res.status).toBe(403);
+  });
+
+  it('isAllowedGithubUrl 放行 GitHub 自有域名，拦截其他域名', () => {
+    // 放行：github.com 及其自有 CDN
+    expect(isAllowedGithubUrl('https://github.com/a/b/releases/download/v1/f.zip')).toBe(true);
+    expect(isAllowedGithubUrl('https://codeload.github.com/a/b/zip/refs/heads/main')).toBe(true);
+    expect(isAllowedGithubUrl('https://raw.githubusercontent.com/a/b/main/f.txt')).toBe(true);
+    expect(isAllowedGithubUrl('https://objects.githubusercontent.com/x/y')).toBe(true);
+    expect(isAllowedGithubUrl('https://release-assets.githubusercontent.com/x')).toBe(true);
+    // 拦截：仿冒域名与任意站点
+    expect(isAllowedGithubUrl('https://github.com.evil.com/f.zip')).toBe(false);
+    expect(isAllowedGithubUrl('https://notgithub.com/f.zip')).toBe(false);
+    expect(isAllowedGithubUrl('https://example.com/f.zip')).toBe(false);
+    expect(isAllowedGithubUrl('http://127.0.0.1/secret')).toBe(false);
+    // 拦截：非 http(s) 协议
+    expect(isAllowedGithubUrl('file:///etc/passwd')).toBe(false);
+  });
+
+  it('isAllowedGithubHost 大小写不敏感，host 未命中后缀时为 false', () => {
+    expect(isAllowedGithubHost('GitHub.com')).toBe(true);
+    expect(isAllowedGithubHost('raw.githubusercontent.com')).toBe(true);
+    expect(isAllowedGithubHost('githubusercontent.com')).toBe(false); // 裸域不放行
+    expect(isAllowedGithubHost('evilgithubusercontent.com')).toBe(false);
   });
 });

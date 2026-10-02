@@ -5,6 +5,7 @@ import { APP_VERSION } from './version';
 import catalogRoute from './routes/catalog';
 import guide from './routes/guide';
 import download from './routes/download';
+import ghproxy from './routes/ghproxy';
 import health from './routes/health';
 import stats from './routes/stats';
 import syncRoute from './routes/sync';
@@ -26,6 +27,7 @@ import type { SoftwareEntry } from './types';
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
  *   POST /api/sync/:id         触发单个软件同步（需 SYNC_TOKEN）
  *   GET /download/:softwareId  流式代理下载（?platform=windows|macos|linux）
+ *   GET /api/gh?url=           流式代理 GitHub 资产 / raw 文件（加速）
  */
 const app = new Hono<{ Bindings: Env }>();
 
@@ -84,6 +86,7 @@ app.route('/api/guides', guide); // 复数别名：返回指南列表
 app.route('/api/stats', stats);
 app.route('/api/sync', syncRoute);
 app.route('/download', download);
+app.route('/api/gh', ghproxy);
 app.route('/api/health', health);
 
 // 根路径说明
@@ -106,6 +109,7 @@ app.get('/', (c) => {
       'POST /api/sync',
       'POST /api/sync/:id',
       'GET /download/:softwareId?platform=windows|macos|linux',
+      'GET /api/gh?url=<encoded GitHub URL>',
     ],
   });
 });

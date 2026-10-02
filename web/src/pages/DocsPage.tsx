@@ -11,6 +11,7 @@ const DOC_SECTIONS: TocItem[] = [
   { id: 'intro', label: '平台简介', hint: '这是什么、能做什么' },
   { id: 'quickstart', label: '快速上手', hint: '三步开始使用' },
   { id: 'download', label: '下载与镜像源', hint: '选最快的线路' },
+  { id: 'github', label: 'GitHub 加速', hint: 'Release / raw / clone' },
   { id: 'switch', label: '换源加速', hint: '依赖安装提速' },
   { id: 'env', label: '配置环境变量', hint: '解决命令找不到' },
   { id: 'versions', label: '历史版本', hint: '下载指定版本' },
@@ -123,6 +124,9 @@ export default function DocsPage() {
             <Link to="/guides" className="toc-quicklink">
               <span className="toc-quicklink-icon">{'\u21C4'}</span> 换源指南
             </Link>
+            <Link to="/github" className="toc-quicklink">
+              <span className="toc-quicklink-icon">{'\u238B'}</span> GitHub 加速
+            </Link>
             <Link to="/tools" className="toc-quicklink">
               <span className="toc-quicklink-icon">{'\u2699'}</span> 开发者工具箱
             </Link>
@@ -212,7 +216,27 @@ export default function DocsPage() {
             </ul>
           </section>
 
-          {/* 04 换源加速 */}
+          {/* 04 GitHub 加速 */}
+          <section className="doc-section">
+            <DocHeading id="github">GitHub 加速</DocHeading>
+            <p className="doc-p">
+              GitHub 的 Release 资产与 raw 源码文件服务器在海外，国内直连常常很慢甚至超时。
+              <Link to="/github" className="link-cyan"> GitHub 加速 </Link>
+              页可以把任意 GitHub 地址转换为国内可达的加速直链。
+            </p>
+            <ul className="doc-list">
+              <li><b>支持类型：</b>Release 资产、raw 源码文件、源码归档（zip / tar.gz）、Gist；blob 页面地址会自动转换为 raw 直链。</li>
+              <li><b>断点续传：</b>加速直链透传 Range 请求，可直接交给 IDM / aria2 / curl -O / wget 使用。</li>
+              <li><b>备用线路：</b>除本站代理外，同时提供社区公共 gh-proxy 前缀与 jsDelivr CDN 地址。</li>
+              <li><b>git clone：</b>克隆走 Git 协议，需使用公共加速前缀（页面已生成单次克隆与全局配置命令）。</li>
+            </ul>
+            <Explainer variant="info" title="只加速 GitHub 自有域名">
+              为保证服务不被滥用，加速接口仅允许 <code>github.com</code> 与 <code>*.githubusercontent.com</code> 域名，
+              其他地址会被直接拒绝，因此无法被当作通用代理使用。
+            </Explainer>
+          </section>
+
+          {/* 05 换源加速 */}
           <section className="doc-section">
             <DocHeading id="switch">换源加速</DocHeading>
             <p className="doc-p">
@@ -229,9 +253,17 @@ export default function DocsPage() {
               <Link to="/tools" className="link-cyan"> 工具箱</Link>
               里先测速，挑最快的镜像再换源。
             </p>
+            <p className="doc-p">目前覆盖的常用源：</p>
+            <ul className="doc-list">
+              <li><b>Python / AI：</b>pip、conda（含 conda-forge）、huggingface（模型与数据集）</li>
+              <li><b>前端 / Node：</b>npm、yarn、pnpm</li>
+              <li><b>JVM / 构建：</b>maven、gradle</li>
+              <li><b>其他语言：</b>cargo、go、composer、gem</li>
+              <li><b>系统与容器：</b>apt、brew、docker（镜像加速器）、flutter（Dart pub）</li>
+            </ul>
           </section>
 
-          {/* 05 配置环境变量 */}
+          {/* 06 配置环境变量 */}
           <section className="doc-section">
             <DocHeading id="env">配置环境变量</DocHeading>
             <p className="doc-p">
@@ -246,7 +278,7 @@ export default function DocsPage() {
             </p>
           </section>
 
-          {/* 06 历史版本 */}
+          {/* 07 历史版本 */}
           <section className="doc-section">
             <DocHeading id="versions">历史版本</DocHeading>
             <p className="doc-p">
@@ -260,7 +292,7 @@ export default function DocsPage() {
             </ul>
           </section>
 
-          {/* 07 校验和验证 */}
+          {/* 08 校验和验证 */}
           <section className="doc-section">
             <DocHeading id="checksum">校验和验证</DocHeading>
             <p className="doc-p">
@@ -276,7 +308,7 @@ export default function DocsPage() {
             </div>
           </section>
 
-          {/* 08 键盘快捷键 */}
+          {/* 09 键盘快捷键 */}
           <section className="doc-section">
             <DocHeading id="shortcuts">键盘快捷键</DocHeading>
             <p className="doc-p">用键盘也能快速完成常用操作：</p>
@@ -300,7 +332,7 @@ export default function DocsPage() {
             </p>
           </section>
 
-          {/* 09 常见问题 */}
+          {/* 10 常见问题 */}
           <section className="doc-section">
             <DocHeading id="faq">常见问题</DocHeading>
             <div className="doc-faq">
@@ -341,7 +373,7 @@ export default function DocsPage() {
             </div>
           </section>
 
-          {/* 10 关于本项目 */}
+          {/* 11 关于本项目 */}
           <section className="doc-section">
             <DocHeading id="about">关于本项目</DocHeading>
             <p className="doc-p">
