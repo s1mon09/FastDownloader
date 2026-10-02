@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse } from '../types';
-import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS } from '../../../shared/constants';
+import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS, softwareSlug } from '../../../shared/constants';
 import localCatalog from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 
@@ -175,7 +175,9 @@ catalog.get('/', async (c) => {
 catalog.get('/:id', async (c) => {
   const id = c.req.param('id');
   const entries = await getCatalog(c.env);
-  const entry = entries.find((e) => e.id === id);
+  // 兼容「版本无关 slug」：/api/catalog/python 亦可命中 id 为 python-3.14.6 的条目
+  const entry =
+    entries.find((e) => e.id === id) ?? entries.find((e) => softwareSlug(e.id) === id);
 
   if (!entry) {
     return c.json(
@@ -452,7 +454,9 @@ const VERSION_FETCHERS: Record<string, (currentVersion: string) => Promise<Versi
 catalog.get('/:id/versions', async (c) => {
   const id = c.req.param('id');
   const entries = await getCatalog(c.env);
-  const entry = entries.find((e) => e.id === id);
+  // 兼容「版本无关 slug」，与 /api/catalog/:id 行为一致
+  const entry =
+    entries.find((e) => e.id === id) ?? entries.find((e) => softwareSlug(e.id) === id);
 
   if (!entry) {
     return c.json(

@@ -10,6 +10,7 @@ import {
   applyRules,
   hostFromUrl,
   pickRedirectTarget,
+  softwareSlug,
 } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog, replaceVars } from '../sync';
@@ -173,10 +174,13 @@ function guessContentType(filename: string): string {
 }
 
 /**
- * 在 catalog 中按 id 查找软件条目
+ * 在 catalog 中查找软件条目：先按 id 精确匹配，再按「版本无关 slug」匹配。
+ *
+ * 允许 `/download/python` 这类不带版本号的链接（id 为 `python-3.14.6`），
+ * 同时保持旧的带版本号链接可用。
  */
 function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefined {
-  return list.find((s) => s.id === id);
+  return list.find((s) => s.id === id) ?? list.find((s) => softwareSlug(s.id) === id);
 }
 
 /**
@@ -440,8 +444,8 @@ download.get('/:softwareId', async (c) => {
         CN_REDIRECT_HOSTS,
       );
       if (target) {
-        // 重定向同样计入下载统计（客户端最终从镜像站取文件）
-        c.executionCtx.waitUntil(recordDownload(c.env, softwareId).catch(() => {}));
+        // 重定向同样计入下载统计（客户端最终从镜像站取文件）；用规范 id 记录，避免 slug/旧链接造成统计分裂
+        c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch(() => {}));
         return c.redirect(target, 302);
       }
     }
@@ -508,7 +512,7 @@ download.get('/:softwareId', async (c) => {
   // 每次下载 1 读 + 1 写（旧版为 2 读 + 2 写，KV 写配额消耗减半）。
   // 统计由实际代理流量驱动，而非前端按钮点击（前端已移除显式 POST，避免重复计数）。
   c.executionCtx.waitUntil(
-    recordDownload(c.env, softwareId).catch(() => {}),
+    recordDownload(c.env, software.id).catch(() => {}),
   );
 
   return new Response(upstreamRes.body, {

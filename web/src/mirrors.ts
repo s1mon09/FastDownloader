@@ -14,6 +14,7 @@ import {
   ALIYUN_RULES,
   applyRules,
   resolvePlatformUrl,
+  softwareSlug,
 } from '../../shared/constants';
 import { getDownloadUrl } from './api';
 
@@ -82,8 +83,9 @@ export function getMirrorUrl(source: MirrorSource, software: SoftwareEntry, plat
 
   switch (source.id) {
     case 'platform':
-      // 本平台镜像代理：附加 platform 查询参数
-      return `${getDownloadUrl(software.id)}?platform=${platform}`;
+      // 本平台镜像代理：用「版本无关 slug」构造链接，避免链接里出现 id 内嵌的过期版本号
+      // （如 /download/python-3.14.6 与页面显示的 3.14.8 不一致），路由同时接受 id 与 slug
+      return `${getDownloadUrl(softwareSlug(software.id))}?platform=${platform}`;
     case 'official':
       return downloadUrl;
     case 'homepage':

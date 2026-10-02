@@ -14,6 +14,7 @@ import {
   NJU_RULES,
   ALIYUN_RULES,
   CN_REDIRECT_HOSTS,
+  softwareSlug,
 } from '../../shared/constants';
 import catalogData from '../src/data/catalog.json';
 
@@ -160,6 +161,33 @@ describe('目录接口 /api/catalog', () => {
     const res = await request('/api/catalog/no-such-software');
     expect(res.status).toBe(404);
     expect((await readJson(res)).error).toBe('not_found');
+  });
+
+  it('GET /api/catalog/:slug 支持版本无关别名（python → python-3.14.6）', async () => {
+    const res = await request('/api/catalog/python');
+    expect(res.status).toBe(200);
+    const body = await readJson(res);
+    expect(body.id).toBe('python-3.14.6');
+  });
+});
+
+describe('版本无关 slug softwareSlug', () => {
+  it('剥离 id 末尾的版本段，避免链接出现过期版本号', () => {
+    expect(softwareSlug('python-3.14.6')).toBe('python');
+    expect(softwareSlug('node-v24.18.0')).toBe('node');
+    expect(softwareSlug('sublime-text-4.4169')).toBe('sublime-text');
+    expect(softwareSlug('7zip-26.02')).toBe('7zip');
+    expect(softwareSlug('redis-insight-2.56.0')).toBe('redis-insight');
+  });
+
+  it('无版本段时保持原样', () => {
+    expect(softwareSlug('rust-latest')).toBe('rust-latest');
+  });
+
+  it('全部 catalog 条目的 slug 非空且唯一（保证别名解析无歧义）', () => {
+    const slugs = catalog.map((e) => softwareSlug(e.id));
+    expect(slugs.every(Boolean)).toBe(true);
+    expect(new Set(slugs).size).toBe(slugs.length);
   });
 });
 

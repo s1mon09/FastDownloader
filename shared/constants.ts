@@ -234,6 +234,21 @@ export function hostFromUrl(url: string): string {
 }
 
 /**
+ * 由稳定 id 推导「版本无关」的下载别名（slug）。
+ *
+ * catalog 的 id 内嵌了首次收录时的版本号（如 `python-3.14.6`），而版本会随每日
+ * 同步更新；id 出于链接稳定考虑保持不变，导致下载链接里出现过期版本号（用户可见
+ * 的 `/download/python-3.14.6` 与页面显示的 3.14.8 不一致）。
+ *
+ * slug 去掉 id 末尾的版本段，使链接与版本解耦：
+ *   `python-3.14.6` → `python`、`node-v24.18.0` → `node`、`rust-latest` → `rust-latest`
+ * 下载路由同时接受 id 与 slug，旧链接保持可用。
+ */
+export function softwareSlug(id: string): string {
+  return id.replace(/-v?\d[\w.]*$/, '') || id;
+}
+
+/**
  * 按偏好顺序从候选 URL 中挑选重定向目标。
  *
  * preference 为域名优先序列（默认可重定向的国内镜像站），返回首个命中的 URL；
