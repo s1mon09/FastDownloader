@@ -173,8 +173,27 @@ export async function getTopRanked(): Promise<RankedItem[]> {
 
 // ===== 镜像延迟测试 =====
 
+/** 可测镜像目标（按包管理器分组） */
+export interface MirrorTarget {
+  manager: string;
+  displayName: string;
+  mirrors: { name: string; url: string; provider?: string }[];
+}
+
+/**
+ * 获取所有可测镜像清单（按包管理器分组）。
+ *
+ * 由后端从 guides.json 汇总，避免前端逐个请求各包管理器指南。
+ */
+export async function getMirrorTargets(): Promise<MirrorTarget[]> {
+  return request<{ data: MirrorTarget[] }>('/api/mirror-test').then((r) => r.data);
+}
+
 /**
  * 测试镜像延迟：向镜像 URL 发送 HEAD 请求，测量响应时间。
+ *
+ * 从「用户浏览器」发起，测量的是用户到镜像的真实网络延迟 —— 这是选择镜像源的
+ * 正确依据（后端探测结果受 Cloudflare 出口影响，与用户实际体验无关）。
  * 使用 no-cors 模式避免跨域限制（实际只测量 TCP/TLS 握手 + 首字节时间）。
  * 返回延迟毫秒数，超时或失败返回 -1。
  */

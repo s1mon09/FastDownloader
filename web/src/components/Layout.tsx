@@ -116,6 +116,9 @@ export default function Layout() {
             <NavLink to="/github" className="nav-link">
               GitHub 加速
             </NavLink>
+            <NavLink to="/status" className="nav-link">
+              镜像状态
+            </NavLink>
             <NavLink to="/tools" className="nav-link">
               工具箱
             </NavLink>

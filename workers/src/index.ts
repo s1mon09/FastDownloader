@@ -9,6 +9,7 @@ import ghproxy from './routes/ghproxy';
 import health from './routes/health';
 import stats from './routes/stats';
 import syncRoute from './routes/sync';
+import mirrorTest from './routes/mirrortest';
 import { syncAll } from './sync';
 import localCatalog from './data/catalog.json';
 import type { SoftwareEntry } from './types';
@@ -23,6 +24,7 @@ import type { SoftwareEntry } from './types';
  *   GET /api/stats             获取全局下载统计
  *   GET /api/stats/:id         获取指定软件下载统计
  *   GET /api/stats/top/ranked  获取下载量排行
+ *   GET /api/mirror-test       获取可测镜像清单（按包管理器分组）
  *   GET /api/sync              获取同步状态
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
  *   POST /api/sync/:id         触发单个软件同步（需 SYNC_TOKEN）
@@ -85,6 +87,7 @@ app.route('/api/guide', guide);
 app.route('/api/guides', guide); // 复数别名：返回指南列表
 app.route('/api/stats', stats);
 app.route('/api/sync', syncRoute);
+app.route('/api/mirror-test', mirrorTest);
 app.route('/download', download);
 app.route('/api/gh', ghproxy);
 app.route('/api/health', health);
@@ -105,6 +108,7 @@ app.get('/', (c) => {
       'GET /api/stats/:id',
       'POST /api/stats/:id',
       'GET /api/stats/top/ranked',
+      'GET /api/mirror-test',
       'GET /api/sync',
       'POST /api/sync',
       'POST /api/sync/:id',

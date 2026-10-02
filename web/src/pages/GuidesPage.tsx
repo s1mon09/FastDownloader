@@ -396,10 +396,19 @@ export default function GuidesPage() {
                       </SectionExplainer>
                       <div className="mirror-list">
                         {guide.mirrors.map((m, i) => (
-                          <button
+                          <div
                             key={i}
+                            role="button"
+                            tabIndex={0}
+                            aria-pressed={selectedMirrorIdx === i}
                             className={`mirror-card ${selectedMirrorIdx === i ? 'active' : ''}`}
                             onClick={() => setSelectedMirrorIdx(i)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedMirrorIdx(i);
+                              }
+                            }}
                           >
                             <div className="mirror-card-head">
                               <span className="mirror-name">
@@ -428,7 +437,7 @@ export default function GuidesPage() {
                                 测速
                               </button>
                             </div>
-                          </button>
+                          </div>
                         ))}
                       </div>
                     </div>

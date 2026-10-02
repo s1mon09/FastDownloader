@@ -267,6 +267,30 @@ describe('换源指南接口 /api/guide(s)', () => {
   });
 });
 
+describe('镜像清单接口 /api/mirror-test', () => {
+  it('GET /api/mirror-test 返回按包管理器分组的镜像清单', async () => {
+    const res = await request('/api/mirror-test');
+    expect(res.status).toBe(200);
+    const body = await readJson(res);
+    expect(Array.isArray(body.data)).toBe(true);
+    expect(body.data.length).toBeGreaterThan(0);
+    const pip = body.data.find((g: { manager: string }) => g.manager === 'pip');
+    expect(pip).toBeTruthy();
+    expect(Array.isArray(pip.mirrors)).toBe(true);
+    expect(pip.mirrors.length).toBeGreaterThan(0);
+    expect(pip.mirrors[0].url).toMatch(/^https:\/\//);
+  });
+
+  it('分组内镜像 URL 去重，便于看板逐条测速', async () => {
+    const res = await request('/api/mirror-test');
+    const body = await readJson(res);
+    for (const g of body.data as { mirrors: { url: string }[] }[]) {
+      const urls = g.mirrors.map((m) => m.url);
+      expect(new Set(urls).size).toBe(urls.length);
+    }
+  });
+});
+
 describe('统计接口 /api/stats', () => {
   it('无数据时返回零值且 lastUpdated 为 null', async () => {
     const res = await request('/api/stats');
