@@ -363,6 +363,24 @@ export async function fetchJsonApi(
 }
 
 /**
+ * 归一化版本号：去除上游常见的产品名前缀与 v 前缀。
+ *
+ * 例：
+ *   v1.2.3          → 1.2.3          （brave / deno 等 v 前缀 tag）
+ *   jq-1.8.2        → 1.8.2          （jqlang/jq）
+ *   bun-v1.4.2      → 1.4.2          （oven-sh/bun）
+ *   jdk-25.0.4.1+1  → 25.0.4.1+1     （adoptium）
+ *   go1.24.4        → go1.24.4       （无 v，保持原样）
+ *   2026.08.19      → 2026.08.19     （纯数字日期版本，保持原样）
+ *
+ * 目的：前端多处按 `v{version}` 展示，若版本自带 v / 产品名前缀会出现「vv1.2.3」；
+ * 同时 URL 模板里的 {version_no_v} 等变量也会因前缀而拼接错误。
+ */
+export function normalizeVersion(raw: string): string {
+  return raw.trim().replace(/^[A-Za-z]+-/, '').replace(/^v/i, '');
+}
+
+/**
  * 同步单个软件
  *
  * 流程：
@@ -386,11 +404,11 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
 
     if (sync.type === 'github-releases' && sync.repo) {
       const result = await fetchGitHubLatest(sync.repo, env, sync.assetMatch, sync.checksumMatch);
-      newVersion = result.version;
+      newVersion = normalizeVersion(result.version);
       assetUrls = result.assetUrls;
       checksums = result.checksums;
     } else if (sync.type === 'json-api' && sync.url && sync.jsonPath?.version) {
-      newVersion = await fetchJsonApi(sync.url, sync.jsonPath.version, env, sync.pick);
+      newVersion = normalizeVersion(await fetchJsonApi(sync.url, sync.jsonPath.version, env, sync.pick));
     } else {
       throw new Error(`Invalid versionSync config for ${entry.id}`);
     }
@@ -476,10 +494,15 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
  */
 export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
   const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(SYNCED_CATALOG_KEY, 'json');
-  if (cached && Array.isArray(cached)) {
-    return cached;
+  if (!cached || !Array.isArray(cached) || cached.length === 0) {
+    return localCatalog;
   }
-  return localCatalog;
+  // KV 快照是「上次同步时刻」的目录，可能早于本次部署而缺少新增软件
+  // （否则新增软件要等下一次同步才可见，/download 也会 404）。
+  // 以本地目录为基准（决定条目集合与顺序），用快照中同 id 的条目覆盖
+  // （保留已同步的最新版本与平台 URL）。
+  const syncedById = new Map(cached.map((e) => [e.id, e]));
+  return localCatalog.map((entry) => syncedById.get(entry.id) ?? entry);
 }
 
 /**

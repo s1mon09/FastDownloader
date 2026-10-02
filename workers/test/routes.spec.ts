@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, normalizeVersion, getSyncedCatalog } from '../src/sync';
 import {
   resolvePlatformUrl,
   resolveVersionedPlatformUrl,
@@ -170,6 +170,48 @@ describe('目录接口 /api/catalog', () => {
     const body = await readJson(res);
     expect(body.id).toBe('python-3.14.6');
   });
+
+  it('每个条目都已 enrich：platformUrls 覆盖其声明的所有平台', () => {
+    for (const entry of catalog) {
+      const urls = entry.platformUrls ?? {};
+      for (const platform of entry.platforms) {
+        expect(
+          urls[platform as 'windows' | 'macos' | 'linux'],
+          `${entry.id} 缺少 ${platform} 的 platformUrls`,
+        ).toBeTruthy();
+      }
+    }
+  });
+});
+
+describe('同步目录与本地目录合并 getSyncedCatalog', () => {
+  it('KV 快照缺失的新增软件以本地条目补齐，已有条目保留快照版本', async () => {
+    const env = createEnv();
+    const kv = env.CATALOG_CACHE as unknown as {
+      put: (key: string, value: string, opts?: unknown) => Promise<void>;
+    };
+    // 快照中只有 Python（版本标记为 9.9.9），模拟「上次同步时刻」的旧目录
+    const pythonFromLocal = catalog.find((e) => e.id === 'python-3.14.6');
+    expect(pythonFromLocal).toBeTruthy();
+    await kv.put('catalog:synced:v1', JSON.stringify([{ ...pythonFromLocal, version: '9.9.9' }]));
+
+    const merged = await getSyncedCatalog(env, catalog);
+    // 条目集合与顺序以本地目录为准
+    expect(merged.length).toBe(catalog.length);
+    expect(merged[0].id).toBe(catalog[0].id);
+    // 已有条目采用快照中的版本（保留同步结果）
+    expect(merged.find((e) => e.id === 'python-3.14.6')?.version).toBe('9.9.9');
+    // 快照缺失的新增条目（cli 工具）以本地条目补齐
+    const jq = merged.find((e) => e.id === 'jq-1.8.2');
+    expect(jq).toBeTruthy();
+    expect(jq?.platformUrls?.windows).toContain('jqlang/jq');
+  });
+
+  it('KV 为空时直接返回本地目录', async () => {
+    const env = createEnv();
+    const merged = await getSyncedCatalog(env, catalog);
+    expect(merged).toBe(catalog);
+  });
 });
 
 describe('版本无关 slug softwareSlug', () => {
@@ -303,6 +345,26 @@ describe('GitHub Release 资产匹配 matchAssetUrls', () => {
   it('无匹配资产时返回空对象', () => {
     const urls = matchAssetUrls(assets, { windows: '^not-exist.*$' });
     expect(Object.keys(urls)).toHaveLength(0);
+  });
+});
+
+describe('版本号归一化 normalizeVersion', () => {
+  it('去除 v / V 前缀', () => {
+    expect(normalizeVersion('v1.2.3')).toBe('1.2.3');
+    expect(normalizeVersion('V2.0')).toBe('2.0');
+  });
+
+  it('去除产品名前缀（name-1.2.3 / name-v1.2.3）', () => {
+    expect(normalizeVersion('jq-1.8.2')).toBe('1.8.2');
+    expect(normalizeVersion('bun-v1.4.2')).toBe('1.4.2');
+    // 无连字符的产品名前缀（如 go1.24.4）不处理，保持原样
+    expect(normalizeVersion('go1.24.4')).toBe('go1.24.4');
+  });
+
+  it('纯数字版本保持不变，并去除首尾空白', () => {
+    expect(normalizeVersion('0.19.2')).toBe('0.19.2');
+    expect(normalizeVersion('  7.6.6  ')).toBe('7.6.6');
+    expect(normalizeVersion('2026.08.19')).toBe('2026.08.19');
   });
 });
 

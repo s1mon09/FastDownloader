@@ -46,6 +46,7 @@
   --cat-browser: var(--neon-cyan);
   --cat-editor: var(--neon-yellow);
   --cat-tool: var(--neon-pink);
+  --cat-cli: #a3e635;
   --cat-devops: #fb923c;
   --cat-ai: var(--neon-purple);
   --cat-database: #60a5fa;
@@ -604,6 +605,30 @@ a:focus:not(:focus-visible) {
   width: 32px;
   height: 32px;
   font-size: 18px;
+}
+
+/* 全局搜索快捷键提示（按 / 聚焦搜索框） */
+.search-kbd {
+  position: absolute;
+  right: 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-dim);
+  background: var(--bg-input);
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-sm);
+  pointer-events: none;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+.search-wrap:focus-within .search-kbd {
+  opacity: 0;
 }
 
 .search-wrap {

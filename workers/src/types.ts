@@ -6,7 +6,7 @@
  */
 
 /** 软件类别 */
-export type SoftwareCategory = 'language' | 'browser' | 'editor' | 'tool' | 'database' | 'runtime' | 'devops' | 'ai';
+export type SoftwareCategory = 'language' | 'browser' | 'editor' | 'tool' | 'cli' | 'database' | 'runtime' | 'devops' | 'ai';
 
 /** 支持的平台标识 */
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -286,6 +286,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   browser: '浏览器',
   editor: '编辑器',
   tool: '开发工具',
+  cli: '命令行工具',
   database: '数据库',
   runtime: '运行时',
   devops: '运维工具',

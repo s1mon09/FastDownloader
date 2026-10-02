@@ -52,6 +52,7 @@ const CATEGORY_GROUPS: { key: string; label: string }[] = [
   { key: 'browser', label: '浏览器' },
   { key: 'editor', label: '编辑器' },
   { key: 'tool', label: '开发工具' },
+  { key: 'cli', label: '命令行工具' },
   { key: 'runtime', label: '运行时' },
   { key: 'database', label: '数据库' },
   { key: 'devops', label: 'DevOps' },
@@ -331,6 +332,20 @@ export default function HomePage() {
     return cleanup;
   }, [fetchCatalog]);
 
+  // 全局快捷键：在输入框外按下 "/" 时聚焦搜索框（类似 GitHub / YouTube）
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement as HTMLElement | null;
+      const tag = el?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || el?.isContentEditable) return;
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   // 搜索框聚焦时加载搜索历史
   const handleSearchFocus = () => {
     setSearchHistory(getSearchHistory());
@@ -493,6 +508,12 @@ export default function HomePage() {
             >
               {'\u00d7'}
             </button>
+          )}
+
+          {!query && (
+            <kbd className="search-kbd" aria-hidden="true">
+              /
+            </kbd>
           )}
 
           {/* 搜索建议下拉 */}

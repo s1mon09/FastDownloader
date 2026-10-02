@@ -9,6 +9,7 @@ export const CATEGORY_COLORS: Record<string, { color: string; glow: string }> =
     browser: { color: '#39d0d8', glow: 'rgba(57, 208, 216, 0.18)' },
     editor: { color: '#ffd43b', glow: 'rgba(255, 212, 59, 0.18)' },
     tool: { color: '#ff4d8d', glow: 'rgba(255, 77, 141, 0.18)' },
+    cli: { color: '#a3e635', glow: 'rgba(163, 230, 53, 0.18)' },
     database: { color: '#60a5fa', glow: 'rgba(96, 165, 250, 0.18)' },
     runtime: { color: '#34d399', glow: 'rgba(52, 211, 153, 0.18)' },
     devops: { color: '#FF6B35', glow: 'rgba(255, 107, 53, 0.18)' },

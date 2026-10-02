@@ -644,7 +644,7 @@
         "linux": "^bun-linux-x64\\.zip$"
       },
       "checksum": {
-        "url": "https://github.com/oven-sh/bun/releases/download/{version}/SHASUMS256.txt",
+        "url": "https://github.com/oven-sh/bun/releases/latest/download/SHASUMS256.txt",
         "fileMatch": {
           "windows": "bun-windows-x64\\.zip$",
           "macos": "bun-darwin-x64\\.zip$",
@@ -757,9 +757,7 @@
     "size": 170000000,
     "sha256": "",
     "platforms": [
-      "windows",
-      "macos",
-      "linux"
+      "windows"
     ],
     "vendor": "Microsoft Corporation",
     "homepage": "https://www.microsoft.com/edge",
@@ -1002,6 +1000,326 @@
         "windows": "^ripgrep-[\\d.]+-x86_64-pc-windows-msvc\\.zip$",
         "macos": "^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$",
         "linux": "^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "jq-1.8.2",
+    "name": "jq",
+    "description": "jq 命令行 JSON 处理工具，支持过滤、转换与格式化 JSON 数据，轻量高性能。",
+    "category": "cli",
+    "version": "1.8.2",
+    "originalUrl": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-amd64.exe",
+    "mirrorUrl": "/download/jq-1.8.2",
+    "size": 3000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "jq development team",
+    "homepage": "https://jqlang.github.io/jq/",
+    "platformUrls": {
+      "windows": "https://github.com/jqlang/jq/releases/download/jq-{version}/jq-windows-amd64.exe",
+      "macos": "https://github.com/jqlang/jq/releases/download/jq-{version}/jq-macos-amd64",
+      "linux": "https://github.com/jqlang/jq/releases/download/jq-{version}/jq-linux-amd64"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "jqlang/jq",
+      "assetMatch": {
+        "windows": "^jq-windows-amd64.exe$",
+        "macos": "^jq-macos-amd64$",
+        "linux": "^jq-linux-amd64$"
+      }
+    }
+  },
+  {
+    "id": "fzf-0.74.4",
+    "name": "fzf",
+    "description": "fzf 通用命令行模糊查找器，可快速筛选文件、历史命令、Git 分支等，交互流畅。",
+    "category": "cli",
+    "version": "0.74.4",
+    "originalUrl": "https://github.com/junegunn/fzf/releases/download/v0.74.4/fzf-0.74.4-windows_amd64.zip",
+    "mirrorUrl": "/download/fzf-0.74.4",
+    "size": 3000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Junegunn Choi",
+    "homepage": "https://github.com/junegunn/fzf",
+    "platformUrls": {
+      "windows": "https://github.com/junegunn/fzf/releases/download/v{version}/fzf-{version}-windows_amd64.zip",
+      "macos": "https://github.com/junegunn/fzf/releases/download/v{version}/fzf-{version}-darwin_amd64.tar.gz",
+      "linux": "https://github.com/junegunn/fzf/releases/download/v{version}/fzf-{version}-linux_amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "junegunn/fzf",
+      "assetMatch": {
+        "windows": "^fzf-[0-9.]+-windows_amd64.zip$",
+        "macos": "^fzf-[0-9.]+-darwin_amd64.tar.gz$",
+        "linux": "^fzf-[0-9.]+-linux_amd64.tar.gz$"
+      }
+    }
+  },
+  {
+    "id": "bat-0.26.1",
+    "name": "bat",
+    "description": "bat 带语法高亮的 cat 替代品，支持 Git 差异标记与自动分页。",
+    "category": "cli",
+    "version": "0.26.1",
+    "originalUrl": "https://github.com/sharkdp/bat/releases/download/v0.26.1/bat-v0.26.1-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/bat-0.26.1",
+    "size": 5000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "David Peter (sharkdp)",
+    "homepage": "https://github.com/sharkdp/bat",
+    "platformUrls": {
+      "windows": "https://github.com/sharkdp/bat/releases/download/v{version}/bat-v{version}-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/sharkdp/bat/releases/download/v{version}/bat-v{version}-x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/sharkdp/bat/releases/download/v{version}/bat-v{version}-x86_64-unknown-linux-gnu.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "sharkdp/bat",
+      "assetMatch": {
+        "windows": "^bat-v[0-9.]+-x86_64-pc-windows-msvc.zip$",
+        "macos": "^bat-v[0-9.]+-x86_64-apple-darwin.tar.gz$",
+        "linux": "^bat-v[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$"
+      }
+    }
+  },
+  {
+    "id": "fd-10.5.0",
+    "name": "fd",
+    "description": "fd 简单快速的 find 替代品，支持正则、并行搜索与彩色输出。",
+    "category": "cli",
+    "version": "10.5.0",
+    "originalUrl": "https://github.com/sharkdp/fd/releases/download/v10.5.0/fd-v10.5.0-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/fd-10.5.0",
+    "size": 3500000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "David Peter (sharkdp)",
+    "homepage": "https://github.com/sharkdp/fd",
+    "platformUrls": {
+      "windows": "https://github.com/sharkdp/fd/releases/download/v{version}/fd-v{version}-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/sharkdp/fd/releases/download/v{version}/fd-v{version}-x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/sharkdp/fd/releases/download/v{version}/fd-v{version}-x86_64-unknown-linux-gnu.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "sharkdp/fd",
+      "assetMatch": {
+        "windows": "^fd-v[0-9.]+-x86_64-pc-windows-msvc.zip$",
+        "macos": "^fd-v[0-9.]+-x86_64-apple-darwin.tar.gz$",
+        "linux": "^fd-v[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$"
+      }
+    }
+  },
+  {
+    "id": "neovim-0.12.5",
+    "name": "Neovim",
+    "description": "Neovim 现代化 Vim 分支，内置 LSP 与 Lua 配置，兼容 Vim 插件生态。",
+    "category": "cli",
+    "version": "0.12.5",
+    "originalUrl": "https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-win64.zip",
+    "mirrorUrl": "/download/neovim-0.12.5",
+    "size": 30000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Neovim Project",
+    "homepage": "https://neovim.io/",
+    "platformUrls": {
+      "windows": "https://github.com/neovim/neovim/releases/download/v{version}/nvim-win64.zip",
+      "macos": "https://github.com/neovim/neovim/releases/download/v{version}/nvim-macos-x86_64.tar.gz",
+      "linux": "https://github.com/neovim/neovim/releases/download/v{version}/nvim-linux-x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "neovim/neovim",
+      "assetMatch": {
+        "windows": "^nvim-win64.zip$",
+        "macos": "^nvim-macos-x86_64.tar.gz$",
+        "linux": "^nvim-linux-x86_64.tar.gz$"
+      }
+    }
+  },
+  {
+    "id": "lazygit-0.65.1",
+    "name": "lazygit",
+    "description": "lazygit 终端 Git 图形界面，键盘即可完成暂存、提交、分支与合并操作。",
+    "category": "cli",
+    "version": "0.65.1",
+    "originalUrl": "https://github.com/jesseduffield/lazygit/releases/download/v0.65.1/lazygit_0.65.1_windows_x86_64.zip",
+    "mirrorUrl": "/download/lazygit-0.65.1",
+    "size": 5000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Jesse Duffield",
+    "homepage": "https://github.com/jesseduffield/lazygit",
+    "platformUrls": {
+      "windows": "https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_windows_x86_64.zip",
+      "macos": "https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_darwin_x86_64.tar.gz",
+      "linux": "https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_linux_x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "jesseduffield/lazygit",
+      "assetMatch": {
+        "windows": "^lazygit_[0-9.]+_windows_x86_64.zip$",
+        "macos": "^lazygit_[0-9.]+_darwin_x86_64.tar.gz$",
+        "linux": "^lazygit_[0-9.]+_linux_x86_64.tar.gz$"
+      }
+    }
+  },
+  {
+    "id": "delta-0.19.2",
+    "name": "delta",
+    "description": "delta 增强版 git diff 分页器，提供语法高亮与并排对比视图。",
+    "category": "cli",
+    "version": "0.19.2",
+    "originalUrl": "https://github.com/dandavison/delta/releases/download/0.19.2/delta-0.19.2-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/delta-0.19.2",
+    "size": 5000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Dan Davison",
+    "homepage": "https://github.com/dandavison/delta",
+    "platformUrls": {
+      "windows": "https://github.com/dandavison/delta/releases/download/{version}/delta-{version}-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/dandavison/delta/releases/download/{version}/delta-{version}-aarch64-apple-darwin.tar.gz",
+      "linux": "https://github.com/dandavison/delta/releases/download/{version}/delta-{version}-x86_64-unknown-linux-gnu.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "dandavison/delta",
+      "assetMatch": {
+        "windows": "^delta-[0-9.]+-x86_64-pc-windows-msvc.zip$",
+        "macos": "^delta-[0-9.]+-aarch64-apple-darwin.tar.gz$",
+        "linux": "^delta-[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$"
+      }
+    }
+  },
+  {
+    "id": "duckdb-1.5.6",
+    "name": "DuckDB",
+    "description": "DuckDB 进程内 SQL OLAP 数据库命令行工具，适合本地快速分析大数据集。",
+    "category": "cli",
+    "version": "1.5.6",
+    "originalUrl": "https://github.com/duckdb/duckdb/releases/download/v1.5.6/duckdb_cli-windows-amd64.zip",
+    "mirrorUrl": "/download/duckdb-1.5.6",
+    "size": 15000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "DuckDB Foundation",
+    "homepage": "https://duckdb.org/",
+    "platformUrls": {
+      "windows": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-windows-amd64.zip",
+      "macos": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-osx-amd64.zip",
+      "linux": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-linux-amd64.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "duckdb/duckdb",
+      "assetMatch": {
+        "windows": "^duckdb_cli-windows-amd64.zip$",
+        "macos": "^duckdb_cli-osx-amd64.zip$",
+        "linux": "^duckdb_cli-linux-amd64.zip$"
+      }
+    }
+  },
+  {
+    "id": "powershell-7.6.6",
+    "name": "PowerShell",
+    "description": "PowerShell 7 跨平台命令行 Shell 与脚本语言，基于 .NET 构建。",
+    "category": "cli",
+    "version": "7.6.6",
+    "originalUrl": "https://github.com/PowerShell/PowerShell/releases/download/v7.6.6/PowerShell-7.6.6-win-x64.msi",
+    "mirrorUrl": "/download/powershell-7.6.6",
+    "size": 110000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Microsoft Corporation",
+    "homepage": "https://github.com/PowerShell/PowerShell",
+    "platformUrls": {
+      "windows": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/PowerShell-{version}-win-x64.msi",
+      "macos": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/powershell-{version}-osx-x64.pkg",
+      "linux": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/powershell-{version}-linux-x64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "PowerShell/PowerShell",
+      "assetMatch": {
+        "windows": "^PowerShell-[0-9.]+-win-x64.msi$",
+        "macos": "^powershell-[0-9.]+-osx-x64.pkg$",
+        "linux": "^powershell-[0-9.]+-linux-x64.tar.gz$"
+      }
+    }
+  },
+  {
+    "id": "ollama-0.35.0",
+    "name": "Ollama",
+    "description": "Ollama 本地大模型运行工具，一键下载并运行 Llama、Qwen 等开源模型。",
+    "category": "cli",
+    "version": "0.35.0",
+    "originalUrl": "https://github.com/ollama/ollama/releases/download/v0.35.0/OllamaSetup.exe",
+    "mirrorUrl": "/download/ollama-0.35.0",
+    "size": 700000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Ollama",
+    "homepage": "https://ollama.com/",
+    "platformUrls": {
+      "windows": "https://github.com/ollama/ollama/releases/download/v{version}/OllamaSetup.exe",
+      "macos": "https://github.com/ollama/ollama/releases/download/v{version}/Ollama-darwin.zip",
+      "linux": "https://github.com/ollama/ollama/releases/download/v{version}/ollama-linux-amd64.tar.zst"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ollama/ollama",
+      "assetMatch": {
+        "windows": "^OllamaSetup.exe$",
+        "macos": "^Ollama-darwin.zip$",
+        "linux": "^ollama-linux-amd64.tar.zst$"
       }
     }
   }

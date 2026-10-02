@@ -329,9 +329,10 @@ const ENRICHMENTS = {
         linux: '^bun-linux-x64\\.zip$',
       },
       checksum: {
-        // bun 的 tag 形如 bun-v1.4.2，{version_no_v} 只能去掉前导单个 v，
-        // 故此处必须用 {version}（同步时 newVersion 即为完整 tag）。
-        url: 'https://github.com/oven-sh/bun/releases/download/{version}/SHASUMS256.txt',
+        // 同步后 newVersion 已归一化为纯版本号（1.4.2），无法再拼出 bun-v1.4.2 的 tag；
+        // 改用 GitHub 的 /releases/latest/download/<asset> 恒指向最新 release 资产，
+        // 与 tag 命名解耦。
+        url: 'https://github.com/oven-sh/bun/releases/latest/download/SHASUMS256.txt',
         fileMatch: {
           windows: 'bun-windows-x64\\.zip$',
           macos: 'bun-darwin-x64\\.zip$',
@@ -497,6 +498,171 @@ const ENRICHMENTS = {
         windows: '^ripgrep-[\\d.]+-x86_64-pc-windows-msvc\\.zip$',
         macos: '^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$',
         linux: '^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$',
+      },
+    },
+  },
+  'jq-1.8.2': {
+    platformUrls: {
+      windows: 'https://github.com/jqlang/jq/releases/download/jq-{version}/jq-windows-amd64.exe',
+      macos: 'https://github.com/jqlang/jq/releases/download/jq-{version}/jq-macos-amd64',
+      linux: 'https://github.com/jqlang/jq/releases/download/jq-{version}/jq-linux-amd64',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'jqlang/jq',
+      // jq 的 tag 形如 jq-1.8.2，但资产名本身不含版本段；同步器已把
+      // 版本归一化为纯数字（1.8.2），故模板中补回 jq- 前缀。
+      assetMatch: {
+        windows: '^jq-windows-amd64.exe$',
+        macos: '^jq-macos-amd64$',
+        linux: '^jq-linux-amd64$',
+      },
+    },
+  },
+  'fzf-0.74.4': {
+    platformUrls: {
+      windows: 'https://github.com/junegunn/fzf/releases/download/v{version}/fzf-{version}-windows_amd64.zip',
+      macos: 'https://github.com/junegunn/fzf/releases/download/v{version}/fzf-{version}-darwin_amd64.tar.gz',
+      linux: 'https://github.com/junegunn/fzf/releases/download/v{version}/fzf-{version}-linux_amd64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'junegunn/fzf',
+      assetMatch: {
+        windows: '^fzf-[0-9.]+-windows_amd64.zip$',
+        macos: '^fzf-[0-9.]+-darwin_amd64.tar.gz$',
+        linux: '^fzf-[0-9.]+-linux_amd64.tar.gz$',
+      },
+    },
+  },
+  'bat-0.26.1': {
+    platformUrls: {
+      windows: 'https://github.com/sharkdp/bat/releases/download/v{version}/bat-v{version}-x86_64-pc-windows-msvc.zip',
+      macos: 'https://github.com/sharkdp/bat/releases/download/v{version}/bat-v{version}-x86_64-apple-darwin.tar.gz',
+      linux: 'https://github.com/sharkdp/bat/releases/download/v{version}/bat-v{version}-x86_64-unknown-linux-gnu.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'sharkdp/bat',
+      assetMatch: {
+        windows: '^bat-v[0-9.]+-x86_64-pc-windows-msvc.zip$',
+        macos: '^bat-v[0-9.]+-x86_64-apple-darwin.tar.gz$',
+        linux: '^bat-v[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$',
+      },
+    },
+  },
+  'fd-10.5.0': {
+    platformUrls: {
+      windows: 'https://github.com/sharkdp/fd/releases/download/v{version}/fd-v{version}-x86_64-pc-windows-msvc.zip',
+      macos: 'https://github.com/sharkdp/fd/releases/download/v{version}/fd-v{version}-x86_64-apple-darwin.tar.gz',
+      linux: 'https://github.com/sharkdp/fd/releases/download/v{version}/fd-v{version}-x86_64-unknown-linux-gnu.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'sharkdp/fd',
+      assetMatch: {
+        windows: '^fd-v[0-9.]+-x86_64-pc-windows-msvc.zip$',
+        macos: '^fd-v[0-9.]+-x86_64-apple-darwin.tar.gz$',
+        linux: '^fd-v[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$',
+      },
+    },
+  },
+  'neovim-0.12.5': {
+    platformUrls: {
+      windows: 'https://github.com/neovim/neovim/releases/download/v{version}/nvim-win64.zip',
+      macos: 'https://github.com/neovim/neovim/releases/download/v{version}/nvim-macos-x86_64.tar.gz',
+      linux: 'https://github.com/neovim/neovim/releases/download/v{version}/nvim-linux-x86_64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'neovim/neovim',
+      assetMatch: {
+        windows: '^nvim-win64.zip$',
+        macos: '^nvim-macos-x86_64.tar.gz$',
+        linux: '^nvim-linux-x86_64.tar.gz$',
+      },
+    },
+  },
+  'lazygit-0.65.1': {
+    platformUrls: {
+      windows: 'https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_windows_x86_64.zip',
+      macos: 'https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_darwin_x86_64.tar.gz',
+      linux: 'https://github.com/jesseduffield/lazygit/releases/download/v{version}/lazygit_{version}_linux_x86_64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'jesseduffield/lazygit',
+      assetMatch: {
+        windows: '^lazygit_[0-9.]+_windows_x86_64.zip$',
+        macos: '^lazygit_[0-9.]+_darwin_x86_64.tar.gz$',
+        linux: '^lazygit_[0-9.]+_linux_x86_64.tar.gz$',
+      },
+    },
+  },
+  'delta-0.19.2': {
+    platformUrls: {
+      // delta 的 tag 无 v 前缀（0.19.2），归一化后版本即纯数字。
+      windows: 'https://github.com/dandavison/delta/releases/download/{version}/delta-{version}-x86_64-pc-windows-msvc.zip',
+      // delta 0.19.x 起 macOS 仅发布 Apple Silicon（aarch64）包，无 x86_64。
+      macos: 'https://github.com/dandavison/delta/releases/download/{version}/delta-{version}-aarch64-apple-darwin.tar.gz',
+      linux: 'https://github.com/dandavison/delta/releases/download/{version}/delta-{version}-x86_64-unknown-linux-gnu.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'dandavison/delta',
+      assetMatch: {
+        windows: '^delta-[0-9.]+-x86_64-pc-windows-msvc.zip$',
+        macos: '^delta-[0-9.]+-aarch64-apple-darwin.tar.gz$',
+        linux: '^delta-[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$',
+      },
+    },
+  },
+  'duckdb-1.5.6': {
+    platformUrls: {
+      windows: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-windows-amd64.zip',
+      macos: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-osx-amd64.zip',
+      linux: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-linux-amd64.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'duckdb/duckdb',
+      assetMatch: {
+        windows: '^duckdb_cli-windows-amd64.zip$',
+        macos: '^duckdb_cli-osx-amd64.zip$',
+        linux: '^duckdb_cli-linux-amd64.zip$',
+      },
+    },
+  },
+  'powershell-7.6.6': {
+    platformUrls: {
+      // 注意资产名大小写：Windows 为 PowerShell-，macOS/Linux 为 powershell-。
+      windows: 'https://github.com/PowerShell/PowerShell/releases/download/v{version}/PowerShell-{version}-win-x64.msi',
+      macos: 'https://github.com/PowerShell/PowerShell/releases/download/v{version}/powershell-{version}-osx-x64.pkg',
+      linux: 'https://github.com/PowerShell/PowerShell/releases/download/v{version}/powershell-{version}-linux-x64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'PowerShell/PowerShell',
+      assetMatch: {
+        windows: '^PowerShell-[0-9.]+-win-x64.msi$',
+        macos: '^powershell-[0-9.]+-osx-x64.pkg$',
+        linux: '^powershell-[0-9.]+-linux-x64.tar.gz$',
+      },
+    },
+  },
+  'ollama-0.35.0': {
+    platformUrls: {
+      windows: 'https://github.com/ollama/ollama/releases/download/v{version}/OllamaSetup.exe',
+      macos: 'https://github.com/ollama/ollama/releases/download/v{version}/Ollama-darwin.zip',
+      linux: 'https://github.com/ollama/ollama/releases/download/v{version}/ollama-linux-amd64.tar.zst',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'ollama/ollama',
+      assetMatch: {
+        windows: '^OllamaSetup.exe$',
+        macos: '^Ollama-darwin.zip$',
+        linux: '^ollama-linux-amd64.tar.zst$',
       },
     },
   },
