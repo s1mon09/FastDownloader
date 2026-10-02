@@ -1,17 +1,14 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { DragEvent, ChangeEvent } from 'react';
 import CopyButton from './CopyButton';
+import PlatformAutoHint from './PlatformAutoHint';
 import Explainer, { SectionExplainer } from './Explainer';
 import { getCatalog } from '../api';
 import type { SoftwareEntry, Platform } from '../types';
+import { detectPlatform, PLATFORM_LABELS_FULL } from '../platform';
 
-/** 平台展示顺序与中文名 */
+/** 平台展示顺序 */
 const PLATFORM_ORDER: Platform[] = ['windows', 'macos', 'linux'];
-const PLATFORM_TEXT: Record<Platform, string> = {
-  windows: 'Windows',
-  macos: 'macOS',
-  linux: 'Linux',
-};
 
 /** 超过该大小改用命令行校验：浏览器需把整个文件读进内存，大文件易造成卡顿或内存不足 */
 const LARGE_FILE_BYTES = 512 * 1024 * 1024; // 512 MB
@@ -63,7 +60,7 @@ export default function ChecksumVerifier() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
   const [selectedId, setSelectedId] = useState('');
-  const [platform, setPlatform] = useState<Platform>('windows');
+  const [platform, setPlatform] = useState<Platform>(() => detectPlatform().platform);
   const [expected, setExpected] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [computed, setComputed] = useState('');
@@ -231,10 +228,11 @@ export default function ChecksumVerifier() {
               className={`platform-btn ${platform === pf ? 'active' : ''}`}
               onClick={() => setPlatform(pf)}
             >
-              {PLATFORM_TEXT[pf]}
+              {PLATFORM_LABELS_FULL[pf]}
             </button>
           ))}
         </div>
+        <PlatformAutoHint />
       </div>
 
       {/* 03. 期望校验和 */}

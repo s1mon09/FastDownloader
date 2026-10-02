@@ -2,9 +2,11 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import CopyButton from '../components/CopyButton';
 import ChecksumVerifier from '../components/ChecksumVerifier';
+import PlatformAutoHint from '../components/PlatformAutoHint';
 import Explainer, { StepsStrip, SectionExplainer } from '../components/Explainer';
 import { getGuidesList, getGuide, testMirrorLatency } from '../api';
 import type { GuideListItem, Platform } from '../types';
+import { detectPlatform } from '../platform';
 
 /* ---------- guides 列表/详情 sessionStorage 缓存 ---------- */
 
@@ -642,7 +644,9 @@ export default function ToolsPage() {
 
   /* —— 4. 安装脚本生成器状态 —— */
   const [scriptPreset, setScriptPreset] = useState<ScriptPreset>('python');
-  const [scriptPlatform, setScriptPlatform] = useState<ScriptPlatform>('windows');
+  const [scriptPlatform, setScriptPlatform] = useState<ScriptPlatform>(() =>
+    detectPlatform().platform === 'windows' ? 'windows' : 'unix',
+  );
   const generatedScript = useMemo(
     () => generateInstallScript(scriptPreset, scriptPlatform),
     [scriptPreset, scriptPlatform],
@@ -665,7 +669,7 @@ export default function ToolsPage() {
 
   /* —— 2. 环境变量配置状态 —— */
   const [envSoftware, setEnvSoftware] = useState<EnvSoftware>('python');
-  const [envPlatform, setEnvPlatform] = useState<Platform>('windows');
+  const [envPlatform, setEnvPlatform] = useState<Platform>(() => detectPlatform().platform);
 
   const envCommands = useMemo(
     () => ENV_COMMANDS[envSoftware][envPlatform],
@@ -1055,6 +1059,7 @@ export default function ToolsPage() {
                 </button>
               ))}
             </div>
+            <PlatformAutoHint />
           </div>
 
           <div className="tool-section">
@@ -1261,6 +1266,7 @@ export default function ToolsPage() {
                 Linux / macOS (Bash)
               </button>
             </div>
+            <PlatformAutoHint />
           </div>
 
           <div className="tool-section">

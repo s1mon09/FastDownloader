@@ -8,6 +8,8 @@ import { getSoftwareVersions } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize } from '../utils';
 import { recordDownload } from '../downloads';
+import { detectPlatform, pickPlatform } from '../platform';
+import PlatformAutoHint from './PlatformAutoHint';
 
 /**
  * 下载源选择弹窗
@@ -51,24 +53,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const dialogRef = useRef<HTMLDivElement>(null);
   // 保存打开弹窗前的焦点元素，关闭后恢复
   const prevFocusRef = useRef<HTMLElement | null>(null);
-  // 当前选中的平台（默认 windows，向后兼容）
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>('windows');
+  // 当前选中的平台（初始为打开时的默认值，随后按识别结果对齐）
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>(() => detectPlatform().platform);
   // 历史版本列表（仅部分软件提供）与当前选中的版本（空串表示最新版）
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [selectedVersion, setSelectedVersion] = useState('');
-
-  // 弹窗打开时，自动检测用户操作系统选择默认平台
-  useEffect(() => {
-    if (!open) return;
-    const ua = navigator.userAgent.toLowerCase();
-    if (ua.includes('mac os')) {
-      setSelectedPlatform('macos');
-    } else if (ua.includes('linux')) {
-      setSelectedPlatform('linux');
-    } else {
-      setSelectedPlatform('windows');
-    }
-  }, [open, software.id]);
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
   useEffect(() => {
@@ -202,6 +191,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return (software.platforms?.length ? software.platforms : ['windows']) as Platform[];
   }, [software]);
 
+  // 打开弹窗时：按用户系统自动选中平台；若该软件不支持则退回其支持的首个平台
+  useEffect(() => {
+    if (!open) return;
+    setSelectedPlatform(pickPlatform(detectPlatform(), supportedPlatforms));
+  }, [open, software.id, supportedPlatforms]);
+
   // 处理源点击：记录下载历史（官网访问不计入）后关闭弹窗，导航由 <a target="_blank"> 原生处理。
   // 下载统计由 Worker 在 GET /download/:softwareId 路由内通过 waitUntil 自动记录，
   // 此处无需再显式 POST，否则会造成同一下载被计数两次。
@@ -288,6 +283,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             })}
           </div>
         )}
+        {supportedPlatforms.length > 1 && <PlatformAutoHint />}
 
         {/* 版本选择器 — 有历史版本且当前软件支持按版本下载时显示 */}
         {canSelectVersion && (

@@ -3,7 +3,9 @@ import type { GuideEntry, GuideListItem, Platform, MirrorOption } from '../types
 import { getGuidesList, getGuide, ApiError, testMirrorLatency } from '../api';
 import CopyButton from '../components/CopyButton';
 import ScriptGenerator from '../components/ScriptGenerator';
+import PlatformAutoHint from '../components/PlatformAutoHint';
 import Explainer, { StepsStrip, SectionExplainer, CmdExplain } from '../components/Explainer';
+import { detectPlatform } from '../platform';
 
 /* ---------- guides 列表/详情 sessionStorage 缓存 ---------- */
 
@@ -58,24 +60,6 @@ const PLATFORM_OPTIONS: { key: Platform; label: string }[] = [
   { key: 'linux', label: 'Linux' },
 ];
 
-/** 检测当前操作系统，用于默认选中配置路径平台 */
-function detectPlatform(): Platform {
-  if (typeof navigator === 'undefined') return 'linux';
-  // 优先使用 userAgentData（现代 API）
-  const uaData = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData;
-  if (uaData?.platform) {
-    const p = uaData.platform.toLowerCase();
-    if (p.includes('win')) return 'windows';
-    if (p.includes('mac')) return 'macos';
-    return 'linux';
-  }
-  // 回退到 userAgent 字符串解析（navigator.platform 已废弃）
-  const ua = navigator.userAgent.toLowerCase();
-  if (ua.includes('win')) return 'windows';
-  if (ua.includes('mac')) return 'macos';
-  return 'linux';
-}
-
 /** 延迟状态：未测试 | 测试中 | 延迟值 | 超时 */
 type LatencyState = 'idle' | 'testing' | number | -1;
 
@@ -111,7 +95,7 @@ export default function GuidesPage() {
   const [loadingGuide, setLoadingGuide] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
-  const [platform, setPlatform] = useState<Platform>(detectPlatform);
+  const [platform, setPlatform] = useState<Platform>(() => detectPlatform().platform);
 
   // SEO：动态 title 和 meta description
   useEffect(() => {
@@ -502,6 +486,7 @@ export default function GuidesPage() {
                             </button>
                           ))}
                         </div>
+                        <PlatformAutoHint />
                         <div className="code-block">
                           <div className="code-head">
                             <span className="fname">

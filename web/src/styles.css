@@ -2742,6 +2742,18 @@ mark.hl {
   margin-bottom: 12px;
 }
 
+/* 平台自动识别提示：用于下载弹窗、工具箱、换源指南等平台切换控件下方 */
+.platform-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-faint);
+}
+.platform-hint b {
+  color: var(--neon-cyan);
+  font-weight: 600;
+}
+
 /* ===== 文件校验工具 ===== */
 .verify-hint {
   margin-top: 8px;
