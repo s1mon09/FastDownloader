@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import CopyButton from '../components/CopyButton';
+import ChecksumVerifier from '../components/ChecksumVerifier';
 import Explainer, { StepsStrip, SectionExplainer } from '../components/Explainer';
 import { getGuidesList, getGuide, testMirrorLatency } from '../api';
 import type { GuideListItem, Platform } from '../types';
@@ -371,10 +372,12 @@ registry = "https://mirrors.huaweicloud.com/crates.io-index/"
 /* ============================================================
  * 工具箱页面
  *
- * 提供三大实用模块：
+ * 提供五大实用模块：
  * 1. 包管理器命令生成器 — 选管理器 + 操作 + 包名 → 生成可复制命令
  * 2. 环境变量配置助手 — 选软件 + 平台 → 生成 PATH 配置命令
  * 3. 镜像加速测试 — 从后端拉取镜像列表，测速并推荐最快镜像
+ * 4. 一键安装脚本 — 按开发环境生成完整安装脚本
+ * 5. 文件校验 — 浏览器本地计算 SHA256 并与官方值比对
  * ============================================================ */
 
 /* ---------- 类型定义 ---------- */
@@ -620,14 +623,14 @@ function renderScriptLine(line: string) {
 
 export default function ToolsPage() {
   // —— Tab 切换 ——
-  const [activeTab, setActiveTab] = useState<'cmd' | 'env' | 'mirror' | 'script'>('cmd');
+  const [activeTab, setActiveTab] = useState<'cmd' | 'env' | 'mirror' | 'script' | 'verify'>('cmd');
 
   // SEO：动态 title 和 meta description
   useEffect(() => {
     const prevTitle = document.title;
     const prevDesc = document.querySelector('meta[name="description"]')?.getAttribute('content') ?? '';
-    const newTitle = '开发者工具箱 · 包管理器命令生成 + 环境变量配置 + 镜像测速 | MIRROR_STATION';
-    const newDesc = '在线生成 pip/npm/yarn/pnpm/cargo/composer/apt/brew/go 等包管理器常用命令，配置 Python/Node/Java/Go/Rust 环境变量，一键测速对比华为云、南京大学等镜像源延迟。';
+    const newTitle = '开发者工具箱 · 命令生成 + 环境变量配置 + 镜像测速 + 文件校验 | MIRROR_STATION';
+    const newDesc = '在线生成 pip/npm/yarn/pnpm/cargo/composer/apt/brew/go 等包管理器常用命令，配置 Python/Node/Java/Go/Rust 环境变量，一键测速对比华为云、南京大学等镜像源延迟，并在浏览器本地校验下载文件的 SHA256 是否完整。';
     document.title = newTitle;
     const descMeta = document.querySelector('meta[name="description"]');
     if (descMeta) descMeta.setAttribute('content', newDesc);
@@ -821,7 +824,7 @@ export default function ToolsPage() {
           <span className="cursor" aria-hidden="true" />
         </h1>
         <p className="page-sub">
-          包管理器命令生成器、环境变量配置助手与镜像加速测试，一站式提升开发效率。
+          包管理器命令生成器、环境变量配置助手、镜像加速测试与文件校验，一站式提升开发效率。
         </p>
         <StepsStrip
           steps={[
@@ -866,6 +869,14 @@ export default function ToolsPage() {
           onClick={() => setActiveTab('script')}
         >
           <span aria-hidden="true">{'>'}</span> 一键安装脚本
+        </button>
+        <button
+          className={`tool-tab ${activeTab === 'verify' ? 'active' : ''}`}
+          role="tab"
+          aria-selected={activeTab === 'verify'}
+          onClick={() => setActiveTab('verify')}
+        >
+          <span aria-hidden="true">{'>'}</span> 文件校验
         </button>
       </div>
 
@@ -1294,6 +1305,13 @@ export default function ToolsPage() {
               <Link to="/" className="link-cyan">浏览更多软件 →</Link>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ============ 5. 文件校验 ============ */}
+      {activeTab === 'verify' && (
+        <div className="tool-panel reveal">
+          <ChecksumVerifier />
         </div>
       )}
     </>

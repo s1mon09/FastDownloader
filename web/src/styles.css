@@ -2742,6 +2742,117 @@ mark.hl {
   margin-bottom: 12px;
 }
 
+/* ===== 文件校验工具 ===== */
+.verify-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-faint);
+  line-height: 1.6;
+}
+.verify-select {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  cursor: pointer;
+}
+.verify-select:focus {
+  outline: none;
+  border-color: var(--neon-cyan);
+}
+.verify-hash-input {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.verify-drop {
+  margin-top: 8px;
+  padding: 26px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  text-align: center;
+  background: var(--bg-panel);
+  border: 1px dashed var(--line-bright);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all var(--dur-fast) var(--ease-out);
+}
+.verify-drop:hover,
+.verify-drop.dragover {
+  border-color: var(--neon-cyan);
+  background: rgba(56, 189, 248, 0.06);
+}
+.verify-drop:focus-visible {
+  outline: none;
+  border-color: var(--neon-cyan);
+}
+.verify-drop-icon {
+  font-size: 22px;
+  color: var(--neon-cyan);
+  line-height: 1;
+}
+.verify-drop-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  word-break: break-all;
+}
+.verify-drop-meta {
+  font-size: 11px;
+  color: var(--text-faint);
+}
+.verify-file-input {
+  display: none;
+}
+.verify-verdict {
+  margin-top: 8px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-left-width: 3px;
+  border-radius: var(--radius);
+  background: var(--bg-panel);
+}
+.verify-verdict.ok {
+  border-left-color: var(--neon-green);
+}
+.verify-verdict.fail {
+  border-left-color: var(--neon-pink);
+}
+.verify-verdict-badge {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+}
+.verify-verdict.ok .verify-verdict-badge {
+  color: var(--neon-green);
+}
+.verify-verdict.fail .verify-verdict-badge {
+  color: var(--neon-pink);
+}
+.verify-verdict-text {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+.verify-hash-value {
+  word-break: break-all;
+  font-size: 12px;
+}
+.verify-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 /* ===== 软件对比工具 ===== */
 .compare-grid {
   display: grid;
