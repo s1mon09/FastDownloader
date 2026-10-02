@@ -4,7 +4,17 @@ import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
 import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi } from '../src/sync';
-import { resolvePlatformUrl, replaceVars, applyRules, HUAWEI_RULES, ALIYUN_RULES } from '../../shared/constants';
+import {
+  resolvePlatformUrl,
+  replaceVars,
+  applyRules,
+  pickRedirectTarget,
+  hostFromUrl,
+  HUAWEI_RULES,
+  NJU_RULES,
+  ALIYUN_RULES,
+  CN_REDIRECT_HOSTS,
+} from '../../shared/constants';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
@@ -463,6 +473,87 @@ describe('镜像路径规则 applyRules（含按平台规则）', () => {
 
   it('无匹配规则的 URL 返回 null（该镜像源不展示）', () => {
     expect(applyRules('https://example.com/a.exe', ALIYUN_RULES, 'windows')).toBeNull();
+  });
+
+  it('南京大学 rustup 规则需两级 /rustup 目录（实测 /rustup/dist 会 404）', () => {
+    expect(
+      applyRules(
+        'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe',
+        NJU_RULES,
+        'windows',
+      ),
+    ).toBe('https://mirror.nju.edu.cn/rustup/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe');
+  });
+
+  it('南京大学 / 阿里云 golang 规则复刻 go.dev 扁平结构（实测 206）', () => {
+    const src = 'https://go.dev/dl/go1.24.4.windows-amd64.msi';
+    expect(applyRules(src, NJU_RULES, 'windows')).toBe(
+      'https://mirror.nju.edu.cn/golang/go1.24.4.windows-amd64.msi',
+    );
+    expect(applyRules(src, ALIYUN_RULES, 'windows')).toBe(
+      'https://mirrors.aliyun.com/golang/go1.24.4.windows-amd64.msi',
+    );
+  });
+
+  it('阿里云 nodejs / rustup 规则指向实测可达路径', () => {
+    expect(
+      applyRules('https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi', ALIYUN_RULES, 'windows'),
+    ).toBe('https://mirrors.aliyun.com/nodejs-release/v24.18.0/node-v24.18.0-x64.msi');
+    expect(
+      applyRules(
+        'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe',
+        ALIYUN_RULES,
+        'windows',
+      ),
+    ).toBe('https://mirrors.aliyun.com/rustup/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe');
+  });
+
+  it('华为云不再提供 go 规则（其 go 镜像停更，避免生成 401/404 链接）', () => {
+    expect(applyRules('https://go.dev/dl/go1.24.4.windows-amd64.msi', HUAWEI_RULES, 'windows')).toBeNull();
+  });
+
+  it('华为云不再提供 rustup 规则（其路径返回 404 或 200 的 HTML 门户页，非安装包）', () => {
+    expect(
+      applyRules(
+        'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe',
+        HUAWEI_RULES,
+        'windows',
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('重定向目标选择 pickRedirectTarget', () => {
+  it('hostFromUrl 提取 hostname，非法 URL 返回空串', () => {
+    expect(hostFromUrl('https://mirrors.huaweicloud.com/python/x.exe')).toBe('mirrors.huaweicloud.com');
+    expect(hostFromUrl('not-a-url')).toBe('');
+  });
+
+  it('仅重定向候选源中的镜像站被选中（华为云）', () => {
+    const urls = [
+      'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+      'https://mirror.nju.edu.cn/python/3.14.8/python-3.14.8-amd64.exe',
+      'https://mirrors.huaweicloud.com/python/3.14.8/python-3.14.8-amd64.exe',
+    ];
+    expect(pickRedirectTarget(urls, CN_REDIRECT_HOSTS)).toBe(
+      'https://mirrors.huaweicloud.com/python/3.14.8/python-3.14.8-amd64.exe',
+    );
+  });
+
+  it('无可重定向镜像（仅官方 / 南大 / 阿里云）时返回 null，回退流式代理', () => {
+    const urls = [
+      'https://www.python.org/ftp/python/3.14.8/x.exe',
+      'https://mirror.nju.edu.cn/python/3.14.8/x.exe',
+      'https://mirrors.aliyun.com/python-release/windows/x.exe',
+    ];
+    expect(pickRedirectTarget(urls, CN_REDIRECT_HOSTS)).toBeNull();
+  });
+
+  it('重定向名单仅含 Workers 出口可达的华为云（南大/TUNA/阿里云不作重定向目标）', () => {
+    expect(CN_REDIRECT_HOSTS).toEqual(['mirrors.huaweicloud.com']);
+    expect(CN_REDIRECT_HOSTS).not.toContain('mirror.nju.edu.cn');
+    expect(CN_REDIRECT_HOSTS).not.toContain('mirrors.tuna.tsinghua.edu.cn');
+    expect(CN_REDIRECT_HOSTS).not.toContain('mirrors.aliyun.com');
   });
 });
 

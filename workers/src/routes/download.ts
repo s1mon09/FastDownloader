@@ -1,7 +1,16 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, Platform } from '../types';
 import type { UrlPlatform } from '../../../shared/constants';
-import { HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES, applyRules } from '../../../shared/constants';
+import {
+  HUAWEI_RULES,
+  NJU_RULES,
+  TUNA_RULES,
+  ALIYUN_RULES,
+  CN_REDIRECT_HOSTS,
+  applyRules,
+  hostFromUrl,
+  pickRedirectTarget,
+} from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog, replaceVars } from '../sync';
 import { recordDownload } from '../statsStore';
@@ -13,6 +22,8 @@ import { recordDownload } from '../statsStore';
  * - GET /:softwareId   流式代理下载（多源回退）
  *
  * 实现：
+ * - 国内客户端提速：当 `cf.country === 'CN'` 且候选源含可重定向镜像站（华为云）时，探测后
+ *   302 重定向到该镜像站，绕开 Worker 中转；未命中则回退流式代理
  * - 并行竞争：官方源 → 华为云 / 南京大学 / 清华 TUNA / 阿里云镜像，首个返回 2xx/206 的源胜出，其余立即取消
  * - 设置 Content-Disposition: attachment、Cache-Control: public, max-age=86400、正确的 Content-Type
  * - 透传 Range 请求头支持断点续传（透传上游 206 Partial Content 状态码）
@@ -197,6 +208,66 @@ interface FetchAttempt {
 /** 单个候选源并发请求的超时时间（毫秒）。仅作用于响应头阶段，不影响流式传输。 */
 const SOURCE_HEADER_TIMEOUT_MS = 8000;
 
+/** 伪装常见浏览器 User-Agent，避免部分源拦截无 UA / Cloudflare Workers 请求 */
+const BROWSER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+/** 候选源可用性探测的超时时间（毫秒）。Workers 出口到镜像站的响应头通常 <1.5s，留出余量。 */
+const PROBE_HEADER_TIMEOUT_MS = 3000;
+
+/**
+ * 探测结果内存缓存（按 Worker isolate 生效）。
+ *
+ * 同一 isolate 内对同一 URL 只探测一次，显著降低「每次下载都探测镜像站」带来的
+ * 压力与被限流风险（华为云对突发探测可能变慢/拒绝，导致重定向时有时无）。
+ * TTL 内复用结果，过期后重新探测以感知镜像站新同步的版本。
+ */
+const PROBE_CACHE_TTL_MS = 10 * 60 * 1000;
+const probeCache = new Map<string, { ok: boolean; exp: number }>();
+
+/**
+ * 探测单个候选源是否可用（带 isolate 内存缓存）。
+ *
+ * 仅发起 `Range: bytes=0-0` 的轻量请求获取响应头（不传输文件内容），
+ * 命中 2xx/206 即视为可用，随即取消响应体。用于决定 302 重定向目标，
+ * 避免把客户端重定向到尚未同步该版本、返回 404 的镜像站。
+ */
+async function probeSource(url: string): Promise<boolean> {
+  const now = Date.now();
+  const cached = probeCache.get(url);
+  if (cached && cached.exp > now) return cached.ok;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_HEADER_TIMEOUT_MS);
+  let ok = false;
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: {
+        'User-Agent': BROWSER_UA,
+        Accept: 'application/octet-stream,*/*;q=0.8',
+        Range: 'bytes=0-0',
+      },
+      signal: controller.signal,
+    });
+    const statusOk = res.ok || res.status === 206;
+    // 部分镜像站对不存在的路径返回状态 200 的 HTML 门户页（而非 404），
+    // 必须排除，否则会把客户端重定向到一个 HTML 页面而非安装包。
+    const contentType = (res.headers.get('Content-Type') ?? '').toLowerCase();
+    ok = statusOk && !contentType.includes('text/html');
+    await res.body?.cancel();
+  } catch {
+    ok = false;
+  } finally {
+    clearTimeout(timer);
+  }
+
+  // 简单的容量上限，避免 isolate 长驻时缓存无限增长
+  if (probeCache.size > 500) probeCache.clear();
+  probeCache.set(url, { ok, exp: now + PROBE_CACHE_TTL_MS });
+  return ok;
+}
+
 /**
  * 并行竞争所有候选源，首个返回 2xx/206 的源胜出，其余立即取消。
  *
@@ -228,9 +299,7 @@ async function raceSources(
   const tryOne = async (url: string, i: number): Promise<Response> => {
     try {
       const headers: Record<string, string> = {
-        // 伪装常见浏览器 User-Agent，避免部分源拦截无 UA / Cloudflare Workers 请求
-        'User-Agent':
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        'User-Agent': BROWSER_UA,
         Accept: 'application/octet-stream,*/*;q=0.8',
       };
       if (range) headers['Range'] = range;
@@ -287,11 +356,13 @@ async function raceSources(
  * 多源并行竞争流式代理下载流程：
  * 1. 查找 catalog，找不到返回 404
  * 2. 校验下载 URL host 在白名单内（防 SSRF / 开放代理）
- * 3. 并行请求所有候选源（官方 → 华为云 / 南大 / TUNA / 阿里云），首个返回 2xx/206 的源胜出，
+ * 3. 国内客户端（cf.country === 'CN'）且候选源含可重定向镜像站时，探测后 302 重定向到
+ *    该镜像站；未命中则继续走流式代理
+ * 4. 并行请求所有候选源（官方 → 华为云 / 南大 / TUNA / 阿里云），首个返回 2xx/206 的源胜出，
  *    其余立即取消。相比顺序回退，最坏情况延迟从 N × timeout 降至 1 × timeout。
- * 4. 设置正确的 Content-Disposition / Cache-Control / Content-Type
- * 5. 透传 Range 请求头支持断点续传
- * 6. 所有源均失败返回 502（响应体不泄露内部 URL，仅记录到日志）
+ * 5. 设置正确的 Content-Disposition / Cache-Control / Content-Type
+ * 6. 透传 Range 请求头支持断点续传
+ * 7. 所有源均失败返回 502（响应体不泄露内部 URL，仅记录到日志）
  */
 download.get('/:softwareId', async (c) => {
   const softwareId = c.req.param('softwareId');
@@ -349,10 +420,37 @@ download.get('/:softwareId', async (c) => {
     }
   }
 
+  // 4. 国内客户端提速：优先 302 重定向到国内快速镜像站，绕开 Worker 中转。
+  //    实测国内镜像直连可达 7+ MB/s，而经 Worker 中转仅 ~3 MB/s。
+  //    仅探测「Workers 出口可达」的重定向候选源（见 CN_REDIRECT_HOSTS），
+  //    未命中（如该软件无镜像规则，或镜像站尚未同步该版本）则立即回退流式代理，
+  //    不为探测引入额外等待。本地测试 / wrangler dev 无 cf 信息 → 直接走代理，
+  //    不影响单测与本地验证。
+  const cf = (c.req.raw as unknown as { cf?: { country?: string } }).cf;
+  if (cf?.country === 'CN') {
+    const redirectCandidates = candidateUrls.filter((u) =>
+      CN_REDIRECT_HOSTS.includes(hostFromUrl(u)),
+    );
+    if (redirectCandidates.length > 0) {
+      const probes = await Promise.all(
+        redirectCandidates.map(async (u) => ({ url: u, ok: await probeSource(u) })),
+      );
+      const target = pickRedirectTarget(
+        probes.filter((p) => p.ok).map((p) => p.url),
+        CN_REDIRECT_HOSTS,
+      );
+      if (target) {
+        // 重定向同样计入下载统计（客户端最终从镜像站取文件）
+        c.executionCtx.waitUntil(recordDownload(c.env, softwareId).catch(() => {}));
+        return c.redirect(target, 302);
+      }
+    }
+  }
+
   const rawFilename = extractFilename(downloadUrl);
   const filename = sanitizeFilename(rawFilename);
 
-  // 4. 并行竞争所有候选源，收集每个源的尝试结果用于内部诊断
+  // 5. 并行竞争所有候选源，收集每个源的尝试结果用于内部诊断
   const attempts: FetchAttempt[] = [];
   const upstreamRes = await raceSources(candidateUrls, range, attempts);
 
@@ -368,7 +466,7 @@ download.get('/:softwareId', async (c) => {
     );
   }
 
-  // 5. 构建响应头
+  // 6. 构建响应头
   // 对于已知二进制文件类型（exe/msi/dmg/zip 等），优先使用本地推断的 Content-Type，
   // 避免上游镜像返回带 charset 的 Content-Type（如 application/octet-stream;charset=UTF-8）
   const localContentType = guessContentType(filename);
@@ -405,7 +503,7 @@ download.get('/:softwareId', async (c) => {
     responseHeaders['Content-Range'] = contentRange;
   }
 
-  // 4. 流式转发上游响应体，透传状态码（200 或 206）
+  // 7. 流式转发上游响应体，透传状态码（200 或 206）
   // 异步记录下载统计（不阻塞响应）：单 key 聚合写入，
   // 每次下载 1 读 + 1 写（旧版为 2 读 + 2 写，KV 写配额消耗减半）。
   // 统计由实际代理流量驱动，而非前端按钮点击（前端已移除显式 POST，避免重复计数）。

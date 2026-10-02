@@ -143,11 +143,17 @@ export function applyRules(url: string, rules: PathRule[], platform?: UrlPlatfor
   return null;
 }
 
-/** 华为云镜像站路径映射规则 */
+/**
+ * 华为云镜像站路径映射规则
+ *
+ * 说明：不提供 go / rustup 规则——
+ *   - go 镜像已停更（最新仅 go1.21.9），无法覆盖当前版本；
+ *   - rustup 已下线：`/rustup/dist/...` 返回 404，`/rust-static/dist/...` 会返回
+ *     状态 200 的 HTML 门户页（并非安装包，属于无效链接，实测已确认）。
+ * 二者改由南京大学 / 阿里云规则覆盖。
+ */
 export const HUAWEI_RULES: PathRule[] = [
-  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirrors.huaweicloud.com/rustup' },
   { match: 'https://nodejs.org/dist', replace: 'https://mirrors.huaweicloud.com/nodejs' },
-  { match: 'https://go.dev/dl', replace: 'https://mirrors.huaweicloud.com/golang' },
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.huaweicloud.com/python' },
   { match: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases', replace: 'https://mirrors.huaweicloud.com/mozilla/firefox/releases' },
   { match: 'https://repo.anaconda.com/miniconda', replace: 'https://mirrors.huaweicloud.com/anaconda/miniconda' },
@@ -156,9 +162,14 @@ export const HUAWEI_RULES: PathRule[] = [
   { match: 'https://download.redis.io/releases', replace: 'https://mirrors.huaweicloud.com/redis' },
 ];
 
-/** 南京大学镜像站路径映射规则 */
+/**
+ * 南京大学镜像站路径映射规则
+ *
+ * 说明：rustup 镜像真实路径为 `/rustup/rustup/dist/...`（非 `/rustup/dist/...`），
+ * 需两级 `rustup` 目录才能命中（实测 `/rustup/dist/...` 返回 404）。
+ */
 export const NJU_RULES: PathRule[] = [
-  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirror.nju.edu.cn/rustup' },
+  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirror.nju.edu.cn/rustup/rustup' },
   { match: 'https://nodejs.org/dist', replace: 'https://mirror.nju.edu.cn/nodejs-release' },
   { match: 'https://go.dev/dl', replace: 'https://mirror.nju.edu.cn/golang' },
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirror.nju.edu.cn/python' },
@@ -178,15 +189,63 @@ export const TUNA_RULES: PathRule[] = [
 ];
 
 /**
- * 阿里云 python-release 镜像规则
+ * 阿里云开源镜像站路径映射规则
  *
- * 阿里云不复刻 python.org 目录结构，而是按操作系统分目录平铺存储
- * （windows/ macos/ source/），故用 platforms + dropVersionDir 表达。
  * 阿里云为商业 CDN，Cloudflare 出口可达；当华为云镜像尚未同步最新版本
  * （如 3.14.8）时，可作为代理下载的兜底候选源，避免出现 502 空窗。
+ *
+ * 覆盖范围仅限「实测路径可命中」的软件：
+ *   - Python：阿里云不复刻 python.org 结构，而是按 OS 平铺
+ *     （windows/ macos/ source/），故用 platforms + dropVersionDir 表达。
+ *   - Go / Node.js / rustup：复刻上游结构（Go 扁平、Node 为 nodejs-release、
+ *     rustup 为 /rustup/rustup/dist/...）。
+ * 未覆盖的软件（如 gradle / maven）经实测路径布局不同或目录陈旧，不提供规则。
  */
 export const ALIYUN_RULES: PathRule[] = [
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.aliyun.com/python-release/windows', platforms: ['windows'], dropVersionDir: true },
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.aliyun.com/python-release/macos', platforms: ['macos'], dropVersionDir: true },
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.aliyun.com/python-release/source', platforms: ['linux'], dropVersionDir: true },
+  { match: 'https://go.dev/dl', replace: 'https://mirrors.aliyun.com/golang' },
+  { match: 'https://nodejs.org/dist', replace: 'https://mirrors.aliyun.com/nodejs-release' },
+  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirrors.aliyun.com/rustup/rustup' },
 ];
+
+/**
+ * 可 302 重定向的国内镜像站域名（按偏好排序）
+ *
+ * 仅纳入「Cloudflare Workers 出口可达、可服务端探测」的镜像站：
+ * 实测华为云从 Workers 出口可正常探测并命中；而南京大学 / 清华 TUNA
+ * 虽对国内客户端很快（7+ MB/s），但 Workers 出口探测失败（不可达/被拒），
+ * 无法在重定向前确认目标文件是否存在，故只保留为代理竞争阶段的候选源，
+ * 不作为重定向目标（避免把客户端引向 404）。
+ *
+ * 实测（国内网络，8MB 文件）：华为云直连可达 7+ MB/s，而经 Worker 中转约 3 MB/s，
+ * 故国内客户端下载时优先 302 重定向到该镜像站，绕开 Worker 中转提速。
+ */
+export const CN_REDIRECT_HOSTS: string[] = ['mirrors.huaweicloud.com'];
+
+/** 从具体 URL 中提取 hostname（占位符应已替换，非模板） */
+export function hostFromUrl(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return '';
+  }
+}
+
+/**
+ * 按偏好顺序从候选 URL 中挑选重定向目标。
+ *
+ * preference 为域名优先序列（默认可重定向的国内镜像站），返回首个命中的 URL；
+ * 无命中返回 null（调用方应回退到代理流式下载）。
+ */
+export function pickRedirectTarget(
+  urls: string[],
+  preference: string[] = CN_REDIRECT_HOSTS,
+): string | null {
+  for (const host of preference) {
+    const hit = urls.find((u) => hostFromUrl(u) === host);
+    if (hit) return hit;
+  }
+  return null;
+}
