@@ -100,10 +100,47 @@ export function resolvePlatformUrl(entry: PlatformUrlEntry, platform: UrlPlatfor
   return replaceVars(template, entry.version);
 }
 
-/** 路径映射规则：匹配下载 URL 前缀 → 替换为镜像站前缀 */
+/**
+ * 路径映射规则：匹配下载 URL 前缀 → 替换为镜像站前缀。
+ *
+ * 默认为「纯前缀替换」（复刻上游目录结构的镜像站，如华为云/南大/TUNA）。
+ * 对不复刻上游结构、自行按平台分目录平铺的镜像站（如阿里云 python-release），
+ * 可配合 platforms + dropVersionDir 表达。
+ */
 export interface PathRule {
+  /** 匹配的原始 URL 前缀 */
   match: string;
+  /** 替换为的镜像站前缀 */
   replace: string;
+  /** 仅对这些平台生效；省略表示不限平台 */
+  platforms?: UrlPlatform[];
+  /**
+   * 替换前缀后，丢弃紧随其后的首个路径段（通常是版本目录）。
+   * 例如 python.org 的 `/ftp/python/{version}/{file}` 在阿里云按 OS 平铺，
+   * 丢掉 `/{version}/` 才能拼出镜像站真实路径。
+   */
+  dropVersionDir?: boolean;
+}
+
+/**
+ * 应用单条规则：不匹配或平台不符返回 null。
+ * 命中时返回 `rule.replace` + （可选丢弃版本目录后的）剩余路径。
+ */
+export function applyRule(url: string, rule: PathRule, platform?: UrlPlatform): string | null {
+  if (!url.startsWith(rule.match)) return null;
+  if (rule.platforms && (!platform || !rule.platforms.includes(platform))) return null;
+  let rest = url.slice(rule.match.length);
+  if (rule.dropVersionDir) rest = rest.replace(/^\/[^/]+/, '');
+  return rule.replace + rest;
+}
+
+/** 依次尝试规则表，返回首个命中的镜像 URL；无匹配返回 null */
+export function applyRules(url: string, rules: PathRule[], platform?: UrlPlatform): string | null {
+  for (const rule of rules) {
+    const mapped = applyRule(url, rule, platform);
+    if (mapped !== null) return mapped;
+  }
+  return null;
 }
 
 /** 华为云镜像站路径映射规则 */
@@ -138,4 +175,18 @@ export const NJU_RULES: PathRule[] = [
  */
 export const TUNA_RULES: PathRule[] = [
   { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.tuna.tsinghua.edu.cn/python' },
+];
+
+/**
+ * 阿里云 python-release 镜像规则
+ *
+ * 阿里云不复刻 python.org 目录结构，而是按操作系统分目录平铺存储
+ * （windows/ macos/ source/），故用 platforms + dropVersionDir 表达。
+ * 阿里云为商业 CDN，Cloudflare 出口可达；当华为云镜像尚未同步最新版本
+ * （如 3.14.8）时，可作为代理下载的兜底候选源，避免出现 502 空窗。
+ */
+export const ALIYUN_RULES: PathRule[] = [
+  { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.aliyun.com/python-release/windows', platforms: ['windows'], dropVersionDir: true },
+  { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.aliyun.com/python-release/macos', platforms: ['macos'], dropVersionDir: true },
+  { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.aliyun.com/python-release/source', platforms: ['linux'], dropVersionDir: true },
 ];

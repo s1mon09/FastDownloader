@@ -8,8 +8,13 @@
  * 前后端规则保持一致（后端 download.ts 用同样规则做多源回退）。
  */
 import type { SoftwareEntry, Platform } from './types';
-import type { PathRule } from '../../shared/constants';
-import { HUAWEI_RULES, NJU_RULES, resolvePlatformUrl } from '../../shared/constants';
+import {
+  HUAWEI_RULES,
+  NJU_RULES,
+  ALIYUN_RULES,
+  applyRules,
+  resolvePlatformUrl,
+} from '../../shared/constants';
 import { getDownloadUrl } from './api';
 
 /** 源类型，用于 UI 配色区分 */
@@ -32,30 +37,23 @@ export interface MirrorSource {
 /**
  * 可用镜像源列表
  *
- * 本平台镜像置顶推荐：它由服务端并发竞争全部候选源（官方 / 华为云 / 南大），
- * 取首个可用的源，因此不受「镜像站尚未同步最新版本」影响，始终可用。
- * 华为云 / 南京大学为镜像站直链，镜像站对新版本通常有 1-3 天同步延迟，
- * 直链可能暂时 404，故不再标记为推荐但仍保留供选择。
+ * 本平台镜像置顶推荐：它由服务端并发竞争全部候选源
+ * （官方 / 华为云 / 南大 / TUNA / 阿里云），取首个可用的源，
+ * 因此不受「镜像站尚未同步最新版本」影响，始终可用。
+ * 华为云 / 南京大学 / 阿里云为镜像站直链，镜像站对新版本通常有
+ * 1-3 天同步延迟，直链可能暂时 404，故不标记为推荐但仍保留供选择。
  *
- * 条件显示：南京大学镜像（仅当下载 URL 命中规则映射时）
+ * 条件显示：镜像站直链仅当下载 URL 命中规则映射时才展示
+ * （如南京大学/阿里云目前只覆盖部分软件）。
  */
 export const MIRROR_SOURCES: MirrorSource[] = [
-  { id: 'platform', name: '本平台镜像', desc: '服务端并发竞争多源（官方/华为云/南大），取最快可用源，最稳定', kind: 'recommended', badge: '推荐' },
+  { id: 'platform', name: '本平台镜像', desc: '服务端并发竞争多源（官方/华为云/南大/阿里云），取最快可用源，最稳定', kind: 'recommended', badge: '推荐' },
   { id: 'huawei',   name: '华为云镜像',   desc: '华为云开源镜像站直链，CDN 加速稳定（新版本可能有 1-3 天同步延迟）', kind: 'mirror', badge: '镜像' },
   { id: 'nju',      name: '南京大学镜像', desc: '南京大学开源镜像站直链，教育网速度快（新版本可能有同步延迟）', kind: 'mirror', badge: '镜像' },
+  { id: 'aliyun',   name: '阿里云镜像',   desc: '阿里云开源镜像站直链，商业 CDN 全球可达（新版本同步较快）', kind: 'mirror', badge: '镜像' },
   { id: 'official', name: '官方下载',     desc: '从软件官方服务器下载，可能较慢', kind: 'official', badge: '官方' },
   { id: 'homepage', name: '官方主页',     desc: '访问软件官方主页获取最新版本', kind: 'link', badge: '链接' },
 ];
-
-/** 将规则应用到下载 URL，返回镜像站 URL；无匹配规则返回 null */
-function applyRules(downloadUrl: string, rules: PathRule[]): string | null {
-  for (const rule of rules) {
-    if (downloadUrl.startsWith(rule.match)) {
-      return downloadUrl.replace(rule.match, rule.replace);
-    }
-  }
-  return null;
-}
 
 /**
  * 根据选中的平台解析软件的实际下载 URL。
@@ -91,9 +89,11 @@ export function getMirrorUrl(source: MirrorSource, software: SoftwareEntry, plat
     case 'homepage':
       return software.homepage;
     case 'huawei':
-      return applyRules(downloadUrl, HUAWEI_RULES);
+      return applyRules(downloadUrl, HUAWEI_RULES, platform);
     case 'nju':
-      return applyRules(downloadUrl, NJU_RULES);
+      return applyRules(downloadUrl, NJU_RULES, platform);
+    case 'aliyun':
+      return applyRules(downloadUrl, ALIYUN_RULES, platform);
     default:
       return null;
   }

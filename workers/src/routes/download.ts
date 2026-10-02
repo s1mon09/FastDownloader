@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, Platform } from '../types';
-import type { PathRule } from '../../../shared/constants';
-import { HUAWEI_RULES, NJU_RULES, TUNA_RULES } from '../../../shared/constants';
+import type { UrlPlatform } from '../../../shared/constants';
+import { HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES, applyRules } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog, replaceVars } from '../sync';
 import { recordDownload } from '../statsStore';
@@ -13,7 +13,7 @@ import { recordDownload } from '../statsStore';
  * - GET /:softwareId   流式代理下载（多源回退）
  *
  * 实现：
- * - 并行竞争：官方源 → 华为云镜像 → 南京大学镜像，首个返回 2xx/206 的源胜出，其余立即取消
+ * - 并行竞争：官方源 → 华为云 / 南京大学 / 清华 TUNA / 阿里云镜像，首个返回 2xx/206 的源胜出，其余立即取消
  * - 设置 Content-Disposition: attachment、Cache-Control: public, max-age=86400、正确的 Content-Type
  * - 透传 Range 请求头支持断点续传（透传上游 206 Partial Content 状态码）
  * - 所有源均失败返回 502，单源响应头超时（8s）触发取消
@@ -34,6 +34,7 @@ const EXTRA_ALLOWED_HOSTS: string[] = [
   'mirror.nju.edu.cn',
   'mirrors.tuna.tsinghua.edu.cn',
   'mirrors.ustc.edu.cn',
+  'mirrors.aliyun.com',
   // GitHub / CDN 重定向目标
   'objects.githubusercontent.com',
   'codeload.github.com',
@@ -86,32 +87,24 @@ function assertAllowedHost(url: string): void {
   }
 }
 
-/** 将规则应用到 originalUrl，返回镜像站 URL；无匹配规则返回 null */
-function applyRules(originalUrl: string, rules: PathRule[]): string | null {
-  for (const rule of rules) {
-    if (originalUrl.startsWith(rule.match)) {
-      return originalUrl.replace(rule.match, rule.replace);
-    }
-  }
-  return null;
-}
-
 /**
  * 构建候选下载源列表（并行竞争，多源提升可用性）：
- * 1. 官方 originalUrl
- * 2. 华为云镜像（对 CDN 友好，且同步较稳定）
- * 3. 南京大学镜像
- * 4. 清华 TUNA 镜像
+ * 1. 官方下载 URL
+ * 2. 华为云镜像（对 CDN 友好，但新版本有 1-3 天同步延迟）
+ * 3. 南京大学镜像 / 清华 TUNA 镜像（复刻上游目录结构，同步最快）
+ * 4. 阿里云镜像（商业 CDN，按平台分目录；Cloudflare 出口可达）
  *
- * 四者并发请求、首个返回 2xx/206 者胜出，因此单个源 404（镜像站尚未同步
+ * 全部并发请求、首个返回 2xx/206 者胜出，因此单个源 404（镜像站尚未同步
  * 最新版本）或被上游拒绝都不影响整体可用性，只要有一个源可用即可。
+ * 例：Python 3.14.8 尚未同步到华为云、NJU/TUNA 对 CF 出口不可达时，
+ * 阿里云可作为兜底，避免 502 空窗。
  */
-function getCandidateUrls(originalUrl: string): string[] {
+function getCandidateUrls(originalUrl: string, platform: UrlPlatform): string[] {
   const urls = [originalUrl];
   const seen = new Set([originalUrl]);
-  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES];
+  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES];
   for (const rules of ruleSets) {
-    const mirror = applyRules(originalUrl, rules);
+    const mirror = applyRules(originalUrl, rules, platform);
     if (mirror && !seen.has(mirror)) {
       urls.push(mirror);
       seen.add(mirror);
@@ -294,7 +287,7 @@ async function raceSources(
  * 多源并行竞争流式代理下载流程：
  * 1. 查找 catalog，找不到返回 404
  * 2. 校验下载 URL host 在白名单内（防 SSRF / 开放代理）
- * 3. 并行请求所有候选源（官方 → 华为云 → 南大），首个返回 2xx/206 的源胜出，
+ * 3. 并行请求所有候选源（官方 → 华为云 / 南大 / TUNA / 阿里云），首个返回 2xx/206 的源胜出，
  *    其余立即取消。相比顺序回退，最坏情况延迟从 N × timeout 降至 1 × timeout。
  * 4. 设置正确的 Content-Disposition / Cache-Control / Content-Type
  * 5. 透传 Range 请求头支持断点续传
@@ -341,7 +334,11 @@ download.get('/:softwareId', async (c) => {
     return c.json({ error: 'forbidden_host', message: 'Download host not allowed' }, 403);
   }
 
-  const candidateUrls = getCandidateUrls(downloadUrl);
+  // 规范化平台：downloadUrl 在 platform 非法/缺省时按 Windows 回退，
+  // 故候选源生成也统一按 Windows 处理，保证按平台分目录的镜像规则一致。
+  const normalizedPlatform: UrlPlatform =
+    platform === 'macos' || platform === 'linux' ? platform : 'windows';
+  const candidateUrls = getCandidateUrls(downloadUrl, normalizedPlatform);
   // 所有候选源都必须通过白名单（镜像站 URL 也应已在白名单内）
   for (const u of candidateUrls) {
     try {

@@ -4,7 +4,7 @@ import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
 import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi } from '../src/sync';
-import { resolvePlatformUrl, replaceVars } from '../../shared/constants';
+import { resolvePlatformUrl, replaceVars, applyRules, HUAWEI_RULES, ALIYUN_RULES } from '../../shared/constants';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
@@ -427,6 +427,42 @@ describe('下载 URL 模板变量替换 resolvePlatformUrl', () => {
       '3.14.8',
     );
     expect(out).not.toContain('{');
+  });
+});
+
+describe('镜像路径规则 applyRules（含按平台规则）', () => {
+  it('普通规则为纯前缀替换（复刻上游目录结构，如华为云）', () => {
+    expect(
+      applyRules(
+        'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+        HUAWEI_RULES,
+        'windows',
+      ),
+    ).toBe('https://mirrors.huaweicloud.com/python/3.14.8/python-3.14.8-amd64.exe');
+  });
+
+  it('阿里云按平台改写子目录并丢弃版本目录（windows/macos/linux 各不相同）', () => {
+    const win = 'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe';
+    const mac = 'https://www.python.org/ftp/python/3.14.8/python-3.14.8-macos11.pkg';
+    const lin = 'https://www.python.org/ftp/python/3.14.8/Python-3.14.8.tgz';
+    expect(applyRules(win, ALIYUN_RULES, 'windows')).toBe(
+      'https://mirrors.aliyun.com/python-release/windows/python-3.14.8-amd64.exe',
+    );
+    expect(applyRules(mac, ALIYUN_RULES, 'macos')).toBe(
+      'https://mirrors.aliyun.com/python-release/macos/python-3.14.8-macos11.pkg',
+    );
+    expect(applyRules(lin, ALIYUN_RULES, 'linux')).toBe(
+      'https://mirrors.aliyun.com/python-release/source/Python-3.14.8.tgz',
+    );
+  });
+
+  it('未提供平台时按平台限定的规则不生效（避免生成错误子目录路径）', () => {
+    const win = 'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe';
+    expect(applyRules(win, ALIYUN_RULES, undefined)).toBeNull();
+  });
+
+  it('无匹配规则的 URL 返回 null（该镜像源不展示）', () => {
+    expect(applyRules('https://example.com/a.exe', ALIYUN_RULES, 'windows')).toBeNull();
   });
 });
 
