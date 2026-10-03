@@ -336,6 +336,150 @@
     }
   },
   {
+    "id": "corretto-21.0.12.12.1",
+    "name": "Amazon Corretto 21",
+    "description": "Amazon 官方维护的免费 OpenJDK 发行版，提供长期安全更新，适合生产环境与 AWS 云上部署。",
+    "category": "language",
+    "version": "21.0.12.12.1",
+    "originalUrl": "https://corretto.aws/downloads/resources/21.0.12.12.1/amazon-corretto-21.0.12.12.1-windows-x64-jdk.zip",
+    "mirrorUrl": "/download/corretto-21.0.12.12.1",
+    "size": 202335724,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Amazon Web Services",
+    "homepage": "https://aws.amazon.com/corretto/",
+    "platformUrls": {
+      "windows": "https://corretto.aws/downloads/resources/{version}/amazon-corretto-{version}-windows-x64-jdk.zip",
+      "macos": "https://corretto.aws/downloads/resources/{version}/amazon-corretto-{version}-macosx-x64.tar.gz",
+      "linux": "https://corretto.aws/downloads/resources/{version}/amazon-corretto-{version}-linux-x64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "corretto/corretto-21"
+    }
+  },
+  {
+    "id": "zulu-21.0.12.1",
+    "name": "Azul Zulu 21",
+    "description": "Azul 出品的商业级 OpenJDK 发行版，多平台多架构覆盖，提供 LTS 长期支持，适合企业级应用。",
+    "category": "language",
+    "version": "21.0.12.1",
+    "originalUrl": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-win_x64.zip",
+    "mirrorUrl": "/download/zulu-21.0.12.1",
+    "size": 210640739,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Azul Systems",
+    "homepage": "https://www.azul.com/downloads/",
+    "platformUrls": {
+      "windows": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-win_x64.zip",
+      "macos": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-macosx_x64.tar.gz",
+      "linux": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-linux_x64.tar.gz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "dragonwell-21.0.12.0.12.8",
+    "name": "阿里巴巴 Dragonwell 21",
+    "description": "阿里巴巴开源的 OpenJDK 发行版，针对大规模分布式 Java 应用深度优化，适合云原生与国内生产环境。",
+    "category": "language",
+    "version": "21.0.12.0.12.8",
+    "originalUrl": "https://github.com/dragonwell-project/dragonwell21/releases/download/dragonwell-standard-21.0.12.0.12%2B8_jdk-21.0.12-ga/Alibaba_Dragonwell_Standard_21.0.12.0.12.8_x64_windows.zip",
+    "mirrorUrl": "/download/dragonwell-21.0.12.0.12.8",
+    "size": 203549969,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "linux"
+    ],
+    "vendor": "Alibaba Group",
+    "homepage": "https://github.com/dragonwell-project",
+    "platformUrls": {
+      "windows": "https://github.com/dragonwell-project/dragonwell21/releases/download/dragonwell-standard-21.0.12.0.12%2B8_jdk-21.0.12-ga/Alibaba_Dragonwell_Standard_21.0.12.0.12.8_x64_windows.zip",
+      "linux": "https://github.com/dragonwell-project/dragonwell21/releases/download/dragonwell-standard-21.0.12.0.12%2B8_jdk-21.0.12-ga/Alibaba_Dragonwell_Standard_21.0.12.0.12.8_x64_linux.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "dragonwell-project/dragonwell21",
+      "assetMatch": {
+        "windows": "^Alibaba_Dragonwell_Standard_21\\..*_x64_windows\\.zip$",
+        "linux": "^Alibaba_Dragonwell_Standard_21\\..*_x64_linux\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^Alibaba_Dragonwell_Standard_21\\..*_x64_windows\\.zip\\.sha256\\.txt$",
+        "linux": "^Alibaba_Dragonwell_Standard_21\\..*_x64_linux\\.tar\\.gz\\.sha256\\.txt$"
+      }
+    }
+  },
+  {
+    "id": "kona-21.0.12",
+    "name": "腾讯 Kona 21",
+    "description": "腾讯开源的 OpenJDK 发行版，针对大数据与云场景优化，兼容 JDK 21，适合国内企业级 Java 服务。",
+    "category": "language",
+    "version": "21.0.12",
+    "originalUrl": "https://github.com/Tencent/TencentKona-21/releases/download/TencentKona-21.0.12/TencentKona-21.0.12.b1_jdk_windows-x86_64_signed.zip",
+    "mirrorUrl": "/download/kona-21.0.12",
+    "size": 209978924,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Tencent",
+    "homepage": "https://github.com/Tencent/TencentKona-21",
+    "platformUrls": {
+      "windows": "https://github.com/Tencent/TencentKona-21/releases/download/TencentKona-21.0.12/TencentKona-21.0.12.b1_jdk_windows-x86_64_signed.zip",
+      "macos": "https://github.com/Tencent/TencentKona-21/releases/download/TencentKona-21.0.12/TencentKona-21.0.12.b1_jdk_macosx-x86_64_notarized.tar.gz",
+      "linux": "https://github.com/Tencent/TencentKona-21/releases/download/TencentKona-21.0.12/TencentKona-21.0.12.b1-jdk_linux-x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Tencent/TencentKona-21",
+      "assetMatch": {
+        "windows": "^TencentKona-21.*_jdk_windows-x86_64_signed\\.zip$",
+        "macos": "^TencentKona-21.*_jdk_macosx-x86_64_notarized\\.tar\\.gz$",
+        "linux": "^TencentKona-21.*jdk_linux-x86_64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "graalvm-21.0.2",
+    "name": "GraalVM Community 21",
+    "description": "Oracle 开源的高性能 JDK，内置 Graal JIT 与原生镜像能力，适合追求启动速度与运行性能的场景。",
+    "category": "language",
+    "version": "21.0.2",
+    "originalUrl": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-21.0.2/graalvm-community-jdk-21.0.2_windows-x64_bin.zip",
+    "mirrorUrl": "/download/graalvm-21.0.2",
+    "size": 294517795,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Oracle / GraalVM",
+    "homepage": "https://www.graalvm.org/",
+    "platformUrls": {
+      "windows": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-21.0.2/graalvm-community-jdk-21.0.2_windows-x64_bin.zip",
+      "macos": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-21.0.2/graalvm-community-jdk-21.0.2_macos-x64_bin.tar.gz",
+      "linux": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-21.0.2/graalvm-community-jdk-21.0.2_linux-x64_bin.tar.gz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
     "id": "chrome-150.0.7871.124",
     "name": "Google Chrome",
     "description": "Google Chrome 浏览器独立安装包。",
