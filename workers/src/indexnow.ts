@@ -68,7 +68,8 @@ export async function submitToBaidu(urls: string[], token?: string): Promise<boo
   if (!token || urls.length === 0) return false;
   try {
     const res = await fetch(
-      `${BAIDU_ENDPOINT}?site=${encodeURIComponent(SITE_ORIGIN)}&token=${encodeURIComponent(token)}`,
+      // site 必须原样传递：百度不解析百分号编码，编码后会返回 {"error":400,"message":"site init fail"}
+      `${BAIDU_ENDPOINT}?site=${SITE_ORIGIN}&token=${encodeURIComponent(token)}`,
       {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },

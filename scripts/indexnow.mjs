@@ -88,7 +88,8 @@ async function mailUrls(host) {
 async function baiduSubmit(urls) {
     try {
         const res = await fetch(
-            `${BAIDU_ENDPOINT}?site=${encodeURIComponent(BAIDU_SITE)}&token=${encodeURIComponent(BAIDU_TOKEN)}`,
+            // site 必须原样传递：百度不解析百分号编码，编码后会返回 {"error":400,"message":"site init fail"}
+            `${BAIDU_ENDPOINT}?site=${BAIDU_SITE}&token=${encodeURIComponent(BAIDU_TOKEN)}`,
             {
                 method: 'POST',
                 headers: { 'Content-Type': 'text/plain' },
