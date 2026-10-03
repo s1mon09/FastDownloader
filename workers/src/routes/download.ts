@@ -6,6 +6,7 @@ import {
   NJU_RULES,
   TUNA_RULES,
   ALIYUN_RULES,
+  TENCENT_RULES,
   CN_REDIRECT_HOSTS,
   applyRules,
   hostFromUrl,
@@ -24,9 +25,9 @@ import { recordDownload } from '../statsStore';
  * - GET /:softwareId   流式代理下载（多源回退）
  *
  * 实现：
- * - 国内客户端提速：当 `cf.country === 'CN'` 且候选源含可重定向镜像站（华为云）时，探测后
+ * - 国内客户端提速：当 `cf.country === 'CN'` 且候选源含可重定向镜像站（华为云 / 腾讯云）时，探测后
  *   302 重定向到该镜像站，绕开 Worker 中转；未命中则回退流式代理
- * - 并行竞争：官方源 → 华为云 / 南京大学 / 清华 TUNA / 阿里云镜像，首个返回 2xx/206 的源胜出，其余立即取消
+ * - 并行竞争：官方源 → 华为云 / 南京大学 / 清华 TUNA / 阿里云 / 腾讯云镜像，首个返回 2xx/206 的源胜出，其余立即取消
  * - 设置 Content-Disposition: attachment、Cache-Control: public, max-age=86400、正确的 Content-Type
  * - 透传 Range 请求头支持断点续传（透传上游 206 Partial Content 状态码）
  * - 所有源均失败返回 502，单源响应头超时（8s）触发取消
@@ -48,6 +49,7 @@ const EXTRA_ALLOWED_HOSTS: string[] = [
   'mirrors.tuna.tsinghua.edu.cn',
   'mirrors.ustc.edu.cn',
   'mirrors.aliyun.com',
+  'mirrors.cloud.tencent.com',
   // GitHub / CDN 重定向目标
   'objects.githubusercontent.com',
   'codeload.github.com',
@@ -106,6 +108,7 @@ function assertAllowedHost(url: string): void {
  * 2. 华为云镜像（对 CDN 友好，但新版本有 1-3 天同步延迟）
  * 3. 南京大学镜像 / 清华 TUNA 镜像（复刻上游目录结构，同步最快）
  * 4. 阿里云镜像（商业 CDN，按平台分目录；Cloudflare 出口可达）
+ * 5. 腾讯云镜像（商业 CDN，Cloudflare 出口可达且可服务端探测，可作重定向目标）
  *
  * 全部并发请求、首个返回 2xx/206 者胜出，因此单个源 404（镜像站尚未同步
  * 最新版本）或被上游拒绝都不影响整体可用性，只要有一个源可用即可。
@@ -115,7 +118,7 @@ function assertAllowedHost(url: string): void {
 function getCandidateUrls(originalUrl: string, platform: UrlPlatform): string[] {
   const urls = [originalUrl];
   const seen = new Set([originalUrl]);
-  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES];
+  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES, TENCENT_RULES];
   for (const rules of ruleSets) {
     const mirror = applyRules(originalUrl, rules, platform);
     if (mirror && !seen.has(mirror)) {
@@ -368,7 +371,7 @@ async function raceSources(
  * 2. 校验下载 URL host 在白名单内（防 SSRF / 开放代理）
  * 3. 国内客户端（cf.country === 'CN'）且候选源含可重定向镜像站时，探测后 302 重定向到
  *    该镜像站；未命中则继续走流式代理
- * 4. 并行请求所有候选源（官方 → 华为云 / 南大 / TUNA / 阿里云），首个返回 2xx/206 的源胜出，
+ * 4. 并行请求所有候选源（官方 → 华为云 / 南大 / TUNA / 阿里云 / 腾讯云），首个返回 2xx/206 的源胜出，
  *    其余立即取消。相比顺序回退，最坏情况延迟从 N × timeout 降至 1 × timeout。
  * 5. 设置正确的 Content-Disposition / Cache-Control / Content-Type
  * 6. 透传 Range 请求头支持断点续传

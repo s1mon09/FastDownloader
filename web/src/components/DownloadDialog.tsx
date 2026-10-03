@@ -10,6 +10,7 @@ import { formatFileSize } from '../utils';
 import { recordDownload } from '../downloads';
 import { detectPlatform, pickPlatform } from '../platform';
 import PlatformAutoHint from './PlatformAutoHint';
+import CopyButton from './CopyButton';
 
 /**
  * 下载源选择弹窗
@@ -370,6 +371,16 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                 v{displayVersion} · {PLATFORM_LABELS[selectedPlatform]} · {formatFileSize(software.size)}
               </span>
             </p>
+            {/* 复制直链：方便粘贴到 IDM / 迅雷等下载工具，或分享给他人 */}
+            <div className="dl-primary-tools">
+              <CopyButton
+                text={primarySource.url}
+                label="复制下载链接"
+                copiedLabel="链接已复制"
+                className="dl-copy-btn"
+              />
+              <span className="dl-primary-tools-hint">可粘贴到 IDM、迅雷等下载工具</span>
+            </div>
           </div>
         )}
 

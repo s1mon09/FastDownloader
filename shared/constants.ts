@@ -287,18 +287,37 @@ export const ALIYUN_RULES: PathRule[] = [
 ];
 
 /**
- * 可 302 重定向的国内镜像站域名（按偏好排序）
+ * 腾讯云镜像站路径映射规则
+ *
+ * 腾讯云为商业 CDN，国内直连速度优秀，且对 Cloudflare Workers 出口可达
+ * （可服务端探测），因此既作为代理竞争候选源，也纳入 302 重定向目标。
+ *
+ * 仅覆盖实测路径可命中的软件（国内网络实测均返回 206）：
+ *   - Node.js：镜像目录为 nodejs-release（非上游的 dist），并复刻上游版本子目录结构。
+ *   - rustup：镜像真实路径为 /rustup/rustup/dist/...（与南大一致，需两级 rustup 目录）。
+ *   - gradle：镜像目录为 gradle，复刻上游 distributions 结构。
+ * 未覆盖的软件（如 go / python / maven）经实测目录结构不同或路径 404，不提供规则。
+ */
+export const TENCENT_RULES: PathRule[] = [
+  { match: 'https://nodejs.org/dist', replace: 'https://mirrors.cloud.tencent.com/nodejs-release' },
+  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirrors.cloud.tencent.com/rustup/rustup' },
+  { match: 'https://services.gradle.org/distributions', replace: 'https://mirrors.cloud.tencent.com/gradle' },
+];
+
+/**
+ * 可 302 重定向的国内镜像站域名（按偏好排序，顺序即优先级）
  *
  * 仅纳入「Cloudflare Workers 出口可达、可服务端探测」的镜像站：
- * 实测华为云从 Workers 出口可正常探测并命中；而南京大学 / 清华 TUNA
+ * 实测华为云、腾讯云从 Workers 出口可正常探测并命中；而南京大学 / 清华 TUNA
  * 虽对国内客户端很快（7+ MB/s），但 Workers 出口探测失败（不可达/被拒），
  * 无法在重定向前确认目标文件是否存在，故只保留为代理竞争阶段的候选源，
  * 不作为重定向目标（避免把客户端引向 404）。
  *
  * 实测（国内网络，8MB 文件）：华为云直连可达 7+ MB/s，而经 Worker 中转约 3 MB/s，
  * 故国内客户端下载时优先 302 重定向到该镜像站，绕开 Worker 中转提速。
+ * 华为云规则覆盖软件最多，排在首位；腾讯云作为第二偏好补充。
  */
-export const CN_REDIRECT_HOSTS: string[] = ['mirrors.huaweicloud.com'];
+export const CN_REDIRECT_HOSTS: string[] = ['mirrors.huaweicloud.com', 'mirrors.cloud.tencent.com'];
 
 /** 从具体 URL 中提取 hostname（占位符应已替换，非模板） */
 export function hostFromUrl(url: string): string {

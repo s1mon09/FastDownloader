@@ -14,6 +14,7 @@ import {
   HUAWEI_RULES,
   NJU_RULES,
   ALIYUN_RULES,
+  TENCENT_RULES,
   CN_REDIRECT_HOSTS,
   softwareSlug,
 } from '../../shared/constants';
@@ -736,6 +737,33 @@ describe('镜像路径规则 applyRules（含按平台规则）', () => {
       ),
     ).toBeNull();
   });
+
+  it('腾讯云 nodejs / rustup / gradle 规则指向实测 206 的路径', () => {
+    expect(
+      applyRules('https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi', TENCENT_RULES, 'windows'),
+    ).toBe('https://mirrors.cloud.tencent.com/nodejs-release/v24.18.0/node-v24.18.0-x64.msi');
+    expect(
+      applyRules(
+        'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe',
+        TENCENT_RULES,
+        'windows',
+      ),
+    ).toBe('https://mirrors.cloud.tencent.com/rustup/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe');
+    expect(
+      applyRules('https://services.gradle.org/distributions/gradle-8.10-bin.zip', TENCENT_RULES, 'windows'),
+    ).toBe('https://mirrors.cloud.tencent.com/gradle/gradle-8.10-bin.zip');
+  });
+
+  it('腾讯云不提供 go / python 规则（实测目录结构不符或路径 404）', () => {
+    expect(applyRules('https://go.dev/dl/go1.24.4.windows-amd64.msi', TENCENT_RULES, 'windows')).toBeNull();
+    expect(
+      applyRules(
+        'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+        TENCENT_RULES,
+        'windows',
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('重定向目标选择 pickRedirectTarget', () => {
@@ -755,6 +783,16 @@ describe('重定向目标选择 pickRedirectTarget', () => {
     );
   });
 
+  it('华为云缺席时按偏好顺序回退到腾讯云', () => {
+    const urls = [
+      'https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi',
+      'https://mirrors.cloud.tencent.com/nodejs-release/v24.18.0/node-v24.18.0-x64.msi',
+    ];
+    expect(pickRedirectTarget(urls, CN_REDIRECT_HOSTS)).toBe(
+      'https://mirrors.cloud.tencent.com/nodejs-release/v24.18.0/node-v24.18.0-x64.msi',
+    );
+  });
+
   it('无可重定向镜像（仅官方 / 南大 / 阿里云）时返回 null，回退流式代理', () => {
     const urls = [
       'https://www.python.org/ftp/python/3.14.8/x.exe',
@@ -764,8 +802,8 @@ describe('重定向目标选择 pickRedirectTarget', () => {
     expect(pickRedirectTarget(urls, CN_REDIRECT_HOSTS)).toBeNull();
   });
 
-  it('重定向名单仅含 Workers 出口可达的华为云（南大/TUNA/阿里云不作重定向目标）', () => {
-    expect(CN_REDIRECT_HOSTS).toEqual(['mirrors.huaweicloud.com']);
+  it('重定向名单仅含 Workers 出口可达的华为云与腾讯云（南大/TUNA/阿里云不作重定向目标）', () => {
+    expect(CN_REDIRECT_HOSTS).toEqual(['mirrors.huaweicloud.com', 'mirrors.cloud.tencent.com']);
     expect(CN_REDIRECT_HOSTS).not.toContain('mirror.nju.edu.cn');
     expect(CN_REDIRECT_HOSTS).not.toContain('mirrors.tuna.tsinghua.edu.cn');
     expect(CN_REDIRECT_HOSTS).not.toContain('mirrors.aliyun.com');

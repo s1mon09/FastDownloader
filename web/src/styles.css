@@ -4073,6 +4073,22 @@ mark.hl {
   font-size: var(--fs-xs);
   color: var(--text-faint);
 }
+/* 复制直链：次要操作，视觉上保持克制 */
+.dl-primary-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.dl-copy-btn {
+  font-size: var(--fs-xs);
+  padding: 6px 12px;
+}
+.dl-primary-tools-hint {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
 
 /* ===== 其他下载源（默认收起） ===== */
 .dl-advanced {
