@@ -23,9 +23,9 @@ const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow';
 /** 单次请求 URL 上限（协议上限 10000） */
 const MAX_URLS_PER_REQUEST = 10000;
 
-/** 由软件 id 生成详情页 URL */
+/** 由软件 id 生成详情页 URL（Pages 会为目录 index.html 补尾斜杠，故此处保持一致） */
 export function softwareUrl(id: string): string {
-  return `${SITE_ORIGIN}/software/${encodeURIComponent(id)}`;
+  return `${SITE_ORIGIN}/software/${encodeURIComponent(id)}/`;
 }
 
 /**

@@ -24,8 +24,8 @@ const INDEXNOW_KEY = '37c9e89f3018e29485ad41828ffdfc70';
 const ENDPOINT = process.env.INDEXNOW_ENDPOINT || 'https://api.indexnow.org/indexnow';
 const CATALOG_API = 'https://api.kodao.site/api/catalog';
 
-/** 下载站固定页面 */
-const STATION_PATHS = ['/', '/guides', '/tools', '/docs', '/github', '/status'];
+/** 下载站固定页面（目录页在 Pages 上以尾斜杠形式提供，避免 308 跳转） */
+const STATION_PATHS = ['/', '/guides/', '/tools/', '/docs/', '/github/', '/status/'];
 
 /** GSC 多语言变体 */
 const GSC_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru'];
@@ -50,7 +50,7 @@ async function fetchCatalogIds() {
 async function stationUrls(host, ids) {
     return [
         ...STATION_PATHS.map((p) => `https://${host}${p}`),
-        ...ids.map((id) => `https://${host}/software/${id}`),
+        ...ids.map((id) => `https://${host}/software/${id}/`),
     ];
 }
 

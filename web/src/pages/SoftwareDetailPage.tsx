@@ -336,7 +336,7 @@ export default function SoftwareDetailPage() {
     const prevCanonical = canonicalLink?.getAttribute('href') ?? '';
     const newTitle = `${software.name} ${software.version} 下载 · 国内镜像加速 · 换源命令 | MIRROR_STATION`;
     const newDesc = `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}，附换源命令与安装指南。`;
-    const canonical = `${SITE_ORIGIN}/software/${software.id}`;
+    const canonical = `${SITE_ORIGIN}/software/${software.id}/`;
     document.title = newTitle;
     if (descMeta) descMeta.setAttribute('content', newDesc);
     if (ogTitleMeta) ogTitleMeta.setAttribute('content', newTitle);

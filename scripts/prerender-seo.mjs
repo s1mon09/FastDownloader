@@ -113,7 +113,7 @@ function writeDist(relPath, content) {
 
 let detailCount = 0;
 for (const entry of catalog) {
-  const canonical = `${SITE}/software/${entry.id}`;
+  const canonical = `${SITE}/software/${entry.id}/`;
   const platforms = (entry.platforms ?? [])
     .map((p) => PLATFORM_LABELS[p] ?? p)
     .join('/');
@@ -155,27 +155,27 @@ for (const entry of catalog) {
 
 const STATIC_ROUTES = [
   {
-    path: '/guides',
+    path: '/guides/',
     title: '换源指南 · pip / npm / apt / docker 国内镜像一键换源 | MIRROR_STATION',
     description: 'pip、npm、apt、docker、maven、gradle 等主流工具的国内镜像换源命令与恢复方法，复制即用。',
   },
   {
-    path: '/tools',
+    path: '/tools/',
     title: '开发者工具导航 · 国内加速镜像下载 | MIRROR_STATION',
     description: '命令行、DevOps、编辑器等开发者工具的国内加速镜像下载入口与校验信息。',
   },
   {
-    path: '/docs',
+    path: '/docs/',
     title: '使用文档 · 镜像下载加速平台 | MIRROR_STATION',
     description: '镜像下载加速平台的使用说明：如何选择平台、校验文件完整性、遇到 502 / 断点续传问题如何处理。',
   },
   {
-    path: '/github',
+    path: '/github/',
     title: 'GitHub 加速下载 · Release 资产国内加速 | MIRROR_STATION',
     description: 'GitHub Releases 资产国内加速下载，缓解直连超时与缓慢问题。',
   },
   {
-    path: '/status',
+    path: '/status/',
     title: '镜像站状态监控 · 实时可用性 | MIRROR_STATION',
     description: '各国内镜像站的实时可用性与速度监控，帮助选择最快的下载源。',
   },
@@ -208,7 +208,7 @@ const itemList = {
     '@type': 'ListItem',
     position: i + 1,
     name: `${entry.name} ${entry.version}`,
-    url: `${SITE}/software/${entry.id}`,
+    url: `${SITE}/software/${entry.id}/`,
   })),
 };
 const homepage = template.replace(
@@ -223,7 +223,7 @@ const urlEntries = [
   { loc: `${SITE}/`, changefreq: 'daily', priority: '1.0' },
   ...STATIC_ROUTES.map((r) => ({ loc: `${SITE}${r.path}`, changefreq: 'weekly', priority: '0.7' })),
   ...catalog.map((entry) => ({
-    loc: `${SITE}/software/${entry.id}`,
+    loc: `${SITE}/software/${entry.id}/`,
     changefreq: 'weekly',
     priority: '0.9',
   })),
