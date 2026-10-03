@@ -8,7 +8,7 @@ import { getSoftwareVersions } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize } from '../utils';
 import { recordDownload } from '../downloads';
-import { detectPlatform, pickPlatform } from '../platform';
+import { resolveInitialPlatform, rememberPlatform } from '../platform';
 import PlatformAutoHint from './PlatformAutoHint';
 import CopyButton from './CopyButton';
 
@@ -45,8 +45,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const dialogRef = useRef<HTMLDivElement>(null);
   // 保存打开弹窗前的焦点元素，关闭后恢复
   const prevFocusRef = useRef<HTMLElement | null>(null);
-  // 当前选中的平台（初始为打开时的默认值，随后按识别结果对齐）
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>(() => detectPlatform().platform);
+  // 当前选中的平台（优先记住的用户选择，其次按识别结果）
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>(() => resolveInitialPlatform());
   // 历史版本列表（仅部分软件提供）与当前选中的版本（空串表示最新版）
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [selectedVersion, setSelectedVersion] = useState('');
@@ -212,10 +212,10 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [availableSources, primarySource],
   );
 
-  // 打开弹窗时：按用户系统自动选中平台；若该软件不支持则退回其支持的首个平台
+  // 打开弹窗时：按用户偏好/系统自动选中平台；若该软件不支持则退回其支持的首个平台
   useEffect(() => {
     if (!open) return;
-    setSelectedPlatform(pickPlatform(detectPlatform(), supportedPlatforms));
+    setSelectedPlatform(resolveInitialPlatform(supportedPlatforms));
     setShowAllSources(false);
   }, [open, software.id, supportedPlatforms]);
 
@@ -298,7 +298,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                   aria-checked={active}
                   disabled={!supported}
                   className={`dl-platform-btn${active ? ' active' : ''}${!supported ? ' disabled' : ''}`}
-                  onClick={() => setSelectedPlatform(p)}
+                  onClick={() => {
+                    setSelectedPlatform(p);
+                    // 记住手动选择，下次打开任意软件都按此平台预设
+                    rememberPlatform(p);
+                  }}
                   title={supported ? `下载 ${PLATFORM_LABELS[p]} 版本` : `${PLATFORM_LABELS[p]} 暂不支持`}
                 >
                   <span className="dl-platform-icon" aria-hidden="true">

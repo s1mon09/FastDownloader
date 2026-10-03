@@ -84,3 +84,42 @@ export function pickPlatform(
   if (list.length === 0) return detection.platform;
   return list.includes(detection.platform) ? detection.platform : list[0];
 }
+
+/* ---------- 平台偏好记忆（跨页面、跨会话） ---------- */
+
+/** 用户手动选择的平台偏好存储键 */
+const PLATFORM_PREF_KEY = 'ms_platform_pref';
+
+/** 读取用户手动选择过的平台；未设置或值非法时返回 null */
+export function readPlatformPref(): Platform | null {
+  try {
+    const v = localStorage.getItem(PLATFORM_PREF_KEY);
+    if (v === 'windows' || v === 'macos' || v === 'linux') return v;
+  } catch {
+    /* localStorage 不可用（隐私模式等）时忽略 */
+  }
+  return null;
+}
+
+/** 记住用户手动选择的平台，之后各页面默认按此预设（优先于自动识别） */
+export function rememberPlatform(platform: Platform): void {
+  try {
+    localStorage.setItem(PLATFORM_PREF_KEY, platform);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * 解析页面初始平台：优先用户上次手动选择，其次自动识别系统。
+ *
+ * 传入 supported（软件支持的平台列表）时，若偏好/识别到的平台不被支持，
+ * 则回退到该列表的首个，避免出现没有任何平台被选中的空状态。
+ */
+export function resolveInitialPlatform(supported?: readonly string[] | null): Platform {
+  const pref = readPlatformPref();
+  const detection: PlatformDetection = pref
+    ? { platform: pref, detected: true }
+    : detectPlatform();
+  return pickPlatform(detection, supported);
+}

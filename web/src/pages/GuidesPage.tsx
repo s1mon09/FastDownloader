@@ -5,7 +5,7 @@ import CopyButton from '../components/CopyButton';
 import ScriptGenerator from '../components/ScriptGenerator';
 import PlatformAutoHint from '../components/PlatformAutoHint';
 import Explainer, { StepsStrip, SectionExplainer, CmdExplain } from '../components/Explainer';
-import { detectPlatform } from '../platform';
+import { resolveInitialPlatform, rememberPlatform } from '../platform';
 
 /* ---------- guides 列表/详情 sessionStorage 缓存 ---------- */
 
@@ -95,7 +95,7 @@ export default function GuidesPage() {
   const [loadingGuide, setLoadingGuide] = useState(false);
   const [listError, setListError] = useState<string | null>(null);
   const [guideError, setGuideError] = useState<string | null>(null);
-  const [platform, setPlatform] = useState<Platform>(() => detectPlatform().platform);
+  const [platform, setPlatform] = useState<Platform>(() => resolveInitialPlatform());
 
   // SEO：动态 title 和 meta description
   useEffect(() => {
@@ -285,12 +285,21 @@ export default function GuidesPage() {
 
   const currentPath = guide ? guide.configPath[platform] : '';
 
+  /** 切换目标平台：同步记住，供其它页面（下载弹窗 / 环境变量 / 脚本）预设 */
+  const handlePlatformChange = useCallback((p: Platform) => {
+    setPlatform(p);
+    rememberPlatform(p);
+  }, []);
+
   // 当前选中的镜像（优先从 mirrors 数组取，回退到默认字段）
   const currentMirror: MirrorOption | null = guide?.mirrors && guide.mirrors.length > 0
     ? guide.mirrors[selectedMirrorIdx]
     : guide
       ? { name: '默认', url: guide.mirror, commands: guide.commands, configFile: guide.configFile }
       : null;
+
+  // 当前选中镜像的全部换源命令合并文本（用于「复制全部」一次拷走）
+  const allCmdText = (currentMirror?.commands ?? []).filter(Boolean).join('\n');
 
   return (
     <>
@@ -326,7 +335,7 @@ export default function GuidesPage() {
 
       {/* 一键换源脚本生成器：把逐个复制的命令合成为一份可执行脚本 */}
       <div className="reveal" style={{ animationDelay: '90ms' }}>
-        <ScriptGenerator managers={managers} platform={platform} onPlatformChange={setPlatform} />
+        <ScriptGenerator managers={managers} platform={platform} onPlatformChange={handlePlatformChange} />
       </div>
 
       {listError ? (
@@ -482,9 +491,13 @@ export default function GuidesPage() {
                               当前镜像: {currentMirror.name}
                             </span>
                           )}
+                          {currentMirror && currentMirror.commands.length > 1 && (
+                            <CopyButton text={allCmdText} label="复制全部" copiedLabel="已复制全部" />
+                          )}
                         </div>
                         <SectionExplainer>
-                          点右侧「复制」，在<b>终端</b>（Windows 用 PowerShell / macOS、Linux 用 Bash）粘贴执行即可。
+                          点右侧「复制」复制单条，或点「复制全部」一次拷走当前镜像的
+                          <b>全部命令</b>，在<b>终端</b>（Windows 用 PowerShell / macOS、Linux 用 Bash）依次粘贴执行即可。
                         </SectionExplainer>
                         {currentMirror?.commands.map((cmd, i) => (
                           <div key={i}>
@@ -525,7 +538,7 @@ export default function GuidesPage() {
                               role="tab"
                               aria-selected={platform === opt.key}
                               className={`path-tab ${platform === opt.key ? 'active' : ''}`}
-                              onClick={() => setPlatform(opt.key)}
+                              onClick={() => handlePlatformChange(opt.key)}
                             >
                               {opt.label}
                             </button>

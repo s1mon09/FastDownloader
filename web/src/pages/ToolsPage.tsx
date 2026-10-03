@@ -6,7 +6,7 @@ import PlatformAutoHint from '../components/PlatformAutoHint';
 import Explainer, { StepsStrip, SectionExplainer } from '../components/Explainer';
 import { getGuidesList, getGuide, testMirrorLatency } from '../api';
 import type { GuideListItem, Platform } from '../types';
-import { detectPlatform } from '../platform';
+import { detectPlatform, resolveInitialPlatform, rememberPlatform } from '../platform';
 
 /* ---------- guides 列表/详情 sessionStorage 缓存 ---------- */
 
@@ -645,7 +645,7 @@ export default function ToolsPage() {
   /* —— 4. 安装脚本生成器状态 —— */
   const [scriptPreset, setScriptPreset] = useState<ScriptPreset>('python');
   const [scriptPlatform, setScriptPlatform] = useState<ScriptPlatform>(() =>
-    detectPlatform().platform === 'windows' ? 'windows' : 'unix',
+    resolveInitialPlatform() === 'windows' ? 'windows' : 'unix',
   );
   const generatedScript = useMemo(
     () => generateInstallScript(scriptPreset, scriptPlatform),
@@ -669,7 +669,7 @@ export default function ToolsPage() {
 
   /* —— 2. 环境变量配置状态 —— */
   const [envSoftware, setEnvSoftware] = useState<EnvSoftware>('python');
-  const [envPlatform, setEnvPlatform] = useState<Platform>(() => detectPlatform().platform);
+  const [envPlatform, setEnvPlatform] = useState<Platform>(() => resolveInitialPlatform());
 
   const envCommands = useMemo(
     () => ENV_COMMANDS[envSoftware][envPlatform],
@@ -1053,7 +1053,10 @@ export default function ToolsPage() {
                 <button
                   key={pf.key}
                   className={`pkg-action-chip ${envPlatform === pf.key ? 'active' : ''}`}
-                  onClick={() => setEnvPlatform(pf.key)}
+                  onClick={() => {
+                    setEnvPlatform(pf.key);
+                    rememberPlatform(pf.key);
+                  }}
                 >
                   {pf.label}
                 </button>
@@ -1255,13 +1258,20 @@ export default function ToolsPage() {
             <div className="platform-toggle">
               <button
                 className={`platform-btn ${scriptPlatform === 'windows' ? 'active' : ''}`}
-                onClick={() => setScriptPlatform('windows')}
+                onClick={() => {
+                  setScriptPlatform('windows');
+                  rememberPlatform('windows');
+                }}
               >
                 Windows (PowerShell)
               </button>
               <button
                 className={`platform-btn ${scriptPlatform === 'unix' ? 'active' : ''}`}
-                onClick={() => setScriptPlatform('unix')}
+                onClick={() => {
+                  setScriptPlatform('unix');
+                  // Unix 含 macOS / Linux，按实际识别结果记忆，避免把 macOS 用户记成 Linux
+                  rememberPlatform(detectPlatform().platform === 'macos' ? 'macos' : 'linux');
+                }}
               >
                 Linux / macOS (Bash)
               </button>
