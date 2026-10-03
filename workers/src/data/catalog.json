@@ -152,8 +152,8 @@
   },
   {
     "id": "openjdk-25.0.3",
-    "name": "OpenJDK",
-    "description": "Eclipse Temurin OpenJDK 25 LTS 官方构建，包含 JDK 与 JRE。",
+    "name": "OpenJDK 25",
+    "description": "Eclipse Temurin OpenJDK 25 LTS 官方构建，最新长期支持版本，包含 JDK 与 JRE。",
     "category": "language",
     "version": "25.0.4.1+1",
     "originalUrl": "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.4.1%2B1/OpenJDK25U-jdk_x64_windows_hotspot_25.0.4.1_1.zip",
@@ -188,6 +188,154 @@
     }
   },
   {
+    "id": "openjdk8",
+    "name": "OpenJDK 8",
+    "description": "Eclipse Temurin OpenJDK 8 LTS 官方构建，适合仍需 JDK 8 的老项目与存量系统。",
+    "category": "language",
+    "version": "8u504-b01",
+    "originalUrl": "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u504-b01/OpenJDK8U-jdk_x64_windows_hotspot_8u504b01.zip",
+    "mirrorUrl": "/download/openjdk8",
+    "size": 106457258,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Eclipse Foundation (Adoptium)",
+    "homepage": "https://adoptium.net/",
+    "platformUrls": {
+      "windows": "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u504-b01/OpenJDK8U-jdk_x64_windows_hotspot_8u504b01.zip",
+      "macos": "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u504-b01/OpenJDK8U-jdk_x64_mac_hotspot_8u504b01.tar.gz",
+      "linux": "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u504-b01/OpenJDK8U-jdk_x64_linux_hotspot_8u504b01.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "adoptium/temurin8-binaries",
+      "assetMatch": {
+        "windows": "^OpenJDK8U-jdk_x64_windows_hotspot_.*\\.zip$",
+        "macos": "^OpenJDK8U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$",
+        "linux": "^OpenJDK8U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^OpenJDK8U-jdk_x64_windows_hotspot_.*\\.zip\\.sha256\\.txt$",
+        "macos": "^OpenJDK8U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
+        "linux": "^OpenJDK8U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
+      }
+    }
+  },
+  {
+    "id": "openjdk11",
+    "name": "OpenJDK 11",
+    "description": "Eclipse Temurin OpenJDK 11 LTS 官方构建，企业存量项目使用最广的长期支持版本。",
+    "category": "language",
+    "version": "11.0.32.1+1",
+    "originalUrl": "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jdk_x64_windows_hotspot_11.0.32.1_1.zip",
+    "mirrorUrl": "/download/openjdk11",
+    "size": 199461714,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Eclipse Foundation (Adoptium)",
+    "homepage": "https://adoptium.net/",
+    "platformUrls": {
+      "windows": "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jdk_x64_windows_hotspot_11.0.32.1_1.zip",
+      "macos": "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jdk_x64_mac_hotspot_11.0.32.1_1.tar.gz",
+      "linux": "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jdk_x64_linux_hotspot_11.0.32.1_1.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "adoptium/temurin11-binaries",
+      "assetMatch": {
+        "windows": "^OpenJDK11U-jdk_x64_windows_hotspot_.*\\.zip$",
+        "macos": "^OpenJDK11U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$",
+        "linux": "^OpenJDK11U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^OpenJDK11U-jdk_x64_windows_hotspot_.*\\.zip\\.sha256\\.txt$",
+        "macos": "^OpenJDK11U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
+        "linux": "^OpenJDK11U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
+      }
+    }
+  },
+  {
+    "id": "openjdk17",
+    "name": "OpenJDK 17",
+    "description": "Eclipse Temurin OpenJDK 17 LTS 官方构建，当前 Spring Boot 3 等项目的主流版本。",
+    "category": "language",
+    "version": "17.0.20.1+1",
+    "originalUrl": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_windows_hotspot_17.0.20.1_1.zip",
+    "mirrorUrl": "/download/openjdk17",
+    "size": 190817615,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Eclipse Foundation (Adoptium)",
+    "homepage": "https://adoptium.net/",
+    "platformUrls": {
+      "windows": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_windows_hotspot_17.0.20.1_1.zip",
+      "macos": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_mac_hotspot_17.0.20.1_1.tar.gz",
+      "linux": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_linux_hotspot_17.0.20.1_1.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "adoptium/temurin17-binaries",
+      "assetMatch": {
+        "windows": "^OpenJDK17U-jdk_x64_windows_hotspot_.*\\.zip$",
+        "macos": "^OpenJDK17U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$",
+        "linux": "^OpenJDK17U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^OpenJDK17U-jdk_x64_windows_hotspot_.*\\.zip\\.sha256\\.txt$",
+        "macos": "^OpenJDK17U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
+        "linux": "^OpenJDK17U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
+      }
+    }
+  },
+  {
+    "id": "openjdk21",
+    "name": "OpenJDK 21",
+    "description": "Eclipse Temurin OpenJDK 21 LTS 官方构建，支持虚拟线程等新特性。",
+    "category": "language",
+    "version": "21.0.12.1+1",
+    "originalUrl": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_windows_hotspot_21.0.12.1_1.zip",
+    "mirrorUrl": "/download/openjdk21",
+    "size": 205073461,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Eclipse Foundation (Adoptium)",
+    "homepage": "https://adoptium.net/",
+    "platformUrls": {
+      "windows": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_windows_hotspot_21.0.12.1_1.zip",
+      "macos": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_mac_hotspot_21.0.12.1_1.tar.gz",
+      "linux": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_linux_hotspot_21.0.12.1_1.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "adoptium/temurin21-binaries",
+      "assetMatch": {
+        "windows": "^OpenJDK21U-jdk_x64_windows_hotspot_.*\\.zip$",
+        "macos": "^OpenJDK21U-jdk_x64_mac_hotspot_.*\\.tar\\.gz$",
+        "linux": "^OpenJDK21U-jdk_x64_linux_hotspot_.*\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^OpenJDK21U-jdk_x64_windows_hotspot_.*\\.zip\\.sha256\\.txt$",
+        "macos": "^OpenJDK21U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
+        "linux": "^OpenJDK21U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
+      }
+    }
+  },
+  {
     "id": "chrome-150.0.7871.124",
     "name": "Google Chrome",
     "description": "Google Chrome 浏览器独立安装包。",
@@ -208,6 +356,32 @@
       "windows": "https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi",
       "macos": "https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg",
       "linux": "https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "chromedriver-154.0.8037.92",
+    "name": "ChromeDriver",
+    "description": "Chrome 浏览器自动化驱动（Chrome for Testing 官方发布），供 Selenium 等框架控制 Chrome。注意：驱动主版本需与本机 Chrome 主版本一致。",
+    "category": "tool",
+    "version": "154.0.8037.92",
+    "originalUrl": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/win64/chromedriver-win64.zip",
+    "mirrorUrl": "/download/chromedriver-154.0.8037.92",
+    "size": 9400000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Google LLC (Chrome for Testing)",
+    "homepage": "https://googlechromelabs.github.io/chrome-for-testing/",
+    "platformUrls": {
+      "windows": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/win64/chromedriver-win64.zip",
+      "macos": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/mac-x64/chromedriver-mac-x64.zip",
+      "linux": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/linux64/chromedriver-linux64.zip"
     },
     "versionSync": {
       "type": "static"

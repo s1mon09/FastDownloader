@@ -7,6 +7,7 @@ import {
   TUNA_RULES,
   ALIYUN_RULES,
   TENCENT_RULES,
+  NPMMIRROR_RULES,
   CN_REDIRECT_HOSTS,
   applyRules,
   hostFromUrl,
@@ -50,6 +51,7 @@ const EXTRA_ALLOWED_HOSTS: string[] = [
   'mirrors.ustc.edu.cn',
   'mirrors.aliyun.com',
   'mirrors.cloud.tencent.com',
+  'cdn.npmmirror.com',
   // GitHub / CDN 重定向目标
   'objects.githubusercontent.com',
   'codeload.github.com',
@@ -118,7 +120,7 @@ function assertAllowedHost(url: string): void {
 function getCandidateUrls(originalUrl: string, platform: UrlPlatform): string[] {
   const urls = [originalUrl];
   const seen = new Set([originalUrl]);
-  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES, TENCENT_RULES];
+  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES, TENCENT_RULES, NPMMIRROR_RULES];
   for (const rules of ruleSets) {
     const mirror = applyRules(originalUrl, rules, platform);
     if (mirror && !seen.has(mirror)) {

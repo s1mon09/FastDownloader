@@ -305,6 +305,18 @@ export const TENCENT_RULES: PathRule[] = [
 ];
 
 /**
+ * npmmirror（淘宝）二进制镜像路径映射规则
+ *
+ * Chrome for Testing 的 ChromeDriver 二进制仅托管在 storage.googleapis.com，
+ * 该域名在国内常不可达（实测本机连接会被重置 / 请求超时），会导致代理下载 502。
+ * npmmirror 按相同目录结构镜像了 chrome-for-testing，仅需替换域名前缀即可命中
+ * （实测 windows / mac-x64 / linux64 三个平台路径均返回 206）。
+ */
+export const NPMMIRROR_RULES: PathRule[] = [
+  { match: 'https://storage.googleapis.com/chrome-for-testing-public', replace: 'https://cdn.npmmirror.com/binaries/chrome-for-testing' },
+];
+
+/**
  * 可 302 重定向的国内镜像站域名（按偏好排序，顺序即优先级）
  *
  * 仅纳入「Cloudflare Workers 出口可达、可服务端探测」的镜像站：

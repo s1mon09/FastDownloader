@@ -15,6 +15,7 @@ import {
   NJU_RULES,
   ALIYUN_RULES,
   TENCENT_RULES,
+  NPMMIRROR_RULES,
   CN_REDIRECT_HOSTS,
   softwareSlug,
 } from '../../shared/constants';
@@ -762,6 +763,25 @@ describe('镜像路径规则 applyRules（含按平台规则）', () => {
         TENCENT_RULES,
         'windows',
       ),
+    ).toBeNull();
+  });
+
+  it('npmmirror 规则把 chrome-for-testing 域名换成 cdn.npmmirror.com（三平台均实测 206）', () => {
+    const base = 'https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92';
+    expect(applyRules(`${base}/win64/chromedriver-win64.zip`, NPMMIRROR_RULES, 'windows')).toBe(
+      'https://cdn.npmmirror.com/binaries/chrome-for-testing/154.0.8037.92/win64/chromedriver-win64.zip',
+    );
+    expect(applyRules(`${base}/mac-x64/chromedriver-mac-x64.zip`, NPMMIRROR_RULES, 'macos')).toBe(
+      'https://cdn.npmmirror.com/binaries/chrome-for-testing/154.0.8037.92/mac-x64/chromedriver-mac-x64.zip',
+    );
+    expect(applyRules(`${base}/linux64/chromedriver-linux64.zip`, NPMMIRROR_RULES, 'linux')).toBe(
+      'https://cdn.npmmirror.com/binaries/chrome-for-testing/154.0.8037.92/linux64/chromedriver-linux64.zip',
+    );
+  });
+
+  it('npmmirror 规则不匹配其他 storage.googleapis.com 路径（避免误改非 chrome-for-testing 资源）', () => {
+    expect(
+      applyRules('https://storage.googleapis.com/other-bucket/file.zip', NPMMIRROR_RULES, 'windows'),
     ).toBeNull();
   });
 });
