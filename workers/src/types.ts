@@ -287,6 +287,8 @@ export interface Env {
   GITHUB_TOKEN?: string;
   /** 同步触发密钥（手动调用 /api/sync 时需携带的 Bearer token） */
   SYNC_TOKEN?: string;
+  /** 百度普通收录推送 token（在百度搜索资源平台的「普通收录 → API 提交」获取），未配置时跳过百度推送 */
+  BAIDU_TOKEN?: string;
   /** CORS 允许的 origin 白名单（逗号分隔），未配置时使用内置默认值 */
   ALLOWED_ORIGINS?: string;
   /**

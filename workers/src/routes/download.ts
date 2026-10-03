@@ -226,6 +226,15 @@ export const BROWSER_UA =
 const PROBE_HEADER_TIMEOUT_MS = 3000;
 
 /**
+ * 历史版本号允许的字符集：字母/数字开头，其后仅允许字母数字与 `._+-`。
+ *
+ * `?version=` 会被拼进镜像站 URL（resolveVersionedPlatformUrl），若不限制字符集，
+ * 形如 `1.0/../../x` 或带 `?`/`#` 的值可穿越路径或注入查询串，访问白名单主机上的
+ * 任意路径。此处显式拒绝非法版本号，避免路径穿越与参数注入。
+ */
+const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/;
+
+/**
  * 探测结果内存缓存（按 Worker isolate 生效）。
  *
  * 同一 isolate 内对同一 URL 只探测一次，显著降低「每次下载都探测镜像站」带来的
@@ -389,6 +398,11 @@ download.get('/:softwareId', async (c) => {
   const platform = c.req.query('platform') ?? null;
   // 可选：指定历史版本下载（catalog 的 platformUrls 为模板，可按版本重建官方 URL）
   const requestedVersion = c.req.query('version') ?? null;
+
+  // 版本号字符集校验：拒绝含 `/`、`?`、`#`、`..` 等可穿越路径或注入参数的值
+  if (requestedVersion && !VERSION_PATTERN.test(requestedVersion)) {
+    return c.json({ error: 'invalid_version', message: '版本号格式非法' }, 400);
+  }
 
   // 速率限制：每 IP 每分钟最多 60 次下载请求，防止滥用
   // 使用 Cloudflare 原生 RateLimit binding：

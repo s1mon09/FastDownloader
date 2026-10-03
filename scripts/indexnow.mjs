@@ -1,28 +1,45 @@
 #!/usr/bin/env node
 /**
- * IndexNow 批量提交脚本
+ * 搜索引擎主动提交脚本
  *
- * 把各站点的 URL 提交给 IndexNow（Bing / Yandex / Naver 等搜索引擎共享的即时收录协议）。
- * IndexNow 要求「一个请求只能提交同一个 host 的 URL」，且该 host 根目录下需能访问
- * 校验文件 https://<host>/<key>.txt，因此脚本按 host 分组提交。
+ * 把各站点的 URL 提交给搜索引擎，加快收录。覆盖两条互不兼容的通道：
+ *
+ * 1) IndexNow —— Bing / Yandex / Naver / Seznam 共享的即时收录协议。
+ *    要求「一个请求只能提交同一个 host 的 URL」，且该 host 根目录下需能访问
+ *    校验文件 https://<host>/<key>.txt，因此脚本按 host 分组提交。
+ *
+ * 2) 百度普通收录 —— 百度不支持 IndexNow，需用独立 API 单独推送，且配额极低
+ *    （未备案站点通常每域名每天 10 条）。脚本先推 1 条探测剩余配额，再按剩余量
+ *    批量推送，并用「当日序号」对软件详情页做无状态轮转，逐日覆盖全站。
  *
  * 用法:
- *   node scripts/indexnow.mjs                # 提交全部站点
+ *   node scripts/indexnow.mjs                # 提交全部站点（含百度）
  *   node scripts/indexnow.mjs kodao.site     # 只提交指定 host（可多个）
  *   node scripts/indexnow.mjs --dry-run      # 只打印将提交的 URL，不发请求
  *   node scripts/indexnow.mjs --no-verify    # 跳过校验文件可用性检查
+ *   node scripts/indexnow.mjs --no-baidu     # 跳过百度推送
  *
  * 环境变量:
  *   INDEXNOW_ENDPOINT  自定义提交端点，默认 https://api.indexnow.org/indexnow
  *                      （Bing 专用端点：https://www.bing.com/indexnow）
+ *   BAIDU_TOKEN        百度普通收录 token，未设置时自动跳过百度推送
  *
- * 返回码含义: 200/202 成功；400 请求格式错误；403 校验文件无效；
+ * 返回码含义（IndexNow）: 200/202 成功；400 请求格式错误；403 校验文件无效；
  *             422 URL 与 host 不匹配；429 提交过于频繁。
  */
 
 const INDEXNOW_KEY = '37c9e89f3018e29485ad41828ffdfc70';
 const ENDPOINT = process.env.INDEXNOW_ENDPOINT || 'https://api.indexnow.org/indexnow';
 const CATALOG_API = 'https://api.kodao.site/api/catalog';
+
+/** 百度普通收录（仅 kodao.site，token 从环境变量读取，不写入仓库） */
+const BAIDU_TOKEN = process.env.BAIDU_TOKEN || '';
+// 百度该接口只提供 HTTP：其证书只覆盖 *.baidu.com 一级，data.zz.baidu.com 走 HTTPS 会证书不匹配
+const BAIDU_ENDPOINT = 'http://data.zz.baidu.com/urls';
+const BAIDU_SITE = 'https://kodao.site';
+
+/** 百度每日配额估算值（未备案站点通常 10 条），用于轮转时分配固定页与详情页名额 */
+const BAIDU_DAILY_QUOTA = 10;
 
 /** 下载站固定页面（目录页在 Pages 上以尾斜杠形式提供，避免 308 跳转） */
 const STATION_PATHS = ['/', '/guides/', '/tools/', '/docs/', '/github/', '/status/'];
@@ -67,6 +84,67 @@ async function mailUrls(host) {
     return [`https://${host}/`];
 }
 
+/** 向百度推送一批 URL（每行一个，text/plain），返回原始响应；网络异常不抛出 */
+async function baiduSubmit(urls) {
+    try {
+        const res = await fetch(
+            `${BAIDU_ENDPOINT}?site=${encodeURIComponent(BAIDU_SITE)}&token=${encodeURIComponent(BAIDU_TOKEN)}`,
+            {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: urls.join('\n'),
+            },
+        );
+        return { ok: res.ok, status: res.status, body: (await res.text()).trim() };
+    } catch (err) {
+        return { ok: false, status: 0, body: err.message };
+    }
+}
+
+/**
+ * 百度普通收录推送。
+ *
+ * 配额按天计算且极少（未备案站点约 10 条/天），因此固定页面每天必推以保持新鲜度，
+ * 软件详情页按「当日序号 × 剩余名额」做无状态轮转，逐日覆盖全站。
+ */
+async function pushBaidu(fixed, rotating) {
+    const slots = Math.max(0, BAIDU_DAILY_QUOTA - fixed.length);
+    const day = Math.floor(Date.now() / 86400000);
+    const start = rotating.length ? (day * slots) % rotating.length : 0;
+    const picked = [
+        ...fixed,
+        ...Array.from({ length: slots }, (_, i) => rotating[(start + i) % rotating.length]).filter(Boolean),
+    ];
+    if (!picked.length) return;
+
+    // 先推 1 条探测剩余配额，再按剩余量批量推送；否则整批会被 over quota 拒绝
+    const probe = await baiduSubmit([picked[0]]);
+    if (!probe.ok) {
+        console.warn(`  ! 探测请求失败：HTTP ${probe.status} ${probe.body.slice(0, 120)}`);
+        return;
+    }
+    let info = {};
+    try {
+        info = JSON.parse(probe.body);
+    } catch {
+        // 非 JSON 响应，走下面的 success 判断兜底
+    }
+    if (!info.success) {
+        console.warn(`  ! 首条未被收录（配额可能已耗尽）：${probe.body.slice(0, 120)}`);
+        return;
+    }
+    console.log(`  ✓ 已提交 1 条，当日剩余配额 ${info.remain}`);
+
+    const rest = picked.slice(1, 1 + (info.remain ?? 0));
+    if (!rest.length) return;
+    const batch = await baiduSubmit(rest);
+    if (batch.ok) {
+        console.log(`  ✓ 批量提交 ${rest.length} 条：${batch.body.slice(0, 160)}`);
+    } else {
+        console.warn(`  ! 批量提交失败：HTTP ${batch.status} ${batch.body.slice(0, 120)}`);
+    }
+}
+
 const SITES = [
     { host: 'kodao.site', build: stationUrls, needsCatalog: true },
     { host: 'www.kodao.site', build: stationUrls, needsCatalog: true },
@@ -108,6 +186,7 @@ async function main() {
     const args = process.argv.slice(2);
     const dryRun = args.includes('--dry-run');
     const skipVerify = args.includes('--no-verify');
+    const skipBaidu = args.includes('--no-baidu');
     const only = args.filter((a) => !a.startsWith('--'));
     const sites = only.length ? SITES.filter((s) => only.includes(s.host)) : SITES;
 
@@ -146,6 +225,21 @@ async function main() {
             okCount++;
         } else {
             console.error(`  ✗ 提交失败，HTTP ${res.status}${text ? ' - ' + text.slice(0, 200) : ''}`);
+        }
+    }
+
+    // 百度普通收录：IndexNow 不覆盖百度，需单独推送（仅针对 kodao.site）
+    const stationHost = new URL(BAIDU_SITE).host;
+    if (sites.some((s) => s.host === stationHost) && !skipBaidu) {
+        console.log('\n[百度] 普通收录推送');
+        if (!BAIDU_TOKEN) {
+            console.log('  ! 未设置 BAIDU_TOKEN 环境变量，跳过（PowerShell: $env:BAIDU_TOKEN="xxx"）');
+        } else if (dryRun) {
+            console.log('  (dry-run) 跳过实际提交');
+        } else {
+            const fixed = STATION_PATHS.map((p) => `${BAIDU_SITE}${p}`);
+            const rotating = (await stationUrls(stationHost, ids)).filter((u) => u.includes('/software/'));
+            await pushBaidu(fixed, rotating);
         }
     }
 

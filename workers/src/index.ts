@@ -196,8 +196,8 @@ export default {
         try {
           const { result } = await syncAll(local, env);
           console.log(`[cron] sync completed: success=${result.success} failed=${result.failed} skipped=${result.skipped}`);
-          // 版本有变化的软件页面主动推送 IndexNow，加速搜索引擎收录
-          const submitted = await submitChangedSoftware(result.results);
+          // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
+          const submitted = await submitChangedSoftware(result.results, env);
           if (submitted > 0) {
             console.log(`[cron] indexnow submitted ${submitted} urls`);
           }

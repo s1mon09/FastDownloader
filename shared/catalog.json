@@ -1984,5 +1984,512 @@
       "macos": "c93bc9adbaf768a2789b60360069be8a623bef94df60ae5344f2b57ad8ae024f",
       "linux": "d507c82e3ae47af875b93472f39e01cbf9f85808ec0a69751e0932a43514d7ff"
     }
+  },
+  {
+    "id": "cmake-4.4.4",
+    "name": "CMake",
+    "description": "CMake 跨平台构建系统生成器，C/C++ 项目事实标准的构建配置工具。",
+    "category": "tool",
+    "version": "4.4.4",
+    "originalUrl": "https://github.com/Kitware/CMake/releases/download/v4.4.4/cmake-4.4.4-windows-x86_64.msi",
+    "mirrorUrl": "/download/cmake-4.4.4",
+    "size": 50000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kitware",
+    "homepage": "https://cmake.org/",
+    "platformUrls": {
+      "windows": "https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-windows-x86_64.msi",
+      "macos": "https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-macos-universal.dmg",
+      "linux": "https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-linux-x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Kitware/CMake",
+      "assetMatch": {
+        "windows": "^cmake-[\\d.]+-windows-x86_64\\.msi$",
+        "macos": "^cmake-[\\d.]+-macos-universal\\.dmg$",
+        "linux": "^cmake-[\\d.]+-linux-x86_64\\.tar\\.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-SHA-256.txt",
+        "fileMatch": {
+          "windows": "cmake-{version}-windows-x86_64\\.msi$",
+          "macos": "cmake-{version}-macos-universal\\.dmg$",
+          "linux": "cmake-{version}-linux-x86_64\\.tar\\.gz$"
+        }
+      }
+    }
+  },
+  {
+    "id": "pandoc-3.12",
+    "name": "Pandoc",
+    "description": "Pandoc 万能文档格式转换工具，支持 Markdown、Word、PDF、HTML 等数十种格式互转。",
+    "category": "tool",
+    "version": "3.12",
+    "originalUrl": "https://github.com/jgm/pandoc/releases/download/3.12/pandoc-3.12-windows-x86_64.msi",
+    "mirrorUrl": "/download/pandoc-3.12",
+    "size": 40000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "John MacFarlane",
+    "homepage": "https://pandoc.org/",
+    "platformUrls": {
+      "windows": "https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-windows-x86_64.msi",
+      "macos": "https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-x86_64-macOS.pkg",
+      "linux": "https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-linux-amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "jgm/pandoc",
+      "assetMatch": {
+        "windows": "^pandoc-[\\d.]+-windows-x86_64\\.msi$",
+        "macos": "^pandoc-[\\d.]+-x86_64-macOS\\.pkg$",
+        "linux": "^pandoc-[\\d.]+-linux-amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "rclone-1.75.1",
+    "name": "Rclone",
+    "description": "Rclone 云存储同步命令行工具，支持 S3、Google Drive、OneDrive 等 40 余种存储后端。",
+    "category": "cli",
+    "version": "1.75.1",
+    "originalUrl": "https://github.com/rclone/rclone/releases/download/v1.75.1/rclone-v1.75.1-windows-amd64.zip",
+    "mirrorUrl": "/download/rclone-1.75.1",
+    "size": 20000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Rclone",
+    "homepage": "https://rclone.org/",
+    "platformUrls": {
+      "windows": "https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-windows-amd64.zip",
+      "macos": "https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-osx-amd64.zip",
+      "linux": "https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-linux-amd64.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "rclone/rclone",
+      "assetMatch": {
+        "windows": "^rclone-v[\\d.]+-windows-amd64\\.zip$",
+        "macos": "^rclone-v[\\d.]+-osx-amd64\\.zip$",
+        "linux": "^rclone-v[\\d.]+-linux-amd64\\.zip$"
+      },
+      "checksum": {
+        "url": "https://github.com/rclone/rclone/releases/download/v{version}/SHA256SUMS",
+        "fileMatch": {
+          "windows": "rclone-v{version}-windows-amd64\\.zip$",
+          "macos": "rclone-v{version}-osx-amd64\\.zip$",
+          "linux": "rclone-v{version}-linux-amd64\\.zip$"
+        }
+      }
+    }
+  },
+  {
+    "id": "aria2-1.37.0",
+    "name": "aria2",
+    "description": "aria2 轻量多协议命令行下载器，支持 HTTP/HTTPS、FTP、BitTorrent 与多线程分片下载。",
+    "category": "cli",
+    "version": "1.37.0",
+    "originalUrl": "https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip",
+    "mirrorUrl": "/download/aria2-1.37.0",
+    "size": 5000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "linux"
+    ],
+    "vendor": "Tatsuhiro Tsujikawa",
+    "homepage": "https://aria2.github.io/",
+    "platformUrls": {
+      "windows": "https://github.com/aria2/aria2/releases/download/release-{version}/aria2-{version}-win-64bit-build1.zip",
+      "linux": "https://github.com/aria2/aria2/releases/download/release-{version}/aria2-{version}.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "aria2/aria2",
+      "assetMatch": {
+        "windows": "^aria2-[\\d.]+-win-64bit-build1\\.zip$",
+        "linux": "^aria2-[\\d.]+\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "yq-4.54.1",
+    "name": "yq",
+    "description": "yq 命令行 YAML/JSON/XML 处理器，类似 jq 的语法，适合处理 K8s 清单与配置文件。",
+    "category": "cli",
+    "version": "4.54.1",
+    "originalUrl": "https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_windows_amd64.exe",
+    "mirrorUrl": "/download/yq-4.54.1",
+    "size": 10000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Mike Farah",
+    "homepage": "https://mikefarah.gitbook.io/yq/",
+    "platformUrls": {
+      "windows": "https://github.com/mikefarah/yq/releases/download/v{version}/yq_windows_amd64.exe",
+      "macos": "https://github.com/mikefarah/yq/releases/download/v{version}/yq_darwin_amd64.tar.gz",
+      "linux": "https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "mikefarah/yq",
+      "assetMatch": {
+        "windows": "^yq_windows_amd64\\.exe$",
+        "macos": "^yq_darwin_amd64\\.tar\\.gz$",
+        "linux": "^yq_linux_amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "ninja-1.13.2",
+    "name": "Ninja",
+    "description": "Ninja 极速小型构建系统，常与 CMake 搭配，显著加快 C/C++ 项目的编译速度。",
+    "category": "tool",
+    "version": "1.13.2",
+    "originalUrl": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
+    "mirrorUrl": "/download/ninja-1.13.2",
+    "size": 1000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Ninja Build",
+    "homepage": "https://ninja-build.org/",
+    "platformUrls": {
+      "windows": "https://github.com/ninja-build/ninja/releases/download/v{version}/ninja-win.zip",
+      "macos": "https://github.com/ninja-build/ninja/releases/download/v{version}/ninja-mac.zip",
+      "linux": "https://github.com/ninja-build/ninja/releases/download/v{version}/ninja-linux.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ninja-build/ninja",
+      "assetMatch": {
+        "windows": "^ninja-win\\.zip$",
+        "macos": "^ninja-mac\\.zip$",
+        "linux": "^ninja-linux\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "protoc-36.2",
+    "name": "Protocol Buffers (protoc)",
+    "description": "Protocol Buffers 编译器 protoc，用于将 .proto 文件编译为多语言代码，gRPC 开发必备。",
+    "category": "tool",
+    "version": "36.2",
+    "originalUrl": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-win64.zip",
+    "mirrorUrl": "/download/protoc-36.2",
+    "size": 5000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Google",
+    "homepage": "https://protobuf.dev/",
+    "platformUrls": {
+      "windows": "https://github.com/protocolbuffers/protobuf/releases/download/v{version}/protoc-{version}-win64.zip",
+      "macos": "https://github.com/protocolbuffers/protobuf/releases/download/v{version}/protoc-{version}-osx-universal_binary.zip",
+      "linux": "https://github.com/protocolbuffers/protobuf/releases/download/v{version}/protoc-{version}-linux-x86_64.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "protocolbuffers/protobuf",
+      "assetMatch": {
+        "windows": "^protoc-[\\d.]+-win64\\.zip$",
+        "macos": "^protoc-[\\d.]+-osx-universal_binary\\.zip$",
+        "linux": "^protoc-[\\d.]+-linux-x86_64\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "cloudflared-2026.9.3",
+    "name": "Cloudflare Tunnel (cloudflared)",
+    "description": "Cloudflare Tunnel 客户端，无需公网 IP 即可将本地服务安全暴露到公网。",
+    "category": "devops",
+    "version": "2026.9.3",
+    "originalUrl": "https://github.com/cloudflare/cloudflared/releases/download/2026.9.3/cloudflared-windows-amd64.exe",
+    "mirrorUrl": "/download/cloudflared-2026.9.3",
+    "size": 40000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Cloudflare",
+    "homepage": "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/",
+    "platformUrls": {
+      "windows": "https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-windows-amd64.exe",
+      "macos": "https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-darwin-amd64.tgz",
+      "linux": "https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-linux-amd64"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "cloudflare/cloudflared",
+      "assetMatch": {
+        "windows": "^cloudflared-windows-amd64\\.exe$",
+        "macos": "^cloudflared-darwin-amd64\\.tgz$",
+        "linux": "^cloudflared-linux-amd64$"
+      }
+    }
+  },
+  {
+    "id": "frp-0.71.0",
+    "name": "frp",
+    "description": "frp 高性能内网穿透工具，支持 TCP/UDP/HTTP/HTTPS 反向代理，自建服务端即可稳定外网访问内网。",
+    "category": "tool",
+    "version": "0.71.0",
+    "originalUrl": "https://github.com/fatedier/frp/releases/download/v0.71.0/frp_0.71.0_windows_amd64.tar.gz",
+    "mirrorUrl": "/download/frp-0.71.0",
+    "size": 20000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "fatedier",
+    "homepage": "https://github.com/fatedier/frp",
+    "platformUrls": {
+      "windows": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.tar.gz",
+      "macos": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_darwin_amd64.tar.gz",
+      "linux": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_linux_amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "fatedier/frp",
+      "assetMatch": {
+        "windows": "^frp_[\\d.]+_windows_amd64\\.tar\\.gz$",
+        "macos": "^frp_[\\d.]+_darwin_amd64\\.tar\\.gz$",
+        "linux": "^frp_[\\d.]+_linux_amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "sing-box-1.14.2",
+    "name": "sing-box",
+    "description": "sing-box 通用代理平台，支持多种协议与规则分流，可作客户端或服务端使用。",
+    "category": "tool",
+    "version": "1.14.2",
+    "originalUrl": "https://github.com/SagerNet/sing-box/releases/download/v1.14.2/sing-box-1.14.2-windows-amd64.zip",
+    "mirrorUrl": "/download/sing-box-1.14.2",
+    "size": 30000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "SagerNet",
+    "homepage": "https://sing-box.sagernet.org/",
+    "platformUrls": {
+      "windows": "https://github.com/SagerNet/sing-box/releases/download/v{version}/sing-box-{version}-windows-amd64.zip",
+      "macos": "https://github.com/SagerNet/sing-box/releases/download/v{version}/sing-box-{version}-darwin-amd64.tar.gz",
+      "linux": "https://github.com/SagerNet/sing-box/releases/download/v{version}/sing-box-{version}-linux-amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "SagerNet/sing-box",
+      "assetMatch": {
+        "windows": "^sing-box-[\\d.]+-windows-amd64\\.zip$",
+        "macos": "^sing-box-[\\d.]+-darwin-amd64\\.tar\\.gz$",
+        "linux": "^sing-box-[\\d.]+-linux-amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "clash-verge-rev-2.5.7",
+    "name": "Clash Verge Rev",
+    "description": "Clash Verge Rev 跨平台代理客户端，基于 Tauri 构建，界面现代、配置切换方便。",
+    "category": "tool",
+    "version": "2.5.7",
+    "originalUrl": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.7/Clash.Verge_2.5.7_x64-setup.exe",
+    "mirrorUrl": "/download/clash-verge-rev-2.5.7",
+    "size": 60000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "clash-verge-rev",
+    "homepage": "https://github.com/clash-verge-rev/clash-verge-rev",
+    "platformUrls": {
+      "windows": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v{version}/Clash.Verge_{version}_x64-setup.exe",
+      "macos": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v{version}/Clash.Verge_{version}_x64.dmg",
+      "linux": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v{version}/Clash.Verge_{version}_amd64.deb"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "clash-verge-rev/clash-verge-rev",
+      "assetMatch": {
+        "windows": "^Clash\\.Verge_[\\d.]+_x64-setup\\.exe$",
+        "macos": "^Clash\\.Verge_[\\d.]+_x64\\.dmg$",
+        "linux": "^Clash\\.Verge_[\\d.]+_amd64\\.deb$"
+      }
+    }
+  },
+  {
+    "id": "obs-studio-32.0.1",
+    "name": "OBS Studio",
+    "description": "OBS Studio 开源录屏与直播推流软件，支持窗口/游戏捕获、场景切换与多路推流。",
+    "category": "tool",
+    "version": "32.0.1",
+    "originalUrl": "https://github.com/obsproject/obs-studio/releases/download/32.0.1/OBS-Studio-32.0.1-Windows-x64-Installer.exe",
+    "mirrorUrl": "/download/obs-studio-32.0.1",
+    "size": 150000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "OBS Project",
+    "homepage": "https://obsproject.com/",
+    "platformUrls": {
+      "windows": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-Windows-x64-Installer.exe",
+      "macos": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-macOS-Apple.dmg",
+      "linux": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-Ubuntu-24.04-x86_64.deb"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "obsproject/obs-studio",
+      "assetMatch": {
+        "windows": "^OBS-Studio-[\\d.]+-Windows-x64-Installer\\.exe$",
+        "macos": "^OBS-Studio-[\\d.]+-macOS-Apple\\.dmg$",
+        "linux": "^OBS-Studio-[\\d.]+-Ubuntu-24\\.04-x86_64\\.deb$"
+      }
+    }
+  },
+  {
+    "id": "notepad-plus-plus-8.9.8.1",
+    "name": "Notepad++",
+    "description": "Notepad++ 轻量文本与代码编辑器，启动快、语法高亮丰富，Windows 端经典工具。",
+    "category": "editor",
+    "version": "8.9.8.1",
+    "originalUrl": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.9.8.1/npp.8.9.8.1.Installer.x64.exe",
+    "mirrorUrl": "/download/notepad-plus-plus-8.9.8.1",
+    "size": 5000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Don Ho",
+    "homepage": "https://notepad-plus-plus.org/",
+    "platformUrls": {
+      "windows": "https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v{version}/npp.{version}.Installer.x64.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "notepad-plus-plus/notepad-plus-plus",
+      "assetMatch": {
+        "windows": "^npp\\.[\\d.]+\\.Installer\\.x64\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "rufus-4.15",
+    "name": "Rufus",
+    "description": "Rufus 小巧的 U 盘启动盘制作工具，快速写入 Windows/Linux 安装镜像。",
+    "category": "tool",
+    "version": "4.15",
+    "originalUrl": "https://github.com/pbatard/rufus/releases/download/v4.15/rufus-4.15.exe",
+    "mirrorUrl": "/download/rufus-4.15",
+    "size": 2000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Akeo (Pete Batard)",
+    "homepage": "https://rufus.ie/",
+    "platformUrls": {
+      "windows": "https://github.com/pbatard/rufus/releases/download/v{version}/rufus-{version}.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "pbatard/rufus",
+      "assetMatch": {
+        "windows": "^rufus-[\\d.]+\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "ventoy-1.1.17",
+    "name": "Ventoy",
+    "description": "Ventoy 多合一可启动 U 盘工具，把多个 ISO 直接拷入 U 盘即可选择启动。",
+    "category": "tool",
+    "version": "1.1.17",
+    "originalUrl": "https://github.com/ventoy/Ventoy/releases/download/v1.1.17/ventoy-1.1.17-windows.zip",
+    "mirrorUrl": "/download/ventoy-1.1.17",
+    "size": 80000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "linux"
+    ],
+    "vendor": "Ventoy",
+    "homepage": "https://www.ventoy.net/",
+    "platformUrls": {
+      "windows": "https://github.com/ventoy/Ventoy/releases/download/v{version}/ventoy-{version}-windows.zip",
+      "linux": "https://github.com/ventoy/Ventoy/releases/download/v{version}/ventoy-{version}-linux.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ventoy/Ventoy",
+      "assetMatch": {
+        "windows": "^ventoy-[\\d.]+-windows\\.zip$",
+        "linux": "^ventoy-[\\d.]+-linux\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "handbrake-1.11.2",
+    "name": "HandBrake",
+    "description": "HandBrake 开源视频转码工具，内置丰富预设，可将视频压缩为多设备兼容格式。",
+    "category": "tool",
+    "version": "1.11.2",
+    "originalUrl": "https://github.com/HandBrake/HandBrake/releases/download/1.11.2/HandBrake-1.11.2-x86_64-Win_GUI.exe",
+    "mirrorUrl": "/download/handbrake-1.11.2",
+    "size": 30000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "HandBrake Team",
+    "homepage": "https://handbrake.fr/",
+    "platformUrls": {
+      "windows": "https://github.com/HandBrake/HandBrake/releases/download/{version}/HandBrake-{version}-x86_64-Win_GUI.exe",
+      "macos": "https://github.com/HandBrake/HandBrake/releases/download/{version}/HandBrake-{version}.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "HandBrake/HandBrake",
+      "assetMatch": {
+        "windows": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$",
+        "macos": "^HandBrake-[\\d.]+\\.dmg$"
+      }
+    }
   }
 ]

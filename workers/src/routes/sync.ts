@@ -97,8 +97,8 @@ sync.get('/', async (c) => {
 sync.post('/', async (c) => {
   const local = localCatalog as SoftwareEntry[];
   const { result, catalog } = await syncAll(local, c.env);
-  // 版本有变化的软件页面主动推送 IndexNow，加速搜索引擎收录
-  const indexnowUrls = await submitChangedSoftware(result.results);
+  // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
+  const indexnowUrls = await submitChangedSoftware(result.results, c.env);
 
   return c.json({
     message: 'Sync completed',
@@ -122,8 +122,8 @@ sync.post('/:id', async (c) => {
     return c.json({ error: 'not_found', message: `Software not found: ${id}` }, 404);
   }
 
-  // 版本有变化时把该详情页推送给 IndexNow
-  const indexnowUrls = await submitChangedSoftware([outcome.result]);
+  // 版本有变化时把该详情页提交给搜索引擎（IndexNow + 百度）
+  const indexnowUrls = await submitChangedSoftware([outcome.result], c.env);
 
   return c.json({
     message: 'Sync completed',

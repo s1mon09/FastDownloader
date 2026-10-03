@@ -876,6 +876,264 @@ const ENRICHMENTS = {
       linux: '33ac217458ba8b44ce2813553083bc132c9a07e41a79c2e3627977682d283093',
     },
   },
+  'cmake-4.4.4': {
+    platformUrls: {
+      windows: 'https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-windows-x86_64.msi',
+      macos: 'https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-macos-universal.dmg',
+      linux: 'https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-linux-x86_64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'Kitware/CMake',
+      assetMatch: {
+        windows: '^cmake-[\\d.]+-windows-x86_64\\.msi$',
+        macos: '^cmake-[\\d.]+-macos-universal\\.dmg$',
+        linux: '^cmake-[\\d.]+-linux-x86_64\\.tar\\.gz$',
+      },
+      checksum: {
+        url: 'https://github.com/Kitware/CMake/releases/download/v{version}/cmake-{version}-SHA-256.txt',
+        fileMatch: {
+          windows: 'cmake-{version}-windows-x86_64\\.msi$',
+          macos: 'cmake-{version}-macos-universal\\.dmg$',
+          linux: 'cmake-{version}-linux-x86_64\\.tar\\.gz$',
+        },
+      },
+    },
+  },
+  'pandoc-3.12': {
+    platformUrls: {
+      windows: 'https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-windows-x86_64.msi',
+      macos: 'https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-x86_64-macOS.pkg',
+      linux: 'https://github.com/jgm/pandoc/releases/download/{version}/pandoc-{version}-linux-amd64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'jgm/pandoc',
+      assetMatch: {
+        windows: '^pandoc-[\\d.]+-windows-x86_64\\.msi$',
+        macos: '^pandoc-[\\d.]+-x86_64-macOS\\.pkg$',
+        linux: '^pandoc-[\\d.]+-linux-amd64\\.tar\\.gz$',
+      },
+    },
+  },
+  'rclone-1.75.1': {
+    platformUrls: {
+      windows: 'https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-windows-amd64.zip',
+      macos: 'https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-osx-amd64.zip',
+      linux: 'https://github.com/rclone/rclone/releases/download/v{version}/rclone-v{version}-linux-amd64.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'rclone/rclone',
+      assetMatch: {
+        windows: '^rclone-v[\\d.]+-windows-amd64\\.zip$',
+        macos: '^rclone-v[\\d.]+-osx-amd64\\.zip$',
+        linux: '^rclone-v[\\d.]+-linux-amd64\\.zip$',
+      },
+      checksum: {
+        url: 'https://github.com/rclone/rclone/releases/download/v{version}/SHA256SUMS',
+        fileMatch: {
+          windows: 'rclone-v{version}-windows-amd64\\.zip$',
+          macos: 'rclone-v{version}-osx-amd64\\.zip$',
+          linux: 'rclone-v{version}-linux-amd64\\.zip$',
+        },
+      },
+    },
+  },
+  'aria2-1.37.0': {
+    platformUrls: {
+      windows: 'https://github.com/aria2/aria2/releases/download/release-{version}/aria2-{version}-win-64bit-build1.zip',
+      linux: 'https://github.com/aria2/aria2/releases/download/release-{version}/aria2-{version}.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'aria2/aria2',
+      assetMatch: {
+        windows: '^aria2-[\\d.]+-win-64bit-build1\\.zip$',
+        linux: '^aria2-[\\d.]+\\.tar\\.gz$',
+      },
+    },
+  },
+  'yq-4.54.1': {
+    platformUrls: {
+      windows: 'https://github.com/mikefarah/yq/releases/download/v{version}/yq_windows_amd64.exe',
+      macos: 'https://github.com/mikefarah/yq/releases/download/v{version}/yq_darwin_amd64.tar.gz',
+      linux: 'https://github.com/mikefarah/yq/releases/download/v{version}/yq_linux_amd64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'mikefarah/yq',
+      assetMatch: {
+        windows: '^yq_windows_amd64\\.exe$',
+        macos: '^yq_darwin_amd64\\.tar\\.gz$',
+        linux: '^yq_linux_amd64\\.tar\\.gz$',
+      },
+    },
+  },
+  'ninja-1.13.2': {
+    platformUrls: {
+      windows: 'https://github.com/ninja-build/ninja/releases/download/v{version}/ninja-win.zip',
+      macos: 'https://github.com/ninja-build/ninja/releases/download/v{version}/ninja-mac.zip',
+      linux: 'https://github.com/ninja-build/ninja/releases/download/v{version}/ninja-linux.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'ninja-build/ninja',
+      assetMatch: {
+        windows: '^ninja-win\\.zip$',
+        macos: '^ninja-mac\\.zip$',
+        linux: '^ninja-linux\\.zip$',
+      },
+    },
+  },
+  'protoc-36.2': {
+    platformUrls: {
+      windows: 'https://github.com/protocolbuffers/protobuf/releases/download/v{version}/protoc-{version}-win64.zip',
+      macos: 'https://github.com/protocolbuffers/protobuf/releases/download/v{version}/protoc-{version}-osx-universal_binary.zip',
+      linux: 'https://github.com/protocolbuffers/protobuf/releases/download/v{version}/protoc-{version}-linux-x86_64.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'protocolbuffers/protobuf',
+      assetMatch: {
+        windows: '^protoc-[\\d.]+-win64\\.zip$',
+        macos: '^protoc-[\\d.]+-osx-universal_binary\\.zip$',
+        linux: '^protoc-[\\d.]+-linux-x86_64\\.zip$',
+      },
+    },
+  },
+  'cloudflared-2026.9.3': {
+    platformUrls: {
+      windows: 'https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-windows-amd64.exe',
+      macos: 'https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-darwin-amd64.tgz',
+      linux: 'https://github.com/cloudflare/cloudflared/releases/download/{version}/cloudflared-linux-amd64',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'cloudflare/cloudflared',
+      assetMatch: {
+        windows: '^cloudflared-windows-amd64\\.exe$',
+        macos: '^cloudflared-darwin-amd64\\.tgz$',
+        linux: '^cloudflared-linux-amd64$',
+      },
+    },
+  },
+  'frp-0.71.0': {
+    platformUrls: {
+      windows: 'https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.tar.gz',
+      macos: 'https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_darwin_amd64.tar.gz',
+      linux: 'https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_linux_amd64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'fatedier/frp',
+      assetMatch: {
+        windows: '^frp_[\\d.]+_windows_amd64\\.tar\\.gz$',
+        macos: '^frp_[\\d.]+_darwin_amd64\\.tar\\.gz$',
+        linux: '^frp_[\\d.]+_linux_amd64\\.tar\\.gz$',
+      },
+    },
+  },
+  'sing-box-1.14.2': {
+    platformUrls: {
+      windows: 'https://github.com/SagerNet/sing-box/releases/download/v{version}/sing-box-{version}-windows-amd64.zip',
+      macos: 'https://github.com/SagerNet/sing-box/releases/download/v{version}/sing-box-{version}-darwin-amd64.tar.gz',
+      linux: 'https://github.com/SagerNet/sing-box/releases/download/v{version}/sing-box-{version}-linux-amd64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'SagerNet/sing-box',
+      assetMatch: {
+        windows: '^sing-box-[\\d.]+-windows-amd64\\.zip$',
+        macos: '^sing-box-[\\d.]+-darwin-amd64\\.tar\\.gz$',
+        linux: '^sing-box-[\\d.]+-linux-amd64\\.tar\\.gz$',
+      },
+    },
+  },
+  'clash-verge-rev-2.5.7': {
+    platformUrls: {
+      windows: 'https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v{version}/Clash.Verge_{version}_x64-setup.exe',
+      macos: 'https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v{version}/Clash.Verge_{version}_x64.dmg',
+      linux: 'https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v{version}/Clash.Verge_{version}_amd64.deb',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'clash-verge-rev/clash-verge-rev',
+      assetMatch: {
+        windows: '^Clash\\.Verge_[\\d.]+_x64-setup\\.exe$',
+        macos: '^Clash\\.Verge_[\\d.]+_x64\\.dmg$',
+        linux: '^Clash\\.Verge_[\\d.]+_amd64\\.deb$',
+      },
+    },
+  },
+  'obs-studio-32.0.1': {
+    platformUrls: {
+      windows: 'https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-Windows-x64-Installer.exe',
+      macos: 'https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-macOS-Apple.dmg',
+      linux: 'https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-Ubuntu-24.04-x86_64.deb',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'obsproject/obs-studio',
+      assetMatch: {
+        windows: '^OBS-Studio-[\\d.]+-Windows-x64-Installer\\.exe$',
+        macos: '^OBS-Studio-[\\d.]+-macOS-Apple\\.dmg$',
+        linux: '^OBS-Studio-[\\d.]+-Ubuntu-24\\.04-x86_64\\.deb$',
+      },
+    },
+  },
+  'notepad-plus-plus-8.9.8.1': {
+    platformUrls: {
+      windows: 'https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v{version}/npp.{version}.Installer.x64.exe',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'notepad-plus-plus/notepad-plus-plus',
+      assetMatch: {
+        windows: '^npp\\.[\\d.]+\\.Installer\\.x64\\.exe$',
+      },
+    },
+  },
+  'rufus-4.15': {
+    platformUrls: {
+      windows: 'https://github.com/pbatard/rufus/releases/download/v{version}/rufus-{version}.exe',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'pbatard/rufus',
+      assetMatch: {
+        windows: '^rufus-[\\d.]+\\.exe$',
+      },
+    },
+  },
+  'ventoy-1.1.17': {
+    platformUrls: {
+      windows: 'https://github.com/ventoy/Ventoy/releases/download/v{version}/ventoy-{version}-windows.zip',
+      linux: 'https://github.com/ventoy/Ventoy/releases/download/v{version}/ventoy-{version}-linux.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'ventoy/Ventoy',
+      assetMatch: {
+        windows: '^ventoy-[\\d.]+-windows\\.zip$',
+        linux: '^ventoy-[\\d.]+-linux\\.tar\\.gz$',
+      },
+    },
+  },
+  'handbrake-1.11.2': {
+    platformUrls: {
+      windows: 'https://github.com/HandBrake/HandBrake/releases/download/{version}/HandBrake-{version}-x86_64-Win_GUI.exe',
+      macos: 'https://github.com/HandBrake/HandBrake/releases/download/{version}/HandBrake-{version}.dmg',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'HandBrake/HandBrake',
+      assetMatch: {
+        windows: '^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$',
+        macos: '^HandBrake-[\\d.]+\\.dmg$',
+      },
+    },
+  },
 };
 
 function enrichCatalog(filePath) {

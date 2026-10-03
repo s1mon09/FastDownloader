@@ -78,7 +78,11 @@ stats.get('/top/ranked', async (c) => {
 stats.get('/:id', async (c) => {
   const softwareId = c.req.param('id');
   const s = await getStats(c.env);
-  const st = s.software?.[softwareId];
+  // 仅取自有属性：software 为 JSON 反序列化得到的普通对象，
+  // 直接下标访问 `__proto__` / `constructor` 会命中原型链上的对象而非统计数据。
+  const st = Object.prototype.hasOwnProperty.call(s.software ?? {}, softwareId)
+    ? s.software[softwareId]
+    : undefined;
 
   c.header('Cache-Control', STATS_CACHE_CONTROL);
   return c.json({
