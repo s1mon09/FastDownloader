@@ -10,6 +10,7 @@ import { isFavorite, toggleFavorite } from '../favorites';
 import { getSoftwareTutorial } from '../softwareTutorials';
 import type { SwapCommand } from '../softwareTutorials';
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
+import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import CopyButton from '../components/CopyButton';
 import Explainer, { StepsStrip } from '../components/Explainer';
 import DownloadDialog from '../components/DownloadDialog';
@@ -224,6 +225,8 @@ export default function SoftwareDetailPage() {
   const [related, setRelated] = useState<SoftwareEntry[]>([]);
   // 当前选中板块（默认 swap；若无 swap 数据则 related）
   const [activeTab, setActiveTab] = useState<DetailTab>('swap');
+  // 当前用户系统：用于高亮对应平台标签并提示「本机不支持」，与卡片行为保持一致
+  const [currentPlatform] = useState(() => resolveInitialPlatform());
 
   const fetchDetail = useCallback(() => {
     if (!id) {
@@ -430,6 +433,9 @@ export default function SoftwareDetailPage() {
     '--cat-glow': theme.glow,
   } as CSSProperties;
 
+  // 该软件是否支持用户当前系统
+  const supportsCurrent = getSupportedPlatforms(software).includes(currentPlatform);
+
   const availableTabs = tabs.filter((t) => t.available);
 
   // 校验和列表：优先按平台展示 checksums，回退到旧字段 sha256（视为 windows）
@@ -566,10 +572,21 @@ export default function SoftwareDetailPage() {
               {CATEGORY_LABELS[software.category] ?? software.category}
             </span>
             {software.platforms.map((p) => (
-              <span key={p} className={`pf-tag ${PLATFORM_META[p]?.tagClass ?? ''}`}>
+              <span
+                key={p}
+                className={`pf-tag ${PLATFORM_META[p]?.tagClass ?? ''}${p === currentPlatform ? ' pf-cur' : ''}`}
+              >
                 {PLATFORM_META[p]?.label ?? p}
               </span>
             ))}
+            {!supportsCurrent && (
+              <span
+                className="card-unsupported-badge"
+                title={`该软件不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}，可在其他系统上下载使用`}
+              >
+                本机不支持
+              </span>
+            )}
           </div>
           <p className="detail-desc">{software.description}</p>
         </div>

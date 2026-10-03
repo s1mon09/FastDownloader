@@ -9,11 +9,11 @@ import { isFavorite, toggleFavorite } from '../favorites';
 import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import DownloadDialog from './DownloadDialog';
 
-/** 平台缩写元数据 */
+/** 平台缩写元数据：用可读短名替代单字母，避免 W/M/L 难以辨识 */
 const PF_SHORT: Record<string, string> = {
-  windows: 'W',
-  macos: 'M',
-  linux: 'L',
+  windows: 'Win',
+  macos: 'Mac',
+  linux: 'Linux',
 };
 
 /**
@@ -151,7 +151,7 @@ function SoftwareCardInner({
           <span className="card-version">{software.version}</span>
         </div>
 
-        <p className="card-desc">{software.description}</p>
+        <p className="card-desc" title={software.description}>{software.description}</p>
 
         <div className="card-meta">
           <span>
