@@ -1,11 +1,12 @@
 import { useState, useEffect, memo } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import type { SoftwareEntry } from '../types';
+import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { categoryTheme, formatFileSize } from '../utils';
 import { highlight } from '../search';
 import { isFavorite, toggleFavorite } from '../favorites';
+import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import DownloadDialog from './DownloadDialog';
 
 /** 平台缩写元数据 */
@@ -28,15 +29,22 @@ const PF_SHORT: Record<string, string> = {
 function SoftwareCardInner({
   software,
   highlightQuery,
+  currentPlatform,
 }: {
   software: SoftwareEntry;
   highlightQuery?: string;
+  /** 当前用户系统：传入时用于标记「本机不支持」并高亮对应平台标签 */
+  currentPlatform?: Platform;
 }) {
   const theme = categoryTheme(software.category);
   const catStyle = {
     '--cat-color': theme.color,
     '--cat-glow': theme.glow,
   } as CSSProperties;
+
+  // 该软件是否支持用户当前系统（未传入 currentPlatform 时不判定，避免误标）
+  const supportsCurrent =
+    !currentPlatform || getSupportedPlatforms(software).includes(currentPlatform);
 
   // 下载源选择弹窗
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
@@ -70,7 +78,7 @@ function SoftwareCardInner({
     : null;
 
   return (
-    <article className="card" style={catStyle}>
+    <article className={`card${supportsCurrent ? '' : ' card-unsupported'}`} style={catStyle}>
       {/* 终端式标题栏 */}
       <div className="card-head">
         <span className="tl" />
@@ -109,11 +117,22 @@ function SoftwareCardInner({
           </span>
           <span className="card-platforms" title={`支持平台：${software.platforms.map((p) => PLATFORM_LABELS[p]).join(' / ')}`}>
             {software.platforms.map((p) => (
-              <span key={p} className={`pf-tag pf-${p === 'windows' ? 'win' : p === 'macos' ? 'mac' : 'linux'}`}>
+              <span
+                key={p}
+                className={`pf-tag pf-${p === 'windows' ? 'win' : p === 'macos' ? 'mac' : 'linux'}${p === currentPlatform ? ' pf-cur' : ''}`}
+              >
                 {PF_SHORT[p] ?? p}
               </span>
             ))}
           </span>
+          {!supportsCurrent && currentPlatform && (
+            <span
+              className="card-unsupported-badge"
+              title={`该软件不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}，可在其他系统上下载使用`}
+            >
+              本机不支持
+            </span>
+          )}
         </div>
 
         <div className="card-title-row">

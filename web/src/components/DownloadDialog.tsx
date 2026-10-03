@@ -8,7 +8,7 @@ import { getSoftwareVersions } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize } from '../utils';
 import { recordDownload } from '../downloads';
-import { resolveInitialPlatform, rememberPlatform } from '../platform';
+import { resolveInitialPlatform, rememberPlatform, getSupportedPlatforms } from '../platform';
 import PlatformAutoHint from './PlatformAutoHint';
 import CopyButton from './CopyButton';
 
@@ -195,12 +195,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [software, selectedPlatform, activeVersion],
   );
 
-  // 软件支持的平台列表（优先使用 platformUrls 的 key，回退到 platforms 字段）
-  const supportedPlatforms = useMemo<Platform[]>(() => {
-    const fromUrls = software.platformUrls ? Object.keys(software.platformUrls) as Platform[] : [];
-    if (fromUrls.length > 0) return fromUrls;
-    return (software.platforms?.length ? software.platforms : ['windows']) as Platform[];
-  }, [software]);
+  // 软件支持的平台列表（与首页「只看支持本机」判定共用同一实现，避免两处漂移）
+  const supportedPlatforms = useMemo<Platform[]>(
+    () => getSupportedPlatforms(software),
+    [software],
+  );
 
   // 主操作源（推荐）与其余源分开：普通用户只需点主按钮，其余源收进折叠区
   const primarySource = useMemo(

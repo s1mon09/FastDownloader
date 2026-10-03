@@ -1,8 +1,9 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import type { SoftwareEntry } from '../types';
+import type { SoftwareEntry, Platform } from '../types';
 import { getCatalog, ApiError, getGlobalStats, getTopRanked } from '../api';
 import type { RankedItem } from '../api';
+import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import {
   clientSearch,
   getSuggestions,
@@ -64,6 +65,27 @@ function readSortPref(): SortKey {
 function writeSortPref(key: SortKey): void {
   try {
     localStorage.setItem(SORT_STORAGE_KEY, key);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** 「只看支持本机」筛选偏好存储键 */
+const PLATFORM_FILTER_KEY = 'ms_platform_filter';
+
+/** 读取「只看支持本机」偏好 */
+function readPlatformFilterPref(): boolean {
+  try {
+    return localStorage.getItem(PLATFORM_FILTER_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** 写入「只看支持本机」偏好 */
+function writePlatformFilterPref(on: boolean): void {
+  try {
+    localStorage.setItem(PLATFORM_FILTER_KEY, on ? '1' : '0');
   } catch {
     /* ignore */
   }
@@ -132,16 +154,32 @@ function LoadingState() {
 }
 
 /** 空结果状态 */
-function EmptyState({ query }: { query: string }) {
+function EmptyState({
+  query,
+  hint,
+  onReset,
+}: {
+  query: string;
+  hint?: string;
+  /** 存在筛选条件时提供一键清除入口 */
+  onReset?: () => void;
+}) {
   return (
     <div className="state">
       <div className="empty-mark">{'\u00d7'}</div>
       <h3>未找到匹配的软件</h3>
       <p>
-        {query
-          ? `没有与 "${query}" 匹配的结果，请尝试其他关键词或清除筛选条件。`
-          : '当前筛选条件下暂无软件，请切换类别查看。'}
+        {hint
+          ? hint
+          : query
+            ? `没有与 "${query}" 匹配的结果，请尝试其他关键词或清除筛选条件。`
+            : '当前筛选条件下暂无软件，请切换类别查看。'}
       </p>
+      {onReset && (
+        <button className="btn btn-cyan" style={{ marginTop: 18 }} type="button" onClick={onReset}>
+          清除全部筛选
+        </button>
+      )}
     </div>
   );
 }
@@ -240,6 +278,14 @@ export default function HomePage() {
   useEffect(() => {
     writeSortPref(sortBy);
   }, [sortBy]);
+
+  // 当前用户系统（优先记住的手动选择，其次自动识别），用于「只看支持本机」筛选与卡片标记
+  const [currentPlatform] = useState<Platform>(() => resolveInitialPlatform());
+  // 只看支持当前系统的软件（持久化，避免每次进站都要重新开启）
+  const [onlyMyPlatform, setOnlyMyPlatform] = useState<boolean>(readPlatformFilterPref);
+  useEffect(() => {
+    writePlatformFilterPref(onlyMyPlatform);
+  }, [onlyMyPlatform]);
 
   // 搜索输入防抖
   useEffect(() => {
@@ -461,13 +507,17 @@ export default function HomePage() {
 
   // 左侧栏：按类别分组的软件快捷入口（基于已加载的全量目录）
   const sidebarGroups = useMemo(() => {
-    return CATEGORY_GROUPS.map((g) => ({
-      ...g,
-      items: g.key
+    return CATEGORY_GROUPS.map((g) => {
+      const base = g.key
         ? allItemsRef.current.filter((s) => s.category === g.key)
-        : allItemsRef.current,
-    })).filter((g) => g.items.length > 0);
-  }, [suggestionsVersion]);
+        : allItemsRef.current;
+      // 开启「只看支持本机」时，类别计数同步按平台过滤，避免计数与结果数不一致
+      const list = onlyMyPlatform
+        ? base.filter((s) => getSupportedPlatforms(s).includes(currentPlatform))
+        : base;
+      return { ...g, items: list };
+    }).filter((g) => g.items.length > 0);
+  }, [suggestionsVersion, onlyMyPlatform, currentPlatform]);
 
   // 根据排序偏好对结果排序（不修改原数组）
   const sortedItems = useMemo(() => {
@@ -487,6 +537,12 @@ export default function HomePage() {
     }
     return arr;
   }, [items, sortBy]);
+
+  // 应用「只看支持本机」筛选（在排序之后，保持排序结果稳定）
+  const visibleItems = useMemo(() => {
+    if (!onlyMyPlatform) return sortedItems;
+    return sortedItems.filter((s) => getSupportedPlatforms(s).includes(currentPlatform));
+  }, [sortedItems, onlyMyPlatform, currentPlatform]);
 
   const activeCategory = CATEGORY_GROUPS.find((c) => c.key === category);
 
@@ -802,12 +858,17 @@ export default function HomePage() {
         </div>
       </div>
 
-      {/* 结果计数 */}
+      {/* 结果计数 + 本机平台筛选 */}
       {!loading && !error && (
         <div className="breadcrumb" style={{ marginBottom: 16 }}>
           <span>
-            扫描到 <b style={{ color: 'var(--neon-cyan)' }}>{items.length}</b> 个结果
+            扫描到 <b style={{ color: 'var(--neon-cyan)' }}>{visibleItems.length}</b> 个结果
           </span>
+          {onlyMyPlatform && items.length !== visibleItems.length && (
+            <span className="current filtered-note">
+              已隐藏 {items.length - visibleItems.length} 个不支持 {PLATFORM_LABELS_FULL[currentPlatform]} 的软件
+            </span>
+          )}
           {activeCategory && activeCategory.key && (
             <>
               <span className="sep">|</span>
@@ -820,6 +881,16 @@ export default function HomePage() {
               <span className="current">关键词: {debouncedQuery}</span>
             </>
           )}
+          <button
+            type="button"
+            className={`platform-filter-toggle${onlyMyPlatform ? ' active' : ''}`}
+            aria-pressed={onlyMyPlatform}
+            onClick={() => setOnlyMyPlatform((v) => !v)}
+            title={`只显示支持 ${PLATFORM_LABELS_FULL[currentPlatform]} 的软件`}
+          >
+            <span className="pft-dot" aria-hidden="true" />
+            只看支持本机（{PLATFORM_LABELS_FULL[currentPlatform]}）
+          </button>
           {items.length > 1 && (
             <label className="sort-control">
               <span className="sort-label">排序</span>
@@ -845,11 +916,28 @@ export default function HomePage() {
         <LoadingState />
       ) : error ? (
         <ErrorState message={error} onRetry={fetchCatalog} />
-      ) : items.length === 0 ? (
-        <EmptyState query={debouncedQuery} />
+      ) : visibleItems.length === 0 ? (
+        <EmptyState
+          query={debouncedQuery}
+          hint={
+            onlyMyPlatform && items.length > 0
+              ? `已过滤掉不支持 ${PLATFORM_LABELS_FULL[currentPlatform]} 的软件，可关闭「只看支持本机」查看全部。`
+              : undefined
+          }
+          onReset={
+            query || category || onlyMyPlatform
+              ? () => {
+                  setQuery('');
+                  setDebouncedQuery('');
+                  setCategory('');
+                  setOnlyMyPlatform(false);
+                }
+              : undefined
+          }
+        />
       ) : (
         <div className="grid">
-          {sortedItems.map((sw, i) => (
+          {visibleItems.map((sw, i) => (
             <div
               key={sw.id}
               className="reveal"
@@ -858,6 +946,7 @@ export default function HomePage() {
               <SoftwareCard
                 software={sw}
                 highlightQuery={debouncedQuery}
+                currentPlatform={currentPlatform}
               />
             </div>
           ))}

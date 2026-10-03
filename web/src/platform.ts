@@ -123,3 +123,29 @@ export function resolveInitialPlatform(supported?: readonly string[] | null): Pl
     : detectPlatform();
   return pickPlatform(detection, supported);
 }
+
+/** 判定平台支持所需的最小字段集合（与 SoftwareEntry 兼容） */
+export interface PlatformSupportShape {
+  platformUrls?: Partial<Record<Platform, string>>;
+  platforms?: Platform[];
+}
+
+/**
+ * 解析软件支持的平台列表。
+ *
+ * 判定优先级与下载弹窗一致：
+ *   1. `platformUrls` 的 key（后端同步器按真实可下载 URL 填充，最能反映实际支持情况）；
+ *   2. `platforms` 字段；
+ *   3. 兜底为 Windows（本站在桌面端以 Windows 用户为主）。
+ *
+ * 用于首页「只看支持本机」筛选与卡片「本机不支持」标记，避免普通用户
+ * 下载到无法在本机安装的软件。
+ */
+export function getSupportedPlatforms(software: PlatformSupportShape): Platform[] {
+  const fromUrls = software.platformUrls
+    ? (Object.keys(software.platformUrls) as Platform[])
+    : [];
+  if (fromUrls.length > 0) return fromUrls;
+  if (software.platforms && software.platforms.length > 0) return software.platforms;
+  return ['windows'];
+}

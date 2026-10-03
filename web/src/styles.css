@@ -5148,6 +5148,11 @@ mark.hl {
   background: rgba(252, 211, 77, 0.1);
   border-color: rgba(252, 211, 77, 0.3);
 }
+/* 当前用户系统对应的平台标签：加一圈高亮，一眼看出「本机就是这个系统」 */
+.pf-tag.pf-cur {
+  box-shadow: 0 0 0 2px rgba(92, 201, 255, 0.55);
+  border-color: var(--neon-cyan);
+}
 /* 平台切换 Tab */
 .swap-pf-tabs {
   display: inline-flex;
@@ -5465,6 +5470,73 @@ mark.hl {
     padding: 6px 12px;
     font-size: 12px;
   }
+}
+
+/* ===== 「只看支持本机」筛选开关 ===== */
+.platform-filter-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out),
+              border-color var(--dur-fast) var(--ease-out),
+              background var(--dur-fast) var(--ease-out);
+}
+.platform-filter-toggle:hover {
+  color: var(--text-main);
+  border-color: var(--line-bright);
+  background: var(--bg-raised);
+}
+.platform-filter-toggle.active {
+  color: var(--neon-green);
+  border-color: rgba(52, 211, 153, 0.5);
+  background: rgba(52, 211, 153, 0.1);
+}
+/* 开关前的小圆点：关闭时空心，开启时实心发光 */
+.platform-filter-toggle .pft-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.platform-filter-toggle.active .pft-dot {
+  background: currentColor;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.6);
+}
+/* 过滤提示文案（已隐藏 N 个） */
+.breadcrumb .filtered-note {
+  color: var(--neon-green);
+}
+
+/* ===== 卡片：本机不支持标记 ===== */
+.card-unsupported {
+  /* 轻微降透明度，但保持可读与可点击（用户可能替其他设备下载） */
+  opacity: 0.78;
+}
+.card-unsupported:hover {
+  opacity: 1;
+}
+.card-unsupported-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--neon-yellow);
+  background: rgba(252, 211, 77, 0.12);
+  border: 1px solid rgba(252, 211, 77, 0.35);
 }
 
 /* ===== 指导性专栏式详情页布局 ===== */
