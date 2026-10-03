@@ -1136,8 +1136,98 @@ const ENRICHMENTS = {
   },
 };
 
+const PLATFORMS = ['windows', 'macos', 'linux'];
+
+/**
+ * 静态校验 ENRICHMENTS 配置，避免脏配置写进 catalog.json。
+ *
+ * 同步器直到每日 cron 才会真正解析这些配置，一旦写错（repo 少了 owner、
+ * 正则写坏、某平台既没有 assetMatch 也没有 platformUrls），错误链接可能
+ * 直接落到线上目录。这里在写文件前一次性校验，发现非法立即退出。
+ */
+function validateEnrichments(catalog) {
+  const errors = [];
+  const entryById = new Map(catalog.map((e) => [e.id, e]));
+
+  /** 断言正则字符串可编译 */
+  const checkRegex = (label, value) => {
+    if (value === undefined) return;
+    if (typeof value !== 'string' || !value) {
+      errors.push(`${label}: 必须是非空字符串`);
+      return;
+    }
+    try {
+      new RegExp(value);
+    } catch (e) {
+      errors.push(`${label}: 正则非法（${e.message}）`);
+    }
+  };
+
+  for (const [id, config] of Object.entries(ENRICHMENTS)) {
+    const entry = entryById.get(id);
+    if (!entry) {
+      errors.push(`${id}: ENRICHMENTS 中的 id 在 catalog 中不存在`);
+      continue;
+    }
+    const vs = config.versionSync ?? {};
+    const { platformUrls } = config;
+
+    if (!config.versionSync) {
+      errors.push(`${id}: 缺少 versionSync`);
+      continue;
+    }
+
+    if (vs.type === 'github-releases') {
+      if (typeof vs.repo !== 'string' || !/^[^/\s]+\/[^/\s]+$/.test(vs.repo)) {
+        errors.push(`${id}: repo 必须为 OWNER/REPO 形式，实际为「${vs.repo}」`);
+      }
+    } else if (vs.type === 'json-api') {
+      if (typeof vs.url !== 'string' || !/^https:\/\//.test(vs.url)) {
+        errors.push(`${id}: json-api 需要合法的 https url`);
+      }
+      if (typeof vs.jsonPath?.version !== 'string' || !vs.jsonPath.version) {
+        errors.push(`${id}: json-api 需要 jsonPath.version`);
+      }
+    } else if (vs.type !== 'static') {
+      errors.push(`${id}: 未知 versionSync.type「${vs.type}」`);
+    }
+
+    // 每个「声明支持」的平台都必须有 URL 来源（assetMatch 命中或 platformUrls 模板）
+    for (const plat of entry.platforms ?? []) {
+      const hasTemplate = Boolean(platformUrls?.[plat]);
+      const hasAsset = Boolean(vs.assetMatch?.[plat]);
+      if (!hasTemplate && !hasAsset) {
+        errors.push(`${id}: 平台 ${plat} 既无 platformUrls 也无 assetMatch，无法生成下载链接`);
+      }
+    }
+
+    // 所有正则字段的可编译性
+    for (const plat of PLATFORMS) {
+      checkRegex(`${id}.assetMatch.${plat}`, vs.assetMatch?.[plat]);
+      checkRegex(`${id}.checksumMatch.${plat}`, vs.checksumMatch?.[plat]);
+      checkRegex(`${id}.checksum.fileMatch.${plat}`, vs.checksum?.fileMatch?.[plat]);
+      checkRegex(`${id}.checksumJson.match.${plat}`, vs.checksumJson?.match?.[plat]);
+    }
+    checkRegex(`${id}.pick.extract`, vs.pick?.extract);
+    for (const [key, value] of Object.entries(vs.pick?.where ?? {})) {
+      // 仅以 ^ 开头的字符串会按正则解析，其余为严格相等
+      if (typeof value === 'string' && value.startsWith('^')) {
+        checkRegex(`${id}.pick.where.${key}`, value);
+      }
+    }
+  }
+
+  if (errors.length > 0) {
+    console.error(`✗ 目录配置校验失败（共 ${errors.length} 处）：`);
+    for (const msg of errors) console.error(`  - ${msg}`);
+    process.exit(1);
+  }
+}
+
 function enrichCatalog(filePath) {
   const catalog = JSON.parse(readFileSync(filePath, 'utf-8'));
+  // 写文件前先校验配置，避免非法配置进入 catalog.json
+  validateEnrichments(catalog);
   let enriched = 0;
   for (const entry of catalog) {
     const config = ENRICHMENTS[entry.id];

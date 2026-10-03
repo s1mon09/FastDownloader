@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, normalizeVersion, getSyncedCatalog } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, normalizeVersion, getSyncedCatalog, syncAll, probeUrlVerdict } from '../src/sync';
 import {
   resolvePlatformUrl,
   resolveVersionedPlatformUrl,
@@ -279,6 +279,136 @@ describe('同步目录与本地目录合并 getSyncedCatalog', () => {
     const env = createEnv();
     const merged = await getSyncedCatalog(env, catalog);
     expect(merged).toBe(catalog);
+  });
+});
+
+describe('同步容错与下载链接探测（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** 构造最小可同步条目（单平台 windows + github-releases） */
+  function makeSyncEntry(id: string, repo: string, windowsUrl: string): SoftwareEntry {
+    return {
+      id,
+      name: id,
+      description: '',
+      category: 'tool',
+      version: '1.0.0',
+      originalUrl: windowsUrl,
+      mirrorUrl: '',
+      size: 0,
+      sha256: '',
+      platforms: ['windows'],
+      vendor: '',
+      homepage: '',
+      platformUrls: { windows: windowsUrl },
+      versionSync: { type: 'github-releases', repo },
+    } as SoftwareEntry;
+  }
+
+  /** 从 fetch 入参中取出 URL 字符串（入参可能是 string / URL / Request） */
+  function urlOf(input: unknown): string {
+    if (typeof input === 'string') return input;
+    if (input instanceof URL) return input.href;
+    if (input && typeof input === 'object' && 'url' in input) {
+      return String((input as { url: unknown }).url);
+    }
+    return String(input);
+  }
+
+  it('probeUrlVerdict 按状态码判读：200/206→ok，404/410→bad，其余→unknown', async () => {
+    const env = createEnv();
+    const cases: Array<[number, 'ok' | 'bad' | 'unknown']> = [
+      [200, 'ok'],
+      [206, 'ok'],
+      [404, 'bad'],
+      [410, 'bad'],
+      [403, 'unknown'],
+      [503, 'unknown'],
+    ];
+    for (const [status, expected] of cases) {
+      globalThis.fetch = (async () => new Response(null, { status })) as typeof fetch;
+      expect(await probeUrlVerdict('https://dl.example.com/f.exe', env)).toBe(expected);
+    }
+  });
+
+  it('SYNC_SKIP_PROBE=1 时跳过探测，不发起任何请求', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    let called = 0;
+    globalThis.fetch = (async () => {
+      called++;
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+    expect(await probeUrlVerdict('https://dl.example.com/f.exe', env)).toBe('unknown');
+    expect(called).toBe(0);
+  });
+
+  it('单个软件同步失败不影响其他软件，失败条目保留原版本与链接', async () => {
+    // 跳过探测，让 mock 只需处理 GitHub API 请求
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const okEntry = makeSyncEntry('ok-app', 'owner/ok', 'https://dl.example.com/ok-{version}.exe');
+    const badEntry = makeSyncEntry('bad-app', 'owner/bad', 'https://dl.example.com/bad-{version}.exe');
+
+    globalThis.fetch = (async (input) => {
+      const url = urlOf(input);
+      if (url.includes('/repos/owner/ok/releases/latest')) {
+        return new Response(JSON.stringify({ tag_name: 'v2.0.0', assets: [] }), { status: 200 });
+      }
+      // 其余请求（含失败条目）一律 500，触发 fetchWithTimeout 抛错
+      return new Response('boom', { status: 500 });
+    }) as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([okEntry, badEntry], env);
+
+    // 一个成功一个失败，互不影响
+    expect(result.success).toBe(1);
+    expect(result.failed).toBe(1);
+    expect(result.results.find((r) => r.id === 'ok-app')?.ok).toBe(true);
+    const badRes = result.results.find((r) => r.id === 'bad-app');
+    expect(badRes?.ok).toBe(false);
+    expect(badRes?.error).toBeTruthy();
+
+    // 失败条目未被污染：版本与链接保持原值
+    const bad = out.find((e) => e.id === 'bad-app');
+    expect(bad?.version).toBe('1.0.0');
+    expect(bad?.platformUrls?.windows).toBe('https://dl.example.com/bad-{version}.exe');
+    // 成功条目已写入新版本与新链接
+    const ok = out.find((e) => e.id === 'ok-app');
+    expect(ok?.version).toBe('2.0.0');
+    expect(ok?.platformUrls?.windows).toBe('https://dl.example.com/ok-2.0.0.exe');
+  });
+
+  it('探测确认 404 时回退旧链接，无法判定时写入新链接', async () => {
+    const env = createEnv(); // 不跳过探测
+    const stale = makeSyncEntry('stale-app', 'owner/stale', 'https://dl.example.com/stale-{version}.exe');
+    const unknown = makeSyncEntry('unknown-app', 'owner/unknown', 'https://dl.example.com/unk-{version}.exe');
+
+    globalThis.fetch = (async (input) => {
+      const url = urlOf(input);
+      if (url.includes('/releases/latest')) {
+        return new Response(JSON.stringify({ tag_name: 'v2.0.0', assets: [] }), { status: 200 });
+      }
+      // 新建链接：stale 确认 404（bad），unk 返回 503（unknown）
+      if (url.includes('stale-2.0.0.exe')) return new Response(null, { status: 404 });
+      if (url.includes('unk-2.0.0.exe')) return new Response(null, { status: 503 });
+      return new Response(null, { status: 500 });
+    }) as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([stale, unknown], env);
+    // 探测只做兜底，绝不因此判定同步失败
+    expect(result.failed).toBe(0);
+
+    // 404 → 回退到「旧版本号解析出的旧链接」
+    const staleOut = out.find((e) => e.id === 'stale-app');
+    expect(staleOut?.version).toBe('2.0.0');
+    expect(staleOut?.platformUrls?.windows).toBe('https://dl.example.com/stale-1.0.0.exe');
+    // unknown → 按原样写入新链接
+    expect(out.find((e) => e.id === 'unknown-app')?.platformUrls?.windows).toBe(
+      'https://dl.example.com/unk-2.0.0.exe',
+    );
   });
 });
 

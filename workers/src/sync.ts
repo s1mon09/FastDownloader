@@ -46,6 +46,18 @@ const SYNCED_CATALOG_TTL = 25 * 3600;
 const FETCHER_TIMEOUT_MS = 10000;
 /** GitHub API 基础 URL */
 const GITHUB_API = 'https://api.github.com';
+/** 链接探测超时：5 秒（探测只做兜底，超时即视为无法判定） */
+const PROBE_TIMEOUT_MS = 5000;
+/**
+ * 链接探测使用的浏览器 UA。
+ * 部分 CDN 对非浏览器 UA 直接返回 403，会把本可用的链接误判为不可用，
+ * 故探测时伪装成常见浏览器。
+ */
+const PROBE_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+/** 链接探测判读结果 */
+export type ProbeVerdict = 'ok' | 'bad' | 'unknown';
 
 /** GitHub Release API 响应（仅关注用到的字段） */
 interface GitHubRelease {
@@ -109,6 +121,66 @@ async function fetchWithTimeout(url: string, env: Env, timeoutMs = FETCHER_TIMEO
   } finally {
     clearTimeout(timeout);
   }
+}
+
+/**
+ * 探测开关是否开启（逃生口）。
+ *
+ * 当探测因上游限流/风控大量误判时，可临时设置环境变量
+ * SYNC_SKIP_PROBE=1/true 关闭探测，恢复「无条件写入新链接」的旧行为。
+ */
+function isProbeSkipped(env: Env): boolean {
+  const flag = env.SYNC_SKIP_PROBE?.toLowerCase();
+  return flag === '1' || flag === 'true';
+}
+
+/**
+ * 单次探测：按状态码判读，网络异常/超时一律归为 unknown。
+ * 只读状态码，不读取响应体（GET 亦仅取 1 字节），避免浪费流量。
+ */
+async function probeOnce(url: string, method: 'HEAD' | 'GET'): Promise<ProbeVerdict> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const headers: Record<string, string> = { 'User-Agent': PROBE_UA, Accept: '*/*' };
+    // GET 复判时只取首字节，避免拉取完整安装包
+    if (method === 'GET') headers['Range'] = 'bytes=0-0';
+    const resp = await fetch(url, { method, headers, redirect: 'follow', signal: controller.signal });
+    // 释放响应体，避免占用连接（HEAD 无 body，GET 仅 1 字节）
+    try {
+      await resp.body?.cancel();
+    } catch {
+      // ignore
+    }
+    if (resp.status === 200 || resp.status === 206) return 'ok';
+    if (resp.status === 404 || resp.status === 410) return 'bad';
+    return 'unknown';
+  } catch {
+    // 超时 / DNS 失败 / 连接被重置等：无法判定，按 unknown 处理
+    return 'unknown';
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * 探测下载链接是否可用（同步前兜底，绝不阻断同步）。
+ *
+ * 版本同步会用新版本号重建 platformUrls，若上游 tag 命名规则变化
+ * （去 v 前缀、改用 `release-` 前缀等），模板可能拼出 404 坏链接。
+ * 这里在写入前做一次轻量探测：
+ *   - 200/206              → 'ok'      确认可用，写入新链接
+ *   - 404/410              → 'bad'     确认不存在，由调用方回退旧链接
+ *   - 405/403/501/超时/异常 → 'unknown' 无法判定，按原样写入新链接
+ *
+ * HEAD 被拒（部分 CDN 不支持 HEAD）时用 GET + Range: bytes=0-0 复判，
+ * 仍无法判定才归为 unknown。任何异常都被吞掉，保证同步流程不中断。
+ */
+export async function probeUrlVerdict(url: string, env: Env): Promise<ProbeVerdict> {
+  if (isProbeSkipped(env)) return 'unknown';
+  const head = await probeOnce(url, 'HEAD');
+  if (head !== 'unknown') return head;
+  return probeOnce(url, 'GET');
 }
 
 /**
@@ -462,18 +534,34 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     //   1. assetUrls[plat]（assetMatch 命中的精确文件，优先级最高）
     //   2. platformUrls[plat] 模板 + 新版本号变量替换
     // 注意：即使 entry.platformUrls 缺失，只要 assetMatch 命中也会填充。
-    const resolved: PlatformUrls = { ...(entry.platformUrls ?? {}) };
+    //
+    // 探测兜底（只针对「模板拼出来」的链接）：
+    //   - assetMatch 命中的地址来自 GitHub 最新 release 的精确文件名，必然存在，无需探测；
+    //   - 模板拼接的链接才可能因上游命名规则变化而 404，故先探测可达性，
+    //     确认 404 时回退到「用旧版本号解析出的旧链接」，避免把坏链接写进线上目录；
+    //   - 探测无法判定（unknown，如 CDN 拒绝 HEAD/超时）时按原样写入新链接，绝不阻断同步。
+    const oldUrls: PlatformUrls = {};
     for (const plat of ['windows', 'macos', 'linux'] as const) {
-      const fromAsset = assetUrls?.[plat];
-      if (fromAsset) {
-        resolved[plat] = fromAsset;
-        continue;
-      }
       const tpl = entry.platformUrls?.[plat];
-      if (tpl) {
-        resolved[plat] = replaceVars(tpl, newVersion);
-      }
+      // 旧链接用「旧版本号」解析，保证回退到的是曾经可用的具体地址（而非含 {version} 的模板）
+      if (tpl) oldUrls[plat] = replaceVars(tpl, oldVersion);
     }
+
+    const resolved: PlatformUrls = { ...(entry.platformUrls ?? {}) };
+    await Promise.all(
+      (['windows', 'macos', 'linux'] as const).map(async (plat) => {
+        const fromAsset = assetUrls?.[plat];
+        if (fromAsset) {
+          resolved[plat] = fromAsset;
+          return;
+        }
+        const tpl = entry.platformUrls?.[plat];
+        if (!tpl) return;
+        const candidate = replaceVars(tpl, newVersion);
+        const verdict = await probeUrlVerdict(candidate, env);
+        resolved[plat] = verdict === 'bad' && oldUrls[plat] ? oldUrls[plat] : candidate;
+      }),
+    );
     if (Object.keys(resolved).length > 0) {
       entry.platformUrls = resolved;
       // 向后兼容：originalUrl 同步为 windows 平台 URL
