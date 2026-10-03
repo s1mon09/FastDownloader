@@ -18,8 +18,11 @@
     <!-- 站点验证：百度搜索资源平台 -->
     <meta name="baidu-site-verification" content="codeva-013vCxoEvc" />
 
+    <!-- 站点统计：Cloudflare Web Analytics（zone 级自动注入对静态/缓存响应不生效，故显式引用） -->
+    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8227ead6708d44fd83dca841e5b21b85"}'></script>
+
     <!-- Content-Security-Policy：限制资源加载源，防 XSS 纵深防御 -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://api.kodao.site https://kodao.site; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://api.kodao.site https://kodao.site https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta http-equiv="Referrer-Policy" content="no-referrer" />
 
