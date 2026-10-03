@@ -122,6 +122,43 @@ describe('安全响应头与错误兜底', () => {
     });
     expect(denied.headers.get('access-control-allow-origin')).toBeNull();
   });
+
+  it('Pages 部署预览域名（含 hash 前缀）也放行', async () => {
+    const res = await request('/api/health', {
+      headers: { Origin: 'https://da1885db.mirror-download-station.pages.dev' },
+    });
+    expect(res.headers.get('access-control-allow-origin'))
+      .toBe('https://da1885db.mirror-download-station.pages.dev');
+  });
+
+  it('Vite preview 端口 4173 放行', async () => {
+    const res = await request('/api/health', {
+      headers: { Origin: 'http://localhost:4173' },
+    });
+    expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:4173');
+  });
+
+  it('仿冒域名不会被通配符误放行', async () => {
+    // 通配符要求域名后缀完全匹配，以下均不应命中
+    for (const origin of [
+      'https://mirror-download-station.pages.dev.evil.com',
+      'https://evil-mirror-download-station.pages.dev.attacker.net',
+      'https://evil-kodao.site.example.com',
+    ]) {
+      const res = await request('/api/health', { headers: { Origin: origin } });
+      expect(
+        res.headers.get('access-control-allow-origin'),
+        `${origin} 不应被放行`,
+      ).toBeNull();
+    }
+  });
+
+  it('通配符路径不能跨越斜杠逃逸到其他站点', async () => {
+    const res = await request('/api/health', {
+      headers: { Origin: 'https://a.pages.dev/../evil.example.com' },
+    });
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
 });
 
 describe('目录接口 /api/catalog', () => {
