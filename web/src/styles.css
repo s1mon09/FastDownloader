@@ -1914,6 +1914,21 @@ a:focus:not(:focus-visible) {
 .mirror-card.active .mirror-name {
   color: var(--neon-cyan);
 }
+/* 「最快」标记：自动测速后延迟最低的镜像 */
+.mirror-fastest-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--neon-green);
+  background: rgba(94, 237, 148, 0.12);
+  border: 1px solid rgba(94, 237, 148, 0.35);
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+  vertical-align: 1px;
+}
 .mirror-latency {
   font-size: var(--fs-xs);
   font-weight: 700;
@@ -3690,6 +3705,76 @@ mark.hl {
   white-space: nowrap;
 }
 
+/* 无历史版本时的说明条：与版本选择器同尺寸，视觉更轻 */
+.dl-version-bar-empty {
+  gap: 10px;
+}
+.dl-version-empty-hint {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--text-faint);
+  line-height: 1.4;
+}
+
+/* 在线安装器：标题内小徽章 */
+.dl-installer-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--neon-yellow, #f5d76e);
+  background: rgba(245, 215, 110, 0.12);
+  border: 1px solid rgba(245, 215, 110, 0.35);
+  border-radius: 999px;
+  letter-spacing: 0.04em;
+}
+
+/* 在线安装器：主按钮上方的醒目提示 */
+.dl-installer-notice {
+  display: flex;
+  gap: 10px;
+  margin: 12px 20px 0;
+  padding: 12px 14px;
+  background: rgba(245, 215, 110, 0.08);
+  border: 1px solid rgba(245, 215, 110, 0.3);
+  border-radius: var(--radius-sm);
+}
+.dl-installer-notice-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(245, 215, 110, 0.18);
+  color: var(--neon-yellow, #f5d76e);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+}
+.dl-installer-notice-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.dl-installer-notice-title {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--neon-yellow, #f5d76e);
+}
+.dl-installer-notice-text {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
 /* 历史版本徽章（弹窗标题内） */
 .dl-history-badge {
   display: inline-flex;
@@ -3926,6 +4011,114 @@ mark.hl {
 }
 .dl-secondary .btn-ghost {
   font-size: var(--fs-sm);
+}
+
+/* ===== 下载弹窗主操作（普通用户只需面对这一个按钮） ===== */
+.dl-primary {
+  padding: 16px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.dl-primary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 16px 24px;
+  background: var(--neon-cyan);
+  color: var(--bg-void);
+  border-radius: var(--radius);
+  text-decoration: none;
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 6px 24px rgba(56, 189, 248, 0.28);
+  transition: transform var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    background var(--dur-fast) var(--ease-out);
+}
+.dl-primary-btn:hover {
+  background: #6fd4ff;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 30px rgba(56, 189, 248, 0.4);
+}
+.dl-primary-btn:active {
+  transform: translateY(0);
+}
+.dl-primary-btn:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 3px;
+}
+.dl-primary-icon {
+  font-size: 19px;
+  line-height: 1;
+}
+.dl-primary-note {
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  line-height: 1.5;
+}
+.dl-primary-meta {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+
+/* ===== 其他下载源（默认收起） ===== */
+.dl-advanced {
+  border-bottom: 1px solid var(--line);
+}
+.dl-advanced-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 13px 20px;
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  text-align: left;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.dl-advanced-toggle:hover {
+  color: var(--text-main);
+}
+.dl-advanced-toggle:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: -2px;
+}
+.dl-advanced-caret {
+  display: inline-block;
+  font-size: 11px;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.dl-advanced-caret.open {
+  transform: rotate(90deg);
+}
+.dl-advanced-count {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  padding: 1px 7px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+}
+.dl-source-list-advanced {
+  padding-bottom: 6px;
 }
 
 /* ===== 复制 Toast 提示 ===== */

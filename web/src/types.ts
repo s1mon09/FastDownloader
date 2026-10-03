@@ -47,6 +47,12 @@ export interface SoftwareEntry {
   homepage: string;
   /** 各平台下载 URL（由后端同步器填充，优先于 originalUrl） */
   platformUrls?: PlatformUrls;
+  /** 是否提供历史版本选择，默认 true（false 表示 URL 无法按版本安全重建） */
+  historicalVersions?: boolean;
+  /** 安装包类型，默认 'offline'；'bootstrapper' 表示在线引导安装器（非完整离线包） */
+  installerType?: 'offline' | 'bootstrapper';
+  /** 安装器提示文案（installerType='bootstrapper' 时展示） */
+  installerNote?: string;
   /** 最后同步时间（ISO 字符串） */
   lastSyncedAt?: string;
 }

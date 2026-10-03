@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse } from '../types';
 import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS, softwareSlug } from '../../../shared/constants';
 import localCatalog from '../data/catalog.json';
-import { getSyncedCatalog } from '../sync';
+import { getSyncedCatalog, normalizeVersion } from '../sync';
 
 /**
  * 目录路由
@@ -194,16 +194,25 @@ catalog.get('/:id', async (c) => {
  * 带超时的 fetch（用于历史版本抓取）。
  * 非 2xx 响应或网络错误时抛出，交由路由层 catch 后标记 fallback。
  */
-async function fetchWithTimeout(url: string, timeoutMs = VERSIONS_TIMEOUT_MS): Promise<Response> {
+async function fetchWithTimeout(
+  url: string,
+  timeoutMs = VERSIONS_TIMEOUT_MS,
+  env?: Env,
+): Promise<Response> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const resp = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
-      },
-    });
+    const isGitHub = url.startsWith('https://api.github.com');
+    const headers: Record<string, string> = {
+      'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
+    };
+    // GitHub API 需专用 Accept；注入 Token 可把匿名 60/h 提升到 5000/h，
+    // 否则共享出口 IP 极易被限流，导致历史版本时有时无。
+    if (isGitHub) {
+      headers['Accept'] = 'application/vnd.github+json';
+      if (env?.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+    }
+    const resp = await fetch(url, { signal: controller.signal, headers });
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status} for ${url}`);
     }
@@ -442,12 +451,112 @@ const VERSION_FETCHERS: Record<string, (currentVersion: string) => Promise<Versi
 };
 
 /**
+ * 通用 GitHub Releases 历史版本
+ *
+ * 适用于所有 versionSync.type === 'github-releases' 且配置了 repo 的软件，
+ * 无需逐个硬编码 fetcher。核心是复用同步器的 normalizeVersion 规则把 tag
+ * 归一化为版本号（v1.61.101 → 1.61.101、bun-v1.4.2 → 1.4.2），
+ * 与 entry.version 保持同一「风格」，从而保证前端按版本整串重建 URL 时能正确替换。
+ *
+ * url 字段：优先用 versionSync.assetMatch 从该 release 的 assets 中匹配出对应
+ * 平台文件的直链，匹配不到时回退到 release 页面（该字段仅用于展示/跳转，
+ * 实际下载链接由前端按版本重建生成）。
+ */
+async function fetchGithubReleasesVersions(entry: SoftwareEntry, env: Env): Promise<VersionInfo[]> {
+  const repo = entry.versionSync?.repo;
+  if (!repo) return [];
+  const resp = await fetchWithTimeout(
+    `https://api.github.com/repos/${repo}/releases?per_page=${VERSIONS_MAX * 3}`,
+    VERSIONS_TIMEOUT_MS,
+    env,
+  );
+  const releases = (await resp.json()) as Array<{
+    tag_name?: string;
+    published_at?: string;
+    prerelease?: boolean;
+    draft?: boolean;
+    assets?: Array<{ name?: string; browser_download_url?: string }>;
+  }>;
+  if (!Array.isArray(releases)) return [];
+
+  // assetMatch 是按「文件名」匹配各平台安装包的正则；这里取首个可用的用于挑 url
+  const assetMatch = entry.versionSync?.assetMatch;
+  const assetPattern = assetMatch?.windows ?? assetMatch?.macos ?? assetMatch?.linux;
+  const assetRe = assetPattern ? new RegExp(assetPattern) : null;
+
+  const seen = new Set<string>();
+  const out: VersionInfo[] = [];
+  for (const rel of releases) {
+    if (!rel.tag_name || rel.draft || rel.prerelease) continue;
+    const version = normalizeVersion(rel.tag_name);
+    if (!version || version === entry.version || seen.has(version)) continue;
+    seen.add(version);
+    const asset = assetRe
+      ? (rel.assets ?? []).find((a) => a.name && assetRe.test(a.name))
+      : undefined;
+    out.push({
+      version,
+      date: rel.published_at,
+      url: asset?.browser_download_url
+        ?? `https://github.com/${repo}/releases/tag/${encodeURIComponent(rel.tag_name)}`,
+    });
+    if (out.length >= VERSIONS_MAX) break;
+  }
+  return out;
+}
+
+/** 预发布标签后缀（Atom 流不区分正式的预发布标记，只能按常见命名过滤） */
+const PRERELEASE_TAG_RE = /[-.](rc|alpha|beta|pre|preview|dev|nightly|canary)\d*$/i;
+
+/**
+ * GitHub 官方 Atom 发布流兜底
+ *
+ * 数据源：https://github.com/{repo}/releases.atom
+ * 这是 GitHub 的静态订阅源，**不消耗 API 速率配额**，因此可在匿名配额
+ * （60/h，Cloudflare 出口 IP 共享）被限流时继续提供历史版本。
+ * 代价是条目不含 assets 直链、也不区分预发布，故按常见标签后缀过滤预发布。
+ */
+async function fetchGithubReleasesAtom(entry: SoftwareEntry, env: Env): Promise<VersionInfo[]> {
+  const repo = entry.versionSync?.repo;
+  if (!repo) return [];
+  const resp = await fetchWithTimeout(
+    `https://github.com/${repo}/releases.atom`,
+    VERSIONS_TIMEOUT_MS,
+    env,
+  );
+  const xml = await resp.text();
+  const out: VersionInfo[] = [];
+  const seen = new Set<string>();
+  // 每个 <entry> 一个发布，从 <link ... href=".../releases/tag/XXX"> 提取 tag
+  for (const block of xml.split('<entry>').slice(1)) {
+    const link = block.match(/href="([^"]*\/releases\/tag\/[^"]+)"/);
+    if (!link) continue;
+    const rawTag = decodeURIComponent(link[1].split('/releases/tag/')[1] ?? '');
+    if (!rawTag || PRERELEASE_TAG_RE.test(rawTag)) continue;
+    const version = normalizeVersion(rawTag);
+    if (!version || version === entry.version || seen.has(version)) continue;
+    seen.add(version);
+    const updated = block.match(/<updated>([^<]+)<\/updated>/);
+    out.push({
+      version,
+      date: updated?.[1],
+      url: `https://github.com/${repo}/releases/tag/${encodeURIComponent(rawTag)}`,
+    });
+    if (out.length >= VERSIONS_MAX) break;
+  }
+  return out;
+}
+
+/**
  * GET /api/catalog/:id/versions
  *
  * 返回指定软件的历史版本列表：
  * - software 不存在 → 404
  * - 命中 KV `versions:{id}` → 直接返回
- * - 按 software.name 分发到对应 fetcher；无 fetcher 时返回空 versions + fallback:false
+ * - 版本来源：优先按 software.name 匹配专用 fetcher；否则对
+ *   versionSync.type === 'github-releases' 的软件走通用 GitHub Releases fetcher
+ * - 显式关闭历史版本（historicalVersions === false）或两种来源都不适用时，
+ *   返回空 versions + fallback:false
  * - fetcher 抛错时返回空 versions + fallback:true（且不写缓存）
  * - 成功时写入 KV `versions:{id}`，TTL 24 小时
  */
@@ -465,7 +574,8 @@ catalog.get('/:id/versions', async (c) => {
     );
   }
 
-  const cacheKey = `versions:v3:${id}`;
+  // v5：新增 GitHub Atom 发布流兜底（应对 API 匿名配额限流），旧缓存需失效
+  const cacheKey = `versions:v5:${id}`;
 
   // 1. KV 缓存命中
   const cached = await c.env.CATALOG_CACHE.get<VersionsResponse>(cacheKey, 'json');
@@ -474,9 +584,13 @@ catalog.get('/:id/versions', async (c) => {
     return c.json(cached satisfies VersionsResponse);
   }
 
-  // 2. 无对应 fetcher：返回空 versions + fallback:false
+  // 2. 选择版本来源：
+  //    a. 按软件名精确匹配的专用 fetcher（需要定制解析逻辑的软件）
+  //    b. 通用 GitHub Releases fetcher（覆盖所有 github-releases 配置的软件）
   const fetcher = VERSION_FETCHERS[entry.name];
-  if (!fetcher) {
+  const useGithub =
+    !fetcher && entry.versionSync?.type === 'github-releases' && !!entry.versionSync.repo;
+  if (entry.historicalVersions === false || (!fetcher && !useGithub)) {
     const response: VersionsResponse = {
       current: entry.version,
       versions: [],
@@ -491,7 +605,16 @@ catalog.get('/:id/versions', async (c) => {
   let versions: VersionInfo[] = [];
   let fallback = false;
   try {
-    versions = await fetcher(entry.version);
+    if (fetcher) {
+      versions = await fetcher(entry.version);
+    } else {
+      try {
+        versions = await fetchGithubReleasesVersions(entry, c.env);
+      } catch {
+        // GitHub API 匿名配额易被限流：回退到不消耗配额的 Atom 发布流
+        versions = await fetchGithubReleasesAtom(entry, c.env);
+      }
+    }
   } catch {
     fallback = true;
     versions = [];

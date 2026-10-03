@@ -32,15 +32,6 @@ export interface DownloadDialogProps {
   onClose: () => void;
 }
 
-/** 从 URL 提取域名用于展示 */
-function getDomain(url: string): string {
-  try {
-    return new URL(url).hostname;
-  } catch {
-    return url;
-  }
-}
-
 /** 获取元素的所有可聚焦后代 */
 function getFocusable(container: HTMLElement): HTMLElement[] {
   const selector = 'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -58,6 +49,10 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   // 历史版本列表（仅部分软件提供）与当前选中的版本（空串表示最新版）
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [selectedVersion, setSelectedVersion] = useState('');
+  // 历史版本是否已加载完成（用于在无历史版本时给出明确说明，而非一直空白）
+  const [versionsLoaded, setVersionsLoaded] = useState(false);
+  // 其他下载源是否展开（默认收起，让普通用户只需面对一个下载按钮）
+  const [showAllSources, setShowAllSources] = useState(false);
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
   useEffect(() => {
@@ -65,12 +60,16 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     let cancelled = false;
     setVersions([]);
     setSelectedVersion('');
+    setVersionsLoaded(false);
     getSoftwareVersions(software.id)
       .then((data) => {
         if (!cancelled) setVersions(data.versions ?? []);
       })
       .catch(() => {
         if (!cancelled) setVersions([]);
+      })
+      .finally(() => {
+        if (!cancelled) setVersionsLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -164,6 +163,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   // 当前实际下载的版本号（用于头部展示与源链接生成）
   const displayVersion = isHistorical ? activeVersion : software.version;
 
+  // 在线引导安装器（非完整离线包）：需要在 UI 明确说明，避免用户误以为拿到了完整安装包
+  const isBootstrapper = software.installerType === 'bootstrapper';
+
   // 过滤出有有效 URL 的源，推荐源已通过 MIRROR_SOURCES 顺序置顶
   // 平台/版本切换时重新计算；指定历史版本时无对应镜像规则的源会被过滤掉
   const availableSources = useMemo(
@@ -191,10 +193,21 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return (software.platforms?.length ? software.platforms : ['windows']) as Platform[];
   }, [software]);
 
+  // 主操作源（推荐）与其余源分开：普通用户只需点主按钮，其余源收进折叠区
+  const primarySource = useMemo(
+    () => availableSources.find((item) => item.source.kind === 'recommended') ?? availableSources[0] ?? null,
+    [availableSources],
+  );
+  const otherSources = useMemo(
+    () => availableSources.filter((item) => item !== primarySource),
+    [availableSources, primarySource],
+  );
+
   // 打开弹窗时：按用户系统自动选中平台；若该软件不支持则退回其支持的首个平台
   useEffect(() => {
     if (!open) return;
     setSelectedPlatform(pickPlatform(detectPlatform(), supportedPlatforms));
+    setShowAllSources(false);
   }, [open, software.id, supportedPlatforms]);
 
   // 处理源点击：记录下载历史（官网访问不计入）后关闭弹窗，导航由 <a target="_blank"> 原生处理。
@@ -250,6 +263,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               <span className="dl-meta-tag">{categoryLabel}</span>
               <span className="dl-meta-sep">·</span>
               <span className="dl-meta-text">{formatFileSize(software.size)}</span>
+              {isBootstrapper && (
+                <span className="dl-installer-badge" title="下载的是在线安装器，不是完整离线包">
+                  在线安装器
+                </span>
+              )}
             </div>
           </div>
           <button className="dl-close" onClick={onClose} aria-label="关闭" type="button">
@@ -285,8 +303,22 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
         )}
         {supportedPlatforms.length > 1 && <PlatformAutoHint />}
 
+        {/* 在线安装器提示：明确告知下载的不是完整离线包 */}
+        {isBootstrapper && (
+          <div className="dl-installer-notice" role="note">
+            <span className="dl-installer-notice-icon" aria-hidden="true">i</span>
+            <div className="dl-installer-notice-body">
+              <span className="dl-installer-notice-title">下载的是在线安装器，不是完整离线包</span>
+              <span className="dl-installer-notice-text">
+                {software.installerNote
+                  ?? '该文件体积很小，运行后需联网下载完整程序，请保持网络畅通。'}
+              </span>
+            </div>
+          </div>
+        )}
+
         {/* 版本选择器 — 有历史版本且当前软件支持按版本下载时显示 */}
-        {canSelectVersion && (
+        {canSelectVersion ? (
           <div className="dl-version-bar">
             <span className="dl-version-label">下载版本</span>
             <select
@@ -307,43 +339,89 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               <span className="dl-version-note">历史版本建议使用「本平台镜像」下载</span>
             )}
           </div>
+        ) : versionsLoaded && (
+          /* 无历史版本时给出明确说明，而不是让版本入口凭空消失 */
+          <div className="dl-version-bar dl-version-bar-empty">
+            <span className="dl-version-label">下载版本</span>
+            <span className="dl-version-empty-hint">
+              {software.historicalVersions === false
+                ? '该软件的下载链接不支持选择历史版本，仅提供最新版'
+                : '官方未公开历史版本列表，仅提供最新版'}
+            </span>
+          </div>
         )}
 
-        {/* 源列表 */}
-        <div className="dl-source-list">
-          {availableSources.map(({ source, url }) => {
-            const isHomepage = source.id === 'homepage';
-            const isRecommended = source.kind === 'recommended';
-            return (
-              <a
-                key={source.id}
-                className={`dl-source-item kind-${source.kind}`}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => handleSourceClick(source.name, isHomepage)}
-              >
-                <span className="dl-source-badge">{source.badge}</span>
-                <div className="dl-source-info">
-                  <span className="dl-source-name">
-                    {source.name}
-                    {isRecommended && <span className="dl-rec-mark">推荐</span>}
-                  </span>
-                  <span className="dl-source-domain mono">{getDomain(url)}</span>
-                </div>
-                <span className="dl-source-action">
-                  {isHomepage ? '访问' : '下载'}
-                  <span className="dl-action-arrow" aria-hidden="true">{isHomepage ? '→' : '↓'}</span>
-                </span>
-              </a>
-            );
-          })}
-        </div>
+        {/* 主操作：普通用户只需点这一个按钮 */}
+        {primarySource && (
+          <div className="dl-primary">
+            <a
+              className="dl-primary-btn"
+              href={primarySource.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => handleSourceClick(primarySource.source.name, false)}
+            >
+              <span className="dl-primary-icon" aria-hidden="true">{'\u2193'}</span>
+              <span className="dl-primary-title">立即下载</span>
+            </a>
+            <p className="dl-primary-note">
+              自动从最快的可用镜像获取，不用自己挑源
+              <span className="dl-primary-meta">
+                v{displayVersion} · {PLATFORM_LABELS[selectedPlatform]} · {formatFileSize(software.size)}
+              </span>
+            </p>
+          </div>
+        )}
+
+        {/* 其他下载源：默认收起，避免淹没主操作 */}
+        {otherSources.length > 0 && (
+          <div className="dl-advanced">
+            <button
+              type="button"
+              className="dl-advanced-toggle"
+              aria-expanded={showAllSources}
+              onClick={() => setShowAllSources((v) => !v)}
+            >
+              <span className={`dl-advanced-caret${showAllSources ? ' open' : ''}`} aria-hidden="true">
+                {'\u25b8'}
+              </span>
+              下载失败？换个下载源
+              <span className="dl-advanced-count">{otherSources.length}</span>
+            </button>
+            {showAllSources && (
+              <div className="dl-source-list dl-source-list-advanced">
+                {otherSources.map(({ source, url }) => {
+                  const isHomepage = source.id === 'homepage';
+                  return (
+                    <a
+                      key={source.id}
+                      className={`dl-source-item kind-${source.kind}`}
+                      href={url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => handleSourceClick(source.name, isHomepage)}
+                    >
+                      <span className="dl-source-badge">{source.badge}</span>
+                      <div className="dl-source-info">
+                        <span className="dl-source-name">{source.name}</span>
+                        <span className="dl-source-domain">{source.desc}</span>
+                      </div>
+                      <span className="dl-source-action">
+                        {isHomepage ? '访问' : '下载'}
+                        <span className="dl-action-arrow" aria-hidden="true">{isHomepage ? '→' : '↓'}</span>
+                      </span>
+                    </a>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 底部提示 */}
         <div className="dl-footer">
           <span className="dl-footer-hint">
-            推荐使用本平台镜像，下载失败可尝试其他源
+            下载完成后可在「开发者工具箱 → 文件校验」核对文件是否完整
           </span>
         </div>
       </div>

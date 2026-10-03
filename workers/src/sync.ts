@@ -20,6 +20,19 @@ export { replaceVars };
 
 /** KV key：同步后的目录（覆盖本地 catalog） */
 const SYNCED_CATALOG_KEY = 'catalog:synced:v1';
+/**
+ * 同步器负责维护、可从 KV 快照回填的字段。
+ * 其余字段（name/description/size/installerType/historicalVersions 等）一律以本地 catalog 为准，
+ * 避免旧快照覆盖本次部署新增的字段。
+ */
+const SYNCED_FIELDS = [
+  'version',
+  'platformUrls',
+  'originalUrl',
+  'checksums',
+  'sha256',
+  'lastSyncedAt',
+] as const;
 /** 同步目录 TTL：25 小时（略大于每日 cron 周期，确保下次同步前一直有效） */
 const SYNCED_CATALOG_TTL = 25 * 3600;
 /** 单个 fetcher 超时：10 秒 */
@@ -497,12 +510,28 @@ export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]):
   if (!cached || !Array.isArray(cached) || cached.length === 0) {
     return localCatalog;
   }
-  // KV 快照是「上次同步时刻」的目录，可能早于本次部署而缺少新增软件
-  // （否则新增软件要等下一次同步才可见，/download 也会 404）。
-  // 以本地目录为基准（决定条目集合与顺序），用快照中同 id 的条目覆盖
-  // （保留已同步的最新版本与平台 URL）。
+  // KV 快照是「上次同步时刻」的目录，可能早于本次部署：
+  //   - 缺少本次新增的软件（以本地目录决定条目集合与顺序）
+  //   - 缺少本次新增的字段（如 installerType / historicalVersions）
+  // 因此以本地目录为基准，仅用快照覆盖「同步器负责维护」的字段；
+  // 其余字段一律以本地 catalog 为准，避免旧快照把新增字段整体抹掉。
   const syncedById = new Map(cached.map((e) => [e.id, e]));
-  return localCatalog.map((entry) => syncedById.get(entry.id) ?? entry);
+  return localCatalog.map((entry) => {
+    const s = syncedById.get(entry.id);
+    if (!s) return entry;
+    const merged: SoftwareEntry = { ...entry };
+    const target = merged as unknown as Record<string, unknown>;
+    const source = s as unknown as Record<string, unknown>;
+    for (const key of SYNCED_FIELDS) {
+      if (key in source) {
+        target[key] = source[key];
+      } else {
+        // 同步时被清空的字段（如版本变更后无新校验和的 checksums）不应被本地旧值复活
+        delete target[key];
+      }
+    }
+    return merged;
+  });
 }
 
 /**

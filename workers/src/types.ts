@@ -164,6 +164,22 @@ export interface SoftwareEntry {
    * 版本同步源配置。留空表示静态版本，不同步。
    */
   versionSync?: VersionSync;
+  /**
+   * 是否提供历史版本选择，默认 true。
+   *
+   * 少数软件的下载 URL 无法被 `resolveVersionedPlatformUrl` 安全重建
+   * （如 Git 的 tag 含 `.windows.1` 后缀、7-Zip 的文件名把版本号压成无点形式），
+   * 按版本整串替换会拼出错误链接，故显式关闭，避免下载到错误文件。
+   */
+  historicalVersions?: boolean;
+  /**
+   * 安装包类型，默认 'offline'（完整安装包）。
+   * 'bootstrapper' 表示「在线引导安装器」：体积很小，运行后需联网下载程序主体，
+   * 与页面上标称的完整包大小不符，需在 UI 明确提示。
+   */
+  installerType?: 'offline' | 'bootstrapper';
+  /** 安装器提示文案（installerType='bootstrapper' 时展示，覆盖默认文案） */
+  installerNote?: string;
   /** 最后同步时间（ISO 字符串），由同步器写入 */
   lastSyncedAt?: string;
 }

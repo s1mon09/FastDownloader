@@ -653,7 +653,7 @@ export default function HomePage() {
         </p>
         <div className="reveal" style={{ animationDelay: '220ms', marginBottom: 16 }}>
           <Explainer variant="info" noMargin>
-            <b>怎么用？</b>① 顶部搜索框输入软件名 → ② 左侧选类别筛选 → ③ 点卡片进详情 → ④ 选镜像源下载。
+            <b>怎么用？</b>① 搜索或点选软件 → ② 点「立即下载」即可，镜像源会自动挑最快的。
             {' '}<Link to="/guides" className="link-cyan">换源命令</Link> · <Link to="/tools" className="link-cyan">开发者工具箱</Link>
           </Explainer>
         </div>

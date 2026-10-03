@@ -117,6 +117,10 @@ export default function GuidesPage() {
   const [latencies, setLatencies] = useState<Record<number, LatencyState>>({});
   const [testingAll, setTestingAll] = useState(false);
   const abortRef = useRef(false);
+  // 用户是否手动选过镜像：选过就不再被「自动选最快」覆盖
+  const userPickedRef = useRef(false);
+  // 已自动测速过的包管理器，避免重复触发
+  const autoTestedRef = useRef<string>('');
 
   // 加载包管理器列表（优先读 sessionStorage 缓存，后台静默刷新）
   useEffect(() => {
@@ -165,6 +169,9 @@ export default function GuidesPage() {
     setGuideError(null);
     setSelectedMirrorIdx(0);
     setLatencies({});
+    // 切换包管理器：重置「用户已手动选择」与「自动测速」标记
+    userPickedRef.current = false;
+    autoTestedRef.current = '';
 
     // 优先用缓存快速渲染
     const cached = readCachedGuideDetail(manager);
@@ -199,30 +206,75 @@ export default function GuidesPage() {
     return cleanup;
   }, [selected, fetchGuide]);
 
-  /** 测试单个镜像延迟 */
-  const testOne = useCallback(async (idx: number, url: string) => {
+  /** 测试单个镜像延迟，返回实测值（超时为 -1，供自动选最快使用） */
+  const testOne = useCallback(async (idx: number, url: string): Promise<number> => {
     setLatencies((prev) => ({ ...prev, [idx]: 'testing' }));
     const result = await testMirrorLatency(url);
-    if (abortRef.current) return;
+    if (abortRef.current) return result;
     setLatencies((prev) => ({ ...prev, [idx]: result }));
+    return result;
   }, []);
 
-  /** 测试所有镜像延迟 */
+  /** 测试所有镜像延迟，并自动选中最快的一个（用户手动选过则不覆盖） */
   const testAll = useCallback(async () => {
-    if (!guide?.mirrors || testingAll) return;
+    if (!guide?.mirrors || guide.mirrors.length === 0 || testingAll) return;
     abortRef.current = false;
     setTestingAll(true);
-    // 重置所有状态
+    // 重置所有状态为测速中
     const reset: Record<number, LatencyState> = {};
     guide.mirrors.forEach((_, i) => { reset[i] = 'testing'; });
     setLatencies(reset);
 
-    // 并行测试所有镜像
-    await Promise.all(
+    // 并行测试所有镜像，收集实测值
+    const results = await Promise.all(
       guide.mirrors.map((m, i) => testOne(i, m.url)),
     );
     setTestingAll(false);
+    if (abortRef.current) return;
+
+    // 自动选中延迟最低的可用镜像（实测值 >= 0 才计入）
+    if (!userPickedRef.current) {
+      let bestIdx = -1;
+      let best = Infinity;
+      results.forEach((r, i) => {
+        if (typeof r === 'number' && r >= 0 && r < best) {
+          best = r;
+          bestIdx = i;
+        }
+      });
+      if (bestIdx >= 0) setSelectedMirrorIdx(bestIdx);
+    }
   }, [guide, testingAll, testOne]);
+
+  // 进入某个包管理器后自动测速一次（≥2 个镜像时才有意义）
+  useEffect(() => {
+    if (!guide?.manager) return;
+    if (!guide.mirrors || guide.mirrors.length < 2) return;
+    if (autoTestedRef.current === guide.manager) return;
+    autoTestedRef.current = guide.manager;
+    testAll();
+    // 仅在切换包管理器时触发一次
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [guide?.manager]);
+
+  /** 手动选择镜像：记录用户意图，之后不再被自动选最快覆盖 */
+  const pickMirror = useCallback((idx: number) => {
+    userPickedRef.current = true;
+    setSelectedMirrorIdx(idx);
+  }, []);
+
+  /** 延迟最低的镜像下标（用于「最快」标记），无有效结果时返回 -1 */
+  const fastestIdx = (() => {
+    let bestIdx = -1;
+    let best = Infinity;
+    Object.entries(latencies).forEach(([k, v]) => {
+      if (typeof v === 'number' && v >= 0 && v < best) {
+        best = v;
+        bestIdx = Number(k);
+      }
+    });
+    return bestIdx;
+  })();
 
   // 组件卸载或切换 guide 时中止测速
   useEffect(() => {
@@ -242,15 +294,15 @@ export default function GuidesPage() {
 
   return (
     <>
-      {/* 新手引导提示条 — 完整操作流 */}
+      {/* 新手引导提示条 — 一句话说明，降低信息负担 */}
       <div className="reveal">
         <Explainer
           variant="info"
-          title="换源是什么？为什么要换？"
+          title="换源是什么？"
           noMargin
         >
-          换源 = 把包管理器默认的<b>国外源</b>替换为<b>国内镜像</b>。换源后下载/安装速度可提升 10-50 倍，
-          否则从国外源下载可能只有几十 KB/s 甚至超时。本页所有命令<b>只改配置文件</b>，不卸载软件，可随时回滚。
+          把包管理器默认的<b>国外源</b>替换为<b>国内镜像</b>，下载/安装速度可提升 10-50 倍。
+          本页命令<b>只改配置文件</b>，不卸载软件，可随时回滚。
         </Explainer>
       </div>
 
@@ -261,15 +313,13 @@ export default function GuidesPage() {
           <span className="cursor" aria-hidden="true" />
         </h1>
         <p className="page-sub">
-          为常用包管理器一键切换国内镜像源，加速依赖安装。支持多镜像源选择与延迟测速，选择最优镜像。
+          选好包管理器后，页面会<b>自动测速并选中最快的国内镜像</b>，你只要复制命令到终端执行。
         </p>
         <StepsStrip
           steps={[
-            { n: 1, label: '左侧选包管理器' },
-            { n: 2, label: '中间测速挑最快镜像' },
-            { n: 3, label: '右侧复制换源命令' },
-            { n: 4, label: '终端粘贴执行' },
-            { n: 5, label: '出问题用回滚命令' },
+            { n: 1, label: '选包管理器' },
+            { n: 2, label: '复制命令' },
+            { n: 3, label: '终端执行' },
           ]}
         />
       </div>
@@ -365,18 +415,22 @@ export default function GuidesPage() {
                     {/* 左侧：镜像源选择 + 测速 */}
                     <div className="section guide-col-left reveal" style={{ animationDelay: '60ms' }}>
                       <div className="section-title">
-                        镜像源选择 <span className="idx">01</span>
+                        镜像源
                         <button
                           className="test-all-btn"
                           onClick={testAll}
                           disabled={testingAll}
-                          title="测试所有镜像源的延迟"
+                          title="重新测试所有镜像源的延迟"
                         >
-                          {testingAll ? '⏳ 测速中...' : '⚡ 全部测速'}
+                          {testingAll ? '测速中…' : '重新测速'}
                         </button>
                       </div>
                       <SectionExplainer>
-                        <b>怎么选？</b>点击「全部测速」查看每个镜像的延迟，<b>绿色数字越小越快</b>。点击任一卡片即可选中，右侧命令会自动更新。
+                        {testingAll
+                          ? '正在测速，完成后会自动选中最快的镜像…'
+                          : fastestIdx >= 0
+                            ? <>已自动选中最快镜像，你也可以点其它镜像切换。</>
+                            : <>点任一镜像即可切换，右侧命令会同步更新。</>}
                       </SectionExplainer>
                       <div className="mirror-list">
                         {guide.mirrors.map((m, i) => (
@@ -386,17 +440,20 @@ export default function GuidesPage() {
                             tabIndex={0}
                             aria-pressed={selectedMirrorIdx === i}
                             className={`mirror-card ${selectedMirrorIdx === i ? 'active' : ''}`}
-                            onClick={() => setSelectedMirrorIdx(i)}
+                            onClick={() => pickMirror(i)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault();
-                                setSelectedMirrorIdx(i);
+                                pickMirror(i);
                               }
                             }}
                           >
                             <div className="mirror-card-head">
                               <span className="mirror-name">
                                 {selectedMirrorIdx === i ? '●' : '○'} {m.name}
+                                {fastestIdx === i && (
+                                  <span className="mirror-fastest-badge">最快</span>
+                                )}
                               </span>
                               <span
                                 className="mirror-latency"
@@ -409,18 +466,6 @@ export default function GuidesPage() {
                             {m.provider && (
                               <div className="mirror-provider">{m.provider}</div>
                             )}
-                            <div className="mirror-actions">
-                              <button
-                                type="button"
-                                className="test-one-btn"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  testOne(i, m.url);
-                                }}
-                              >
-                                测速
-                              </button>
-                            </div>
                           </div>
                         ))}
                       </div>
@@ -431,7 +476,7 @@ export default function GuidesPage() {
                       {/* 换源命令 */}
                       <div className="section reveal" style={{ animationDelay: '120ms' }}>
                         <div className="section-title">
-                          换源命令 <span className="idx">02</span>
+                          换源命令
                           {currentMirror && (
                             <span className="section-hint">
                               当前镜像: {currentMirror.name}
@@ -439,7 +484,7 @@ export default function GuidesPage() {
                           )}
                         </div>
                         <SectionExplainer>
-                          <b>怎么用？</b>点击右侧「复制」按钮，打开<b>终端</b>（Windows 用 PowerShell / macOS Linux 用 Bash）粘贴执行即可。命令会修改配置文件，立即可用。
+                          点右侧「复制」，在<b>终端</b>（Windows 用 PowerShell / macOS、Linux 用 Bash）粘贴执行即可。
                         </SectionExplainer>
                         {currentMirror?.commands.map((cmd, i) => (
                           <div key={i}>
@@ -462,7 +507,7 @@ export default function GuidesPage() {
                       {/* 配置文件 */}
                       <div className="section reveal" style={{ animationDelay: '180ms' }}>
                         <div className="section-title">
-                          配置文件 <span className="idx">03</span>
+                          配置文件
                           {currentMirror && (
                             <span className="section-hint">
                               当前镜像: {currentMirror.name}
@@ -470,7 +515,7 @@ export default function GuidesPage() {
                           )}
                         </div>
                         <SectionExplainer>
-                          <b>这是什么？</b>换源命令本质是在写入这个配置文件。你也可以<b>手动编辑此文件</b>达到同样效果。路径会按操作系统自动切换。
+                          换源命令就是在写入这个文件；也可以<b>手动编辑</b>达到同样效果，路径按系统自动切换。
                         </SectionExplainer>
                         <div className="path-tabs" role="tablist" aria-label="配置文件路径平台切换">
                           {PLATFORM_OPTIONS.map((opt) => (
@@ -504,7 +549,7 @@ export default function GuidesPage() {
                       {/* 回滚命令 */}
                       <div className="section reveal" style={{ animationDelay: '240ms' }}>
                         <div className="section-title">
-                          回滚命令 <span className="idx">04</span>
+                          回滚命令
                         </div>
                         <Explainer variant="warn" title="什么时候用回滚？">
                           如果换源后<b>下载出错、镜像宕机、或想恢复官方源</b>，执行此命令即可还原为默认状态，<b>不影响已安装的软件</b>。
@@ -521,7 +566,7 @@ export default function GuidesPage() {
                   /* 向后兼容：无 mirrors 数组时显示单个镜像 */
                   <div className="section reveal" style={{ animationDelay: '60ms' }}>
                     <div className="section-title">
-                      镜像地址 <span className="idx">01</span>
+                      镜像地址
                     </div>
                     <div className="info-rows">
                       <div className="info-row">

@@ -49,12 +49,12 @@ export interface MirrorSource {
  * （如南京大学/阿里云目前只覆盖部分软件）。
  */
 export const MIRROR_SOURCES: MirrorSource[] = [
-  { id: 'platform', name: '本平台镜像', desc: '服务端并发竞争多源（官方/华为云/南大/阿里云），取最快可用源，最稳定', kind: 'recommended', badge: '推荐' },
-  { id: 'huawei',   name: '华为云镜像',   desc: '华为云开源镜像站直链，CDN 加速稳定（新版本可能有 1-3 天同步延迟）', kind: 'mirror', badge: '镜像' },
-  { id: 'nju',      name: '南京大学镜像', desc: '南京大学开源镜像站直链，教育网速度快（新版本可能有同步延迟）', kind: 'mirror', badge: '镜像' },
-  { id: 'aliyun',   name: '阿里云镜像',   desc: '阿里云开源镜像站直链，商业 CDN 全球可达（新版本同步较快）', kind: 'mirror', badge: '镜像' },
-  { id: 'official', name: '官方下载',     desc: '从软件官方服务器下载，可能较慢', kind: 'official', badge: '官方' },
-  { id: 'homepage', name: '官方主页',     desc: '访问软件官方主页获取最新版本', kind: 'link', badge: '链接' },
+  { id: 'platform', name: '推荐下载', desc: '自动挑一个最快的可用镜像，不用自己选', kind: 'recommended', badge: '推荐' },
+  { id: 'huawei',   name: '华为云',   desc: '华为云镜像站直连，速度稳定；新版本可能晚 1-3 天', kind: 'mirror', badge: '镜像' },
+  { id: 'nju',      name: '南京大学', desc: '教育网镜像，校园网内很快；新版本可能晚几天', kind: 'mirror', badge: '镜像' },
+  { id: 'aliyun',   name: '阿里云',   desc: '阿里云镜像站直连，商业 CDN，通常最稳', kind: 'mirror', badge: '镜像' },
+  { id: 'official', name: '官方原版', desc: '从软件官方服务器下载，总是最新版，但国内可能很慢', kind: 'official', badge: '官方' },
+  { id: 'homepage', name: '访问官网', desc: '前往软件官方主页获取最新版本', kind: 'link', badge: '官网' },
 ];
 
 /**

@@ -344,7 +344,8 @@
       "assetMatch": {
         "windows": "^Git-[\\d.]+-64-bit\\.exe$"
       }
-    }
+    },
+    "historicalVersions": false
   },
   {
     "id": "docker-desktop-4.67.0",
@@ -419,7 +420,8 @@
     "versionSync": {
       "type": "github-releases",
       "repo": "ip7z/7zip"
-    }
+    },
+    "historicalVersions": false
   },
   {
     "id": "redis-7.2.3",
@@ -754,7 +756,7 @@
     "version": "120.0.2210.91",
     "originalUrl": "https://go.microsoft.com/fwlink/?linkid=2093437",
     "mirrorUrl": "/download/edge-120.0.2210.91",
-    "size": 170000000,
+    "size": 2000000,
     "sha256": "",
     "platforms": [
       "windows"
@@ -764,6 +766,8 @@
     "platformUrls": {
       "windows": "https://go.microsoft.com/fwlink/?linkid=2093437"
     },
+    "installerType": "bootstrapper",
+    "installerNote": "这是微软官方的在线安装器（约 2 MB），不是完整离线安装包。运行后会联网下载 Edge 程序主体（约 170 MB），建议保持网络畅通。",
     "versionSync": {
       "type": "static"
     }

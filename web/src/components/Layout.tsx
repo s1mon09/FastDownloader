@@ -4,7 +4,7 @@ import { API_BASE } from '../api';
 import CommandPalette from './CommandPalette';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
-export const APP_VERSION = 'v1.8.0';
+export const APP_VERSION = 'v1.9.0';
 
 /** 从 API_BASE 中提取短主机名用于页脚显示 */
 function getBackendHost(): string {
