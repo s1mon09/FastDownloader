@@ -57,9 +57,14 @@ const ctx = {
   passThroughOnException: () => {},
 } as unknown as ExecutionContext;
 
-/** 以指定 env 向 Worker 发起请求 */
-function request(path: string, init?: RequestInit, env: Env = createEnv()) {
-  return worker.fetch(new Request(`https://example.com${path}`, init), env, ctx);
+/** 以指定 env 向 Worker 发起请求；origin 用于模拟生产/本地 host（默认非本地） */
+function request(
+  path: string,
+  init?: RequestInit,
+  env: Env = createEnv(),
+  origin = 'https://example.com',
+) {
+  return worker.fetch(new Request(`${origin}${path}`, init), env, ctx);
 }
 
 /** 读取 JSON 响应体并断言类型（Workers 的 Response.json() 返回 unknown） */
@@ -133,11 +138,34 @@ describe('安全响应头与错误兜底', () => {
       .toBe('https://da1885db.mirror-download-station.pages.dev');
   });
 
-  it('Vite preview 端口 4173 放行', async () => {
-    const res = await request('/api/health', {
-      headers: { Origin: 'http://localhost:4173' },
-    });
+  it('本地开发 host 下放行 Vite preview 端口 4173', async () => {
+    const res = await request(
+      '/api/health',
+      { headers: { Origin: 'http://localhost:4173' } },
+      createEnv(),
+      'http://localhost:8787',
+    );
     expect(res.headers.get('access-control-allow-origin')).toBe('http://localhost:4173');
+  });
+
+  it('生产 host 下不再默认放行 localhost / 127.0.0.1 开发源', async () => {
+    for (const origin of [
+      'http://localhost:5173',
+      'http://localhost:4173',
+      'http://localhost:8787',
+      'http://127.0.0.1:8787',
+    ]) {
+      const res = await request(
+        '/api/health',
+        { headers: { Origin: origin } },
+        createEnv(),
+        'https://api.kodao.site',
+      );
+      expect(
+        res.headers.get('access-control-allow-origin'),
+        `${origin} 不应在生产 host 下被放行`,
+      ).toBeNull();
+    }
   });
 
   it('仿冒域名不会被通配符误放行', async () => {
@@ -913,6 +941,44 @@ describe('GitHub 加速代理 /api/gh', () => {
     expect(res.status).toBe(403);
   });
 
+  it('inline=1 强制 text/plain，阻断 HTML 内容托管', async () => {
+    const realFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () =>
+        new Response('<html><body>phishing</body></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        })) as typeof fetch;
+      const res = await request(
+        `/api/gh?inline=1&url=${encodeURIComponent('https://github.com/')}`,
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get('content-type')).toBe('text/plain; charset=utf-8');
+      // 内联模式不附带附件头
+      expect(res.headers.get('content-disposition')).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('非 inline 时保留上游 Content-Type 并附带附件头', async () => {
+    const realFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () =>
+        new Response('binary', {
+          status: 200,
+          headers: { 'content-type': 'application/zip' },
+        })) as typeof fetch;
+      const res = await request(
+        `/api/gh?url=${encodeURIComponent('https://github.com/a/b/releases/download/v1/f.zip')}`,
+      );
+      expect(res.headers.get('content-type')).toBe('application/zip');
+      expect(res.headers.get('content-disposition')).toContain('attachment');
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
   it('isAllowedGithubUrl 放行 GitHub 自有域名，拦截其他域名', () => {
     // 放行：github.com 及其自有 CDN
     expect(isAllowedGithubUrl('https://github.com/a/b/releases/download/v1/f.zip')).toBe(true);
@@ -925,6 +991,9 @@ describe('GitHub 加速代理 /api/gh', () => {
     expect(isAllowedGithubUrl('https://notgithub.com/f.zip')).toBe(false);
     expect(isAllowedGithubUrl('https://example.com/f.zip')).toBe(false);
     expect(isAllowedGithubUrl('http://127.0.0.1/secret')).toBe(false);
+    // 拦截：明文 http（即使域名合法）—— 防止中间人篡改
+    expect(isAllowedGithubUrl('http://github.com/a/b/releases/download/v1/f.zip')).toBe(false);
+    expect(isAllowedGithubUrl('http://raw.githubusercontent.com/a/b/main/f.txt')).toBe(false);
     // 拦截：非 http(s) 协议
     expect(isAllowedGithubUrl('file:///etc/passwd')).toBe(false);
   });

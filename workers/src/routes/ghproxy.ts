@@ -38,7 +38,9 @@ export function isAllowedGithubHost(host: string): boolean {
 }
 
 /**
- * 校验 URL 是否为允许代理的 GitHub 地址（http/https + 域名白名单）。
+ * 校验 URL 是否为允许代理的 GitHub 地址（仅 https + 域名白名单）。
+ *
+ * 仅允许 https：明文 http 链路存在被中间人篡改的风险，且 GitHub 自身也强制 https。
  * 导出以便单测覆盖。
  */
 export function isAllowedGithubUrl(raw: string): boolean {
@@ -48,7 +50,7 @@ export function isAllowedGithubUrl(raw: string): boolean {
   } catch {
     return false;
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return false;
+  if (url.protocol !== 'https:') return false;
   return isAllowedGithubHost(url.hostname);
 }
 
@@ -130,10 +132,14 @@ gh.get('/', async (c) => {
 
   const filename = sanitizeFilename(extractFilename(target));
   const inline = c.req.query('inline') === '1';
+  // inline=1 用于「原样显示内容」的场景（如 <script src>、raw 文本预览）。
+  // 上游若是 github.com 的 HTML 页面，透传 Content-Type 会让本域名渲染任意 HTML，
+  // 可被用于钓鱼 / 内容托管；故 inline 时强制 text/plain（配合 nosniff 更安全）。
   const upstreamContentType = upstream.headers.get('Content-Type') ?? 'application/octet-stream';
+  const contentType = inline ? 'text/plain; charset=utf-8' : upstreamContentType;
 
   const responseHeaders: Record<string, string> = {
-    'Content-Type': upstreamContentType,
+    'Content-Type': contentType,
     'Cache-Control': 'public, max-age=600',
     'Accept-Ranges': 'bytes',
     'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length, Content-Range',
