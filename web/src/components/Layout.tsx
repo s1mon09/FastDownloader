@@ -34,10 +34,13 @@ export default function Layout() {
   const [showTop, setShowTop] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  // 移动端导航抽屉开关
+  const [menuOpen, setMenuOpen] = useState(false);
 
-  // 路由切换时滚动到顶部（React Router v6 不自动滚动）
+  // 路由切换时滚动到顶部（React Router v6 不自动滚动），并收起移动端菜单
   useEffect(() => {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    setMenuOpen(false);
   }, [location.pathname]);
 
   // 滚动监听：控制返回顶部按钮显隐
@@ -64,9 +67,10 @@ export default function Layout() {
           setShowHelp((v) => !v);
         }
       }
-      // Esc → 关闭帮助面板
+      // Esc → 关闭帮助面板 / 移动端菜单
       if (e.key === 'Escape') {
         setShowHelp(false);
+        setMenuOpen(false);
       }
       // g h → 首页
       if (e.key === 'g' && !e.ctrlKey && !e.metaKey) {
@@ -105,7 +109,22 @@ export default function Layout() {
             </span>
           </Link>
 
-          <nav className="nav-links" aria-label="主导航">
+          <button
+            className="nav-toggle"
+            onClick={() => setMenuOpen((v) => !v)}
+            aria-label={menuOpen ? '关闭导航菜单' : '打开导航菜单'}
+            aria-expanded={menuOpen}
+            aria-controls="main-nav"
+          >
+            <span className="nav-toggle-icon" aria-hidden="true">{menuOpen ? '\u2715' : '\u2630'}</span>
+          </button>
+
+          <nav
+            id="main-nav"
+            className={`nav-links${menuOpen ? ' open' : ''}`}
+            aria-label="主导航"
+            onClick={() => setMenuOpen(false)}
+          >
             <NavLink to="/" end className="nav-link">
               软件目录
             </NavLink>

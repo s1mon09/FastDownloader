@@ -262,6 +262,7 @@ a:focus:not(:focus-visible) {
 
 /* ===== 顶部导航栏 ===== */
 .topbar {
+  --topbar-h: 64px;
   position: sticky;
   top: 0;
   z-index: 50;
@@ -275,7 +276,7 @@ a:focus:not(:focus-visible) {
 .topbar-inner {
   display: flex;
   align-items: center;
-  height: 64px;
+  height: var(--topbar-h);
   gap: 24px;
 }
 
@@ -370,6 +371,30 @@ a:focus:not(:focus-visible) {
 }
 .nav-link.active::after {
   width: 60%;
+}
+
+/* 移动端导航开关按钮 — 默认隐藏，仅小屏显示 */
+.nav-toggle {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  background: transparent;
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-sm);
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.nav-toggle:hover {
+  border-color: var(--neon-cyan);
+  color: var(--neon-cyan);
+}
+.nav-toggle-icon {
+  font-size: 16px;
+  line-height: 1;
 }
 
 .topbar-status {
@@ -4358,22 +4383,101 @@ mark.hl {
   }
 }
 
+/* ===== 移动端导航抽屉（平板竖向 / 手机） ===== */
+@media (max-width: 768px) {
+  /* 显示汉堡按钮，品牌靠左、状态区靠右 */
+  .nav-toggle {
+    display: inline-flex;
+    order: 2;
+  }
+  .brand {
+    margin-right: auto;
+  }
+  .topbar-status {
+    order: 3;
+    margin-left: 0;
+    gap: 8px;
+  }
+  /* 触屏设备上键盘快捷键提示意义不大，收起 */
+  .kbd-hint-btn {
+    display: none;
+  }
+  /* 搜索按钮改为可点区域，方便手指点击（标签与 kbd 已在 900px 收起） */
+  .cmd-trigger {
+    width: 38px;
+    height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  .cmd-trigger-icon {
+    font-size: 17px;
+  }
+  /* 导航链接折叠为下拉抽屉，点击汉堡展开 */
+  .nav-links {
+    position: fixed;
+    top: var(--topbar-h);
+    left: 0;
+    right: 0;
+    z-index: 45;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    margin: 0;
+    padding: 10px 16px 16px;
+    background: rgba(23, 30, 43, 0.98);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-bottom: 1px solid var(--line-bright);
+    box-shadow: var(--shadow-lg);
+    max-height: calc(100vh - var(--topbar-h));
+    overflow-y: auto;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-10px);
+    pointer-events: none;
+    transition: opacity var(--dur-base) var(--ease-out),
+      transform var(--dur-base) var(--ease-out), visibility var(--dur-base);
+  }
+  .nav-links.open {
+    opacity: 1;
+    visibility: visible;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+  .nav-link {
+    padding: 14px 16px;
+    font-size: 15px;
+    border-radius: var(--radius);
+  }
+  .nav-link::after {
+    display: none;
+  }
+  .nav-link.active {
+    background: rgba(56, 189, 248, 0.1);
+  }
+}
+
+/* 平板/小笔记本：放宽卡片最小宽度，让 769-920px 也能排两列，避免单列过宽 */
+@media (min-width: 769px) and (max-width: 920px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  }
+}
+
 @media (max-width: 640px) {
+  .topbar {
+    --topbar-h: 54px;
+  }
   .container {
     padding: 0 16px;
   }
   .topbar-inner {
-    gap: 12px;
-    height: 54px;
+    gap: 10px;
   }
-  .nav-links {
-    margin-left: 0;
-    gap: 0;
-  }
-  /* 手机端导航链接收紧 padding，避免挤爆 topbar */
-  .nav-link {
-    padding: 8px 10px;
-    font-size: 12px;
+  /* 手机端仅保留搜索入口，状态点与版本号收起节省空间 */
+  .topbar-status .status-dot,
+  .topbar-status .sys {
+    display: none;
   }
   /* 工具箱 Tab 改为横向滚动，避免换行占高 */
   .tools-tabs {
@@ -4388,9 +4492,6 @@ mark.hl {
   /* 工具区标签字号略减 */
   .tool-label {
     font-size: 12px;
-  }
-  .topbar-status {
-    display: none;
   }
   .page-title {
     font-size: 22px;
