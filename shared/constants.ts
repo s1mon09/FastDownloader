@@ -307,13 +307,20 @@ export const TENCENT_RULES: PathRule[] = [
 /**
  * npmmirror（淘宝）二进制镜像路径映射规则
  *
- * Chrome for Testing 的 ChromeDriver 二进制仅托管在 storage.googleapis.com，
- * 该域名在国内常不可达（实测本机连接会被重置 / 请求超时），会导致代理下载 502。
- * npmmirror 按相同目录结构镜像了 chrome-for-testing，仅需替换域名前缀即可命中
- * （实测 windows / mac-x64 / linux64 三个平台路径均返回 206）。
+ * 覆盖两类「官方源国内不可达 / 不稳定」的二进制。npmmirror 均按原始目录结构镜像，
+ * 仅需替换 URL 前缀即可命中（实测所有平台均返回 206）：
+ *   - chrome-for-testing：ChromeDriver 仅托管在 storage.googleapis.com，
+ *     该域名国内常连接被重置 / 请求超时，会导致代理下载 502。
+ *   - GitHub Releases：bun / deno / git-for-windows 的官方资产在 Cloudflare
+ *     Workers 出口访问 GitHub 时经常超时（实测 uv 等 GitHub 直链稳定 502），
+ *     改走 npmmirror 可稳定命中。npmmirror 版本目录名与 GitHub tag 完全一致
+ *     （如 bun-v1.4.2 / v1.39.0 / v2.54.0.windows.1），故为纯前缀替换。
  */
 export const NPMMIRROR_RULES: PathRule[] = [
   { match: 'https://storage.googleapis.com/chrome-for-testing-public', replace: 'https://cdn.npmmirror.com/binaries/chrome-for-testing' },
+  { match: 'https://github.com/oven-sh/bun/releases/download', replace: 'https://cdn.npmmirror.com/binaries/bun' },
+  { match: 'https://github.com/denoland/deno/releases/download', replace: 'https://cdn.npmmirror.com/binaries/deno' },
+  { match: 'https://github.com/git-for-windows/git/releases/download', replace: 'https://cdn.npmmirror.com/binaries/git-for-windows' },
 ];
 
 /**

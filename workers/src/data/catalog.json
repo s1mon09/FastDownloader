@@ -1785,7 +1785,7 @@
     "originalUrl": "https://github.com/hashicorp/terraform/releases/download/v1.14.0/terraform_1.14.0_windows_amd64.zip",
     "mirrorUrl": "/download/terraform-1.14.0",
     "size": 32000000,
-    "sha256": "",
+    "sha256": "6fb3806d0bb4682d8226997b24a1cfdfdc864113013342fcb22f681cdaaea4b2",
     "platforms": [
       "windows",
       "macos",
@@ -1805,7 +1805,20 @@
         "windows": "^terraform_[\\d.]+_windows_amd64\\.zip$",
         "macos": "^terraform_[\\d.]+_darwin_amd64\\.zip$",
         "linux": "^terraform_[\\d.]+_linux_amd64\\.zip$"
+      },
+      "checksum": {
+        "url": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_SHA256SUMS",
+        "fileMatch": {
+          "windows": "terraform_{version_no_v}_windows_amd64\\.zip$",
+          "macos": "terraform_{version_no_v}_darwin_amd64\\.zip$",
+          "linux": "terraform_{version_no_v}_linux_amd64\\.zip$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "6fb3806d0bb4682d8226997b24a1cfdfdc864113013342fcb22f681cdaaea4b2",
+      "macos": "bcb92ac63ab038ed633fe99a86553a9f4595d078dd607ad0b0145d7e65d153d1",
+      "linux": "33ac217458ba8b44ce2813553083bc132c9a07e41a79c2e3627977682d283093"
     }
   },
   {

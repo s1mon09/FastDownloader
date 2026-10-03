@@ -279,7 +279,7 @@ async function probeSource(url: string): Promise<boolean> {
 }
 
 /**
- * 并行竞争所有候选源，首个返回 2xx/206 的源胜出，其余立即取消。
+ * 并行竞争所有候选源，首个返回 2xx/206（且非 HTML）的源胜出，其余立即取消。
  *
  * 相比顺序回退，并行竞争将最坏情况下的回退延迟从 N × timeout 压缩为 1 × timeout，
  * 对首源不可达/被墙的场景有显著提速。使用 Promise.any 实现：
@@ -314,15 +314,19 @@ async function raceSources(
       };
       if (range) headers['Range'] = range;
       const res = await fetch(url, { method: 'GET', headers, signal: controllers[i].signal });
-      // 2xx 或 206（部分内容）视为成功，3xx 重定向由 fetch 自动跟随
-      if (res.ok || res.status === 206) {
+      // 部分镜像站对不存在的路径返回状态 200 的 HTML 门户/错误页（而非 404）。
+      // 若不过滤，这类响应会与真实安装包一同竞争，可能「胜出」并把 HTML 当二进制下发。
+      // 故与 probeSource 判定保持一致：仅 2xx/206 且非 text/html 才视为成功。
+      const contentType = (res.headers.get('Content-Type') ?? '').toLowerCase();
+      const isHtml = contentType.includes('text/html');
+      if ((res.ok || res.status === 206) && !isHtml) {
         out.push({ url, ok: true, status: res.status });
         return res;
       }
-      // 非 2xx 释放响应体并视为失败
+      // 非 2xx 或 HTML 响应：释放响应体并视为失败
       res.body?.cancel();
-      out.push({ url, ok: false, status: res.status });
-      throw new Error(`HTTP ${res.status}`);
+      out.push({ url, ok: false, status: res.status, error: isHtml ? 'html_response' : undefined });
+      throw new Error(isHtml ? 'HTML response' : `HTTP ${res.status}`);
     } catch (e) {
       // 已有胜出者导致的取消，静默失败（不记录污染诊断信息）
       if (winnerIndex !== -1) throw e;

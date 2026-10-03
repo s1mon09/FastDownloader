@@ -845,6 +845,37 @@ const ENRICHMENTS = {
       linux: 'c3752ad51a5a4015a113819c4eeb6e55a4d0e4b8e652494797532f6fc8161dd7',
     },
   },
+  'terraform-1.14.0': {
+    platformUrls: {
+      windows: 'https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_windows_amd64.zip',
+      macos: 'https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip',
+      linux: 'https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_linux_amd64.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'hashicorp/terraform',
+      assetMatch: {
+        windows: '^terraform_[\\d.]+_windows_amd64\\.zip$',
+        macos: '^terraform_[\\d.]+_darwin_amd64\\.zip$',
+        linux: '^terraform_[\\d.]+_linux_amd64\\.zip$',
+      },
+      // HashiCorp 官方 SHA256SUMS 汇总文件（托管于 releases.hashicorp.com，格式「<hash>  <file>」，实测 200 text/plain）
+      checksum: {
+        url: 'https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_SHA256SUMS',
+        fileMatch: {
+          windows: 'terraform_{version_no_v}_windows_amd64\\.zip$',
+          macos: 'terraform_{version_no_v}_darwin_amd64\\.zip$',
+          linux: 'terraform_{version_no_v}_linux_amd64\\.zip$',
+        },
+      },
+    },
+    // 冷启动校验和（取自 1.14.0 官方 SHA256SUMS，实测校验；同步器每日自动刷新）
+    checksums: {
+      windows: '6fb3806d0bb4682d8226997b24a1cfdfdc864113013342fcb22f681cdaaea4b2',
+      macos: 'bcb92ac63ab038ed633fe99a86553a9f4595d078dd607ad0b0145d7e65d153d1',
+      linux: '33ac217458ba8b44ce2813553083bc132c9a07e41a79c2e3627977682d283093',
+    },
+  },
 };
 
 function enrichCatalog(filePath) {

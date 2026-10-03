@@ -812,6 +812,45 @@ describe('镜像路径规则 applyRules（含按平台规则）', () => {
       applyRules('https://storage.googleapis.com/other-bucket/file.zip', NPMMIRROR_RULES, 'windows'),
     ).toBeNull();
   });
+
+  it('npmmirror 规则把 GitHub Releases 前缀换成 cdn.npmmirror.com（bun/deno/git 实测 206）', () => {
+    // Bun：tag bun-v1.4.2，npmmirror 版本目录同名
+    expect(
+      applyRules(
+        'https://github.com/oven-sh/bun/releases/download/bun-v1.4.2/bun-windows-x64.zip',
+        NPMMIRROR_RULES,
+        'windows',
+      ),
+    ).toBe('https://cdn.npmmirror.com/binaries/bun/bun-v1.4.2/bun-windows-x64.zip');
+    // Deno：tag v1.39.0
+    expect(
+      applyRules(
+        'https://github.com/denoland/deno/releases/download/v1.39.0/deno-x86_64-pc-windows-msvc.zip',
+        NPMMIRROR_RULES,
+        'windows',
+      ),
+    ).toBe('https://cdn.npmmirror.com/binaries/deno/v1.39.0/deno-x86_64-pc-windows-msvc.zip');
+    // Git for Windows：tag v{version}.windows.1
+    expect(
+      applyRules(
+        'https://github.com/git-for-windows/git/releases/download/v2.54.0.windows.1/Git-2.54.0-64-bit.exe',
+        NPMMIRROR_RULES,
+        'windows',
+      ),
+    ).toBe(
+      'https://cdn.npmmirror.com/binaries/git-for-windows/v2.54.0.windows.1/Git-2.54.0-64-bit.exe',
+    );
+  });
+
+  it('npmmirror 规则不匹配其他 GitHub 仓库（避免误改未镜像的 Releases）', () => {
+    expect(
+      applyRules(
+        'https://github.com/astral-sh/uv/releases/download/0.10.0/uv-x86_64-pc-windows-msvc.zip',
+        NPMMIRROR_RULES,
+        'windows',
+      ),
+    ).toBeNull();
+  });
 });
 
 describe('重定向目标选择 pickRedirectTarget', () => {
