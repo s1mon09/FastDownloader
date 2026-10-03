@@ -196,7 +196,7 @@
     "originalUrl": "https://github.com/adoptium/temurin8-binaries/releases/download/jdk8u504-b01/OpenJDK8U-jdk_x64_windows_hotspot_8u504b01.zip",
     "mirrorUrl": "/download/openjdk8",
     "size": 106457258,
-    "sha256": "",
+    "sha256": "ea43d46ede95b51e44a12c66711706cddc762e0a766c54bccea18954e902b2aa",
     "platforms": [
       "windows",
       "macos",
@@ -222,6 +222,11 @@
         "macos": "^OpenJDK8U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK8U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "ea43d46ede95b51e44a12c66711706cddc762e0a766c54bccea18954e902b2aa",
+      "macos": "4b4518a2060c98c0ed195947fa29c8f5aa7f1c608817e8ad1850719517f11ac0",
+      "linux": "9c70e102f527ac674ac2fe9c7d47b9a04e2d19842ba5ab8e9b33f368bbadfaea"
     }
   },
   {
@@ -233,7 +238,7 @@
     "originalUrl": "https://github.com/adoptium/temurin11-binaries/releases/download/jdk-11.0.32.1%2B1/OpenJDK11U-jdk_x64_windows_hotspot_11.0.32.1_1.zip",
     "mirrorUrl": "/download/openjdk11",
     "size": 199461714,
-    "sha256": "",
+    "sha256": "d5008f02174c1ad21c10407cbf104815cb390ec4c263d53946e8d0507d7a77f9",
     "platforms": [
       "windows",
       "macos",
@@ -259,6 +264,11 @@
         "macos": "^OpenJDK11U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK11U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "d5008f02174c1ad21c10407cbf104815cb390ec4c263d53946e8d0507d7a77f9",
+      "macos": "03de26f0d11ec3e6365e0352d9fcfaff447be35a2b2f36ee1ffb6063980343f5",
+      "linux": "5c3f68887c325d36d852ba534303e1f5f1f5cae7d6cc1e951d73e0d8e98a058d"
     }
   },
   {
@@ -270,7 +280,7 @@
     "originalUrl": "https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.20.1%2B1/OpenJDK17U-jdk_x64_windows_hotspot_17.0.20.1_1.zip",
     "mirrorUrl": "/download/openjdk17",
     "size": 190817615,
-    "sha256": "",
+    "sha256": "e53a79c3c3d86865bd7e787903884331068e71321714ffd44f145785affc7cb0",
     "platforms": [
       "windows",
       "macos",
@@ -296,6 +306,11 @@
         "macos": "^OpenJDK17U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK17U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "e53a79c3c3d86865bd7e787903884331068e71321714ffd44f145785affc7cb0",
+      "macos": "c01975da12ed4235250ff891fe8bba73a9e73037d444b269c9d0922b5dbc8e0a",
+      "linux": "3808d1d15e3ec6bd5b84057fb5d84c33d8a1536a258146bcea2e603fc726e08e"
     }
   },
   {
@@ -307,7 +322,7 @@
     "originalUrl": "https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_windows_hotspot_21.0.12.1_1.zip",
     "mirrorUrl": "/download/openjdk21",
     "size": 205073461,
-    "sha256": "",
+    "sha256": "f9d6e191ab098c0d416e7d588a24420a8621cd2f4720dab2459b8b7b2d2d8b4e",
     "platforms": [
       "windows",
       "macos",
@@ -333,6 +348,11 @@
         "macos": "^OpenJDK21U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK21U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "f9d6e191ab098c0d416e7d588a24420a8621cd2f4720dab2459b8b7b2d2d8b4e",
+      "macos": "44db0f08196daf19a47f90d13388b0c943b67663cb537f998fe29e836fa842ce",
+      "linux": "ce79869e1307ed8ee1e2baa86a412b1eb5b75d10a01006d788a6f968bcfaee94"
     }
   },
   {
@@ -397,7 +417,7 @@
     "originalUrl": "https://github.com/dragonwell-project/dragonwell21/releases/download/dragonwell-standard-21.0.12.0.12%2B8_jdk-21.0.12-ga/Alibaba_Dragonwell_Standard_21.0.12.0.12.8_x64_windows.zip",
     "mirrorUrl": "/download/dragonwell-21.0.12.0.12.8",
     "size": 203549969,
-    "sha256": "",
+    "sha256": "9b6e4aa9a58d41d0e8b0ab699b0cfe11f5f1b264bb9042ea525cf4a35204925c",
     "platforms": [
       "windows",
       "linux"
@@ -419,6 +439,10 @@
         "windows": "^Alibaba_Dragonwell_Standard_21\\..*_x64_windows\\.zip\\.sha256\\.txt$",
         "linux": "^Alibaba_Dragonwell_Standard_21\\..*_x64_linux\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "9b6e4aa9a58d41d0e8b0ab699b0cfe11f5f1b264bb9042ea525cf4a35204925c",
+      "linux": "16842c9422323c3e0f047e543a3183997c39723061e4eff2816ff9a93baa0694"
     }
   },
   {
@@ -1270,7 +1294,7 @@
     "originalUrl": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.08.19/yt-dlp.exe",
     "mirrorUrl": "/download/yt-dlp-2026.08.19",
     "size": 18000000,
-    "sha256": "",
+    "sha256": "66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3e7a",
     "platforms": [
       "windows",
       "macos",
@@ -1290,7 +1314,20 @@
         "windows": "^yt-dlp\\.exe$",
         "macos": "^yt-dlp_macos$",
         "linux": "^yt-dlp_linux$"
+      },
+      "checksum": {
+        "url": "https://github.com/yt-dlp/yt-dlp/releases/download/{version}/SHA2-256SUMS",
+        "fileMatch": {
+          "windows": "yt-dlp\\.exe$",
+          "macos": "yt-dlp_macos$",
+          "linux": "yt-dlp_linux$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3e7a",
+      "macos": "0f192b7ec147ab6288885d6351d9ab67367640029b4377576ef46dd79cf7b202",
+      "linux": "58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a"
     }
   },
   {
@@ -1302,7 +1339,7 @@
     "originalUrl": "https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/ripgrep-15.2.0",
     "size": 5000000,
-    "sha256": "",
+    "sha256": "71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5",
     "platforms": [
       "windows",
       "macos",
@@ -1322,7 +1359,17 @@
         "windows": "^ripgrep-[\\d.]+-x86_64-pc-windows-msvc\\.zip$",
         "macos": "^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$",
         "linux": "^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^ripgrep-[\\d.]+-x86_64-pc-windows-msvc\\.zip\\.sha256$",
+        "macos": "^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz\\.sha256$",
+        "linux": "^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz\\.sha256$"
       }
+    },
+    "checksums": {
+      "windows": "71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5",
+      "macos": "af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1",
+      "linux": "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c"
     }
   },
   {
@@ -1334,7 +1381,7 @@
     "originalUrl": "https://github.com/jqlang/jq/releases/download/jq-1.8.2/jq-windows-amd64.exe",
     "mirrorUrl": "/download/jq-1.8.2",
     "size": 3000000,
-    "sha256": "",
+    "sha256": "a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627",
     "platforms": [
       "windows",
       "macos",
@@ -1354,7 +1401,20 @@
         "windows": "^jq-windows-amd64.exe$",
         "macos": "^jq-macos-amd64$",
         "linux": "^jq-linux-amd64$"
+      },
+      "checksum": {
+        "url": "https://github.com/jqlang/jq/releases/download/jq-{version}/sha256sum.txt",
+        "fileMatch": {
+          "windows": "jq-windows-amd64\\.exe$",
+          "macos": "jq-macos-amd64$",
+          "linux": "jq-linux-amd64$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627",
+      "macos": "e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0",
+      "linux": "b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f"
     }
   },
   {
@@ -1366,7 +1426,7 @@
     "originalUrl": "https://github.com/junegunn/fzf/releases/download/v0.74.4/fzf-0.74.4-windows_amd64.zip",
     "mirrorUrl": "/download/fzf-0.74.4",
     "size": 3000000,
-    "sha256": "",
+    "sha256": "5e63c0e798406fcb9c51a9fed4988398e25fdabf8c670e32c16caf7b4a7ed02d",
     "platforms": [
       "windows",
       "macos",
@@ -1386,7 +1446,20 @@
         "windows": "^fzf-[0-9.]+-windows_amd64.zip$",
         "macos": "^fzf-[0-9.]+-darwin_amd64.tar.gz$",
         "linux": "^fzf-[0-9.]+-linux_amd64.tar.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/junegunn/fzf/releases/download/v{version}/fzf_{version}_checksums.txt",
+        "fileMatch": {
+          "windows": "fzf-{version}-windows_amd64\\.zip$",
+          "macos": "fzf-{version}-darwin_amd64\\.tar\\.gz$",
+          "linux": "fzf-{version}-linux_amd64\\.tar\\.gz$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "5e63c0e798406fcb9c51a9fed4988398e25fdabf8c670e32c16caf7b4a7ed02d",
+      "macos": "2d392b50be66e2ab104ccd52a6072df692b1f9b9c5b449a9c098de885f32c4c5",
+      "linux": "05e6813a337cc722c3ed07e54a764b75cc5d671e2e60459db0ba696ee5fa7504"
     }
   },
   {
@@ -1494,7 +1567,7 @@
     "originalUrl": "https://github.com/jesseduffield/lazygit/releases/download/v0.65.1/lazygit_0.65.1_windows_x86_64.zip",
     "mirrorUrl": "/download/lazygit-0.65.1",
     "size": 5000000,
-    "sha256": "",
+    "sha256": "bed669be29204932560836a58dc6519ba43c10ea7dc7df63af8a1d96424e191d",
     "platforms": [
       "windows",
       "macos",
@@ -1514,7 +1587,20 @@
         "windows": "^lazygit_[0-9.]+_windows_x86_64.zip$",
         "macos": "^lazygit_[0-9.]+_darwin_x86_64.tar.gz$",
         "linux": "^lazygit_[0-9.]+_linux_x86_64.tar.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/jesseduffield/lazygit/releases/download/v{version}/checksums.txt",
+        "fileMatch": {
+          "windows": "lazygit_{version}_windows_x86_64\\.zip$",
+          "macos": "lazygit_{version}_darwin_x86_64\\.tar\\.gz$",
+          "linux": "lazygit_{version}_linux_x86_64\\.tar\\.gz$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "bed669be29204932560836a58dc6519ba43c10ea7dc7df63af8a1d96424e191d",
+      "macos": "fde13daf583511aa24c42ca154911643231a5af784c7cdd8117264b2fc035b33",
+      "linux": "02beacbcda0fa342e50ae3480ba8147307353af3fb28e1d5f790e02329c201a6"
     }
   },
   {
@@ -1622,7 +1708,7 @@
     "originalUrl": "https://github.com/ollama/ollama/releases/download/v0.35.0/OllamaSetup.exe",
     "mirrorUrl": "/download/ollama-0.35.0",
     "size": 700000000,
-    "sha256": "",
+    "sha256": "92e45c3518daf7d4ea60480896ee7bdb1bed71381593cfc9f2d7c1ceb941efde",
     "platforms": [
       "windows",
       "macos",
@@ -1642,7 +1728,20 @@
         "windows": "^OllamaSetup.exe$",
         "macos": "^Ollama-darwin.zip$",
         "linux": "^ollama-linux-amd64.tar.zst$"
+      },
+      "checksum": {
+        "url": "https://github.com/ollama/ollama/releases/download/v{version}/sha256sum.txt",
+        "fileMatch": {
+          "windows": "OllamaSetup\\.exe$",
+          "macos": "Ollama-darwin\\.zip$",
+          "linux": "ollama-linux-amd64\\.tar\\.zst$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "92e45c3518daf7d4ea60480896ee7bdb1bed71381593cfc9f2d7c1ceb941efde",
+      "macos": "3458972dfca5b3f8a4297a8d7ff503da3e180ec9452ba8de82c69c5ba3aacdd9",
+      "linux": "1c114a6b220c5efca2ef2b1e5f01d1e535e26f6cd6d1678c8489325d2835e525"
     }
   },
   {
@@ -1718,7 +1817,7 @@
     "originalUrl": "https://github.com/derailed/k9s/releases/download/v0.51.0/k9s_Windows_x86_64.zip",
     "mirrorUrl": "/download/k9s-0.51.0",
     "size": 40000000,
-    "sha256": "",
+    "sha256": "bba299f1877913979831543a008f2e104995d2ea4ac8f23d7f49c0444857d973",
     "platforms": [
       "windows",
       "macos",
@@ -1727,7 +1826,7 @@
     "vendor": "Derailed",
     "homepage": "https://k9scli.io/",
     "platformUrls": {
-      "windows": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Windows_x86_64.zip",
+      "windows": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Windows_amd64.zip",
       "macos": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Darwin_amd64.tar.gz",
       "linux": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Linux_amd64.tar.gz"
     },
@@ -1735,10 +1834,23 @@
       "type": "github-releases",
       "repo": "derailed/k9s",
       "assetMatch": {
-        "windows": "^k9s_Windows_x86_64\\.zip$",
+        "windows": "^k9s_Windows_amd64\\.zip$",
         "macos": "^k9s_Darwin_amd64\\.tar\\.gz$",
         "linux": "^k9s_Linux_amd64\\.tar\\.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/derailed/k9s/releases/download/v{version_no_v}/checksums.sha256",
+        "fileMatch": {
+          "windows": "k9s_Windows_amd64\\.zip$",
+          "macos": "k9s_Darwin_amd64\\.tar\\.gz$",
+          "linux": "k9s_Linux_amd64\\.tar\\.gz$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "bba299f1877913979831543a008f2e104995d2ea4ac8f23d7f49c0444857d973",
+      "macos": "7e8802c57c45a0cd389e8fc38472243fe4cf48d8ad5957e189ce370e19e5eda0",
+      "linux": "c3752ad51a5a4015a113819c4eeb6e55a4d0e4b8e652494797532f6fc8161dd7"
     }
   },
   {
@@ -1782,7 +1894,7 @@
     "originalUrl": "https://github.com/astral-sh/uv/releases/download/0.10.0/uv-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/uv-0.10.0",
     "size": 20000000,
-    "sha256": "",
+    "sha256": "4037b444541f695cd2eb93188a9346de3e334af562381411deade0a31c7bf898",
     "platforms": [
       "windows",
       "macos",
@@ -1802,7 +1914,17 @@
         "windows": "^uv-x86_64-pc-windows-msvc\\.zip$",
         "macos": "^uv-x86_64-apple-darwin\\.tar\\.gz$",
         "linux": "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "^uv-x86_64-pc-windows-msvc\\.zip\\.sha256$",
+        "macos": "^uv-x86_64-apple-darwin\\.tar\\.gz\\.sha256$",
+        "linux": "^uv-x86_64-unknown-linux-gnu\\.tar\\.gz\\.sha256$"
       }
+    },
+    "checksums": {
+      "windows": "4037b444541f695cd2eb93188a9346de3e334af562381411deade0a31c7bf898",
+      "macos": "664aed584c276f8d79cdc3b7685cd48f5d64657bd6840b06b4b2b0db731b9c99",
+      "linux": "230e328948c92dd1ebad83949c4d56e83813dfe9c6362a4c519e6a227973f1ae"
     }
   },
   {
@@ -1814,7 +1936,7 @@
     "originalUrl": "https://github.com/cli/cli/releases/download/v2.81.0/gh_2.81.0_windows_amd64.zip",
     "mirrorUrl": "/download/gh-2.81.0",
     "size": 13000000,
-    "sha256": "",
+    "sha256": "8f5a19ee2271d20477c5c8d8204b65cd0ff6d73279417f5cdab49135516ca1b5",
     "platforms": [
       "windows",
       "macos",
@@ -1834,7 +1956,20 @@
         "windows": "^gh_[\\d.]+_windows_amd64\\.zip$",
         "macos": "^gh_[\\d.]+_macOS_amd64\\.zip$",
         "linux": "^gh_[\\d.]+_linux_amd64\\.tar\\.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_checksums.txt",
+        "fileMatch": {
+          "windows": "gh_{version_no_v}_windows_amd64\\.zip$",
+          "macos": "gh_{version_no_v}_macOS_amd64\\.zip$",
+          "linux": "gh_{version_no_v}_linux_amd64\\.tar\\.gz$"
+        }
       }
+    },
+    "checksums": {
+      "windows": "8f5a19ee2271d20477c5c8d8204b65cd0ff6d73279417f5cdab49135516ca1b5",
+      "macos": "c93bc9adbaf768a2789b60360069be8a623bef94df60ae5344f2b57ad8ae024f",
+      "linux": "d507c82e3ae47af875b93472f39e01cbf9f85808ec0a69751e0932a43514d7ff"
     }
   }
 ]

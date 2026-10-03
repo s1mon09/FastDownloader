@@ -35,3 +35,33 @@ export function formatFileSize(bytes: number): string {
   const formatted = idx === 0 ? value.toFixed(0) : value.toFixed(1);
   return `${formatted} ${units[idx]}`;
 }
+
+/**
+ * 从下载 URL 中解析出真实文件名。
+ *
+ * 去掉查询串与锚点、取最后一段路径并解码百分号编码（如 Firefox 的
+ * `Firefox%20Setup%20150.0.3.exe` → `Firefox Setup 150.0.3.exe`）。
+ * 无法解析时返回空串，由调用方回退为占位文案。
+ */
+export function fileNameFromUrl(url: string | undefined | null): string {
+  if (!url) return '';
+  const clean = url.split('?')[0].split('#')[0];
+  const base = clean.slice(clean.lastIndexOf('/') + 1);
+  try {
+    return decodeURIComponent(base);
+  } catch {
+    return base;
+  }
+}
+
+/**
+ * 生成校验 SHA256 的命令行（按平台）。
+ *
+ * Windows 用 PowerShell 的 Get-FileHash，macOS/Linux 用 shasum；
+ * fileName 为空时用占位符「文件名」，避免给出指向错误文件的命令。
+ */
+export function buildVerifyCommand(platform: string, fileName: string): string {
+  const name = fileName || '文件名';
+  if (platform === 'windows') return `Get-FileHash "${name}" -Algorithm SHA256`;
+  return `shasum -a 256 "${name}"`;
+}

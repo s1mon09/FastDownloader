@@ -11,15 +11,22 @@
  *   3. 用新版本号替换 platformUrls 模板中的变量，得到各平台 URL
  *   4. 同时更新 originalUrl 为 windows 平台 URL（向后兼容）
  *   5. 写入 lastSyncedAt
- *   6. 结果写入 KV `catalog:synced:v1`，TTL 25 小时（略大于同步周期）
+ *   6. 结果写入 KV `catalog:synced:v2`，TTL 25 小时（略大于同步周期）
  */
 import type { Env, SoftwareEntry, PlatformUrls, VersionSync } from './types';
 import { replaceVars } from '../../shared/constants';
 
 export { replaceVars };
 
-/** KV key：同步后的目录（覆盖本地 catalog） */
-const SYNCED_CATALOG_KEY = 'catalog:synced:v1';
+/**
+ * KV key：同步后的目录（覆盖本地 catalog）
+ *
+ * v2：本次为更多软件补充了官方 SHA256 校验和来源。旧 v1 快照的条目缺少
+ * `checksums` 字段，而 getSyncedCatalog 会以快照为准清空本地新增字段，
+ * 故提升版本号让旧快照自然失效，先以本地 catalog 的冷启动值对外提供服务，
+ * 待下一次 cron 同步写入 v2 后再由官方校验和刷新。
+ */
+const SYNCED_CATALOG_KEY = 'catalog:synced:v2';
 /**
  * 同步器负责维护、可从 KV 快照回填的字段。
  * 其余字段（name/description/size/installerType/historicalVersions 等）一律以本地 catalog 为准，

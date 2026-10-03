@@ -233,7 +233,7 @@ describe('同步目录与本地目录合并 getSyncedCatalog', () => {
     // 快照中只有 Python（版本标记为 9.9.9），模拟「上次同步时刻」的旧目录
     const pythonFromLocal = catalog.find((e) => e.id === 'python-3.14.6');
     expect(pythonFromLocal).toBeTruthy();
-    await kv.put('catalog:synced:v1', JSON.stringify([{ ...pythonFromLocal, version: '9.9.9' }]));
+    await kv.put('catalog:synced:v2', JSON.stringify([{ ...pythonFromLocal, version: '9.9.9' }]));
 
     const merged = await getSyncedCatalog(env, catalog);
     // 条目集合与顺序以本地目录为准

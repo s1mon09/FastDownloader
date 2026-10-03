@@ -483,6 +483,21 @@ const ENRICHMENTS = {
         macos: '^yt-dlp_macos$',
         linux: '^yt-dlp_linux$',
       },
+      // 官方 SHA2-256SUMS 汇总文件（多行「<hash>  <filename>」）
+      checksum: {
+        url: 'https://github.com/yt-dlp/yt-dlp/releases/download/{version}/SHA2-256SUMS',
+        fileMatch: {
+          windows: 'yt-dlp\\.exe$',
+          macos: 'yt-dlp_macos$',
+          linux: 'yt-dlp_linux$',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: '66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3e7a',
+      macos: '0f192b7ec147ab6288885d6351d9ab67367640029b4377576ef46dd79cf7b202',
+      linux: '58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a',
     },
   },
   'ripgrep-15.2.0': {
@@ -499,6 +514,19 @@ const ENRICHMENTS = {
         macos: '^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$',
         linux: '^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$',
       },
+      // 每个安装包旁附同名 .sha256 文件（内容为「<hash>  <filename>」或
+      // 「SHA256 hash of <filename>:」+ 哈希）
+      checksumMatch: {
+        windows: '^ripgrep-[\\d.]+-x86_64-pc-windows-msvc\\.zip\\.sha256$',
+        macos: '^ripgrep-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz\\.sha256$',
+        linux: '^ripgrep-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz\\.sha256$',
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: '71b2fef860abe467217a538ff31de02f5258807c0129f771846f87bd029aafc5',
+      macos: 'af7825fcc69a2afc7a7aea55fc9af90e26421d8f20fe59df32e233c0b8a231c1',
+      linux: '33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c',
     },
   },
   'jq-1.8.2': {
@@ -517,6 +545,21 @@ const ENRICHMENTS = {
         macos: '^jq-macos-amd64$',
         linux: '^jq-linux-amd64$',
       },
+      // 官方 sha256sum.txt 汇总文件（多行「<hash>  <filename>」）
+      checksum: {
+        url: 'https://github.com/jqlang/jq/releases/download/jq-{version}/sha256sum.txt',
+        fileMatch: {
+          windows: 'jq-windows-amd64\\.exe$',
+          macos: 'jq-macos-amd64$',
+          linux: 'jq-linux-amd64$',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: 'a6fc67fedaf9128a3309a1e2ebb8b986aeccf70122ee46d2cb4849e423f0c627',
+      macos: 'e94b266e3c26690550006abe63152b782280f4e14374accdf04cbde844f00bc0',
+      linux: 'b1c22172dd303f3be49e935aa56aa48a8b7a46e0bc838b4997d3bb451495870f',
     },
   },
   'fzf-0.74.4': {
@@ -533,6 +576,21 @@ const ENRICHMENTS = {
         macos: '^fzf-[0-9.]+-darwin_amd64.tar.gz$',
         linux: '^fzf-[0-9.]+-linux_amd64.tar.gz$',
       },
+      // 官方 fzf_<version>_checksums.txt 汇总文件
+      checksum: {
+        url: 'https://github.com/junegunn/fzf/releases/download/v{version}/fzf_{version}_checksums.txt',
+        fileMatch: {
+          windows: 'fzf-{version}-windows_amd64\\.zip$',
+          macos: 'fzf-{version}-darwin_amd64\\.tar\\.gz$',
+          linux: 'fzf-{version}-linux_amd64\\.tar\\.gz$',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: '5e63c0e798406fcb9c51a9fed4988398e25fdabf8c670e32c16caf7b4a7ed02d',
+      macos: '2d392b50be66e2ab104ccd52a6072df692b1f9b9c5b449a9c098de885f32c4c5',
+      linux: '05e6813a337cc722c3ed07e54a764b75cc5d671e2e60459db0ba696ee5fa7504',
     },
   },
   'bat-0.26.1': {
@@ -597,6 +655,21 @@ const ENRICHMENTS = {
         macos: '^lazygit_[0-9.]+_darwin_x86_64.tar.gz$',
         linux: '^lazygit_[0-9.]+_linux_x86_64.tar.gz$',
       },
+      // 官方 checksums.txt 汇总文件
+      checksum: {
+        url: 'https://github.com/jesseduffield/lazygit/releases/download/v{version}/checksums.txt',
+        fileMatch: {
+          windows: 'lazygit_{version}_windows_x86_64\\.zip$',
+          macos: 'lazygit_{version}_darwin_x86_64\\.tar\\.gz$',
+          linux: 'lazygit_{version}_linux_x86_64\\.tar\\.gz$',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: 'bed669be29204932560836a58dc6519ba43c10ea7dc7df63af8a1d96424e191d',
+      macos: 'fde13daf583511aa24c42ca154911643231a5af784c7cdd8117264b2fc035b33',
+      linux: '02beacbcda0fa342e50ae3480ba8147307353af3fb28e1d5f790e02329c201a6',
     },
   },
   'delta-0.19.2': {
@@ -664,6 +737,112 @@ const ENRICHMENTS = {
         macos: '^Ollama-darwin.zip$',
         linux: '^ollama-linux-amd64.tar.zst$',
       },
+      // 官方 sha256sum.txt 汇总文件（行内文件名带 ./ 前缀，正则用 $ 锚定即可）
+      checksum: {
+        url: 'https://github.com/ollama/ollama/releases/download/v{version}/sha256sum.txt',
+        fileMatch: {
+          windows: 'OllamaSetup\\.exe$',
+          macos: 'Ollama-darwin\\.zip$',
+          linux: 'ollama-linux-amd64\\.tar\\.zst$',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: '92e45c3518daf7d4ea60480896ee7bdb1bed71381593cfc9f2d7c1ceb941efde',
+      macos: '3458972dfca5b3f8a4297a8d7ff503da3e180ec9452ba8de82c69c5ba3aacdd9',
+      linux: '1c114a6b220c5efca2ef2b1e5f01d1e535e26f6cd6d1678c8489325d2835e525',
+    },
+  },
+  'uv-0.10.0': {
+    platformUrls: {
+      windows: 'https://github.com/astral-sh/uv/releases/download/{version_no_v}/uv-x86_64-pc-windows-msvc.zip',
+      macos: 'https://github.com/astral-sh/uv/releases/download/{version_no_v}/uv-x86_64-apple-darwin.tar.gz',
+      linux: 'https://github.com/astral-sh/uv/releases/download/{version_no_v}/uv-x86_64-unknown-linux-gnu.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'astral-sh/uv',
+      assetMatch: {
+        windows: '^uv-x86_64-pc-windows-msvc\\.zip$',
+        macos: '^uv-x86_64-apple-darwin\\.tar\\.gz$',
+        linux: '^uv-x86_64-unknown-linux-gnu\\.tar\\.gz$',
+      },
+      // 每个安装包旁附同名 .sha256 文件（Windows 内容带 * 二进制标记）
+      checksumMatch: {
+        windows: '^uv-x86_64-pc-windows-msvc\\.zip\\.sha256$',
+        macos: '^uv-x86_64-apple-darwin\\.tar\\.gz\\.sha256$',
+        linux: '^uv-x86_64-unknown-linux-gnu\\.tar\\.gz\\.sha256$',
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: '4037b444541f695cd2eb93188a9346de3e334af562381411deade0a31c7bf898',
+      macos: '664aed584c276f8d79cdc3b7685cd48f5d64657bd6840b06b4b2b0db731b9c99',
+      linux: '230e328948c92dd1ebad83949c4d56e83813dfe9c6362a4c519e6a227973f1ae',
+    },
+  },
+  'gh-2.81.0': {
+    platformUrls: {
+      windows: 'https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_windows_amd64.zip',
+      macos: 'https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_macOS_amd64.zip',
+      linux: 'https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_linux_amd64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'cli/cli',
+      assetMatch: {
+        windows: '^gh_[\\d.]+_windows_amd64\\.zip$',
+        macos: '^gh_[\\d.]+_macOS_amd64\\.zip$',
+        linux: '^gh_[\\d.]+_linux_amd64\\.tar\\.gz$',
+      },
+      // 官方 gh_<version>_checksums.txt 汇总文件
+      checksum: {
+        url: 'https://github.com/cli/cli/releases/download/v{version_no_v}/gh_{version_no_v}_checksums.txt',
+        fileMatch: {
+          windows: 'gh_{version_no_v}_windows_amd64\\.zip$',
+          macos: 'gh_{version_no_v}_macOS_amd64\\.zip$',
+          linux: 'gh_{version_no_v}_linux_amd64\\.tar\\.gz$',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: '8f5a19ee2271d20477c5c8d8204b65cd0ff6d73279417f5cdab49135516ca1b5',
+      macos: 'c93bc9adbaf768a2789b60360069be8a623bef94df60ae5344f2b57ad8ae024f',
+      linux: 'd507c82e3ae47af875b93472f39e01cbf9f85808ec0a69751e0932a43514d7ff',
+    },
+  },
+  'k9s-0.51.0': {
+    platformUrls: {
+      // 注意：k9s 的 Windows 资产名为 k9s_Windows_amd64.zip（非 x86_64）。
+      windows: 'https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Windows_amd64.zip',
+      macos: 'https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Darwin_amd64.tar.gz',
+      linux: 'https://github.com/derailed/k9s/releases/download/v{version_no_v}/k9s_Linux_amd64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'derailed/k9s',
+      assetMatch: {
+        windows: '^k9s_Windows_amd64\\.zip$',
+        macos: '^k9s_Darwin_amd64\\.tar\\.gz$',
+        linux: '^k9s_Linux_amd64\\.tar\\.gz$',
+      },
+      // 官方 checksums.sha256 汇总文件（含 .sbom.json 行，用 $ 锚定排除）
+      checksum: {
+        url: 'https://github.com/derailed/k9s/releases/download/v{version_no_v}/checksums.sha256',
+        fileMatch: {
+          windows: 'k9s_Windows_amd64\\.zip$',
+          macos: 'k9s_Darwin_amd64\\.tar\\.gz$',
+          linux: 'k9s_Linux_amd64\\.tar\\.gz$',
+        },
+      },
+    },
+    // 冷启动校验和（同步器每日自动刷新）
+    checksums: {
+      windows: 'bba299f1877913979831543a008f2e104995d2ea4ac8f23d7f49c0444857d973',
+      macos: '7e8802c57c45a0cd389e8fc38472243fe4cf48d8ad5957e189ce370e19e5eda0',
+      linux: 'c3752ad51a5a4015a113819c4eeb6e55a4d0e4b8e652494797532f6fc8161dd7',
     },
   },
 };

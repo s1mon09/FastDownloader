@@ -3,10 +3,10 @@ import { createPortal } from 'react-dom';
 import type { MouseEvent } from 'react';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
-import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload } from '../mirrors';
+import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
 import { getSoftwareVersions } from '../api';
 import type { VersionInfo } from '../api';
-import { formatFileSize } from '../utils';
+import { formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
 import { resolveInitialPlatform, rememberPlatform, getSupportedPlatforms } from '../platform';
 import PlatformAutoHint from './PlatformAutoHint';
@@ -174,6 +174,13 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     if (byPlatform) return byPlatform;
     return selectedPlatform === 'windows' ? (software.sha256 ?? '') : '';
   }, [software, selectedPlatform, isHistorical]);
+
+  // 校验命令：带当前平台的真实下载文件名，复制后可直接粘贴执行
+  const shaCommand = useMemo(() => {
+    if (!checksum) return '';
+    const fileName = fileNameFromUrl(resolveDownloadUrl(software, selectedPlatform));
+    return buildVerifyCommand(selectedPlatform, fileName);
+  }, [checksum, software, selectedPlatform]);
 
   // 过滤出有有效 URL 的源，推荐源已通过 MIRROR_SOURCES 顺序置顶
   // 平台/版本切换时重新计算；指定历史版本时无对应镜像规则的源会被过滤掉
@@ -445,7 +452,10 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
           <div className="dl-sha">
             <span className="dl-sha-label">SHA256</span>
             <code className="dl-sha-value" title={checksum}>{checksum}</code>
-            <CopyButton text={checksum} label="复制" copiedLabel="已复制" className="dl-sha-copy" />
+            <div className="dl-sha-actions">
+              <CopyButton text={checksum} label="复制" copiedLabel="已复制" className="dl-sha-copy" />
+              <CopyButton text={shaCommand} label="校验命令" copiedLabel="已复制命令" className="dl-sha-copy" />
+            </div>
           </div>
         )}
 

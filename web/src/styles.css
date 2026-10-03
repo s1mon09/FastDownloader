@@ -4149,9 +4149,16 @@ mark.hl {
   user-select: all;
   cursor: text;
 }
+/* 校验和操作区：复制哈希 / 复制校验命令 */
+.dl-sha-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
 .dl-sha-copy {
   flex-shrink: 0;
-  margin-top: 2px;
+  white-space: nowrap;
 }
 
 /* ===== 其他下载源（默认收起） ===== */
@@ -5297,6 +5304,36 @@ mark.hl {
 .sha-row .sha-value {
   padding: 6px 10px;
 }
+
+/* 单平台校验和：哈希与复制按钮同一行 */
+.sha-single {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.sha-single .sha-value {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* 多平台每行的操作按钮（复制 / 命令） */
+.sha-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* 校验和缺失时的官网引导链接 */
+.sha-hint a {
+  color: var(--neon-cyan);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.sha-hint a:hover {
+  color: var(--neon-purple);
+}
+
 .sha-hint code {
   font-family: var(--font-mono);
   font-size: 12px;

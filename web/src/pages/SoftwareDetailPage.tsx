@@ -4,12 +4,12 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { getSoftwareById, getCatalog, ApiError } from '../api';
-import { categoryTheme, formatFileSize } from '../utils';
+import { categoryTheme, formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getSoftwareTutorial } from '../softwareTutorials';
 import type { SwapCommand } from '../softwareTutorials';
-import { MIRROR_SOURCES, getMirrorUrl } from '../mirrors';
+import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
 import CopyButton from '../components/CopyButton';
 import Explainer, { StepsStrip } from '../components/Explainer';
 import DownloadDialog from '../components/DownloadDialog';
@@ -410,7 +410,12 @@ export default function SoftwareDetailPage() {
         : {},
   )
     .filter(([, hash]) => Boolean(hash))
-    .map(([platform, hash]) => ({ platform: platform as 'windows' | 'macos' | 'linux', hash: hash as string }));
+    .map(([platform, hash]) => {
+      const p = platform as 'windows' | 'macos' | 'linux';
+      // 用真实下载文件名生成校验命令，用户复制后可直接粘贴执行
+      const fileName = fileNameFromUrl(resolveDownloadUrl(software, p));
+      return { platform: p, hash: hash as string, cmd: buildVerifyCommand(p, fileName) };
+    });
 
   const renderTabContent = (tabId: DetailTab): ReactNode => {
     switch (tabId) {
@@ -584,31 +589,43 @@ export default function SoftwareDetailPage() {
             <div className="sha-head">
               <span className="sha-label">SHA256 校验和</span>
               {checksumEntries.length === 1 && (
-                <CopyButton text={checksumEntries[0].hash} label="复制" copiedLabel="已复制" />
+                <CopyButton text={checksumEntries[0].cmd} label="复制校验命令" copiedLabel="已复制命令" />
               )}
             </div>
             {checksumEntries.length > 0 ? (
               checksumEntries.length === 1 ? (
-                <code className="sha-value">{checksumEntries[0].hash}</code>
+                <div className="sha-single">
+                  <code className="sha-value">{checksumEntries[0].hash}</code>
+                  <CopyButton text={checksumEntries[0].hash} label="复制" copiedLabel="已复制" />
+                </div>
               ) : (
                 <ul className="sha-list">
-                  {checksumEntries.map(({ platform, hash }) => (
+                  {checksumEntries.map(({ platform, hash, cmd }) => (
                     <li className="sha-row" key={platform}>
                       <span className="sha-platform">{PLATFORM_LABELS[platform] ?? platform}</span>
                       <code className="sha-value">{hash}</code>
-                      <CopyButton text={hash} label="复制" copiedLabel="已复制" />
+                      <div className="sha-actions">
+                        <CopyButton text={hash} label="复制" copiedLabel="已复制" />
+                        <CopyButton text={cmd} label="命令" copiedLabel="已复制命令" />
+                      </div>
                     </li>
                   ))}
                 </ul>
               )
             ) : (
-              <code className="sha-value sha-empty">（后端暂未提供该校验和，下载后可自行计算核对）</code>
+              <>
+                <code className="sha-value sha-empty">（官方暂未提供该校验和）</code>
+                <div className="sha-hint">
+                  可前往
+                  <a href={software.homepage} target="_blank" rel="noopener noreferrer">官方网站</a>
+                  查看官方校验和，或下载后按下方命令自行计算核对。
+                </div>
+              </>
             )}
             <div className="sha-hint">
-              下载完成后可用此校验和验证文件完整性，防止下载损坏或被篡改。
-              <b>Windows PowerShell：</b><code>Get-FileHash 文件名 -Algorithm SHA256</code>
-              {' '}· <b>macOS/Linux：</b><code>shasum -a 256 文件名</code>
-              {' '}· <b>CMD：</b><code>certutil -hashfile 文件名 SHA256</code>
+              <b>Windows PowerShell：</b><code>Get-FileHash "文件名" -Algorithm SHA256</code>
+              {' '}· <b>macOS/Linux：</b><code>shasum -a 256 "文件名"</code>
+              {' '}· <b>CMD：</b><code>certutil -hashfile "文件名" SHA256</code>
             </div>
           </div>
         </div>
