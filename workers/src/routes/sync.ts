@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from '../types';
 import localCatalog from '../data/catalog.json';
 import { syncAll, syncSingle, getSyncedCatalog } from '../sync';
+import { submitChangedSoftware } from '../indexnow';
 import type { SoftwareEntry } from '../types';
 
 /**
@@ -96,11 +97,14 @@ sync.get('/', async (c) => {
 sync.post('/', async (c) => {
   const local = localCatalog as SoftwareEntry[];
   const { result, catalog } = await syncAll(local, c.env);
+  // 版本有变化的软件页面主动推送 IndexNow，加速搜索引擎收录
+  const indexnowUrls = await submitChangedSoftware(result.results);
 
   return c.json({
     message: 'Sync completed',
     ...result,
     catalogVersion: catalog.length,
+    indexnowUrls,
   });
 });
 
@@ -118,9 +122,13 @@ sync.post('/:id', async (c) => {
     return c.json({ error: 'not_found', message: `Software not found: ${id}` }, 404);
   }
 
+  // 版本有变化时把该详情页推送给 IndexNow
+  const indexnowUrls = await submitChangedSoftware([outcome.result]);
+
   return c.json({
     message: 'Sync completed',
     result: outcome.result,
+    indexnowUrls,
   });
 });
 

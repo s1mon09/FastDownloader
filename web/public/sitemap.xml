@@ -1,93 +1,92 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://mirror-download-station.pages.dev/</loc>
+    <loc>https://kodao.site/</loc>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://mirror-download-station.pages.dev/guides</loc>
+    <loc>https://kodao.site/guides</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://mirror-download-station.pages.dev/tools</loc>
+    <loc>https://kodao.site/tools</loc>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://mirror-download-station.pages.dev/docs</loc>
+    <loc>https://kodao.site/docs</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://mirror-download-station.pages.dev/github</loc>
+    <loc>https://kodao.site/github</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://mirror-download-station.pages.dev/software/python-3.14.6</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://kodao.site/status</loc>
+    <changefreq>daily</changefreq>
+    <priority>0.6</priority>
   </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/node-v24.18.0</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/go-1.24.4</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/rust-latest</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/openjdk-25.0.3</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/chrome-150.0.7871.124</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/firefox-150.0.3</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/vscode-1.127.0</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/jetbrains-toolbox-3.6.1</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/git-2.54.0</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/docker-desktop-4.67.0</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/postman-12.18.5</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://mirror-download-station.pages.dev/software/7zip-26.02</loc>
-    <changefreq>weekly</changefreq>
-    <priority>0.9</priority>
-  </url>
+  <url><loc>https://kodao.site/software/python-3.14.6</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/node-v24.18.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/go-1.24.4</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/rust-latest</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/openjdk-25.0.3</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/openjdk8</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/openjdk11</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/openjdk17</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/openjdk21</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/corretto-21.0.12.12.1</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/zulu-21.0.12.1</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/dragonwell-21.0.12.0.12.8</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/kona-21.0.12</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/graalvm-21.0.2</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/chrome-150.0.7871.124</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/chromedriver-154.0.8037.92</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/firefox-150.0.3</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/vscode-1.127.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/jetbrains-toolbox-3.6.1</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/git-2.54.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/docker-desktop-4.67.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/postman-12.18.5</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/7zip-26.02</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/redis-7.2.3</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/mysql-8.2.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/postgresql-16.1</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/mongodb-7.0.4</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/dbeaver-23.3.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/redis-insight-2.56.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/miniconda-23.1.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/bun-1.0.20</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/deno-1.39.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/gradle-8.5</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/maven-3.9.6</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/edge-120.0.2210.91</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/opera-106.0.4998.19</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/brave-1.61.101</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/windsurf-1.0.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/cursor-0.42.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/sublime-text-4.4169</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/vim-9.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/yt-dlp-2026.08.19</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/ripgrep-15.2.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/jq-1.8.2</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/fzf-0.74.4</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/bat-0.26.1</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/fd-10.5.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/neovim-0.12.5</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/lazygit-0.65.1</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/delta-0.19.2</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/duckdb-1.5.6</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/powershell-7.6.6</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/ollama-0.35.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/helm-3.19.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/terraform-1.14.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/k9s-0.51.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/docker-compose-2.41.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/uv-0.10.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
+  <url><loc>https://kodao.site/software/gh-2.81.0</loc><changefreq>weekly</changefreq><priority>0.9</priority></url>
 </urlset>

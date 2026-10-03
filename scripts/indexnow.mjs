@@ -1,0 +1,158 @@
+#!/usr/bin/env node
+/**
+ * IndexNow 批量提交脚本
+ *
+ * 把各站点的 URL 提交给 IndexNow（Bing / Yandex / Naver 等搜索引擎共享的即时收录协议）。
+ * IndexNow 要求「一个请求只能提交同一个 host 的 URL」，且该 host 根目录下需能访问
+ * 校验文件 https://<host>/<key>.txt，因此脚本按 host 分组提交。
+ *
+ * 用法:
+ *   node scripts/indexnow.mjs                # 提交全部站点
+ *   node scripts/indexnow.mjs kodao.site     # 只提交指定 host（可多个）
+ *   node scripts/indexnow.mjs --dry-run      # 只打印将提交的 URL，不发请求
+ *   node scripts/indexnow.mjs --no-verify    # 跳过校验文件可用性检查
+ *
+ * 环境变量:
+ *   INDEXNOW_ENDPOINT  自定义提交端点，默认 https://api.indexnow.org/indexnow
+ *                      （Bing 专用端点：https://www.bing.com/indexnow）
+ *
+ * 返回码含义: 200/202 成功；400 请求格式错误；403 校验文件无效；
+ *             422 URL 与 host 不匹配；429 提交过于频繁。
+ */
+
+const INDEXNOW_KEY = '37c9e89f3018e29485ad41828ffdfc70';
+const ENDPOINT = process.env.INDEXNOW_ENDPOINT || 'https://api.indexnow.org/indexnow';
+const CATALOG_API = 'https://api.kodao.site/api/catalog';
+
+/** 下载站固定页面 */
+const STATION_PATHS = ['/', '/guides', '/tools', '/docs', '/github', '/status'];
+
+/** GSC 多语言变体 */
+const GSC_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru'];
+
+/**
+ * 从后端目录 API 拉取全部软件 id，用于生成 /software/<id> 详情页 URL。
+ * 失败时降级为只提交固定页面，不阻断整体流程。
+ */
+async function fetchCatalogIds() {
+    try {
+        const res = await fetch(CATALOG_API, { headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const items = await res.json();
+        return items.map((it) => it.id).filter(Boolean);
+    } catch (err) {
+        console.warn(`  ! 拉取软件目录失败（${err.message}），本次仅提交固定页面`);
+        return [];
+    }
+}
+
+/** 下载站 URL（kodao.site / www.kodao.site 同源同内容） */
+async function stationUrls(host, ids) {
+    return [
+        ...STATION_PATHS.map((p) => `https://${host}${p}`),
+        ...ids.map((id) => `https://${host}/software/${id}`),
+    ];
+}
+
+/** GSC URL：首页 + 各语言变体 */
+async function gscUrls(host) {
+    return [
+        `https://${host}/`,
+        ...GSC_LANGS.map((lang) => `https://${host}/?lang=${lang}`),
+    ];
+}
+
+/** 临时邮箱 URL：单页应用 */
+async function mailUrls(host) {
+    return [`https://${host}/`];
+}
+
+const SITES = [
+    { host: 'kodao.site', build: stationUrls, needsCatalog: true },
+    { host: 'www.kodao.site', build: stationUrls, needsCatalog: true },
+    { host: 'gsc.kodao.site', build: gscUrls },
+    { host: 'mail.kodao.site', build: mailUrls },
+];
+
+/** 校验 host 根目录下的 IndexNow 校验文件是否可访问且内容正确 */
+async function verifyKey(host) {
+    const url = `https://${host}/${INDEXNOW_KEY}.txt`;
+    try {
+        const res = await fetch(url, { redirect: 'follow' });
+        const body = (await res.text()).trim();
+        if (res.ok && body === INDEXNOW_KEY) return true;
+        console.warn(`  ! 校验文件异常: ${url} -> HTTP ${res.status}`);
+    } catch (err) {
+        console.warn(`  ! 无法访问校验文件: ${url}（${err.message}）`);
+    }
+    return false;
+}
+
+/** 向 IndexNow 提交单个 host 的 URL 列表 */
+async function submit(host, urlList) {
+    const payload = {
+        host,
+        key: INDEXNOW_KEY,
+        keyLocation: `https://${host}/${INDEXNOW_KEY}.txt`,
+        urlList,
+    };
+    const res = await fetch(ENDPOINT, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        body: JSON.stringify(payload),
+    });
+    return res;
+}
+
+async function main() {
+    const args = process.argv.slice(2);
+    const dryRun = args.includes('--dry-run');
+    const skipVerify = args.includes('--no-verify');
+    const only = args.filter((a) => !a.startsWith('--'));
+    const sites = only.length ? SITES.filter((s) => only.includes(s.host)) : SITES;
+
+    if (!sites.length) {
+        console.error(`未匹配到站点，可选: ${SITES.map((s) => s.host).join(', ')}`);
+        process.exit(1);
+    }
+
+    const needsCatalog = sites.some((s) => s.needsCatalog);
+    const ids = needsCatalog ? await fetchCatalogIds() : [];
+
+    let okCount = 0;
+    for (const site of sites) {
+        const urls = await site.build(site.host, ids);
+        console.log(`\n[${site.host}] ${urls.length} 个 URL`);
+
+        if (!skipVerify) {
+            const valid = await verifyKey(site.host);
+            if (!valid) {
+                console.warn(`  ✗ 跳过 ${site.host}：校验文件不可用（域名未就绪或未部署密钥文件）`);
+                continue;
+            }
+            console.log('  ✓ 校验文件正常');
+        }
+
+        if (dryRun) {
+            console.log(`  (dry-run) 示例: ${urls.slice(0, 3).join(', ')}${urls.length > 3 ? ' ...' : ''}`);
+            okCount++;
+            continue;
+        }
+
+        const res = await submit(site.host, urls);
+        const text = (await res.text()).trim();
+        if (res.ok) {
+            console.log(`  ✓ 已提交，HTTP ${res.status}`);
+            okCount++;
+        } else {
+            console.error(`  ✗ 提交失败，HTTP ${res.status}${text ? ' - ' + text.slice(0, 200) : ''}`);
+        }
+    }
+
+    console.log(`\n完成：${okCount}/${sites.length} 个站点提交成功。端点：${ENDPOINT}`);
+}
+
+main().catch((err) => {
+    console.error('脚本执行出错：', err);
+    process.exit(1);
+});

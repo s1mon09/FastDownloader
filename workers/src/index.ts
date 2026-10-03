@@ -11,6 +11,7 @@ import stats from './routes/stats';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
 import { syncAll } from './sync';
+import { submitChangedSoftware } from './indexnow';
 import localCatalog from './data/catalog.json';
 import type { SoftwareEntry } from './types';
 
@@ -75,15 +76,39 @@ function isOriginAllowed(origin: string, patterns: readonly string[]): boolean {
   });
 }
 
+/**
+ * 判断请求是否来自本地开发环境（host 为 localhost / 127.0.0.1 / IPv6 环回）。
+ *
+ * 仅本地请求才并入 DEV_ORIGINS：生产请求（host=api.kodao.site 等）即使未配置
+ * ALLOWED_ORIGINS，也不会默认放行 localhost 开发源，避免开发源在线上被信任。
+ */
+function isLocalRequest(reqUrl: string): boolean {
+  try {
+    const { hostname } = new URL(reqUrl);
+    return (
+      hostname === 'localhost' ||
+      hostname === '127.0.0.1' ||
+      hostname === '[::1]' ||
+      hostname === '::1'
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** 解析允许的 origin 白名单（支持通配符）；未配置环境变量时使用内置默认值 */
-function buildAllowedOrigins(env: { ALLOWED_ORIGINS?: string }): string[] {
+function buildAllowedOrigins(env: { ALLOWED_ORIGINS?: string }, includeDev: boolean): string[] {
   const configured = (env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  // 显式配置了环境变量时以其为准；否则使用生产域名 + 本地开发地址（便于开箱即用）
-  return configured.length > 0 ? configured : [...DEFAULT_PRODUCTION_ORIGINS, ...DEV_ORIGINS];
+  // 显式配置了环境变量时以其为准；否则使用生产域名，仅本地请求额外并入开发地址
+  if (configured.length > 0) return configured;
+  return includeDev ? [...DEFAULT_PRODUCTION_ORIGINS, ...DEV_ORIGINS] : [...DEFAULT_PRODUCTION_ORIGINS];
 }
 
 app.use('*', async (c, next) => {
-  const allowedOrigins = buildAllowedOrigins(c.env as { ALLOWED_ORIGINS?: string });
+  const allowedOrigins = buildAllowedOrigins(
+    c.env as { ALLOWED_ORIGINS?: string },
+    isLocalRequest(c.req.url),
+  );
   return cors({
     origin: (origin) => (origin && isOriginAllowed(origin, allowedOrigins)) ? origin : null,
     allowMethods: ['GET', 'POST', 'OPTIONS'],
@@ -171,6 +196,11 @@ export default {
         try {
           const { result } = await syncAll(local, env);
           console.log(`[cron] sync completed: success=${result.success} failed=${result.failed} skipped=${result.skipped}`);
+          // 版本有变化的软件页面主动推送 IndexNow，加速搜索引擎收录
+          const submitted = await submitChangedSoftware(result.results);
+          if (submitted > 0) {
+            console.log(`[cron] indexnow submitted ${submitted} urls`);
+          }
         } catch (e) {
           console.error('[cron] sync failed:', e instanceof Error ? e.message : String(e));
         }

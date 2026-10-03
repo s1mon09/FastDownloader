@@ -9,6 +9,7 @@
     "build:web": "npm --prefix web run build",
     "deploy:worker": "npm --prefix workers run deploy",
     "test": "npm --prefix workers test",
+    "indexnow": "node scripts/indexnow.mjs",
     "typecheck:worker": "npm --prefix workers run typecheck",
     "typecheck:web": "npm --prefix web run build",
     "types:worker": "npm --prefix workers run types"

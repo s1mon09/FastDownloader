@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mirror-download-station.pages.dev/sitemap.xml
+Sitemap: https://kodao.site/sitemap.xml
