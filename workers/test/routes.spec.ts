@@ -252,6 +252,83 @@ describe('目录接口 /api/catalog', () => {
   });
 });
 
+describe('下载失效上报 /api/report', () => {
+  const target = catalog[0];
+
+  it('POST /api/report/:id 计数并写入单 key 聚合', async () => {
+    const env = createEnv();
+    const res = await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      { method: 'POST' },
+      env,
+    );
+    expect(res.status).toBe(200);
+    const body = await readJson<{ ok: boolean; id: string; count: number; hidden: boolean }>(res);
+    expect(body.ok).toBe(true);
+    expect(body.id).toBe(target.id);
+    expect(body.count).toBe(1);
+    expect(body.hidden).toBe(false);
+    // 全部上报聚合到单 key，避免逐个 key 耗尽 KV 写入配额
+    const kv = env.CATALOG_CACHE as unknown as { store: Map<string, string> };
+    expect(kv.store.has('reports:v1')).toBe(true);
+  });
+
+  it('累计达阈值后目录接口标记 unavailable 并附 reportCount', async () => {
+    const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
+    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+
+    const detailRes = await request(
+      `/api/catalog/${encodeURIComponent(target.id)}`,
+      undefined,
+      env,
+    );
+    const detail = await readJson<SoftwareEntry>(detailRes);
+    expect(detail.reportCount).toBe(2);
+    expect(detail.unavailable).toBe(true);
+
+    // 列表接口同样注入上报状态
+    const listRes = await request('/api/catalog', undefined, env);
+    const list = await readJson<SoftwareEntry[]>(listRes);
+    expect(list.find((e) => e.id === target.id)?.unavailable).toBe(true);
+  });
+
+  it('未达阈值时目录条目不标记 unavailable', async () => {
+    const env = createEnv({ REPORT_HIDE_THRESHOLD: '5' });
+    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+    const res = await request(`/api/catalog/${encodeURIComponent(target.id)}`, undefined, env);
+    const body = await readJson<SoftwareEntry>(res);
+    expect(body.reportCount).toBe(1);
+    expect(body.unavailable).toBe(false);
+  });
+
+  it('支持版本无关 slug 上报，未知软件与原型链键返回 404', async () => {
+    const env = createEnv();
+    const ok = await request('/api/report/python', { method: 'POST' }, env);
+    expect(ok.status).toBe(200);
+    const bad = await request('/api/report/no-such-software', { method: 'POST' }, env);
+    expect(bad.status).toBe(404);
+    const proto = await request('/api/report/__proto__', { method: 'POST' }, env);
+    expect(proto.status).toBe(404);
+  });
+
+  it('GET /api/report 返回按次数降序的汇总与阈值', async () => {
+    const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
+    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+    const res = await request('/api/report', undefined, env);
+    expect(res.status).toBe(200);
+    const body = await readJson<{
+      data: { id: string; count: number; unavailable: boolean }[];
+      threshold: number;
+    }>(res);
+    expect(body.threshold).toBe(2);
+    expect(body.data[0].id).toBe(target.id);
+    expect(body.data[0].count).toBe(2);
+    expect(body.data[0].unavailable).toBe(true);
+  });
+});
+
 describe('同步目录与本地目录合并 getSyncedCatalog', () => {
   it('KV 快照缺失的新增软件以本地条目补齐，已有条目保留快照版本', async () => {
     const env = createEnv();

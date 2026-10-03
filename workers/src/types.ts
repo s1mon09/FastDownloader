@@ -182,6 +182,16 @@ export interface SoftwareEntry {
   installerNote?: string;
   /** 最后同步时间（ISO 字符串），由同步器写入 */
   lastSyncedAt?: string;
+  /**
+   * 用户提交的「下载失效」报告数（由后端从 KV 聚合，仅目录/详情接口返回）。
+   * 不写入 catalog.json，属于运行时统计字段。
+   */
+  reportCount?: number;
+  /**
+   * 是否因失效报告达到阈值被标记为「暂不可用」。
+   * 前端据此在列表中置底并加标签，但不阻止下载（可能是临时故障）。
+   */
+  unavailable?: boolean;
 }
 
 /** 历史版本信息 */
@@ -301,6 +311,11 @@ export interface Env {
    * 直接写入按模板生成的新链接。当探测因上游风控/限流大面积误判时可临时启用。
    */
   SYNC_SKIP_PROBE?: string;
+  /**
+   * 「下载失效」自动置底阈值：同一软件累计报告达到该数即在列表标记「暂不可用」。
+   * 未配置或非法时回退默认值 5。
+   */
+  REPORT_HIDE_THRESHOLD?: string;
 }
 
 /** 类别标签的中英文映射 */

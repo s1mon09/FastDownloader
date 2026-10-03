@@ -3,6 +3,7 @@ import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse }
 import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS, softwareSlug } from '../../../shared/constants';
 import localCatalog from '../data/catalog.json';
 import { getSyncedCatalog, normalizeVersion } from '../sync';
+import { getReports, reportHideThreshold } from '../reportStore';
 
 /**
  * 目录路由
@@ -96,6 +97,29 @@ async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
 }
 
 /**
+ * 为目录条目注入失效上报状态。
+ *
+ * 读取聚合上报数据（单 key `reports:v1`），对累计达阈值（默认 5）的软件
+ * 标记 `unavailable: true`，并附上 `reportCount` 供前端展示上报次数。
+ * 用 hasOwnProperty 读取计数，避免 `__proto__` / `constructor` 等原型链键被误判。
+ */
+async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<SoftwareEntry[]> {
+  const reports = await getReports(env);
+  const threshold = reportHideThreshold(env);
+  return entries.map((e) => {
+    const rec = Object.prototype.hasOwnProperty.call(reports.software, e.id)
+      ? reports.software[e.id]
+      : undefined;
+    if (!rec || !rec.count) return e;
+    return {
+      ...e,
+      reportCount: rec.count,
+      unavailable: rec.count >= threshold,
+    };
+  });
+}
+
+/**
  * 判断单个关键词是否命中条目的任一可搜索字段（别名文本同样参与命中判断）
  */
 function matchesKeyword(e: SoftwareEntry, keyword: string): boolean {
@@ -164,7 +188,7 @@ catalog.get('/', async (c) => {
   }
 
   c.header('Cache-Control', CATALOG_CACHE_CONTROL);
-  return c.json(entries satisfies SoftwareEntry[]);
+  return c.json(await withReportStatus(c.env, entries));
 });
 
 /**
@@ -187,7 +211,8 @@ catalog.get('/:id', async (c) => {
   }
 
   c.header('Cache-Control', CATALOG_CACHE_CONTROL);
-  return c.json(entry satisfies SoftwareEntry);
+  const [withStatus] = await withReportStatus(c.env, [entry]);
+  return c.json(withStatus satisfies SoftwareEntry);
 });
 
 /**

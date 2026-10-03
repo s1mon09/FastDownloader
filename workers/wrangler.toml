@@ -15,9 +15,11 @@ custom_domain = true
 #                    留空时使用代码内置默认值（生产 Pages 域名 + 本地开发地址）。
 # - SYNC_TOKEN：手动触发 /api/sync 时的鉴权 token（请通过 `wrangler secret put SYNC_TOKEN` 设置）
 # - GITHUB_TOKEN：GitHub API token（提升速率限制，请通过 `wrangler secret put GITHUB_TOKEN` 设置）
+# - REPORT_HIDE_THRESHOLD：同一软件累计失效上报达该次数后标记「暂不可用」并置底（默认 5）
 [vars]
 UPSTREAM_API = ""
 ALLOWED_ORIGINS = ""
+REPORT_HIDE_THRESHOLD = "5"
 
 # KV 命名空间绑定：用于缓存软件目录与换源配置
 # 部署前请通过 `npx wrangler kv namespace create CATALOG_CACHE` 创建并替换下方 id

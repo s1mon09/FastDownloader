@@ -55,6 +55,10 @@ export interface SoftwareEntry {
   installerNote?: string;
   /** 最后同步时间（ISO 字符串） */
   lastSyncedAt?: string;
+  /** 累计失效上报次数（由后端注入，仅在 > 0 时存在） */
+  reportCount?: number;
+  /** 是否因失效上报达阈值被标记为「暂不可用」（由后端注入） */
+  unavailable?: boolean;
 }
 
 /** 单个镜像源选项（多镜像支持） */

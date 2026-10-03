@@ -3,7 +3,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
-import { getSoftwareById, getCatalog, ApiError } from '../api';
+import { getSoftwareById, getCatalog, ApiError, reportFailure } from '../api';
 import { categoryTheme, formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
@@ -227,6 +227,10 @@ export default function SoftwareDetailPage() {
   const [activeTab, setActiveTab] = useState<DetailTab>('swap');
   // 当前用户系统：用于高亮对应平台标签并提示「本机不支持」，与卡片行为保持一致
   const [currentPlatform] = useState(() => resolveInitialPlatform());
+  // 失效反馈状态：idle 未反馈 / sending 提交中 / done 已反馈 / error 提交失败
+  const [reportState, setReportState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
+  // 本次反馈是否使该软件达到「暂不可用」阈值
+  const [reportHidden, setReportHidden] = useState(false);
 
   const fetchDetail = useCallback(() => {
     if (!id) {
@@ -411,6 +415,19 @@ export default function SoftwareDetailPage() {
     });
     setFavorited(next);
   }, [software]);
+
+  // 提交「下载失效」反馈：同一详情页生命周期内只提交一次
+  const handleReportFailure = useCallback(async () => {
+    if (!software || reportState === 'sending' || reportState === 'done') return;
+    setReportState('sending');
+    try {
+      const r = await reportFailure(software.id);
+      setReportState('done');
+      setReportHidden(r.hidden);
+    } catch {
+      setReportState('error');
+    }
+  }, [software, reportState]);
 
   if (loading) return <DetailLoading />;
 
@@ -599,6 +616,20 @@ export default function SoftwareDetailPage() {
           <span className="panel-head-hint">{mirrorCount} 个镜像源</span>
         </div>
         <div className="panel-body">
+          {software.unavailable && (
+            <div className="detail-unavailable-notice" role="note">
+              <span className="detail-unavailable-icon" aria-hidden="true">!</span>
+              <div className="detail-unavailable-body">
+                <span className="detail-unavailable-title">该软件暂不可用</span>
+                <span className="detail-unavailable-text">
+                  已收到 {software.reportCount ?? 0} 次下载失效反馈，镜像可能已失效或版本已迁移。
+                  可尝试其他镜像源，或前往
+                  <a href={software.homepage} target="_blank" rel="noopener noreferrer">官方网站</a>
+                  下载。
+                </span>
+              </div>
+            </div>
+          )}
           <Explainer variant="info" noMargin>
             点击「下载」按钮会弹出<b>镜像源选择对话框</b>，可选华为云、南京大学等国内镜像加速下载，无需从国外源缓慢拉取。
           </Explainer>
@@ -675,6 +706,28 @@ export default function SoftwareDetailPage() {
               {' '}· <b>macOS/Linux：</b><code>shasum -a 256 "文件名"</code>
               {' '}· <b>CMD：</b><code>certutil -hashfile "文件名" SHA256</code>
             </div>
+          </div>
+
+          {/* 失效反馈：下载失败或文件不可用时告知站长，累计达阈值后自动置底标注 */}
+          <div className="detail-report-row">
+            <span className="detail-report-hint">
+              下载失败或文件无法使用？反馈后我们将核实并下线失效镜像。
+            </span>
+            {reportState === 'done' ? (
+              <span className="dl-report-done" role="status">
+                {reportHidden ? '已反馈，该镜像将被标记为暂不可用' : '已反馈，感谢你的反馈'}
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="dl-report-btn"
+                onClick={handleReportFailure}
+                disabled={reportState === 'sending'}
+                title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
+              >
+                {reportState === 'sending' ? '提交中…' : reportState === 'error' ? '提交失败，重试' : '反馈下载失效'}
+              </button>
+            )}
           </div>
         </div>
       </section>

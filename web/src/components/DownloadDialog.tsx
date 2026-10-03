@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
-import { getSoftwareVersions } from '../api';
+import { getSoftwareVersions, reportFailure } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
@@ -54,6 +54,10 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [versionsLoaded, setVersionsLoaded] = useState(false);
   // 其他下载源是否展开（默认收起，让普通用户只需面对一个下载按钮）
   const [showAllSources, setShowAllSources] = useState(false);
+  // 失效反馈状态：idle 未反馈 / sending 提交中 / done 已反馈 / error 提交失败
+  const [reportState, setReportState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
+  // 本次反馈是否使该软件达到「暂不可用」阈值
+  const [reportHidden, setReportHidden] = useState(false);
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
   useEffect(() => {
@@ -223,6 +227,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     if (!open) return;
     setSelectedPlatform(resolveInitialPlatform(supportedPlatforms));
     setShowAllSources(false);
+    setReportState('idle');
+    setReportHidden(false);
   }, [open, software.id, supportedPlatforms]);
 
   // 处理源点击：记录下载历史（官网访问不计入）后关闭弹窗，导航由 <a target="_blank"> 原生处理。
@@ -244,6 +250,20 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     },
     [onClose, software, displayVersion, selectedPlatform],
   );
+
+  // 提交「下载失效」反馈：同一弹窗生命周期内只提交一次
+  const handleReportFailure = useCallback(async () => {
+    if (reportState === 'sending' || reportState === 'done') return;
+    setReportState('sending');
+    try {
+      const r = await reportFailure(software.id);
+      setReportState('done');
+      // 达阈值：该镜像已被标记为「暂不可用」，引导用户改用其他源
+      setReportHidden(r.hidden);
+    } catch {
+      setReportState('error');
+    }
+  }, [reportState, software.id]);
 
   if (!open) return null;
 
@@ -459,11 +479,26 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
           </div>
         )}
 
-        {/* 底部提示 */}
+        {/* 底部提示 + 失效反馈 */}
         <div className="dl-footer">
           <span className="dl-footer-hint">
             下载完成后可在「开发者工具箱 → 文件校验」核对文件是否完整
           </span>
+          {reportState === 'done' ? (
+            <span className="dl-report-done" role="status">
+              {reportHidden ? '已反馈，该镜像将被标记为暂不可用' : '已反馈，感谢你的反馈'}
+            </span>
+          ) : (
+            <button
+              type="button"
+              className="dl-report-btn"
+              onClick={handleReportFailure}
+              disabled={reportState === 'sending'}
+              title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
+            >
+              {reportState === 'sending' ? '提交中…' : reportState === 'error' ? '提交失败，重试' : '下载失败？反馈失效'}
+            </button>
+          )}
         </div>
       </div>
     </div>,

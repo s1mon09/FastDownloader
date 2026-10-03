@@ -262,5 +262,29 @@ export async function getSoftwareVersions(id: string): Promise<VersionsResponse>
   return request<VersionsResponse>(`/api/catalog/${encodeURIComponent(id)}/versions`);
 }
 
+// ===== 下载失效上报 =====
+
+/** 失效上报结果 */
+export interface ReportResult {
+  /** 该软件累计上报次数 */
+  count: number;
+  /** 是否已达「暂不可用」阈值 */
+  hidden: boolean;
+}
+
+/**
+ * 上报一次「下载失效」。
+ *
+ * 前端在用户点击「反馈失效」时调用，后端按软件 id 累计计数，
+ * 达到阈值后该软件会在目录中被标记 `unavailable` 并置底。
+ * 同一用户重复上报会重复计数，故按钮点击后应置为已上报状态。
+ */
+export async function reportFailure(softwareId: string): Promise<ReportResult> {
+  return request<{ ok: boolean; id: string; count: number; hidden: boolean }>(
+    `/api/report/${encodeURIComponent(softwareId)}`,
+    { method: 'POST' },
+  ).then((r) => ({ count: r.count, hidden: r.hidden }));
+}
+
 /** 导出 API 基础地址，供需要直接拼接路径的场景使用 */
 export { API_BASE };

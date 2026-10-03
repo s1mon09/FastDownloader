@@ -8,6 +8,7 @@ import download from './routes/download';
 import ghproxy from './routes/ghproxy';
 import health from './routes/health';
 import stats from './routes/stats';
+import report from './routes/report';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
 import { syncAll } from './sync';
@@ -135,6 +136,7 @@ app.route('/api/catalog', catalogRoute);
 app.route('/api/guide', guide);
 app.route('/api/guides', guide); // 复数别名：返回指南列表
 app.route('/api/stats', stats);
+app.route('/api/report', report);
 app.route('/api/sync', syncRoute);
 app.route('/api/mirror-test', mirrorTest);
 app.route('/download', download);
@@ -157,6 +159,8 @@ app.get('/', (c) => {
       'GET /api/stats/:id',
       'POST /api/stats/:id',
       'GET /api/stats/top/ranked',
+      'POST /api/report/:id',
+      'GET /api/report',
       'GET /api/mirror-test',
       'GET /api/sync',
       'POST /api/sync',

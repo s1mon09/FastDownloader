@@ -535,7 +535,8 @@ export default function HomePage() {
       default:
         break;
     }
-    return arr;
+    // 失效镜像（accumulated 达阈值）稳定置底，避免失效项占据首屏
+    return [...arr.filter((s) => !s.unavailable), ...arr.filter((s) => s.unavailable)];
   }, [items, sortBy]);
 
   // 应用「只看支持本机」筛选（在排序之后，保持排序结果稳定）

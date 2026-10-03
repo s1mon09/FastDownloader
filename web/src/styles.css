@@ -3975,12 +3975,42 @@ mark.hl {
 .dl-footer {
   padding: 14px 28px 20px;
   border-top: 1px solid var(--line);
-  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
 }
 .dl-footer-hint {
   font-family: var(--font-sans);
   font-size: var(--fs-xs);
   color: var(--text-faint);
+}
+
+/* 失效反馈按钮与反馈后状态 */
+.dl-report-btn {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 6px 14px;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background 0.15s;
+}
+.dl-report-btn:hover:not(:disabled) {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.5);
+  background: rgba(248, 113, 113, 0.08);
+}
+.dl-report-btn:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.dl-report-done {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--neon-green);
 }
 
 /* 详情页快速下载条 — 推荐源一键下载 */
@@ -5574,6 +5604,88 @@ mark.hl {
   color: var(--neon-yellow);
   background: rgba(252, 211, 77, 0.12);
   border: 1px solid rgba(252, 211, 77, 0.35);
+}
+
+/* ===== 卡片：失效上报达阈值「暂不可用」标记 ===== */
+.card-unavailable {
+  /* 降低存在感但仍可点击：用户可自行取用其他镜像源 */
+  opacity: 0.6;
+  filter: saturate(0.6);
+}
+.card-unavailable:hover {
+  opacity: 0.92;
+  filter: saturate(1);
+}
+.card-unavailable-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #f87171;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+}
+
+/* ===== 详情页：暂不可用提示 + 失效反馈 ===== */
+.detail-unavailable-notice {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+  background: rgba(248, 113, 113, 0.08);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  border-left: 3px solid #f87171;
+}
+.detail-unavailable-icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  font-size: 12px;
+  font-weight: 700;
+  color: #0b0e14;
+  background: #f87171;
+  margin-top: 1px;
+}
+.detail-unavailable-body {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.detail-unavailable-title {
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  color: #f87171;
+}
+.detail-unavailable-text {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+.detail-unavailable-text a {
+  color: var(--neon-cyan);
+}
+.detail-report-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px dashed var(--line);
+}
+.detail-report-hint {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
 }
 
 /* ===== 指导性专栏式详情页布局 ===== */

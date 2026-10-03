@@ -78,7 +78,7 @@ function SoftwareCardInner({
     : null;
 
   return (
-    <article className={`card${supportsCurrent ? '' : ' card-unsupported'}`} style={catStyle}>
+    <article className={`card${supportsCurrent ? '' : ' card-unsupported'}${software.unavailable ? ' card-unavailable' : ''}`} style={catStyle}>
       {/* 终端式标题栏 */}
       <div className="card-head">
         <span className="tl" />
@@ -131,6 +131,14 @@ function SoftwareCardInner({
               title={`该软件不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}，可在其他系统上下载使用`}
             >
               本机不支持
+            </span>
+          )}
+          {software.unavailable && (
+            <span
+              className="card-unavailable-badge"
+              title={`已收到 ${software.reportCount ?? 0} 次下载失效反馈，镜像可能已失效，请谨慎下载`}
+            >
+              暂不可用
             </span>
           )}
         </div>
