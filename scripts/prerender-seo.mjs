@@ -155,6 +155,11 @@ for (const entry of catalog) {
 
 const STATIC_ROUTES = [
   {
+    path: '/quickstart/',
+    title: '快速上手 · 下载 / 校验 / 换源 新手一条龙 | MIRROR_STATION',
+    description: '新手快速上手：四步完成一次安全下载，教你识别盗版与捆绑安装包，安装后一键换源加速，下载慢或失败时的排查与兜底方法，并直达热门软件安装指南。',
+  },
+  {
     path: '/guides/',
     title: '换源指南 · pip / npm / apt / docker 国内镜像一键换源 | MIRROR_STATION',
     description: 'pip、npm、apt、docker、maven、gradle 等主流工具的国内镜像换源命令与恢复方法，复制即用。',

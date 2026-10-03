@@ -31,6 +31,8 @@ const CATEGORY_GROUPS: { key: string; label: string }[] = [
   { key: 'editor', label: '编辑器' },
   { key: 'tool', label: '开发工具' },
   { key: 'cli', label: '命令行工具' },
+  { key: 'security', label: '安全隐私' },
+  { key: 'media', label: '多媒体' },
   { key: 'runtime', label: '运行时' },
   { key: 'database', label: '数据库' },
   { key: 'devops', label: 'DevOps' },

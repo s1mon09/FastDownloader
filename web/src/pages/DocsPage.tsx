@@ -54,6 +54,15 @@ function DocCmd({ text, comment }: { text: string; comment?: string }) {
   );
 }
 
+/** 小节小结 — 每节末尾的一句话回顾，降低长文阅读负担 */
+function DocSummary({ children }: { children: ReactNode }) {
+  return (
+    <Explainer variant="info" title="本节小结" icon="✓">
+      {children}
+    </Explainer>
+  );
+}
+
 /**
  * 使用文档页 /docs
  *
@@ -113,6 +122,22 @@ export default function DocsPage() {
         </p>
       </div>
 
+      {/* 阅读指引 — 先告诉读者「这是写给谁的、要花多久、读完能做什么」 */}
+      <div className="read-guide reveal" style={{ animationDelay: '40ms' }}>
+        <div className="read-guide-item">
+          <span className="read-guide-k">适用人群</span>
+          <span className="read-guide-v">第一次使用本站，或想系统了解全部功能</span>
+        </div>
+        <div className="read-guide-item">
+          <span className="read-guide-k">预计阅读</span>
+          <span className="read-guide-v">约 5 分钟，可按需跳读</span>
+        </div>
+        <div className="read-guide-item">
+          <span className="read-guide-k">读完你能</span>
+          <span className="read-guide-v">独立完成下载、校验、换源与常见问题排查</span>
+        </div>
+      </div>
+
       <div className="docs-layout reveal" style={{ animationDelay: '60ms' }}>
         {/* 左侧：目录概要侧边栏 */}
         <TocSidebar items={DOC_SECTIONS} title="本页概要">
@@ -164,6 +189,10 @@ export default function DocsPage() {
                 <span className="doc-card-desc">按需回退到旧版本，兼容老项目与特定环境</span>
               </div>
             </div>
+            <DocSummary>
+              本站是一个<b>国内镜像加速的软件目录</b>，围绕「高速下载、一键换源、工具箱、历史版本」四件事，
+              帮你绕开国外源慢与第三方站不安全的两个坑。
+            </DocSummary>
           </section>
 
           {/* 02 快速上手 */}
@@ -196,6 +225,11 @@ export default function DocsPage() {
                 「环境变量配置」生成配置命令。
               </li>
             </ol>
+            <DocSummary>
+              记住这条主线：<b>搜索 → 选镜像下载 → 复制换源命令 → 终端安装</b>。
+              更详细的新手版流程见
+              <Link to="/quickstart" className="link-cyan"> 快速上手</Link>。
+            </DocSummary>
           </section>
 
           {/* 03 下载与镜像源 */}
@@ -214,6 +248,10 @@ export default function DocsPage() {
               <li><b>断点续传：</b>下载中断后重新点击即可从断点继续，无需从头再来。</li>
               <li><b>代理兜底：</b>所有镜像都不可用时，仍可通过平台代理下载，保证「下得到」。</li>
             </ul>
+            <DocSummary>
+              国内访问会被自动引到<b>最快镜像</b>；中断可续传，全部镜像不可用时还有代理兜底，
+              基本不需要你手动做选择。
+            </DocSummary>
           </section>
 
           {/* 04 GitHub 加速 */}
@@ -234,6 +272,10 @@ export default function DocsPage() {
               为保证服务不被滥用，加速接口仅允许 <code>github.com</code> 与 <code>*.githubusercontent.com</code> 域名，
               其他地址会被直接拒绝，因此无法被当作通用代理使用。
             </Explainer>
+            <DocSummary>
+              任何 GitHub 链接都可以丢进加速页换成国内直链，且支持<b>断点续传</b>；
+              克隆仓库则需要使用页面生成的公共加速前缀。
+            </DocSummary>
           </section>
 
           {/* 05 换源加速 */}
@@ -261,6 +303,10 @@ export default function DocsPage() {
               <li><b>其他语言：</b>cargo、go、composer、gem</li>
               <li><b>系统与容器：</b>apt、brew、docker（镜像加速器）、flutter（Dart pub）</li>
             </ul>
+            <DocSummary>
+              换源<b>只改配置文件</b>、不动已装软件，出问题用回滚命令一键还原官方源。
+              先测速再换源，通常能提速 10-50 倍。
+            </DocSummary>
           </section>
 
           {/* 06 配置环境变量 */}
@@ -276,6 +322,10 @@ export default function DocsPage() {
               选择软件与操作系统，即可生成对应的配置命令（Windows 用 <code>setx</code>，
               macOS / Linux 写入 <code>.zshrc</code> / <code>.bashrc</code>）。
             </p>
+            <DocSummary>
+              遇到「命令找不到」先想 <b>PATH</b>：到工具箱按软件与系统生成配置命令，
+              复制执行后<b>重开终端</b>即可生效。
+            </DocSummary>
           </section>
 
           {/* 07 历史版本 */}
@@ -290,6 +340,10 @@ export default function DocsPage() {
               <li>历史版本会带「历史版本」标记，并支持一键复制直链。</li>
               <li>链接使用不含版本号的固定地址，因此收藏或分享后不会因版本更新而失效。</li>
             </ul>
+            <DocSummary>
+              在下载弹窗里即可切换到历史版本；链接是<b>版本无关</b>的固定地址，
+              收藏或分享后不会因升级而失效。
+            </DocSummary>
           </section>
 
           {/* 08 校验和验证 */}
@@ -306,6 +360,10 @@ export default function DocsPage() {
               <span className="doc-cmd-label">Windows CMD</span>
               <DocCmd text="certutil -hashfile 文件名 SHA256" />
             </div>
+            <DocSummary>
+              花 10 秒核对一次 SHA256，就能确认文件<b>完整、未被篡改或损坏</b>，
+              是防止装到盗版包最简单有效的一步。
+            </DocSummary>
           </section>
 
           {/* 09 键盘快捷键 */}
@@ -330,6 +388,10 @@ export default function DocsPage() {
             <p className="doc-p doc-p-dim">
               按下 <kbd>?</kbd> 可在任意页面唤起快捷键帮助面板。
             </p>
+            <DocSummary>
+              记住 <kbd>Ctrl</kbd>+<kbd>K</kbd> 快速搜索、<kbd>?</kbd> 查看帮助，
+              大部分操作都能少碰鼠标。
+            </DocSummary>
           </section>
 
           {/* 10 常见问题 */}
@@ -371,6 +433,10 @@ export default function DocsPage() {
                 </p>
               </details>
             </div>
+            <DocSummary>
+              下载慢多为镜像链路问题，<b>换个镜像源</b>通常即可解决；换源出问题用<b>回滚命令</b>还原；
+              文件安全则靠<b>SHA256 校验</b>兜底。
+            </DocSummary>
           </section>
 
           {/* 11 关于本项目 */}
@@ -402,6 +468,10 @@ export default function DocsPage() {
               收录更多软件、补充镜像规则或改进交互，都欢迎提出。你可以从
               <Link to="/" className="link-cyan"> 软件目录</Link> 开始体验完整流程。
             </Explainer>
+            <DocSummary>
+              本站由 <b>Cloudflare Workers + React</b> 驱动，靠「每日目录同步 + 国内多源竞速」工作；
+              欢迎通过失效反馈入口告诉我们你希望收录的软件。
+            </DocSummary>
           </section>
 
           {/* 返回顶部 */}

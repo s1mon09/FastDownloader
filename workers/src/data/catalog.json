@@ -2491,5 +2491,634 @@
         "macos": "^HandBrake-[\\d.]+\\.dmg$"
       }
     }
+  },
+  {
+    "id": "tor-browser",
+    "name": "Tor Browser",
+    "description": "匿名浏览器，内置 Tor 网络，可隐藏真实 IP 与浏览痕迹。",
+    "category": "security",
+    "version": "15.0.24",
+    "originalUrl": "https://dist.torproject.org/torbrowser/15.0.24/tor-browser-windows-x86_64-portable-15.0.24.exe",
+    "mirrorUrl": "/download/tor-browser",
+    "size": 105000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "The Tor Project",
+    "homepage": "https://www.torproject.org/",
+    "platformUrls": {
+      "windows": "https://dist.torproject.org/torbrowser/{version}/tor-browser-windows-x86_64-portable-{version}.exe",
+      "macos": "https://dist.torproject.org/torbrowser/{version}/tor-browser-macos-{version}.dmg",
+      "linux": "https://dist.torproject.org/torbrowser/{version}/tor-browser-linux-x86_64-{version}.tar.xz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "keepassxc",
+    "name": "KeePassXC",
+    "description": "离线开源密码管理器，数据库本地加密存储，支持浏览器插件自动填充。",
+    "category": "security",
+    "version": "2.7.12",
+    "originalUrl": "https://github.com/keepassxreboot/keepassxc/releases/download/2.7.12/KeePassXC-2.7.12-Win64.msi",
+    "mirrorUrl": "/download/keepassxc",
+    "size": 40000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "KeePassXC Team",
+    "homepage": "https://keepassxc.org/",
+    "platformUrls": {
+      "windows": "https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-Win64.msi",
+      "macos": "https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-x86_64.dmg",
+      "linux": "https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "keepassxreboot/keepassxc",
+      "assetMatch": {
+        "windows": "^KeePassXC-[\\d.]+-Win64\\.msi$",
+        "macos": "^KeePassXC-[\\d.]+-x86_64\\.dmg$",
+        "linux": "^KeePassXC-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "veracrypt",
+    "name": "VeraCrypt",
+    "description": "磁盘加密工具，可创建加密卷保护敏感数据，TrueCrypt 的继任者。",
+    "category": "security",
+    "version": "1.26.29",
+    "originalUrl": "https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/VeraCrypt_Setup_x64_1.26.29.msi",
+    "mirrorUrl": "/download/veracrypt",
+    "size": 45000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "IDRIX",
+    "homepage": "https://www.veracrypt.fr/",
+    "platformUrls": {
+      "windows": "https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/VeraCrypt_Setup_x64_1.26.29.msi",
+      "macos": "https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/VeraCrypt_1.26.29.dmg",
+      "linux": "https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/veracrypt-1.26.29-Ubuntu-24.04-amd64.deb"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "cryptomator",
+    "name": "Cryptomator",
+    "description": "云盘文件透明加密工具，加密后的文件可直接同步到任意网盘。",
+    "category": "security",
+    "version": "1.19.3",
+    "originalUrl": "https://github.com/cryptomator/cryptomator/releases/download/1.19.3/Cryptomator-1.19.3-x64.msi",
+    "mirrorUrl": "/download/cryptomator",
+    "size": 60000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Skymatic GmbH",
+    "homepage": "https://cryptomator.org/",
+    "platformUrls": {
+      "windows": "https://github.com/cryptomator/cryptomator/releases/download/{version}/Cryptomator-{version}-x64.msi",
+      "macos": "https://github.com/cryptomator/cryptomator/releases/download/{version}/Cryptomator-{version}-arm64.dmg",
+      "linux": "https://github.com/cryptomator/cryptomator/releases/download/{version}/cryptomator-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "cryptomator/cryptomator",
+      "assetMatch": {
+        "windows": "^Cryptomator-[\\d.]+-x64\\.msi$",
+        "macos": "^Cryptomator-[\\d.]+-arm64\\.dmg$",
+        "linux": "^cryptomator-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "signal-desktop",
+    "name": "Signal Desktop",
+    "description": "端到端加密即时通讯桌面版，聊天内容不落服务器，隐私优先。",
+    "category": "security",
+    "version": "8.29.0",
+    "originalUrl": "https://updates.signal.org/desktop/signal-desktop-win-8.29.0.exe",
+    "mirrorUrl": "/download/signal-desktop",
+    "size": 130000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Signal Messenger LLC",
+    "homepage": "https://signal.org/",
+    "platformUrls": {
+      "windows": "https://updates.signal.org/desktop/signal-desktop-win-{version}.exe",
+      "macos": "https://updates.signal.org/desktop/signal-desktop-mac-universal-{version}.dmg",
+      "linux": "https://updates.signal.org/desktop/apt/pool/main/s/signal-desktop/signal-desktop_{version}_amd64.deb"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "signalapp/Signal-Desktop"
+    }
+  },
+  {
+    "id": "element-desktop",
+    "name": "Element Desktop",
+    "description": "基于 Matrix 协议的开源加密聊天客户端，支持自建服务器与端到端加密。",
+    "category": "security",
+    "version": "1.12.30",
+    "originalUrl": "https://packages.element.io/desktop/install/win32/x64/Element%20Setup%201.12.30.exe",
+    "mirrorUrl": "/download/element-desktop",
+    "size": 200000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "Element",
+    "homepage": "https://element.io/",
+    "platformUrls": {
+      "windows": "https://packages.element.io/desktop/install/win32/x64/Element%20Setup%20{version}.exe",
+      "macos": "https://packages.element.io/desktop/install/macos/Element-{version}-universal.dmg"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://packages.element.io/desktop/update/macos/releases.json",
+      "jsonPath": {
+        "version": "currentRelease"
+      }
+    }
+  },
+  {
+    "id": "thunderbird",
+    "name": "Thunderbird",
+    "description": "Mozilla 出品的开源邮件客户端，支持多账号、日历、加密与 PGP。",
+    "category": "security",
+    "version": "157.0.1",
+    "originalUrl": "https://download.mozilla.org/?product=thunderbird-157.0.1&os=win64&lang=en-US",
+    "mirrorUrl": "/download/thunderbird",
+    "size": 60000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "MZLA Technologies",
+    "homepage": "https://www.thunderbird.net/",
+    "platformUrls": {
+      "windows": "https://download.mozilla.org/?product=thunderbird-{version}&os=win64&lang=en-US",
+      "macos": "https://download.mozilla.org/?product=thunderbird-{version}&os=osx&lang=en-US",
+      "linux": "https://download.mozilla.org/?product=thunderbird-{version}&os=linux64&lang=en-US"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://product-details.mozilla.org/1.0/thunderbird_versions.json",
+      "jsonPath": {
+        "version": "LATEST_THUNDERBIRD_VERSION"
+      }
+    }
+  },
+  {
+    "id": "vlc",
+    "name": "VLC media player",
+    "description": "全能开源播放器，几乎支持所有音视频格式，无需额外解码包。",
+    "category": "media",
+    "version": "3.0.24",
+    "originalUrl": "https://download.videolan.org/vlc/3.0.24/win64/vlc-3.0.24-win64.exe",
+    "mirrorUrl": "/download/vlc",
+    "size": 47000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "VideoLAN",
+    "homepage": "https://www.videolan.org/",
+    "platformUrls": {
+      "windows": "https://download.videolan.org/vlc/{version}/win64/vlc-{version}-win64.exe",
+      "macos": "https://download.videolan.org/vlc/{version}/macosx/vlc-{version}-arm64.dmg"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "gimp",
+    "name": "GIMP",
+    "description": "开源图像处理软件，提供图层、抠图与插件体系，Photoshop 的免费替代。",
+    "category": "media",
+    "version": "3.2.6",
+    "originalUrl": "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.6-setup.exe",
+    "mirrorUrl": "/download/gimp",
+    "size": 182000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "GIMP Team",
+    "homepage": "https://www.gimp.org/",
+    "platformUrls": {
+      "windows": "https://download.gimp.org/gimp/v3.2/windows/gimp-{version}-setup.exe",
+      "macos": "https://download.gimp.org/gimp/v3.2/macos/gimp-{version}-x86_64.dmg",
+      "linux": "https://download.gimp.org/gimp/v3.2/linux/GIMP-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://www.gimp.org/gimp_versions.json",
+      "jsonPath": {
+        "version": "STABLE.0.version"
+      }
+    }
+  },
+  {
+    "id": "krita",
+    "name": "Krita",
+    "description": "专业开源数字绘画软件，内置丰富笔刷与绘画辅助工具。",
+    "category": "media",
+    "version": "6.0.4",
+    "originalUrl": "https://download.kde.org/stable/krita/6.0.4/krita-x64-6.0.4-setup.exe",
+    "mirrorUrl": "/download/krita",
+    "size": 250000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "KDE",
+    "homepage": "https://krita.org/",
+    "platformUrls": {
+      "windows": "https://download.kde.org/stable/krita/{version}/krita-x64-{version}-setup.exe",
+      "macos": "https://download.kde.org/stable/krita/{version}/krita-{version}-signed.dmg",
+      "linux": "https://download.kde.org/stable/krita/{version}/krita-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "audacity",
+    "name": "Audacity",
+    "description": "开源音频录制与编辑软件，支持多轨剪辑、降噪与格式转换。",
+    "category": "media",
+    "version": "4.0.1",
+    "originalUrl": "https://github.com/audacity/audacity/releases/download/Audacity-4.0.1/audacity-win-4.0.1-x86_64.msi",
+    "mirrorUrl": "/download/audacity",
+    "size": 70000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Muse Group",
+    "homepage": "https://www.audacityteam.org/",
+    "platformUrls": {
+      "windows": "https://github.com/audacity/audacity/releases/download/Audacity-{version}/audacity-win-{version}-x86_64.msi",
+      "macos": "https://github.com/audacity/audacity/releases/download/Audacity-{version}/audacity-macOS-{version}-universal.dmg",
+      "linux": "https://github.com/audacity/audacity/releases/download/Audacity-{version}/audacity-linux-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "audacity/audacity",
+      "assetMatch": {
+        "windows": "^audacity-win-[\\d.]+-x86_64\\.msi$",
+        "macos": "^audacity-macOS-[\\d.]+-universal\\.dmg$",
+        "linux": "^audacity-linux-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "blender",
+    "name": "Blender",
+    "description": "开源三维创作套件，涵盖建模、渲染、动画、雕刻与视频剪辑。",
+    "category": "media",
+    "version": "5.2.2",
+    "originalUrl": "https://download.blender.org/release/Blender5.2/blender-5.2.2-windows-x64.zip",
+    "mirrorUrl": "/download/blender",
+    "size": 400000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Blender Foundation",
+    "homepage": "https://www.blender.org/",
+    "platformUrls": {
+      "windows": "https://download.blender.org/release/Blender5.2/blender-{version}-windows-x64.zip",
+      "macos": "https://download.blender.org/release/Blender5.2/blender-{version}-macos-arm64.dmg",
+      "linux": "https://download.blender.org/release/Blender5.2/blender-{version}-linux-x64.tar.xz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "shotcut",
+    "name": "Shotcut",
+    "description": "开源跨平台视频剪辑软件，支持多轨时间线与丰富滤镜。",
+    "category": "media",
+    "version": "26.9.27",
+    "originalUrl": "https://github.com/mltframework/shotcut/releases/download/v26.9.27/shotcut-win64-26.9.27.exe",
+    "mirrorUrl": "/download/shotcut",
+    "size": 120000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Meltytech",
+    "homepage": "https://www.shotcut.org/",
+    "platformUrls": {
+      "windows": "https://github.com/mltframework/shotcut/releases/download/v{version}/shotcut-win64-{version}.exe",
+      "macos": "https://github.com/mltframework/shotcut/releases/download/v{version}/shotcut-macos-{version}.dmg",
+      "linux": "https://github.com/mltframework/shotcut/releases/download/v{version}/shotcut-linux-x86_64-{version}.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "mltframework/shotcut",
+      "assetMatch": {
+        "windows": "^shotcut-win64-[\\d.]+\\.exe$",
+        "macos": "^shotcut-macos-[\\d.]+\\.dmg$",
+        "linux": "^shotcut-linux-x86_64-[\\d.]+\\.AppImage$"
+      },
+      "checksum": {
+        "url": "https://github.com/mltframework/shotcut/releases/download/v{version}/sha256sums.txt",
+        "fileMatch": {
+          "windows": "shotcut-win64-{version}\\.exe",
+          "macos": "shotcut-macos-{version}\\.dmg",
+          "linux": "shotcut-linux-x86_64-{version}\\.AppImage"
+        }
+      }
+    }
+  },
+  {
+    "id": "inkscape",
+    "name": "Inkscape",
+    "description": "开源矢量图形编辑器，适合绘制图标、插画与 SVG 编辑。",
+    "category": "media",
+    "version": "1.4.4",
+    "originalUrl": "https://media.inkscape.org/media/resources/file/inkscape-1.4.4_2026-05-05_dcaf3e7-x64.signed.msi",
+    "mirrorUrl": "/download/inkscape",
+    "size": 355000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Inkscape Project",
+    "homepage": "https://inkscape.org/",
+    "platformUrls": {
+      "windows": "https://media.inkscape.org/media/resources/file/inkscape-1.4.4_2026-05-05_dcaf3e7-x64.signed.msi",
+      "macos": "https://media.inkscape.org/media/resources/file/Inkscape-1.4.4_arm64.dmg",
+      "linux": "https://media.inkscape.org/media/resources/file/Inkscape-1.4.4.AppImage"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "qbittorrent",
+    "name": "qBittorrent",
+    "description": "开源 BT 下载客户端，无广告无捆绑，支持 RSS 与远程控制。",
+    "category": "tool",
+    "version": "5.2.4",
+    "originalUrl": "https://github.com/qbittorrent/qBittorrent/releases/download/release-5.2.4/qbittorrent_5.2.4_x64_setup.exe",
+    "mirrorUrl": "/download/qbittorrent",
+    "size": 41000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "qBittorrent Project",
+    "homepage": "https://www.qbittorrent.org/",
+    "platformUrls": {
+      "windows": "https://github.com/qbittorrent/qBittorrent/releases/download/release-{version}/qbittorrent_{version}_x64_setup.exe",
+      "linux": "https://github.com/qbittorrent/qBittorrent/releases/download/release-{version}/qbittorrent-{version}_x86_64.AppImage",
+      "macos": "https://sourceforge.net/projects/qbittorrent/files/qbittorrent-mac/qbittorrent-5.2.3/qbittorrent-5.2.3.dmg/download"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "qbittorrent/qBittorrent",
+      "assetMatch": {
+        "windows": "^qbittorrent_[\\d.]+_x64_setup\\.exe$",
+        "linux": "^qbittorrent-[\\d.]+_x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "transmission",
+    "name": "Transmission",
+    "description": "轻量开源 BT 客户端，界面简洁、资源占用低，支持多平台。",
+    "category": "tool",
+    "version": "4.1.3",
+    "originalUrl": "https://github.com/transmission/transmission/releases/download/4.1.3/transmission-4.1.3-x64.msi",
+    "mirrorUrl": "/download/transmission",
+    "size": 15000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "Transmission Project",
+    "homepage": "https://transmissionbt.com/",
+    "platformUrls": {
+      "windows": "https://github.com/transmission/transmission/releases/download/{version}/transmission-{version}-x64.msi",
+      "macos": "https://github.com/transmission/transmission/releases/download/{version}/Transmission-{version}.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "transmission/transmission",
+      "assetMatch": {
+        "windows": "^transmission-[\\d.]+-x64\\.msi$",
+        "macos": "^Transmission-[\\d.]+\\.dmg$"
+      }
+    }
+  },
+  {
+    "id": "sharex",
+    "name": "ShareX",
+    "description": "Windows 截图与录屏神器，支持滚动截图、OCR 与自动上传。",
+    "category": "tool",
+    "version": "21.0.0",
+    "originalUrl": "https://github.com/ShareX/ShareX/releases/download/v21.0.0/ShareX-21.0.0-setup-x64.exe",
+    "mirrorUrl": "/download/sharex",
+    "size": 10000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "ShareX Team",
+    "homepage": "https://getsharex.com/",
+    "platformUrls": {
+      "windows": "https://github.com/ShareX/ShareX/releases/download/v{version}/ShareX-{version}-setup-x64.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ShareX/ShareX",
+      "assetMatch": {
+        "windows": "^ShareX-[\\d.]+-setup-x64\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "sumatrapdf",
+    "name": "SumatraPDF",
+    "description": "极简轻量 PDF 阅读器，启动飞快，支持 PDF/EPUB/MOBI 等格式。",
+    "category": "tool",
+    "version": "3.6.1",
+    "originalUrl": "https://www.sumatrapdfreader.org/dl/rel/3.6.1/SumatraPDF-3.6.1-64-install.exe",
+    "mirrorUrl": "/download/sumatrapdf",
+    "size": 11000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Krzysztof Kowalczyk",
+    "homepage": "https://www.sumatrapdfreader.org/",
+    "platformUrls": {
+      "windows": "https://www.sumatrapdfreader.org/dl/rel/{version}/SumatraPDF-{version}-64-install.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "everything",
+    "name": "Everything",
+    "description": "Windows 文件名秒级搜索工具，索引 NTFS 卷，速度远超系统搜索。",
+    "category": "tool",
+    "version": "1.4.1.1032",
+    "originalUrl": "https://www.voidtools.com/Everything-1.4.1.1032.x64-Setup.exe",
+    "mirrorUrl": "/download/everything",
+    "size": 2000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "voidtools",
+    "homepage": "https://www.voidtools.com/",
+    "platformUrls": {
+      "windows": "https://www.voidtools.com/Everything-{version}.x64-Setup.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "wireshark",
+    "name": "Wireshark",
+    "description": "世界主流网络协议分析器，可实时抓包并深度解析上百种协议。",
+    "category": "tool",
+    "version": "4.6.9",
+    "originalUrl": "https://www.wireshark.org/download/win64/Wireshark-4.6.9-x64.exe",
+    "mirrorUrl": "/download/wireshark",
+    "size": 93000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "Wireshark Foundation",
+    "homepage": "https://www.wireshark.org/",
+    "platformUrls": {
+      "windows": "https://www.wireshark.org/download/win64/Wireshark-{version}-x64.exe",
+      "macos": "https://www.wireshark.org/download/osx/Wireshark%20{version}.dmg"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "virtualbox",
+    "name": "VirtualBox",
+    "description": "免费开源虚拟机软件，可在本机运行多套独立操作系统。",
+    "category": "tool",
+    "version": "7.2.20",
+    "originalUrl": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Win.exe",
+    "mirrorUrl": "/download/virtualbox",
+    "size": 170000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Oracle",
+    "homepage": "https://www.virtualbox.org/",
+    "platformUrls": {
+      "windows": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Win.exe",
+      "macos": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-OSX.dmg",
+      "linux": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Linux_amd64.run"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "winscp",
+    "name": "WinSCP",
+    "description": "Windows 图形化 SFTP/SCP 客户端，支持拖拽传输与脚本自动化。",
+    "category": "tool",
+    "version": "6.5.7",
+    "originalUrl": "https://winscp.net/download/WinSCP-6.5.7-Setup.exe/download",
+    "mirrorUrl": "/download/winscp",
+    "size": 12000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Martin Prikryl",
+    "homepage": "https://winscp.net/",
+    "platformUrls": {
+      "windows": "https://winscp.net/download/WinSCP-{version}-Setup.exe/download"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "putty",
+    "name": "PuTTY",
+    "description": "经典开源 SSH/Telnet 客户端，轻量免安装，广泛用于服务器管理。",
+    "category": "tool",
+    "version": "0.85",
+    "originalUrl": "https://the.earth.li/~sgtatham/putty/latest/w64/putty-64bit-0.85-installer.msi",
+    "mirrorUrl": "/download/putty",
+    "size": 4000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Simon Tatham",
+    "homepage": "https://www.putty.org/",
+    "platformUrls": {
+      "windows": "https://the.earth.li/~sgtatham/putty/{version}/w64/putty-64bit-{version}-installer.msi"
+    },
+    "versionSync": {
+      "type": "static"
+    }
   }
 ]

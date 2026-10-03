@@ -6,7 +6,18 @@
  */
 
 /** 软件类别 */
-export type SoftwareCategory = 'language' | 'browser' | 'editor' | 'tool' | 'cli' | 'database' | 'runtime' | 'devops' | 'ai';
+export type SoftwareCategory =
+  | 'language'
+  | 'browser'
+  | 'editor'
+  | 'tool'
+  | 'cli'
+  | 'database'
+  | 'runtime'
+  | 'devops'
+  | 'ai'
+  | 'security'
+  | 'media';
 
 /** 支持的平台标识 */
 export type Platform = 'windows' | 'macos' | 'linux';

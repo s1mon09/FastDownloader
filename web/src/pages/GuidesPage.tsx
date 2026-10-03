@@ -82,6 +82,43 @@ function latencyText(latency: LatencyState): string {
 }
 
 /**
+ * 镜像源补充说明（推荐指数 / 适用网络 / 参考定位）。
+ * 仅对已知来源标注，未收录的保持不显示，避免凭空给出评分。
+ */
+const MIRROR_META: Record<string, { stars: number; network: string; tier: string }> = {
+  'mirrors.huaweicloud.com': { stars: 5, network: '国内直连', tier: '首选' },
+  'repo.huaweicloud.com': { stars: 5, network: '国内直连', tier: '首选' },
+  'mirrors.cloud.tencent.com': { stars: 5, network: '国内直连', tier: '首选' },
+  'registry.npmmirror.com': { stars: 5, network: '国内直连', tier: '首选' },
+  'goproxy.cn': { stars: 5, network: '国内直连', tier: '首选' },
+  'rsproxy.cn': { stars: 5, network: '国内直连', tier: '首选' },
+  'pub.flutter-io.cn': { stars: 5, network: '国内直连', tier: '首选' },
+  'mirrors.aliyun.com': { stars: 4, network: '国内直连', tier: '备用' },
+  'maven.aliyun.com': { stars: 4, network: '国内直连', tier: '备用' },
+  'goproxy.io': { stars: 4, network: '国内直连', tier: '备用' },
+  'hf-mirror.com': { stars: 4, network: '国内直连', tier: '备用' },
+  'mirrors.ustc.edu.cn': { stars: 4, network: '教育网', tier: '备用' },
+  'pypi.mirrors.ustc.edu.cn': { stars: 4, network: '教育网', tier: '备用' },
+  'mirrors.bfsu.edu.cn': { stars: 4, network: '教育网', tier: '备用' },
+  'mirrors.tuna.tsinghua.edu.cn': { stars: 4, network: '教育网', tier: '备用' },
+  'pypi.tuna.tsinghua.edu.cn': { stars: 4, network: '教育网', tier: '备用' },
+  'docker.1ms.run': { stars: 4, network: '国内直连', tier: '备用' },
+  'docker.m.daocloud.io': { stars: 4, network: '国内直连', tier: '备用' },
+  'athens.azurefd.net': { stars: 4, network: '全球 CDN', tier: '备用' },
+  'docker.1panel.live': { stars: 3, network: '国内直连', tier: '备用' },
+  'docker.xuanyuan.me': { stars: 3, network: '国内直连', tier: '备用' },
+};
+
+/** 按 URL 主机名查镜像补充说明，未收录返回 null */
+function mirrorMeta(url: string): { stars: number; network: string; tier: string } | null {
+  try {
+    return MIRROR_META[new URL(url).host] ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * 换源指南页 /guides
  *
  * 左侧列出所有包管理器，右侧展示选中包管理器的多镜像源选择、
@@ -442,7 +479,9 @@ export default function GuidesPage() {
                             : <>点任一镜像即可切换，右侧命令会同步更新。</>}
                       </SectionExplainer>
                       <div className="mirror-list">
-                        {guide.mirrors.map((m, i) => (
+                        {guide.mirrors.map((m, i) => {
+                          const meta = mirrorMeta(m.url);
+                          return (
                           <div
                             key={i}
                             role="button"
@@ -472,11 +511,28 @@ export default function GuidesPage() {
                               </span>
                             </div>
                             <div className="mirror-url">{m.url}</div>
+                            {meta && (
+                              <div className="mirror-meta">
+                                <span className={`mirror-tier${meta.tier === '首选' ? ' primary' : ''}`}>
+                                  {meta.tier}
+                                </span>
+                                <span
+                                  className="mirror-stars"
+                                  title={`推荐指数 ${meta.stars} / 5`}
+                                  aria-label={`推荐指数 ${meta.stars} 星，共 5 星`}
+                                >
+                                  {'★'.repeat(meta.stars)}
+                                  <span className="dim">{'★'.repeat(5 - meta.stars)}</span>
+                                </span>
+                                <span className="mirror-network">{meta.network}</span>
+                              </div>
+                            )}
                             {m.provider && (
                               <div className="mirror-provider">{m.provider}</div>
                             )}
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
                     </div>
 

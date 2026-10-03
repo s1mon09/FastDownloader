@@ -1134,6 +1134,307 @@ const ENRICHMENTS = {
       },
     },
   },
+  // ===== 隐私与安全 =====
+  'tor-browser': {
+    // Tor 官方 downloads.json 长期不稳定（多次超时），改用静态配置；
+    // 版本号嵌在路径中，升级时需同时更新 version 与这三条链接。
+    platformUrls: {
+      windows:
+        'https://dist.torproject.org/torbrowser/{version}/tor-browser-windows-x86_64-portable-{version}.exe',
+      macos: 'https://dist.torproject.org/torbrowser/{version}/tor-browser-macos-{version}.dmg',
+      linux: 'https://dist.torproject.org/torbrowser/{version}/tor-browser-linux-x86_64-{version}.tar.xz',
+    },
+    versionSync: { type: 'static' },
+  },
+  keepassxc: {
+    platformUrls: {
+      windows:
+        'https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-Win64.msi',
+      macos:
+        'https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-x86_64.dmg',
+      linux:
+        'https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'keepassxreboot/keepassxc',
+      assetMatch: {
+        windows: '^KeePassXC-[\\d.]+-Win64\\.msi$',
+        macos: '^KeePassXC-[\\d.]+-x86_64\\.dmg$',
+        linux: '^KeePassXC-[\\d.]+-x86_64\\.AppImage$',
+      },
+    },
+  },
+  veracrypt: {
+    // VeraCrypt 的 release tag 形如 `VeraCrypt_1.26.29`，normalizeVersion 只剥离
+    // 「字母 + 连字符」前缀（如 Audacity-），下划线前缀无法剥离，同步后版本号会
+    // 变成 vVeraCrypt_1.26.29，故改用静态配置，避免版本号被污染。
+    platformUrls: {
+      windows:
+        'https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/VeraCrypt_Setup_x64_1.26.29.msi',
+      macos:
+        'https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/VeraCrypt_1.26.29.dmg',
+      linux:
+        'https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/veracrypt-1.26.29-Ubuntu-24.04-amd64.deb',
+    },
+    versionSync: { type: 'static' },
+  },
+  cryptomator: {
+    platformUrls: {
+      windows:
+        'https://github.com/cryptomator/cryptomator/releases/download/{version}/Cryptomator-{version}-x64.msi',
+      macos:
+        'https://github.com/cryptomator/cryptomator/releases/download/{version}/Cryptomator-{version}-arm64.dmg',
+      linux:
+        'https://github.com/cryptomator/cryptomator/releases/download/{version}/cryptomator-{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'cryptomator/cryptomator',
+      assetMatch: {
+        windows: '^Cryptomator-[\\d.]+-x64\\.msi$',
+        macos: '^Cryptomator-[\\d.]+-arm64\\.dmg$',
+        linux: '^cryptomator-[\\d.]+-x86_64\\.AppImage$',
+      },
+    },
+  },
+  'signal-desktop': {
+    // Signal 的 GitHub Release 只提供 tag、没有可下载资产（assets=0），
+    // 故仅借 tag 取版本号，实际链接由 updates.signal.org 的模板生成。
+    platformUrls: {
+      windows: 'https://updates.signal.org/desktop/signal-desktop-win-{version}.exe',
+      macos: 'https://updates.signal.org/desktop/signal-desktop-mac-universal-{version}.dmg',
+      linux:
+        'https://updates.signal.org/desktop/apt/pool/main/s/signal-desktop/signal-desktop_{version}_amd64.deb',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'signalapp/Signal-Desktop',
+    },
+  },
+  'element-desktop': {
+    platformUrls: {
+      windows:
+        'https://packages.element.io/desktop/install/win32/x64/Element%20Setup%20{version}.exe',
+      macos: 'https://packages.element.io/desktop/install/macos/Element-{version}-universal.dmg',
+    },
+    versionSync: {
+      type: 'json-api',
+      url: 'https://packages.element.io/desktop/update/macos/releases.json',
+      jsonPath: { version: 'currentRelease' },
+    },
+  },
+  thunderbird: {
+    platformUrls: {
+      windows: 'https://download.mozilla.org/?product=thunderbird-{version}&os=win64&lang=en-US',
+      macos: 'https://download.mozilla.org/?product=thunderbird-{version}&os=osx&lang=en-US',
+      linux: 'https://download.mozilla.org/?product=thunderbird-{version}&os=linux64&lang=en-US',
+    },
+    versionSync: {
+      type: 'json-api',
+      url: 'https://product-details.mozilla.org/1.0/thunderbird_versions.json',
+      jsonPath: { version: 'LATEST_THUNDERBIRD_VERSION' },
+    },
+  },
+  // ===== 创意与媒体 =====
+  vlc: {
+    platformUrls: {
+      // get.videolan.org 为跳转器，对非浏览器客户端易返回 HTML；改用下载镜像直链
+      windows: 'https://download.videolan.org/vlc/{version}/win64/vlc-{version}-win64.exe',
+      macos: 'https://download.videolan.org/vlc/{version}/macosx/vlc-{version}-arm64.dmg',
+    },
+    versionSync: { type: 'static' },
+  },
+  gimp: {
+    // 路径中的 v3.2 为大版本目录（无法由 {version} 推导），GIMP 3.4 发布后需手动更新
+    platformUrls: {
+      windows: 'https://download.gimp.org/gimp/v3.2/windows/gimp-{version}-setup.exe',
+      macos: 'https://download.gimp.org/gimp/v3.2/macos/gimp-{version}-x86_64.dmg',
+      linux: 'https://download.gimp.org/gimp/v3.2/linux/GIMP-{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'json-api',
+      url: 'https://www.gimp.org/gimp_versions.json',
+      jsonPath: { version: 'STABLE.0.version' },
+    },
+  },
+  krita: {
+    platformUrls: {
+      windows: 'https://download.kde.org/stable/krita/{version}/krita-x64-{version}-setup.exe',
+      macos: 'https://download.kde.org/stable/krita/{version}/krita-{version}-signed.dmg',
+      linux: 'https://download.kde.org/stable/krita/{version}/krita-{version}-x86_64.AppImage',
+    },
+    versionSync: { type: 'static' },
+  },
+  audacity: {
+    platformUrls: {
+      windows:
+        'https://github.com/audacity/audacity/releases/download/Audacity-{version}/audacity-win-{version}-x86_64.msi',
+      macos:
+        'https://github.com/audacity/audacity/releases/download/Audacity-{version}/audacity-macOS-{version}-universal.dmg',
+      linux:
+        'https://github.com/audacity/audacity/releases/download/Audacity-{version}/audacity-linux-{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'audacity/audacity',
+      assetMatch: {
+        windows: '^audacity-win-[\\d.]+-x86_64\\.msi$',
+        macos: '^audacity-macOS-[\\d.]+-universal\\.dmg$',
+        linux: '^audacity-linux-[\\d.]+-x86_64\\.AppImage$',
+      },
+    },
+  },
+  blender: {
+    // 路径中的 Blender5.2 为大版本目录，Blender 大版本升级后需手动更新
+    platformUrls: {
+      windows: 'https://download.blender.org/release/Blender5.2/blender-{version}-windows-x64.zip',
+      macos: 'https://download.blender.org/release/Blender5.2/blender-{version}-macos-arm64.dmg',
+      linux: 'https://download.blender.org/release/Blender5.2/blender-{version}-linux-x64.tar.xz',
+    },
+    versionSync: { type: 'static' },
+  },
+  shotcut: {
+    platformUrls: {
+      windows:
+        'https://github.com/mltframework/shotcut/releases/download/v{version}/shotcut-win64-{version}.exe',
+      macos:
+        'https://github.com/mltframework/shotcut/releases/download/v{version}/shotcut-macos-{version}.dmg',
+      linux:
+        'https://github.com/mltframework/shotcut/releases/download/v{version}/shotcut-linux-x86_64-{version}.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'mltframework/shotcut',
+      assetMatch: {
+        windows: '^shotcut-win64-[\\d.]+\\.exe$',
+        macos: '^shotcut-macos-[\\d.]+\\.dmg$',
+        linux: '^shotcut-linux-x86_64-[\\d.]+\\.AppImage$',
+      },
+      // 官方 sha256sums.txt 为多行「<hash>  <filename>」，用 fileMatch 挑出各平台行
+      checksum: {
+        url: 'https://github.com/mltframework/shotcut/releases/download/v{version}/sha256sums.txt',
+        fileMatch: {
+          windows: 'shotcut-win64-{version}\\.exe',
+          macos: 'shotcut-macos-{version}\\.dmg',
+          linux: 'shotcut-linux-x86_64-{version}\\.AppImage',
+        },
+      },
+    },
+  },
+  inkscape: {
+    // 官网 gallery 链接带随机后缀（_xMx7DJV）且 item id 每次发版都变化，无法用模板表达。
+    // 且 inkscape.org 主站对数据中心/非浏览器请求返回 403，改用其官方 CDN（media.inkscape.org，
+    // 同样由 Fastly 分发）直链，Cloudflare Workers 出口可正常拉取。
+    platformUrls: {
+      windows:
+        'https://media.inkscape.org/media/resources/file/inkscape-1.4.4_2026-05-05_dcaf3e7-x64.signed.msi',
+      macos: 'https://media.inkscape.org/media/resources/file/Inkscape-1.4.4_arm64.dmg',
+      linux: 'https://media.inkscape.org/media/resources/file/Inkscape-1.4.4.AppImage',
+    },
+    versionSync: { type: 'static' },
+  },
+  // ===== 系统与效率工具 =====
+  qbittorrent: {
+    // macOS 资产只在 SourceForge 发布（GitHub 无 mac 资产），且 mac 构建滞后于
+    // Windows/Linux，故写死当前最新的 5.2.3 固定地址。
+    platformUrls: {
+      windows:
+        'https://github.com/qbittorrent/qBittorrent/releases/download/release-{version}/qbittorrent_{version}_x64_setup.exe',
+      linux:
+        'https://github.com/qbittorrent/qBittorrent/releases/download/release-{version}/qbittorrent-{version}_x86_64.AppImage',
+      macos:
+        'https://sourceforge.net/projects/qbittorrent/files/qbittorrent-mac/qbittorrent-5.2.3/qbittorrent-5.2.3.dmg/download',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'qbittorrent/qBittorrent',
+      assetMatch: {
+        windows: '^qbittorrent_[\\d.]+_x64_setup\\.exe$',
+        linux: '^qbittorrent-[\\d.]+_x86_64\\.AppImage$',
+      },
+    },
+  },
+  transmission: {
+    platformUrls: {
+      windows:
+        'https://github.com/transmission/transmission/releases/download/{version}/transmission-{version}-x64.msi',
+      macos:
+        'https://github.com/transmission/transmission/releases/download/{version}/Transmission-{version}.dmg',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'transmission/transmission',
+      assetMatch: {
+        windows: '^transmission-[\\d.]+-x64\\.msi$',
+        macos: '^Transmission-[\\d.]+\\.dmg$',
+      },
+    },
+  },
+  sharex: {
+    platformUrls: {
+      windows:
+        'https://github.com/ShareX/ShareX/releases/download/v{version}/ShareX-{version}-setup-x64.exe',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'ShareX/ShareX',
+      assetMatch: {
+        windows: '^ShareX-[\\d.]+-setup-x64\\.exe$',
+      },
+    },
+  },
+  sumatrapdf: {
+    platformUrls: {
+      windows:
+        'https://www.sumatrapdfreader.org/dl/rel/{version}/SumatraPDF-{version}-64-install.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  everything: {
+    platformUrls: {
+      windows: 'https://www.voidtools.com/Everything-{version}.x64-Setup.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  wireshark: {
+    platformUrls: {
+      windows: 'https://www.wireshark.org/download/win64/Wireshark-{version}-x64.exe',
+      // 4.6.x 的 macOS 包为通用版，文件名不带 Arm/Intel 后缀
+      macos: 'https://www.wireshark.org/download/osx/Wireshark%20{version}.dmg',
+    },
+    versionSync: { type: 'static' },
+  },
+  virtualbox: {
+    // VirtualBox 路径含递增的 build 号（如 175154），无法由版本号推导，
+    // 故整组静态写死；升级时需同时更新 version 与三条链接。
+    platformUrls: {
+      windows:
+        'https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Win.exe',
+      macos:
+        'https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-OSX.dmg',
+      linux:
+        'https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Linux_amd64.run',
+    },
+    versionSync: { type: 'static' },
+  },
+  winscp: {
+    platformUrls: {
+      // 官方直链（末尾 /download 为必须，否则 302 到 HTML 说明页）。
+      // 注意：winscp.net 与 SourceForge 均部署在 Cloudflare 且开启机器人防护，
+      // Cloudflare Workers 出口访问会被拒绝（代理下载返回 502），
+      // 因此该条目下载按钮不可用，仅作为「官方来源指引」展示。
+      windows: 'https://winscp.net/download/WinSCP-{version}-Setup.exe/download',
+    },
+    versionSync: { type: 'static' },
+  },
+  putty: {
+    platformUrls: {
+      windows:
+        'https://the.earth.li/~sgtatham/putty/{version}/w64/putty-64bit-{version}-installer.msi',
+    },
+    versionSync: { type: 'static' },
+  },
 };
 
 const PLATFORMS = ['windows', 'macos', 'linux'];

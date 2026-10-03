@@ -5,7 +5,18 @@
  */
 
 /** 软件类别 */
-export type SoftwareCategory = 'language' | 'browser' | 'editor' | 'tool' | 'cli' | 'database' | 'runtime' | 'devops' | 'ai';
+export type SoftwareCategory =
+  | 'language'
+  | 'browser'
+  | 'editor'
+  | 'tool'
+  | 'cli'
+  | 'database'
+  | 'runtime'
+  | 'devops'
+  | 'ai'
+  | 'security'
+  | 'media';
 
 /** 支持的目标平台 */
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -127,6 +138,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   runtime: '运行时',
   devops: '运维工具',
   ai: 'AI/ML',
+  security: '安全隐私',
+  media: '多媒体',
 };
 
 /** 平台标签的中英文映射 */

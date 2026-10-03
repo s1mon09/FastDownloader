@@ -8,7 +8,7 @@ import { categoryTheme, formatFileSize, fileNameFromUrl, buildVerifyCommand } fr
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getSoftwareTutorial } from '../softwareTutorials';
-import type { SwapCommand } from '../softwareTutorials';
+import type { SwapCommand, InstallStep, TutorialPlugin } from '../softwareTutorials';
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
 import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import CopyButton from '../components/CopyButton';
@@ -192,8 +192,53 @@ function SwapFlatList({ commands }: { commands: SwapCommand[] }) {
   );
 }
 
+/** 安装步骤列表 — 垂直编号 + 可选命令，复用换源命令的复制交互 */
+function InstallStepList({ steps }: { steps: InstallStep[] }) {
+  if (steps.length === 0) return null;
+  return (
+    <ol className="tutorial-steps">
+      {steps.map((s, i) => (
+        <li className="tutorial-step" key={i}>
+          <span className="tutorial-step-num" aria-hidden="true">{i + 1}</span>
+          <div className="tutorial-step-body">
+            <span className="tutorial-step-title">{s.title}</span>
+            <span className="tutorial-step-desc">{s.desc}</span>
+            {s.command && (
+              <div className="tutorial-step-cmd">
+                <code>{s.command}</code>
+                <CopyButton text={s.command} label="复制" copiedLabel="已复制" />
+              </div>
+            )}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** 插件推荐列表 — 名称 + 用途 + 安装命令 */
+function PluginList({ plugins }: { plugins: TutorialPlugin[] }) {
+  if (plugins.length === 0) return null;
+  return (
+    <div className="tutorial-plugins">
+      {plugins.map((p) => (
+        <div className="tutorial-plugin" key={p.name}>
+          <div className="tutorial-plugin-head">
+            <span className="tutorial-plugin-name">{p.name}</span>
+            <span className="tutorial-plugin-purpose">{p.purpose}</span>
+          </div>
+          <div className="tutorial-plugin-cmd">
+            <code>{p.installCmd}</code>
+            <CopyButton text={p.installCmd} label="复制" copiedLabel="已复制" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** 侧边栏板块定义 */
-type DetailTab = 'swap' | 'related';
+type DetailTab = 'install' | 'swap' | 'plugins' | 'related';
 
 interface TabDef {
   id: DetailTab;
@@ -297,9 +342,19 @@ export default function SoftwareDetailPage() {
   }, [software]);
 
   const swapCount = tutorial?.swapCommands?.length ?? 0;
+  const installCount = tutorial?.installSteps?.length ?? 0;
+  const pluginCount = tutorial?.plugins?.length ?? 0;
 
   // 板块定义
   const tabs: TabDef[] = useMemo(() => [
+    {
+      id: 'install',
+      label: '安装指南',
+      icon: '\u2193',
+      count: installCount,
+      hint: '从安装到首次使用',
+      available: installCount > 0,
+    },
     {
       id: 'swap',
       label: '换源命令',
@@ -309,6 +364,14 @@ export default function SoftwareDetailPage() {
       available: swapCount > 0,
     },
     {
+      id: 'plugins',
+      label: '插件推荐',
+      icon: '\u25c8',
+      count: pluginCount,
+      hint: '扩展功能提升效率',
+      available: pluginCount > 0,
+    },
+    {
       id: 'related',
       label: '相关软件',
       icon: '◇',
@@ -316,7 +379,7 @@ export default function SoftwareDetailPage() {
       hint: '同类别其他软件',
       available: related.length > 0,
     },
-  ], [swapCount, related.length]);
+  ], [installCount, swapCount, pluginCount, related.length]);
 
   // 初始选中可用板块（仅在软件首次加载时设置默认 tab，避免 related 异步到达后重置用户选择）
   const [tabInitialized, setTabInitialized] = useState(false);
@@ -381,11 +444,11 @@ export default function SoftwareDetailPage() {
     };
   }, [software]);
 
-  // URL hash 同步：支持 #swap / #related 直接定位
+  // URL hash 同步：支持 #install / #swap / #plugins / #related 直接定位
   useEffect(() => {
     if (!software) return;
     const hash = window.location.hash.slice(1);
-    if (hash === 'swap' || hash === 'related') {
+    if (hash === 'install' || hash === 'swap' || hash === 'plugins' || hash === 'related') {
       const tab = tabs.find((t) => t.id === hash && t.available);
       if (tab) setActiveTab(hash);
     }
@@ -473,6 +536,45 @@ export default function SoftwareDetailPage() {
 
   const renderTabContent = (tabId: DetailTab): ReactNode => {
     switch (tabId) {
+      case 'install':
+        return (
+          <article className="content-card">
+            <header className="content-card-head">
+              <h2 className="content-card-title">
+                <span className="cc-icon">{'\u2193'}</span>
+                安装指南
+                <span className="content-card-count">{installCount} 步</span>
+              </h2>
+              <p className="content-card-sub">
+                从下载到首次使用的完整流程。按 <b>1 → {installCount}</b> 顺序操作即可，含命令的步骤可直接点「复制」粘贴执行。
+              </p>
+            </header>
+            <div className="content-card-body">
+              <InstallStepList steps={tutorial?.installSteps ?? []} />
+
+              {tutorial?.firstRun && tutorial.firstRun.length > 0 && (
+                <div className="tutorial-sub">
+                  <h3 className="tutorial-sub-title">首次启动设置</h3>
+                  <InstallStepList steps={tutorial.firstRun} />
+                </div>
+              )}
+
+              {tutorial?.tips && tutorial.tips.length > 0 && (
+                <div className="tutorial-tips" role="note">
+                  <span className="tutorial-tips-head">
+                    <span className="info-banner-icon" aria-hidden="true">!</span>
+                    安全与使用提示
+                  </span>
+                  <ul className="tutorial-tips-list">
+                    {tutorial.tips.map((t, i) => (
+                      <li key={i}>{t}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          </article>
+        );
       case 'swap':
         return (
           <article className="content-card">
@@ -488,6 +590,24 @@ export default function SoftwareDetailPage() {
             </header>
             <div className="content-card-body">
               <SwapFlatList commands={tutorial?.swapCommands ?? []} />
+            </div>
+          </article>
+        );
+      case 'plugins':
+        return (
+          <article className="content-card">
+            <header className="content-card-head">
+              <h2 className="content-card-title">
+                <span className="cc-icon">{'\u25c8'}</span>
+                插件推荐
+                <span className="content-card-count">{pluginCount} 个</span>
+              </h2>
+              <p className="content-card-sub">
+                精选常用插件与扩展，安装命令可直接复制执行，让软件更好用。
+              </p>
+            </header>
+            <div className="content-card-body">
+              <PluginList plugins={tutorial?.plugins ?? []} />
             </div>
           </article>
         );
@@ -559,8 +679,8 @@ export default function SoftwareDetailPage() {
         steps={[
           { n: 1, label: '查看软件信息' },
           { n: 2, label: '点下载按钮选镜像' },
-          { n: 3, label: '复制换源命令加速' },
-          { n: 4, label: '查看相关软件' },
+          { n: 3, label: '按安装指南装好' },
+          { n: 4, label: '复制换源命令加速' },
         ]}
       />
 
@@ -805,6 +925,31 @@ export default function SoftwareDetailPage() {
 
           {/* 右侧主内容区 */}
           <div className="detail-main">
+            {/* 快速上手摘要卡：不点 tab 也能看到前 3 步安装指引 */}
+            {activeTab !== 'install' && installCount > 0 && (
+              <article className="content-card quickstart-card">
+                <header className="content-card-head">
+                  <h2 className="content-card-title">
+                    <span className="cc-icon">{'\u26a1'}</span>
+                    快速上手
+                    <span className="content-card-count">共 {installCount} 步</span>
+                  </h2>
+                  <p className="content-card-sub">
+                    {software.name} 安装的前 3 步，完整流程见「安装指南」板块。
+                  </p>
+                </header>
+                <div className="content-card-body">
+                  <InstallStepList steps={(tutorial?.installSteps ?? []).slice(0, 3)} />
+                  <button
+                    type="button"
+                    className="quickstart-more"
+                    onClick={() => handleTabChange('install')}
+                  >
+                    查看完整安装指南 <span className="arrow" aria-hidden="true">{'\u2192'}</span>
+                  </button>
+                </div>
+              </article>
+            )}
             {renderTabContent(activeTab)}
           </div>
         </div>

@@ -14,6 +14,8 @@ export const CATEGORY_COLORS: Record<string, { color: string; glow: string }> =
     runtime: { color: '#34d399', glow: 'rgba(52, 211, 153, 0.18)' },
     devops: { color: '#FF6B35', glow: 'rgba(255, 107, 53, 0.18)' },
     ai: { color: '#A855F7', glow: 'rgba(168, 85, 247, 0.18)' },
+    security: { color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.18)' },
+    media: { color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.18)' },
   };
 
 /** 获取类别主题色，未知类别回退为青色 */
