@@ -2,11 +2,38 @@ import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { getMirrorTargets, testMirrorLatency, ApiError } from '../api';
 import type { MirrorTarget } from '../api';
 import Explainer from '../components/Explainer';
+import CopyButton from '../components/CopyButton';
 
 /* ---------- 镜像清单 sessionStorage 缓存 ---------- */
 
 const TARGETS_CACHE_KEY = 'ms_mirror_targets_cache';
 const TARGETS_CACHE_TTL = 30 * 60 * 1000; // 30 分钟
+
+/**
+ * 用户是否已同意自动测速。
+ *
+ * 测速是向各镜像站发起的跨域探测请求，浏览器会在控制台为每条探测留下
+ * `net::ERR_ABORTED` 记录（即便探测成功，这是 Chromium 对跨域请求的固有行为，
+ * 网页侧无法消除）。为避免「首次进入就把控制台刷满」，默认不自动测速；
+ * 用户点击过一次「开始测速」后记住选择，之后访问自动测速。
+ */
+const AUTOTEST_KEY = 'ms_status_autotest';
+
+function readAutoTestPref(): boolean {
+  try {
+    return localStorage.getItem(AUTOTEST_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeAutoTestPref() {
+  try {
+    localStorage.setItem(AUTOTEST_KEY, '1');
+  } catch {
+    /* ignore */
+  }
+}
 
 function readCachedTargets(): MirrorTarget[] | null {
   try {
@@ -67,6 +94,7 @@ export default function MirrorStatusPage() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [latencies, setLatencies] = useState<Record<string, LatencyState>>({});
   const [testingAll, setTestingAll] = useState(false);
+  const [autoTest, setAutoTest] = useState(readAutoTestPref);
   const [lastTestedAt, setLastTestedAt] = useState<number | null>(null);
   const abortRef = useRef(false);
 
@@ -132,6 +160,46 @@ export default function MirrorStatusPage() {
     return map;
   }, [targets]);
 
+  /**
+   * origin → 代表探测 URL（同源镜像只探测一次）。
+   *
+   * 同一镜像站的多个仓库路径（如 TUNA 的 pip / npm / cargo / apt）位于同一主机，
+   * 网络往返延迟几乎相同。若逐个探测，60+ 个 URL 会发起 60+ 次请求，既慢，
+   * 又会在超时中止时于控制台刷出大量 net::ERR_ABORTED。按 origin 去重后，
+   * 每个镜像站只探测一次，结果映射回该站下所有 URL。
+   */
+  const probeByOrigin = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const u of allUrls) {
+      let origin: string;
+      try {
+        origin = new URL(u).origin;
+      } catch {
+        origin = u;
+      }
+      if (!map.has(origin)) map.set(origin, u);
+    }
+    return map;
+  }, [allUrls]);
+
+  /** 每个镜像 URL → 其 origin 的代表探测 URL（用于把测速结果映射回每个 URL） */
+  const probeUrlOf = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const u of allUrls) {
+      let origin: string;
+      try {
+        origin = new URL(u).origin;
+      } catch {
+        origin = u;
+      }
+      map.set(u, probeByOrigin.get(origin) ?? u);
+    }
+    return map;
+  }, [allUrls, probeByOrigin]);
+
+  /** 去重后的实际探测目标：每个 origin 一个代表 URL */
+  const probeTargets = useMemo(() => [...probeByOrigin.values()], [probeByOrigin]);
+
   /** 单条镜像测速 */
   const testOne = useCallback(async (url: string) => {
     setLatencies((prev) => ({ ...prev, [url]: 'testing' }));
@@ -141,44 +209,52 @@ export default function MirrorStatusPage() {
     return latency;
   }, []);
 
-  /** 全部测速（带并发上限，避免被镜像站限流） */
+  /** 全部测速（带并发上限，避免被镜像站限流；按 origin 去重，每个镜像站只测一次） */
   const testAll = useCallback(async () => {
-    if (allUrls.length === 0 || testingAll) return;
+    if (probeTargets.length === 0 || testingAll) return;
     abortRef.current = false;
     setTestingAll(true);
     setLatencies(() => {
       const next: Record<string, LatencyState> = {};
-      for (const u of allUrls) next[u] = 'testing';
+      for (const u of probeTargets) next[u] = 'testing';
       return next;
     });
 
     let cursor = 0;
     const worker = async (): Promise<void> => {
-      while (cursor < allUrls.length) {
-        const url = allUrls[cursor++];
+      while (cursor < probeTargets.length) {
+        const url = probeTargets[cursor++];
         if (abortRef.current) return;
         await testOne(url);
       }
     };
     await Promise.all(
-      Array.from({ length: Math.min(PROBE_CONCURRENCY, allUrls.length) }, () => worker()),
+      Array.from({ length: Math.min(PROBE_CONCURRENCY, probeTargets.length) }, () => worker()),
     );
 
     if (!abortRef.current) {
       setTestingAll(false);
       setLastTestedAt(Date.now());
     }
-  }, [allUrls, testingAll, testOne]);
+  }, [probeTargets, testingAll, testOne]);
 
-  // 清单就绪后自动测速一次（用 ref 防抖，避免 React StrictMode 下重复触发）
+  // 用户点击「开始测速」：记住选择，之后访问自动测速
   const autoTestedRef = useRef(false);
+  const runAllManual = useCallback(() => {
+    autoTestedRef.current = true;
+    setAutoTest(true);
+    writeAutoTestPref();
+    void testAll();
+  }, [testAll]);
+
+  // 仅在用户已同意（至少点击过一次测速）时自动测速，避免首次进入即刷满控制台
   useEffect(() => {
-    if (!autoTestedRef.current && allUrls.length > 0) {
+    if (!autoTestedRef.current && autoTest && probeTargets.length > 0) {
       autoTestedRef.current = true;
-      testAll();
+      void testAll();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [allUrls.length]);
+  }, [autoTest, probeTargets.length]);
 
   // 组件卸载时中止状态写入
   useEffect(() => {
@@ -194,7 +270,7 @@ export default function MirrorStatusPage() {
     let sum = 0;
     let fastest: { url: string; latency: number } | null = null;
     for (const u of allUrls) {
-      const s = latencies[u];
+      const s = latencies[probeUrlOf.get(u) ?? u];
       if (s == null || s === 'idle' || s === 'testing') {
         continue;
       } else if (s === -1) {
@@ -212,14 +288,24 @@ export default function MirrorStatusPage() {
       avg: ok > 0 ? Math.round(sum / ok) : null,
       fastest,
     };
-  }, [allUrls, latencies]);
+  }, [allUrls, latencies, probeUrlOf]);
+
+  /** 是否已产生过测速结果（用于区分按钮文案：开始测速 / 全部测速） */
+  const hasResult = useMemo(
+    () => Object.values(latencies).some((v) => typeof v === 'number'),
+    [latencies],
+  );
 
   return (
     <>
       <div className="reveal">
         <Explainer variant="info" title="这个看板有什么用？" noMargin>
-          所有镜像源都在<b>你当前的网络环境</b>下逐一测速（HEAD 探测），因此结果就是你实际访问这些镜像的快慢。
-          点击「全部测速」可刷新，<b>绿色代表又快又稳</b>，红色代表当前不可达。换源时优先选择绿色镜像。
+          所有镜像站都在<b>你当前的网络环境</b>下测速（HEAD 探测，同一镜像站只测一次），
+          因此结果就是你实际访问这些镜像的快慢。
+          首次进入点击右上角「开始测速」，之后再次访问会自动测速；
+          <b>绿色代表又快又稳</b>，红色代表当前不可达，换源时优先选择绿色镜像。
+          测速属于跨域探测，浏览器控制台可能留下 <code>net::ERR_ABORTED</code> 记录，
+          这是跨域请求的正常提示，<b>不代表镜像不可用</b>（以本页结果为准）。
         </Explainer>
       </div>
 
@@ -274,11 +360,11 @@ export default function MirrorStatusPage() {
             </div>
             <button
               className="test-all-btn"
-              onClick={testAll}
+              onClick={runAllManual}
               disabled={testingAll || allUrls.length === 0}
               title="重新测量所有镜像的延迟"
             >
-              {testingAll ? '⏳ 测速中...' : '⚡ 全部测速'}
+              {testingAll ? '⏳ 测速中...' : hasResult ? '⚡ 全部测速' : '⚡ 开始测速'}
             </button>
           </div>
 
@@ -291,21 +377,31 @@ export default function MirrorStatusPage() {
           {/* 按包管理器分组展示 */}
           <div className="status-groups">
             {targets.map((group) => {
-              const groupOk = group.mirrors.filter((m) => {
-                const s = latencies[m.url];
-                return typeof s === 'number' && s > 0;
-              }).length;
+              let groupOk = 0;
+              let groupBest: { name: string; latency: number } | null = null;
+              for (const m of group.mirrors) {
+                const s = latencies[probeUrlOf.get(m.url) ?? m.url];
+                if (typeof s === 'number' && s > 0) {
+                  groupOk++;
+                  if (!groupBest || s < groupBest.latency) groupBest = { name: m.name, latency: s };
+                }
+              }
               return (
                 <div className="status-group reveal" key={group.manager}>
                   <div className="status-group-head">
                     <span className="status-group-name">{group.displayName}</span>
+                    {groupBest && (
+                      <span className="status-group-fast">
+                        ⚡ 最快 {groupBest.name} {groupBest.latency}ms
+                      </span>
+                    )}
                     <span className="status-group-count">
                       {groupOk}/{group.mirrors.length} 可用
                     </span>
                   </div>
                   <div className="status-rows">
                     {group.mirrors.map((m) => {
-                      const state = latencies[m.url] ?? 'idle';
+                      const state = latencies[probeUrlOf.get(m.url) ?? m.url] ?? 'idle';
                       const isTesting = state === 'testing';
                       const isOk = typeof state === 'number' && state > 0;
                       const isFail = state === -1;
@@ -329,11 +425,18 @@ export default function MirrorStatusPage() {
                           <button
                             type="button"
                             className="test-one-btn"
-                            onClick={() => testOne(m.url)}
+                            onClick={() => testOne(probeUrlOf.get(m.url) ?? m.url)}
                             disabled={isTesting}
                           >
                             重测
                           </button>
+                          <CopyButton
+                            text={m.url}
+                            label="复制地址"
+                            copiedLabel="已复制"
+                            className="test-one-btn"
+                            showToast={false}
+                          />
                         </div>
                       );
                     })}

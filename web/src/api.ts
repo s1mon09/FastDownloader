@@ -196,23 +196,44 @@ export async function getMirrorTargets(): Promise<MirrorTarget[]> {
  * 正确依据（后端探测结果受 Cloudflare 出口影响，与用户实际体验无关）。
  * 使用 no-cors 模式避免跨域限制（实际只测量 TCP/TLS 握手 + 首字节时间）。
  * 返回延迟毫秒数，超时或失败返回 -1。
+ *
+ * 超时策略：**不使用 AbortController.abort()**。主动中止会让浏览器在控制台抛出
+ * `net::ERR_ABORTED`，页面批量测速（数十个镜像）时会刷出大量看似「报错」的日志。
+ * 这里改为「赛跑超时」：超时后仅停止等待并返回 -1，底层请求自行结束、结果被丢弃。
+ *
+ * 噪声治理：no-cors 返回的是不透明响应（opaque response），若拿到响应后不读取，
+ * 浏览器会在随后回收该响应时把请求标记为 `net::ERR_ABORTED`，批量测速时同样会在
+ * 控制台刷屏。因此这里在记录延迟后 **显式读掉响应体**，让请求以「正常完成」收尾。
+ * 延迟在响应头到达时就已记录，读取响应体不会影响测量值。
  */
 export async function testMirrorLatency(mirrorUrl: string, timeoutMs = 5000): Promise<number> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const start = performance.now();
+  const TIMEOUT = Symbol('timeout');
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<typeof TIMEOUT>((resolve) => {
+    timer = setTimeout(() => resolve(TIMEOUT), timeoutMs);
+  });
+  const probe = fetch(mirrorUrl, {
+    method: 'HEAD',
+    mode: 'no-cors',
+    cache: 'no-store',
+  })
+    .then(async (res) => {
+      const latency = Math.round(performance.now() - start);
+      try {
+        // 读取（消费）不透明响应，避免请求被标记为 net::ERR_ABORTED
+        await res.arrayBuffer();
+      } catch {
+        /* 不透明响应无内容可读，忽略 */
+      }
+      return latency;
+    })
+    .catch(() => -1);
   try {
-    await fetch(mirrorUrl, {
-      method: 'HEAD',
-      mode: 'no-cors',
-      cache: 'no-store',
-      signal: controller.signal,
-    });
-    return Math.round(performance.now() - start);
-  } catch {
-    return -1;
+    const result = await Promise.race([probe, timeout]);
+    return result === TIMEOUT ? -1 : result;
   } finally {
-    clearTimeout(timer);
+    if (timer) clearTimeout(timer);
   }
 }
 

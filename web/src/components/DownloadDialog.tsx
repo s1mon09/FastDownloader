@@ -167,6 +167,14 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   // 在线引导安装器（非完整离线包）：需要在 UI 明确说明，避免用户误以为拿到了完整安装包
   const isBootstrapper = software.installerType === 'bootstrapper';
 
+  // 当前平台/当前版本的官方 SHA256 校验码（历史版本校验和不同，故仅当前版本展示）
+  const checksum = useMemo(() => {
+    if (isHistorical) return '';
+    const byPlatform = software.checksums?.[selectedPlatform];
+    if (byPlatform) return byPlatform;
+    return selectedPlatform === 'windows' ? (software.sha256 ?? '') : '';
+  }, [software, selectedPlatform, isHistorical]);
+
   // 过滤出有有效 URL 的源，推荐源已通过 MIRROR_SOURCES 顺序置顶
   // 平台/版本切换时重新计算；指定历史版本时无对应镜像规则的源会被过滤掉
   const availableSources = useMemo(
@@ -426,6 +434,15 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                 })}
               </div>
             )}
+          </div>
+        )}
+
+        {/* 官方校验码：数据醒目，便于下载后核对文件完整性 */}
+        {checksum && (
+          <div className="dl-sha">
+            <span className="dl-sha-label">SHA256</span>
+            <code className="dl-sha-value" title={checksum}>{checksum}</code>
+            <CopyButton text={checksum} label="复制" copiedLabel="已复制" className="dl-sha-copy" />
           </div>
         )}
 

@@ -4090,6 +4090,45 @@ mark.hl {
   color: var(--text-faint);
 }
 
+/* 下载弹窗中的 SHA256 校验码：数据醒目、可一键复制 */
+.dl-sha {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(92, 201, 255, 0.04);
+}
+.dl-sha-label {
+  flex-shrink: 0;
+  padding-top: 6px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--neon-cyan);
+}
+.dl-sha-value {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--text-main);
+  letter-spacing: 0.02em;
+  background: rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(92, 201, 255, 0.22);
+  border-radius: var(--radius-xs);
+  padding: 6px 10px;
+  line-height: 1.6;
+  word-break: break-all;
+  user-select: all;
+  cursor: text;
+}
+.dl-sha-copy {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
 /* ===== 其他下载源（默认收起） ===== */
 .dl-advanced {
   border-bottom: 1px solid var(--line);
@@ -5069,43 +5108,63 @@ mark.hl {
 
 /* ===== 专题详情页 — SHA256 校验和 ===== */
 .sha-block {
-  padding: 14px 16px;
+  padding: 16px 18px;
   background: var(--bg-input);
-  border: 1px solid var(--line);
+  border: 1px solid var(--line-bright);
   border-left: 3px solid var(--neon-purple);
   border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
 }
 .sha-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--sp-2);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 .sha-label {
-  font-size: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: var(--fs-sm);
   font-weight: 700;
   color: var(--neon-purple);
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+}
+/* 前置圆点，提升标签辨识度 */
+.sha-label::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neon-purple);
+  box-shadow: 0 0 8px var(--neon-purple);
 }
 .sha-value {
   display: block;
   font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--text-dim);
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-xs);
-  padding: 8px 12px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--text-main);
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(92, 201, 255, 0.22);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
   word-break: break-all;
-  line-height: 1.6;
+  line-height: 1.7;
+  /* 一键全选，方便直接 Ctrl+C 复制 */
+  user-select: all;
+  transition: border-color var(--dur-fast) var(--ease-out);
+}
+.sha-value:hover {
+  border-color: var(--neon-cyan);
 }
 .sha-hint {
-  margin-top: 8px;
-  font-size: 12px;
+  margin-top: 10px;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
-  line-height: 1.6;
+  line-height: 1.7;
 }
 
 /* 多平台校验和列表 */
@@ -6816,6 +6875,14 @@ mark.hl {
 .status-group-count {
   font-size: var(--fs-xs);
   color: var(--text-faint);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.status-group-fast {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--neon-green);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
