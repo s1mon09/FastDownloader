@@ -15,6 +15,9 @@ import Explainer, { StepsStrip } from '../components/Explainer';
 import DownloadDialog from '../components/DownloadDialog';
 import VersionHistory from '../components/VersionHistory';
 
+/** 站点规范域名（与 robots.txt / sitemap / 预渲染页保持一致） */
+const SITE_ORIGIN = 'https://kodao.site';
+
 /** 详情页加载状态 — 骨架屏 */
 function DetailLoading() {
   return (
@@ -319,7 +322,7 @@ export default function SoftwareDetailPage() {
     }
   }, [software, tabs, tabInitialized]);
 
-  // SEO：动态设置 document.title 和 meta description
+  // SEO：动态设置 document.title、meta description、canonical 与结构化数据
   useEffect(() => {
     if (!software) return;
     const prevTitle = document.title;
@@ -329,17 +332,45 @@ export default function SoftwareDetailPage() {
     const prevOgTitle = ogTitleMeta?.getAttribute('content') ?? '';
     const ogDescMeta = document.querySelector('meta[property="og:description"]');
     const prevOgDesc = ogDescMeta?.getAttribute('content') ?? '';
+    const canonicalLink = document.querySelector('link[rel="canonical"]');
+    const prevCanonical = canonicalLink?.getAttribute('href') ?? '';
     const newTitle = `${software.name} ${software.version} 下载 · 国内镜像加速 · 换源命令 | MIRROR_STATION`;
     const newDesc = `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}，附换源命令与安装指南。`;
+    const canonical = `${SITE_ORIGIN}/software/${software.id}`;
     document.title = newTitle;
     if (descMeta) descMeta.setAttribute('content', newDesc);
     if (ogTitleMeta) ogTitleMeta.setAttribute('content', newTitle);
     if (ogDescMeta) ogDescMeta.setAttribute('content', newDesc);
+    if (canonicalLink) canonicalLink.setAttribute('href', canonical);
+    // 注入 SoftwareApplication 结构化数据。
+    // 预渲染的详情页已自带同一份数据（标记 data-prerendered-seo="software"），
+    // 此时跳过注入，避免重复；客户端路由切换（无预渲染标记）时才补上。
+    const prerendered = document.querySelector('script[data-prerendered-seo="software"]');
+    let ld: HTMLScriptElement | null = null;
+    if (!prerendered) {
+      ld = document.createElement('script');
+      ld.type = 'application/ld+json';
+      ld.dataset.dynamicSeo = 'software';
+      ld.textContent = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'SoftwareApplication',
+        name: software.name,
+        softwareVersion: software.version,
+        operatingSystem: 'Windows, macOS, Linux',
+        applicationCategory: 'DeveloperApplication',
+        description: software.description,
+        url: canonical,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
+      });
+      document.head.appendChild(ld);
+    }
     return () => {
       document.title = prevTitle;
       if (descMeta) descMeta.setAttribute('content', prevDesc);
       if (ogTitleMeta) ogTitleMeta.setAttribute('content', prevOgTitle);
       if (ogDescMeta) ogDescMeta.setAttribute('content', prevOgDesc);
+      if (canonicalLink) canonicalLink.setAttribute('href', prevCanonical);
+      ld?.remove();
     };
   }, [software]);
 
