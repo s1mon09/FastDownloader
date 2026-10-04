@@ -1435,6 +1435,358 @@ const ENRICHMENTS = {
     },
     versionSync: { type: 'static' },
   },
+
+  // ============================== 新增：开发工具 ==============================
+
+  'idea-community': {
+    platformUrls: {
+      // 2025.3 起 JetBrains 改为统一分发命名：/idea/idea-{version}.exe，
+      // 旧的 ideaIC-* 前缀已失效（旧版仍可用），故不能再用 ideaIC。
+      windows: 'https://download.jetbrains.com/idea/idea-{version}.exe',
+      macos: 'https://download.jetbrains.com/idea/idea-{version}.dmg',
+      linux: 'https://download.jetbrains.com/idea/idea-{version}.tar.gz',
+    },
+    versionSync: {
+      type: 'json-api',
+      // 顶层为对象，唯一 key 是产品代码 IIC，值为 release 数组（最新发布在 [0]）
+      url: 'https://data.services.jetbrains.com/products/releases?code=IIC&latest=true&type=release',
+      jsonPath: { version: 'IIC.0.version' },
+    },
+  },
+  'pycharm-community': {
+    platformUrls: {
+      // 同上：2025.3 起为 /python/pycharm-{version}.exe，旧的 pycharm-community-* 已失效
+      windows: 'https://download.jetbrains.com/python/pycharm-{version}.exe',
+      macos: 'https://download.jetbrains.com/python/pycharm-{version}.dmg',
+      linux: 'https://download.jetbrains.com/python/pycharm-{version}.tar.gz',
+    },
+    versionSync: {
+      type: 'json-api',
+      url: 'https://data.services.jetbrains.com/products/releases?code=PCC&latest=true&type=release',
+      jsonPath: { version: 'PCC.0.version' },
+    },
+  },
+  'android-studio': {
+    platformUrls: {
+      // 安装包名含版本代号（rabbit1），无法用 {version} 模板重建，故整串写死；
+      // 版本号即构建号（如 2026.2.1.8）。Google 无稳定 JSON 接口，新版本发布后需手动更新。
+      windows:
+        'https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-windows.exe',
+      macos:
+        'https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-mac.dmg',
+      linux:
+        'https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.1.8/android-studio-rabbit1-linux.tar.gz',
+    },
+    versionSync: { type: 'static' },
+  },
+  flutter: {
+    platformUrls: {
+      windows:
+        'https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_{version}-stable.zip',
+      macos:
+        'https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_{version}-stable.zip',
+      linux:
+        'https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_{version}-stable.tar.xz',
+    },
+    versionSync: {
+      type: 'json-api',
+      url: 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json',
+      // releases 数组按日期倒序混排各 channel（首条常为 beta），
+      // 故先按 channel=stable 严格筛选，取首个即最新稳定版。
+      pick: { where: { channel: 'stable' } },
+      jsonPath: { version: 'version' },
+    },
+  },
+  'dotnet-sdk': {
+    platformUrls: {
+      windows:
+        'https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-win-x64.exe',
+      macos:
+        'https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-osx-x64.pkg',
+      linux:
+        'https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-linux-x64.tar.gz',
+    },
+    versionSync: {
+      type: 'json-api',
+      url: 'https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json',
+      // releases-index[0] 是最高 channel（可能是 go-live 的 RC，非稳定版），
+      // 故按 support-phase=active 严格筛选当前稳定 channel，再取其 latest-sdk。
+      pick: { where: { 'support-phase': 'active' } },
+      jsonPath: { version: 'latest-sdk' },
+    },
+  },
+  'github-desktop': {
+    platformUrls: {
+      // GitHub 官方固定 latest 直链，无版本号，始终指向最新版
+      windows: 'https://central.github.com/deployments/desktop/desktop/latest/win32',
+      macos: 'https://central.github.com/deployments/desktop/desktop/latest/darwin',
+    },
+    versionSync: { type: 'static' },
+  },
+  tortoisegit: {
+    platformUrls: {
+      windows:
+        'https://download.tortoisegit.org/tgit/{version}/TortoiseGit-{version}-64bit.msi',
+    },
+    versionSync: { type: 'static' },
+  },
+  'android-platform-tools': {
+    platformUrls: {
+      // Google 提供 latest 固定直链，无版本号；实际版本见官网 Release Notes
+      windows: 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip',
+      macos: 'https://dl.google.com/android/repository/platform-tools-latest-darwin.zip',
+      linux: 'https://dl.google.com/android/repository/platform-tools-latest-linux.zip',
+    },
+    versionSync: { type: 'static' },
+  },
+
+  // ============================== 新增：影音图像 ==============================
+
+  kdenlive: {
+    platformUrls: {
+      // Windows 目录只提供 26.08 系列（26.08.0），且文件名用下划线 _standalone
+      windows:
+        'https://download.kde.org/stable/kdenlive/26.08/windows/kdenlive-26.08.0_standalone.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  ffmpeg: {
+    platformUrls: {
+      // BtbN/FFmpeg-Builds 的 release tag 固定为 latest（滚动覆盖），
+      // 版本号不体现在文件名中，故整串写死，不用 {version} 模板。
+      windows:
+        'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip',
+      linux:
+        'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz',
+    },
+    versionSync: { type: 'static' },
+  },
+  potplayer: {
+    platformUrls: {
+      windows:
+        'https://t1.daumcdn.net/potplayer/PotPlayer/Version/Latest/PotPlayerSetup64.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  xnviewmp: {
+    platformUrls: {
+      windows: 'https://download.xnview.com/XnViewMP-win-x64.exe',
+      macos: 'https://download.xnview.com/XnViewMP-mac.dmg',
+      linux: 'https://download.xnview.com/XnViewMP-linux-x64.tgz',
+    },
+    versionSync: { type: 'static' },
+  },
+  faststone: {
+    platformUrls: {
+      windows: 'https://www.faststone.org/DN/FSViewerSetup.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  openshot: {
+    platformUrls: {
+      windows:
+        'https://github.com/OpenShot/openshot-qt/releases/download/v{version}/OpenShot-v{version}-x86_64.exe',
+      macos:
+        'https://github.com/OpenShot/openshot-qt/releases/download/v{version}/OpenShot-v{version}-x86_64.dmg',
+      linux:
+        'https://github.com/OpenShot/openshot-qt/releases/download/v{version}/OpenShot-v{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'OpenShot/openshot-qt',
+      assetMatch: {
+        windows: '^OpenShot-v[\\d.]+-x86_64\\.exe$',
+        macos: '^OpenShot-v[\\d.]+-x86_64\\.dmg$',
+        linux: '^OpenShot-v[\\d.]+-x86_64\\.AppImage$',
+      },
+    },
+  },
+  'mpc-be': {
+    platformUrls: {
+      // tag 无 v 前缀（如 1.9.1），资产名固定为 MPC-BE.{version}.x64-installer.zip
+      windows:
+        'https://github.com/Aleksoid1978/MPC-BE/releases/download/{version}/MPC-BE.{version}.x64-installer.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'Aleksoid1978/MPC-BE',
+      // 资产名带固定产品前缀，用宽松版本段匹配 x64 安装包（zip 内含安装器）
+      assetMatch: {
+        windows: '^MPC-BE\\.[\\d.]+\\.x64-installer\\.zip$',
+      },
+    },
+  },
+  'paint-net': {
+    platformUrls: {
+      // tag 带 v 前缀（如 v5.1.12），故用 {version_v}；资产名固定为 paint.net.{version}.winmsi.x64.zip
+      windows:
+        'https://github.com/paintdotnet/release/releases/download/{version_v}/paint.net.{version}.winmsi.x64.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'paintdotnet/release',
+      // Paint.NET 官方只发布 zip 容器，x64 安装器在 winmsi.x64.zip 内
+      assetMatch: {
+        windows: '^paint\\.net\\.[\\d.]+\\.winmsi\\.x64\\.zip$',
+      },
+    },
+  },
+
+  // ============================== 新增：效率与远程 ==============================
+
+  'telegram-desktop': {
+    platformUrls: {
+      windows:
+        'https://github.com/telegramdesktop/tdesktop/releases/download/v{version}/td-setup-win-x64-{version}.exe',
+      macos:
+        'https://github.com/telegramdesktop/tdesktop/releases/download/v{version}/td-setup-mac-{version}.dmg',
+      linux:
+        'https://github.com/telegramdesktop/tdesktop/releases/download/v{version}/td-setup-linux-x64-{version}.tar.xz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'telegramdesktop/tdesktop',
+      // 旧的 tsetup.*/tportable 命名已废弃，现为 td-setup-* 前缀
+      assetMatch: {
+        windows: '^td-setup-win-x64-[\\d.]+\\.exe$',
+        macos: '^td-setup-mac-[\\d.]+\\.dmg$',
+        linux: '^td-setup-linux-x64-[\\d.]+\\.tar\\.xz$',
+      },
+    },
+  },
+  obsidian: {
+    platformUrls: {
+      windows:
+        'https://github.com/obsidianmd/obsidian-releases/releases/download/v{version}/Obsidian-{version}.exe',
+      macos:
+        'https://github.com/obsidianmd/obsidian-releases/releases/download/v{version}/Obsidian-{version}.dmg',
+      linux:
+        'https://github.com/obsidianmd/obsidian-releases/releases/download/v{version}/Obsidian-{version}.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'obsidianmd/obsidian-releases',
+      // 该仓库偶尔发布仅含移动端资产的版本；assetMatch 只匹配桌面资产，
+      // 未命中时会回退到模板（再由同步器的可达性探测决定是否回退旧链接）。
+      assetMatch: {
+        windows: '^Obsidian-[\\d.]+\\.exe$',
+        macos: '^Obsidian-[\\d.]+\\.dmg$',
+        linux: '^Obsidian-[\\d.]+\\.AppImage$',
+      },
+    },
+  },
+  zotero: {
+    platformUrls: {
+      windows:
+        'https://download.zotero.org/client/release/{version}/Zotero-{version}_x64_setup.exe',
+      macos: 'https://download.zotero.org/client/release/{version}/Zotero-{version}.dmg',
+      linux:
+        'https://download.zotero.org/client/release/{version}/Zotero-{version}_linux-x86_64.tar.xz',
+    },
+    versionSync: { type: 'static' },
+  },
+  'lm-studio': {
+    platformUrls: {
+      // LM Studio 的下载路径版本号带构建后缀（如 0.4.25-1），域名是 installers.lmstudio.ai
+      windows:
+        'https://installers.lmstudio.ai/win32/x64/{version}/LM-Studio-{version}-x64.exe',
+      macos:
+        'https://installers.lmstudio.ai/darwin/arm64/{version}/LM-Studio-{version}-arm64.dmg',
+      linux:
+        'https://installers.lmstudio.ai/linux/x64/{version}/LM-Studio-{version}-x64.AppImage',
+    },
+    versionSync: { type: 'static' },
+  },
+  anydesk: {
+    platformUrls: {
+      windows: 'https://download.anydesk.com/AnyDesk.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  mobaxterm: {
+    platformUrls: {
+      // 下载路径是内部构建号（2652026082870834），无法由版本号推导，故整串写死
+      windows:
+        'https://download.mobatek.net/2652026082870834/MobaXterm_Installer_v26.5.zip',
+    },
+    versionSync: { type: 'static' },
+  },
+  powertoys: {
+    platformUrls: {
+      windows:
+        'https://github.com/microsoft/PowerToys/releases/download/v{version}/PowerToysUserSetup-{version}-x64.exe',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'microsoft/PowerToys',
+      // 仅提供用户级安装包（无需管理员），避免与机器级 PowerToysSetup-* 混淆
+      assetMatch: {
+        windows: '^PowerToysUserSetup-[\\d.]+-x64\\.exe$',
+      },
+    },
+  },
+  filezilla: {
+    platformUrls: {
+      windows:
+        'https://download.filezilla-project.org/client/FileZilla_{version}_win64-setup.exe',
+      macos:
+        'https://download.filezilla-project.org/client/FileZilla_{version}_macos-x86.app.tar.bz2',
+      linux:
+        'https://download.filezilla-project.org/client/FileZilla_{version}_x86_64-linux-gnu.tar.bz2',
+    },
+    versionSync: { type: 'static' },
+  },
+
+  // ============================== 新增：安全与网络 ==============================
+
+  nmap: {
+    platformUrls: {
+      windows: 'https://nmap.org/dist/nmap-{version}-setup.exe',
+      macos: 'https://nmap.org/dist/nmap-{version}.dmg',
+      linux: 'https://nmap.org/dist/nmap-{version}.tar.bz2',
+    },
+    versionSync: { type: 'static' },
+  },
+  openvpn: {
+    platformUrls: {
+      // 安装器文件名含构建号（-I001），会随版本变化，故整串写死
+      windows:
+        'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.7-I001-amd64.msi',
+    },
+    versionSync: { type: 'static' },
+  },
+  wireguard: {
+    platformUrls: {
+      windows: 'https://download.wireguard.com/windows-client/wireguard-installer.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  gpg4win: {
+    platformUrls: {
+      windows: 'https://files.gpg4win.org/gpg4win-{version}.exe',
+    },
+    versionSync: { type: 'static' },
+  },
+  'sandboxie-plus': {
+    platformUrls: {
+      windows:
+        'https://github.com/sandboxie-plus/Sandboxie/releases/download/v{version}/Sandboxie-Plus-x64-v{version}.exe',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'sandboxie-plus/Sandboxie',
+      assetMatch: {
+        windows: '^Sandboxie-Plus-x64-v[\\d.]+\\.exe$',
+      },
+    },
+  },
+  sysinternals: {
+    platformUrls: {
+      // 微软官方固定直链，无版本号，始终指向最新工具合集
+      windows: 'https://download.sysinternals.com/files/SysinternalsSuite.zip',
+    },
+    versionSync: { type: 'static' },
+  },
 };
 
 const PLATFORMS = ['windows', 'macos', 'linux'];

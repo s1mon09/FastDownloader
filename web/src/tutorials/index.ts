@@ -16,6 +16,7 @@ import devops from './devops';
 import ai from './ai';
 import security from './security';
 import media from './media';
+import extended from './extended';
 
 /** 全部软件教程，按 software.id 索引 */
 export const TUTORIALS: Record<string, SoftwareTutorial> = {
@@ -31,6 +32,7 @@ export const TUTORIALS: Record<string, SoftwareTutorial> = {
   ...ai,
   ...security,
   ...media,
+  ...extended,
 };
 
 export * from './types';

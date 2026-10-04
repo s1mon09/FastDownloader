@@ -3120,5 +3120,785 @@
     "versionSync": {
       "type": "static"
     }
+  },
+  {
+    "id": "idea-community",
+    "name": "IntelliJ IDEA Community",
+    "description": "JetBrains 免费开源的 Java/Kotlin 集成开发环境，适合 JVM 与 Android 开发，国内直连下载缓慢。",
+    "category": "editor",
+    "version": "2025.3",
+    "originalUrl": "https://download.jetbrains.com/idea/idea-2025.3.exe",
+    "mirrorUrl": "/download/idea-community",
+    "size": 1108206656,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "JetBrains",
+    "homepage": "https://www.jetbrains.com/idea/",
+    "platformUrls": {
+      "windows": "https://download.jetbrains.com/idea/idea-{version}.exe",
+      "macos": "https://download.jetbrains.com/idea/idea-{version}.dmg",
+      "linux": "https://download.jetbrains.com/idea/idea-{version}.tar.gz"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://data.services.jetbrains.com/products/releases?code=IIC&latest=true&type=release",
+      "jsonPath": {
+        "version": "IIC.0.version"
+      }
+    }
+  },
+  {
+    "id": "pycharm-community",
+    "name": "PyCharm Community",
+    "description": "JetBrains 免费开源的 Python IDE，内置智能补全、调试器与虚拟环境管理。",
+    "category": "editor",
+    "version": "2025.3",
+    "originalUrl": "https://download.jetbrains.com/python/pycharm-2025.3.exe",
+    "mirrorUrl": "/download/pycharm-community",
+    "size": 887691448,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "JetBrains",
+    "homepage": "https://www.jetbrains.com/pycharm/",
+    "platformUrls": {
+      "windows": "https://download.jetbrains.com/python/pycharm-{version}.exe",
+      "macos": "https://download.jetbrains.com/python/pycharm-{version}.dmg",
+      "linux": "https://download.jetbrains.com/python/pycharm-{version}.tar.gz"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://data.services.jetbrains.com/products/releases?code=PCC&latest=true&type=release",
+      "jsonPath": {
+        "version": "PCC.0.version"
+      }
+    }
+  },
+  {
+    "id": "android-studio",
+    "name": "Android Studio",
+    "description": "Google 官方 Android 集成开发环境，自带 SDK 管理器与模拟器，国内下载经常超时。",
+    "category": "editor",
+    "version": "2026.2.1.8",
+    "originalUrl": "https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-windows.exe",
+    "mirrorUrl": "/download/android-studio",
+    "size": 1300000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Google",
+    "homepage": "https://developer.android.com/studio",
+    "platformUrls": {
+      "windows": "https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-windows.exe",
+      "macos": "https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-mac.dmg",
+      "linux": "https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.1.8/android-studio-rabbit1-linux.tar.gz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "flutter",
+    "name": "Flutter SDK",
+    "description": "Google 跨平台 UI 框架，一套代码构建 Android、iOS 与桌面应用。",
+    "category": "tool",
+    "version": "3.47.5",
+    "originalUrl": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.47.5-stable.zip",
+    "mirrorUrl": "/download/flutter",
+    "size": 1100000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Google",
+    "homepage": "https://flutter.dev/",
+    "platformUrls": {
+      "windows": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_{version}-stable.zip",
+      "macos": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_{version}-stable.zip",
+      "linux": "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_{version}-stable.tar.xz"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json",
+      "pick": {
+        "where": {
+          "channel": "stable"
+        }
+      },
+      "jsonPath": {
+        "version": "version"
+      }
+    }
+  },
+  {
+    "id": "dotnet-sdk",
+    "name": ".NET SDK",
+    "description": "微软 .NET 开发工具包，包含运行时与命令行工具，用于构建 C#/F# 应用。",
+    "category": "runtime",
+    "version": "10.0.401",
+    "originalUrl": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-win-x64.exe",
+    "mirrorUrl": "/download/dotnet-sdk",
+    "size": 220000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Microsoft",
+    "homepage": "https://dotnet.microsoft.com/",
+    "platformUrls": {
+      "windows": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-win-x64.exe",
+      "macos": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-osx-x64.pkg",
+      "linux": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-linux-x64.tar.gz"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json",
+      "pick": {
+        "where": {
+          "support-phase": "active"
+        }
+      },
+      "jsonPath": {
+        "version": "latest-sdk"
+      }
+    }
+  },
+  {
+    "id": "github-desktop",
+    "name": "GitHub Desktop",
+    "description": "GitHub 官方图形化 Git 客户端，简化克隆、提交、分支与冲突处理。",
+    "category": "tool",
+    "version": "latest",
+    "originalUrl": "https://central.github.com/deployments/desktop/desktop/latest/win32",
+    "mirrorUrl": "/download/github-desktop",
+    "size": 200000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "GitHub",
+    "homepage": "https://desktop.github.com/",
+    "platformUrls": {
+      "windows": "https://central.github.com/deployments/desktop/desktop/latest/win32",
+      "macos": "https://central.github.com/deployments/desktop/desktop/latest/darwin"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "tortoisegit",
+    "name": "TortoiseGit",
+    "description": "Windows 资源管理器集成的 Git 图形客户端，中文支持完善、操作直观。",
+    "category": "tool",
+    "version": "2.19.0.0",
+    "originalUrl": "https://download.tortoisegit.org/tgit/2.19.0.0/TortoiseGit-2.19.0.0-64bit.msi",
+    "mirrorUrl": "/download/tortoisegit",
+    "size": 25000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "TortoiseGit",
+    "homepage": "https://tortoisegit.org/",
+    "platformUrls": {
+      "windows": "https://download.tortoisegit.org/tgit/{version}/TortoiseGit-{version}-64bit.msi"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "android-platform-tools",
+    "name": "Android SDK Platform Tools",
+    "description": "Google 官方 Android 平台工具（adb、fastboot 等），刷机、调试与投屏必备。",
+    "category": "tool",
+    "version": "latest",
+    "originalUrl": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
+    "mirrorUrl": "/download/android-platform-tools",
+    "size": 8000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Google",
+    "homepage": "https://developer.android.com/tools/releases/platform-tools",
+    "platformUrls": {
+      "windows": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
+      "macos": "https://dl.google.com/android/repository/platform-tools-latest-darwin.zip",
+      "linux": "https://dl.google.com/android/repository/platform-tools-latest-linux.zip"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "kdenlive",
+    "name": "Kdenlive",
+    "description": "KDE 出品的开源非线性视频剪辑软件，功能完整、完全免费无广告。",
+    "category": "media",
+    "version": "26.08.0",
+    "originalUrl": "https://download.kde.org/stable/kdenlive/26.08/windows/kdenlive-26.08.0_standalone.exe",
+    "mirrorUrl": "/download/kdenlive",
+    "size": 320000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "KDE",
+    "homepage": "https://kdenlive.org/",
+    "platformUrls": {
+      "windows": "https://download.kde.org/stable/kdenlive/26.08/windows/kdenlive-26.08.0_standalone.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "ffmpeg",
+    "name": "FFmpeg",
+    "description": "最强大的音视频处理命令行工具，广泛用于转码、剪辑与流媒体处理。",
+    "category": "media",
+    "version": "latest",
+    "originalUrl": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+    "mirrorUrl": "/download/ffmpeg",
+    "size": 130000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "linux"
+    ],
+    "vendor": "FFmpeg (BtbN builds)",
+    "homepage": "https://ffmpeg.org/",
+    "platformUrls": {
+      "windows": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
+      "linux": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "potplayer",
+    "name": "PotPlayer",
+    "description": "韩国 Kakao 出品的全能视频播放器，内置解码器、播放流畅、占用低。",
+    "category": "media",
+    "version": "latest",
+    "originalUrl": "https://t1.daumcdn.net/potplayer/PotPlayer/Version/Latest/PotPlayerSetup64.exe",
+    "mirrorUrl": "/download/potplayer",
+    "size": 52000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Kakao",
+    "homepage": "https://potplayer.daum.net/",
+    "platformUrls": {
+      "windows": "https://t1.daumcdn.net/potplayer/PotPlayer/Version/Latest/PotPlayerSetup64.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "xnviewmp",
+    "name": "XnView MP",
+    "description": "免费图像浏览与批量转换工具，支持 500 多种格式，跨平台。",
+    "category": "media",
+    "version": "1.11.2",
+    "originalUrl": "https://download.xnview.com/XnViewMP-win-x64.exe",
+    "mirrorUrl": "/download/xnviewmp",
+    "size": 73000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "XnSoft",
+    "homepage": "https://www.xnview.com/en/xnviewmp/",
+    "platformUrls": {
+      "windows": "https://download.xnview.com/XnViewMP-win-x64.exe",
+      "macos": "https://download.xnview.com/XnViewMP-mac.dmg",
+      "linux": "https://download.xnview.com/XnViewMP-linux-x64.tgz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "faststone",
+    "name": "FastStone Image Viewer",
+    "description": "轻量快速的图像浏览与编辑工具，支持批量转换、加水印与幻灯片。",
+    "category": "media",
+    "version": "latest",
+    "originalUrl": "https://www.faststone.org/DN/FSViewerSetup.exe",
+    "mirrorUrl": "/download/faststone",
+    "size": 7000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "FastStone Soft",
+    "homepage": "https://www.faststone.org/",
+    "platformUrls": {
+      "windows": "https://www.faststone.org/DN/FSViewerSetup.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "openshot",
+    "name": "OpenShot",
+    "description": "开源跨平台视频剪辑软件，界面简洁、上手快，适合入门剪辑。",
+    "category": "media",
+    "version": "4.0.1",
+    "originalUrl": "https://github.com/OpenShot/openshot-qt/releases/download/v4.0.1/OpenShot-v4.0.1-x86_64.exe",
+    "mirrorUrl": "/download/openshot",
+    "size": 300000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "OpenShot Studios",
+    "homepage": "https://www.openshot.org/",
+    "platformUrls": {
+      "windows": "https://github.com/OpenShot/openshot-qt/releases/download/v{version}/OpenShot-v{version}-x86_64.exe",
+      "macos": "https://github.com/OpenShot/openshot-qt/releases/download/v{version}/OpenShot-v{version}-x86_64.dmg",
+      "linux": "https://github.com/OpenShot/openshot-qt/releases/download/v{version}/OpenShot-v{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "OpenShot/openshot-qt",
+      "assetMatch": {
+        "windows": "^OpenShot-v[\\d.]+-x86_64\\.exe$",
+        "macos": "^OpenShot-v[\\d.]+-x86_64\\.dmg$",
+        "linux": "^OpenShot-v[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "mpc-be",
+    "name": "MPC-BE",
+    "description": "经典的 Windows 视频播放器，体积小、解码能力强、资源占用低。",
+    "category": "media",
+    "version": "1.9.1",
+    "originalUrl": "https://github.com/Aleksoid1978/MPC-BE/releases/download/1.9.1/MPC-BE.1.9.1.x64-installer.zip",
+    "mirrorUrl": "/download/mpc-be",
+    "size": 30000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "MPC-BE",
+    "homepage": "https://sourceforge.net/projects/mpcbe/",
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Aleksoid1978/MPC-BE",
+      "assetMatch": {
+        "windows": "^MPC-BE\\.[\\d.]+\\.x64-installer\\.zip$"
+      }
+    },
+    "platformUrls": {
+      "windows": "https://github.com/Aleksoid1978/MPC-BE/releases/download/{version}/MPC-BE.{version}.x64-installer.zip"
+    }
+  },
+  {
+    "id": "paint-net",
+    "name": "Paint.NET",
+    "description": "Windows 上流行的轻量图像编辑软件，功能接近入门级 Photoshop。",
+    "category": "media",
+    "version": "5.1.12",
+    "originalUrl": "https://github.com/paintdotnet/release/releases/download/v5.1.12/paint.net.5.1.12.winmsi.x64.zip",
+    "mirrorUrl": "/download/paint-net",
+    "size": 60000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "dotPDN LLC",
+    "homepage": "https://www.getpaint.net/",
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "paintdotnet/release",
+      "assetMatch": {
+        "windows": "^paint\\.net\\.[\\d.]+\\.winmsi\\.x64\\.zip$"
+      }
+    },
+    "platformUrls": {
+      "windows": "https://github.com/paintdotnet/release/releases/download/{version_v}/paint.net.{version}.winmsi.x64.zip"
+    }
+  },
+  {
+    "id": "telegram-desktop",
+    "name": "Telegram Desktop",
+    "description": "注重速度与隐私的跨平台即时通讯客户端，支持大文件传输与频道订阅。",
+    "category": "tool",
+    "version": "7.2.9",
+    "originalUrl": "https://github.com/telegramdesktop/tdesktop/releases/download/v7.2.9/td-setup-win-x64-7.2.9.exe",
+    "mirrorUrl": "/download/telegram-desktop",
+    "size": 80000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Telegram FZ-LLC",
+    "homepage": "https://desktop.telegram.org/",
+    "platformUrls": {
+      "windows": "https://github.com/telegramdesktop/tdesktop/releases/download/v{version}/td-setup-win-x64-{version}.exe",
+      "macos": "https://github.com/telegramdesktop/tdesktop/releases/download/v{version}/td-setup-mac-{version}.dmg",
+      "linux": "https://github.com/telegramdesktop/tdesktop/releases/download/v{version}/td-setup-linux-x64-{version}.tar.xz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "telegramdesktop/tdesktop",
+      "assetMatch": {
+        "windows": "^td-setup-win-x64-[\\d.]+\\.exe$",
+        "macos": "^td-setup-mac-[\\d.]+\\.dmg$",
+        "linux": "^td-setup-linux-x64-[\\d.]+\\.tar\\.xz$"
+      }
+    }
+  },
+  {
+    "id": "obsidian",
+    "name": "Obsidian",
+    "description": "基于本地 Markdown 文件的知识管理与笔记软件，插件生态丰富。",
+    "category": "tool",
+    "version": "1.13.7",
+    "originalUrl": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.13.7/Obsidian-1.13.7.exe",
+    "mirrorUrl": "/download/obsidian",
+    "size": 120000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Obsidian",
+    "homepage": "https://obsidian.md/",
+    "platformUrls": {
+      "windows": "https://github.com/obsidianmd/obsidian-releases/releases/download/v{version}/Obsidian-{version}.exe",
+      "macos": "https://github.com/obsidianmd/obsidian-releases/releases/download/v{version}/Obsidian-{version}.dmg",
+      "linux": "https://github.com/obsidianmd/obsidian-releases/releases/download/v{version}/Obsidian-{version}.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "obsidianmd/obsidian-releases",
+      "assetMatch": {
+        "windows": "^Obsidian-[\\d.]+\\.exe$",
+        "macos": "^Obsidian-[\\d.]+\\.dmg$",
+        "linux": "^Obsidian-[\\d.]+\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "zotero",
+    "name": "Zotero",
+    "description": "免费开源的文献管理工具，可自动抓取网页文献信息并生成参考文献。",
+    "category": "tool",
+    "version": "10.0.5",
+    "originalUrl": "https://download.zotero.org/client/release/10.0.5/Zotero-10.0.5_x64_setup.exe",
+    "mirrorUrl": "/download/zotero",
+    "size": 60000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Corporation for Digital Scholarship",
+    "homepage": "https://www.zotero.org/",
+    "platformUrls": {
+      "windows": "https://download.zotero.org/client/release/{version}/Zotero-{version}_x64_setup.exe",
+      "macos": "https://download.zotero.org/client/release/{version}/Zotero-{version}.dmg",
+      "linux": "https://download.zotero.org/client/release/{version}/Zotero-{version}_linux-x86_64.tar.xz"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "lm-studio",
+    "name": "LM Studio",
+    "description": "在本地运行大语言模型的桌面应用，一键下载并管理开源模型。",
+    "category": "ai",
+    "version": "0.4.25-1",
+    "originalUrl": "https://installers.lmstudio.ai/win32/x64/0.4.25-1/LM-Studio-0.4.25-1-x64.exe",
+    "mirrorUrl": "/download/lm-studio",
+    "size": 600000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "LM Studio",
+    "homepage": "https://lmstudio.ai/",
+    "platformUrls": {
+      "windows": "https://installers.lmstudio.ai/win32/x64/{version}/LM-Studio-{version}-x64.exe",
+      "macos": "https://installers.lmstudio.ai/darwin/arm64/{version}/LM-Studio-{version}-arm64.dmg",
+      "linux": "https://installers.lmstudio.ai/linux/x64/{version}/LM-Studio-{version}-x64.AppImage"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "anydesk",
+    "name": "AnyDesk",
+    "description": "远程桌面控制软件，连接稳定、支持文件传输，个人使用免费。",
+    "category": "tool",
+    "version": "latest",
+    "originalUrl": "https://download.anydesk.com/AnyDesk.exe",
+    "mirrorUrl": "/download/anydesk",
+    "size": 7000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "AnyDesk Software GmbH",
+    "homepage": "https://anydesk.com/",
+    "platformUrls": {
+      "windows": "https://download.anydesk.com/AnyDesk.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "mobaxterm",
+    "name": "MobaXterm",
+    "description": "Windows 全能终端工具，集成 SSH、X11、RDP、VNC 与文件传输。",
+    "category": "tool",
+    "version": "26.5",
+    "originalUrl": "https://download.mobatek.net/2652026082870834/MobaXterm_Installer_v26.5.zip",
+    "mirrorUrl": "/download/mobaxterm",
+    "size": 50000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Mobatek",
+    "homepage": "https://mobaxterm.mobatek.net/",
+    "platformUrls": {
+      "windows": "https://download.mobatek.net/2652026082870834/MobaXterm_Installer_v26.5.zip"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "powertoys",
+    "name": "Microsoft PowerToys",
+    "description": "微软官方 Windows 效率增强工具集，含窗口管理、快捷启动、颜色选取等。",
+    "category": "tool",
+    "version": "0.100.2",
+    "originalUrl": "https://github.com/microsoft/PowerToys/releases/download/v0.100.2/PowerToysUserSetup-0.100.2-x64.exe",
+    "mirrorUrl": "/download/powertoys",
+    "size": 300000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Microsoft",
+    "homepage": "https://github.com/microsoft/PowerToys",
+    "platformUrls": {
+      "windows": "https://github.com/microsoft/PowerToys/releases/download/v{version}/PowerToysUserSetup-{version}-x64.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "microsoft/PowerToys",
+      "assetMatch": {
+        "windows": "^PowerToysUserSetup-[\\d.]+-x64\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "filezilla",
+    "name": "FileZilla Client",
+    "description": "经典开源 FTP/SFTP 传输客户端，注意避开带有捆绑推广的衍生安装包。",
+    "category": "tool",
+    "version": "3.71.1",
+    "originalUrl": "https://download.filezilla-project.org/client/FileZilla_3.71.1_win64-setup.exe",
+    "mirrorUrl": "/download/filezilla",
+    "size": 11000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "FileZilla Project",
+    "homepage": "https://filezilla-project.org/",
+    "platformUrls": {
+      "windows": "https://download.filezilla-project.org/client/FileZilla_{version}_win64-setup.exe",
+      "macos": "https://download.filezilla-project.org/client/FileZilla_{version}_macos-x86.app.tar.bz2",
+      "linux": "https://download.filezilla-project.org/client/FileZilla_{version}_x86_64-linux-gnu.tar.bz2"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "nmap",
+    "name": "Nmap",
+    "description": "开源网络探测与安全审计工具，广泛用于端口扫描与服务识别。",
+    "category": "security",
+    "version": "7.991",
+    "originalUrl": "https://nmap.org/dist/nmap-7.991-setup.exe",
+    "mirrorUrl": "/download/nmap",
+    "size": 36000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Nmap Project",
+    "homepage": "https://nmap.org/",
+    "platformUrls": {
+      "windows": "https://nmap.org/dist/nmap-{version}-setup.exe",
+      "macos": "https://nmap.org/dist/nmap-{version}.dmg",
+      "linux": "https://nmap.org/dist/nmap-{version}.tar.bz2"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "openvpn",
+    "name": "OpenVPN",
+    "description": "开源 VPN 客户端，用于建立加密隧道访问内网资源。",
+    "category": "security",
+    "version": "2.7.7",
+    "originalUrl": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.7-I001-amd64.msi",
+    "mirrorUrl": "/download/openvpn",
+    "size": 12000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "OpenVPN Inc.",
+    "homepage": "https://openvpn.net/community/",
+    "platformUrls": {
+      "windows": "https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.7-I001-amd64.msi"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "wireguard",
+    "name": "WireGuard",
+    "description": "现代轻量 VPN 协议官方 Windows 客户端，配置简单、速度快。",
+    "category": "security",
+    "version": "latest",
+    "originalUrl": "https://download.wireguard.com/windows-client/wireguard-installer.exe",
+    "mirrorUrl": "/download/wireguard",
+    "size": 4000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "WireGuard",
+    "homepage": "https://www.wireguard.com/",
+    "platformUrls": {
+      "windows": "https://download.wireguard.com/windows-client/wireguard-installer.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "gpg4win",
+    "name": "Gpg4win",
+    "description": "Windows 上的 GnuPG 图形化套件，用于文件与邮件加密、数字签名。",
+    "category": "security",
+    "version": "5.1.1",
+    "originalUrl": "https://files.gpg4win.org/gpg4win-5.1.1.exe",
+    "mirrorUrl": "/download/gpg4win",
+    "size": 43000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Gpg4win",
+    "homepage": "https://www.gpg4win.org/",
+    "platformUrls": {
+      "windows": "https://files.gpg4win.org/gpg4win-{version}.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "sandboxie-plus",
+    "name": "Sandboxie-Plus",
+    "description": "开源沙盒隔离软件，在隔离环境中运行程序以防范陌生软件风险。",
+    "category": "security",
+    "version": "1.18.5",
+    "originalUrl": "https://github.com/sandboxie-plus/Sandboxie/releases/download/v1.18.5/Sandboxie-Plus-x64-v1.18.5.exe",
+    "mirrorUrl": "/download/sandboxie-plus",
+    "size": 25000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Sandboxie-Plus",
+    "homepage": "https://sandboxie-plus.com/",
+    "platformUrls": {
+      "windows": "https://github.com/sandboxie-plus/Sandboxie/releases/download/v{version}/Sandboxie-Plus-x64-v{version}.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "sandboxie-plus/Sandboxie",
+      "assetMatch": {
+        "windows": "^Sandboxie-Plus-x64-v[\\d.]+\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "sysinternals",
+    "name": "Sysinternals Suite",
+    "description": "微软官方 Windows 系统诊断工具合集，含 Process Explorer、Autoruns 等。",
+    "category": "security",
+    "version": "latest",
+    "originalUrl": "https://download.sysinternals.com/files/SysinternalsSuite.zip",
+    "mirrorUrl": "/download/sysinternals",
+    "size": 50000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Microsoft",
+    "homepage": "https://learn.microsoft.com/sysinternals/",
+    "platformUrls": {
+      "windows": "https://download.sysinternals.com/files/SysinternalsSuite.zip"
+    },
+    "versionSync": {
+      "type": "static"
+    }
   }
 ]
