@@ -58,6 +58,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [reportState, setReportState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
   // 本次反馈是否使该软件达到「暂不可用」阈值
   const [reportHidden, setReportHidden] = useState(false);
+  // 本次反馈是否为重复上报（同一来源已反馈过，未重复计数）
+  const [reportDuplicate, setReportDuplicate] = useState(false);
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
   useEffect(() => {
@@ -229,6 +231,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setShowAllSources(false);
     setReportState('idle');
     setReportHidden(false);
+    setReportDuplicate(false);
   }, [open, software.id, supportedPlatforms]);
 
   // 处理源点击：记录下载历史（官网访问不计入）后关闭弹窗，导航由 <a target="_blank"> 原生处理。
@@ -260,6 +263,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
       setReportState('done');
       // 达阈值：该镜像已被标记为「暂不可用」，引导用户改用其他源
       setReportHidden(r.hidden);
+      setReportDuplicate(r.duplicate);
     } catch {
       setReportState('error');
     }
@@ -486,7 +490,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
           </span>
           {reportState === 'done' ? (
             <span className="dl-report-done" role="status">
-              {reportHidden ? '已反馈，该镜像将被标记为暂不可用' : '已反馈，感谢你的反馈'}
+              {reportDuplicate
+                ? '你已反馈过该镜像，无需重复提交'
+                : reportHidden
+                  ? '已反馈，该镜像将被标记为暂不可用'
+                  : '已反馈，感谢你的反馈'}
             </span>
           ) : (
             <button

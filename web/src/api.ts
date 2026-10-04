@@ -9,6 +9,8 @@
  *   GET /download/:softwareId   流式代理下载（直接用作下载链接）
  */
 import type { SoftwareEntry, GuideEntry, GuidesListResponse } from './types';
+import { DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
+import { getDeviceId, solveReportPow } from './pow';
 
 /** 后端 API 基础地址，可通过环境变量 VITE_API_BASE 覆盖 */
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:8787';
@@ -266,25 +268,103 @@ export async function getSoftwareVersions(id: string): Promise<VersionsResponse>
 
 /** 失效上报结果 */
 export interface ReportResult {
-  /** 该软件累计上报次数 */
+  /** 该软件累计的「不同上报者」数量 */
   count: number;
   /** 是否已达「暂不可用」阈值 */
   hidden: boolean;
+  /** 是否为重复上报（同一来源，未计入） */
+  duplicate: boolean;
+}
+
+/** 上报 PoW 难度缓存：由服务端下发，避免前后端配置漂移 */
+let reportDifficultyCache: number | null = null;
+
+/** 获取上报所需的工作量证明难度（GET /api/report/challenge），失败时回退默认值 */
+async function getReportChallenge(): Promise<number> {
+  if (reportDifficultyCache !== null) return reportDifficultyCache;
+  try {
+    const r = await request<{ ok: boolean; version: string; difficulty: number }>('/api/report/challenge');
+    reportDifficultyCache = Number.isFinite(r.difficulty) ? r.difficulty : DEFAULT_POW_DIFFICULTY;
+  } catch {
+    reportDifficultyCache = DEFAULT_POW_DIFFICULTY;
+  }
+  return reportDifficultyCache;
 }
 
 /**
  * 上报一次「下载失效」。
  *
- * 前端在用户点击「反馈失效」时调用，后端按软件 id 累计计数，
- * 达到阈值后该软件会在目录中被标记 `unavailable` 并置底。
- * 同一用户重复上报会重复计数，故按钮点击后应置为已上报状态。
+ * 前端在用户点击「反馈失效」时调用：
+ * 1. 取本设备匿名指纹 X-Device-Id；
+ * 2. 从服务端拉取 PoW 难度并求出 nonce（用户无感）；
+ * 3. 携带 X-Device-Id / X-Pow-Nonce 提交。
+ *
+ * 服务端按「IP+UA 哈希 + 设备指纹」去重，同一来源重复上报只计一次。
  */
 export async function reportFailure(softwareId: string): Promise<ReportResult> {
-  return request<{ ok: boolean; id: string; count: number; hidden: boolean }>(
+  const deviceId = getDeviceId();
+  const difficulty = await getReportChallenge();
+  const nonce = solveReportPow(softwareId, deviceId, difficulty);
+  if (nonce < 0) {
+    throw new ApiError('工作量证明计算失败，请重试', 0, 'pow_failed');
+  }
+  return request<{ ok: boolean; id: string; count: number; hidden: boolean; duplicate: boolean }>(
     `/api/report/${encodeURIComponent(softwareId)}`,
-    { method: 'POST' },
-  ).then((r) => ({ count: r.count, hidden: r.hidden }));
+    {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'X-Device-Id': deviceId,
+        'X-Pow-Nonce': String(nonce),
+      },
+    },
+  ).then((r) => ({ count: r.count, hidden: r.hidden, duplicate: r.duplicate ?? false }));
 }
 
 /** 导出 API 基础地址，供需要直接拼接路径的场景使用 */
 export { API_BASE };
+
+// ===== 后端健康检查 =====
+
+/** 后端健康检查结果 */
+export interface HealthResult {
+  /** 后端是否可达且返回 status=ok */
+  ok: boolean;
+  /** 后端版本号（可达时返回） */
+  version?: string;
+  /** 后端软件目录条目数（可达时返回） */
+  catalogCount?: number;
+}
+
+/**
+ * 探测后端健康状态（GET /api/health）。
+ *
+ * 用于顶栏真实连接状态指示：可达且返回 status=ok 视为 ONLINE，否则 OFFLINE。
+ * 使用独立短超时（默认 4s），任何异常都收敛为 { ok: false }，不抛出。
+ */
+export async function checkHealth(timeoutMs = 4000): Promise<HealthResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(`${API_BASE}/api/health`, {
+      cache: 'no-store',
+      signal: controller.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (!resp.ok) return { ok: false };
+    const data = (await resp.json()) as {
+      status?: string;
+      version?: string;
+      catalogCount?: number;
+    };
+    return {
+      ok: data?.status === 'ok',
+      version: data?.version,
+      catalogCount: data?.catalogCount,
+    };
+  } catch {
+    return { ok: false };
+  } finally {
+    clearTimeout(timer);
+  }
+}

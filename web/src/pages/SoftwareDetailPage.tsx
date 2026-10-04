@@ -280,6 +280,8 @@ export default function SoftwareDetailPage() {
   const [reportState, setReportState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
   // 本次反馈是否使该软件达到「暂不可用」阈值
   const [reportHidden, setReportHidden] = useState(false);
+  // 本次反馈是否为重复上报（同一来源已反馈过，未重复计数）
+  const [reportDuplicate, setReportDuplicate] = useState(false);
 
   const fetchDetail = useCallback(() => {
     if (!id) {
@@ -525,6 +527,7 @@ export default function SoftwareDetailPage() {
       const r = await reportFailure(software.id);
       setReportState('done');
       setReportHidden(r.hidden);
+      setReportDuplicate(r.duplicate);
     } catch {
       setReportState('error');
     }
@@ -895,7 +898,11 @@ export default function SoftwareDetailPage() {
             </span>
             {reportState === 'done' ? (
               <span className="dl-report-done" role="status">
-                {reportHidden ? '已反馈，该镜像将被标记为暂不可用' : '已反馈，感谢你的反馈'}
+                {reportDuplicate
+                  ? '你已反馈过该镜像，无需重复提交'
+                  : reportHidden
+                    ? '已反馈，该镜像将被标记为暂不可用'
+                    : '已反馈，感谢你的反馈'}
               </span>
             ) : (
               <button

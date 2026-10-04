@@ -331,15 +331,25 @@ export interface Env {
    */
   DOWNLOAD_RATE_LIMIT?: RateLimit;
   /**
+   * 上报接口专用限流绑定（每 IP 每分钟 5 次），与下载限流分离，
+   * 防止失效上报被单 IP 爆破。未配置时跳过该层限流。
+   */
+  REPORT_RATE_LIMIT?: RateLimit;
+  /**
    * 同步链接探测逃生口：设置为 '1' 或 'true' 时跳过同步前的下载链接可达性探测，
    * 直接写入按模板生成的新链接。当探测因上游风控/限流大面积误判时可临时启用。
    */
   SYNC_SKIP_PROBE?: string;
   /**
-   * 「下载失效」自动置底阈值：同一软件累计报告达到该数即在列表标记「暂不可用」。
+   * 「下载失效」自动置底阈值：同一软件累计达到该数量的不同上报者即在列表标记「暂不可用」。
    * 未配置或非法时回退默认值 5。
    */
   REPORT_HIDE_THRESHOLD?: string;
+  /**
+   * 上报接口的工作量证明难度（前导零比特数）。未配置时回退默认 15；
+   * 设为 0 可关闭 PoW 校验（应急用）。
+   */
+  REPORT_POW_DIFFICULTY?: string;
   /**
    * Analytics Engine 数据集绑定：接收前端 RUM（Core Web Vitals）数据点。
    * 采用结构化类型，避免依赖 Workers 全局类型定义；未绑定时 RUM 路由降级为日志。

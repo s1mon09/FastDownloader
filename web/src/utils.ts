@@ -5,19 +5,19 @@
 /** 类别对应的主题色，用于卡片 / 标签等 CSS 变量 */
 export const CATEGORY_COLORS: Record<string, { color: string; glow: string }> =
   {
-    language: { color: '#10b981', glow: 'rgba(16, 185, 129, 0.18)' },
-    browser: { color: '#39d0d8', glow: 'rgba(57, 208, 216, 0.18)' },
-    editor: { color: '#ffd43b', glow: 'rgba(255, 212, 59, 0.18)' },
-    tool: { color: '#ff4d8d', glow: 'rgba(255, 77, 141, 0.18)' },
-    cli: { color: '#a3e635', glow: 'rgba(163, 230, 53, 0.18)' },
-    database: { color: '#60a5fa', glow: 'rgba(96, 165, 250, 0.18)' },
-    runtime: { color: '#34d399', glow: 'rgba(52, 211, 153, 0.18)' },
-    devops: { color: '#FF6B35', glow: 'rgba(255, 107, 53, 0.18)' },
-    ai: { color: '#A855F7', glow: 'rgba(168, 85, 247, 0.18)' },
-    security: { color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.18)' },
-    media: { color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.18)' },
-    network: { color: '#22d3ee', glow: 'rgba(34, 211, 238, 0.18)' },
-    system: { color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.18)' },
+    language: { color: '#4f7d55', glow: 'rgba(79, 125, 85, 0.18)' },
+    browser: { color: '#d97757', glow: 'rgba(217, 119, 87, 0.18)' },
+    editor: { color: '#c08a3e', glow: 'rgba(192, 138, 62, 0.18)' },
+    tool: { color: '#c17a92', glow: 'rgba(193, 122, 146, 0.18)' },
+    cli: { color: '#7a8b3f', glow: 'rgba(122, 139, 63, 0.18)' },
+    database: { color: '#6a9bcc', glow: 'rgba(106, 155, 204, 0.18)' },
+    runtime: { color: '#4f8a72', glow: 'rgba(79, 138, 114, 0.18)' },
+    devops: { color: '#b06a4a', glow: 'rgba(176, 106, 74, 0.18)' },
+    ai: { color: '#8b7bb8', glow: 'rgba(139, 123, 184, 0.18)' },
+    security: { color: '#c0392b', glow: 'rgba(192, 57, 43, 0.18)' },
+    media: { color: '#c08a3e', glow: 'rgba(192, 138, 62, 0.18)' },
+    network: { color: '#6a9bcc', glow: 'rgba(106, 155, 204, 0.18)' },
+    system: { color: '#8b7bb8', glow: 'rgba(139, 123, 184, 0.18)' },
   };
 
 /** 获取类别主题色，未知类别回退为青色 */

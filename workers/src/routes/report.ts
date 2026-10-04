@@ -3,32 +3,63 @@ import type { Env, SoftwareEntry } from '../types';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 import { softwareSlug } from '../../../shared/constants';
+import { buildPowInput, sha256Hex, verifyPow, POW_VERSION, DEFAULT_POW_DIFFICULTY } from '../../../shared/pow';
 import { getReports, recordFailureReport, reportHideThreshold } from '../reportStore';
+import { isOriginAllowed, resolveAllowedOrigins } from '../origins';
 
 /**
  * 下载失效上报路由
  *
  * 挂载于 `/api/report`：
- * - POST /:id   上报一次「下载失效」（幂等计数，无需鉴权）
- * - GET  /      查看上报汇总（透明展示，便于运营判断是否下线）
+ * - GET  /challenge  获取工作量证明难度（前端据此求解）
+ * - POST /:id        上报一次「下载失效」（需来自网页 + 完成 PoW）
+ * - GET  /           查看上报汇总（透明展示，便于运营判断是否下线）
+ *
+ * 防爆破设计（四层）：
+ * 1. 来源校验：仅接受白名单网页来源（Origin/Referer），并拦截 Sec-Fetch-Site=cross-site；
+ *    普通脚本直接调用会被挡下，浏览器跨站请求也被挡下。
+ * 2. 工作量证明：客户端必须算出 SHA-256 前导零难题（输入绑定 softwareId+deviceId），
+ *    批量刷接口必须为每次上报付出真实算力；难度由 GET /challenge 下发。
+ * 3. 独立限流：上报使用专用 RateLimit（每 IP 每分钟 5 次），与下载计数分离。
+ * 4. 上报者去重：reportStore 按「IP+UA 哈希 + 设备指纹」去重，同一来源只计一次。
  *
  * 设计要点：
  * - 上报只计数，不阻断下载：累计达到阈值后仅由目录接口标记 `unavailable`，
  *   由前端置底并加标签，避免误报直接让可用软件消失。
  * - 用 URL 中的 id / slug 在 catalog 中校验存在性，未知软件返回 404，
  *   防止垃圾请求写入任意 key（含原型链键）。
- * - 复用原生 RateLimit binding 限流（key 前缀 `report:` 与下载分开计数）。
  */
 const report = new Hono<{ Bindings: Env }>();
 
 const catalog = catalogData as SoftwareEntry[];
 /** 上报接口响应禁止缓存 */
 const NO_STORE = 'no-cache, no-store, must-revalidate';
+/** 通过难度 0 可关闭 PoW（应急/兼容旧前端），其余情况夹在 1..24 */
+function reportPowDifficulty(env: Env): number {
+  const raw = Number.parseInt(env.REPORT_POW_DIFFICULTY ?? '', 10);
+  const value = Number.isFinite(raw) ? raw : DEFAULT_POW_DIFFICULTY;
+  return Math.min(Math.max(value, 0), 24);
+}
+
+/** 设备指纹格式：16–64 位十六进制 */
+const DEVICE_ID_RE = /^[a-f0-9]{16,64}$/i;
+/** PoW nonce 格式：十进制非负整数 */
+const NONCE_RE = /^\d{1,9}$/;
 
 /** 在目录中查找软件：先按 id 精确匹配，再按版本无关 slug 匹配 */
 function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefined {
   return list.find((s) => s.id === id) ?? list.find((s) => softwareSlug(s.id) === id);
 }
+
+/**
+ * GET /api/report/challenge — 下发工作量证明难度
+ *
+ * 前端在提交上报前拉取一次；难度由服务端掌控，避免前后端配置漂移。
+ */
+report.get('/challenge', (c) => {
+  c.header('Cache-Control', NO_STORE);
+  return c.json({ ok: true, version: POW_VERSION, difficulty: reportPowDifficulty(c.env) });
+});
 
 /**
  * POST /api/report/:id — 上报一次下载失效
@@ -38,18 +69,49 @@ function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefi
  */
 report.post('/:id', async (c) => {
   const id = c.req.param('id');
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
 
-  // 限流：每 IP 每分钟 60 次（与下载计数分离，避免互相挤占）
-  if (c.env.DOWNLOAD_RATE_LIMIT) {
-    const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+  // 1) 限流：上报专用 —— 每 IP 每分钟 5 次（正常用户一次即可）
+  if (c.env.REPORT_RATE_LIMIT) {
     try {
-      const result = await c.env.DOWNLOAD_RATE_LIMIT.limit({ key: `report:${ip}` });
+      const result = await c.env.REPORT_RATE_LIMIT.limit({ key: `report:${ip}` });
       if (!result.success) {
-        return c.json({ error: 'rate_limited', message: 'Too many reports' }, 429);
+        c.header('Retry-After', '60');
+        return c.json({ error: 'rate_limited', message: 'Too many reports, please retry later' }, 429);
       }
     } catch {
-      // 限流服务故障时放行（fail-open）
+      // 限流服务故障时放行（fail-open），其余防线仍然生效
     }
+  }
+
+  // 2) 来源校验：必须来自白名单网页（Origin/Referer），并拒绝跨站上下文
+  const allowedOrigins = resolveAllowedOrigins(c.env, c.req.url);
+  const fetchSite = c.req.header('Sec-Fetch-Site');
+  if (fetchSite === 'cross-site') {
+    return c.json({ error: 'forbidden_origin', message: 'Cross-site report rejected' }, 403);
+  }
+  const origin = c.req.header('Origin');
+  const referer = c.req.header('Referer');
+  let reporterOrigin: string | null = origin ?? null;
+  if (!reporterOrigin && referer) {
+    try {
+      reporterOrigin = new URL(referer).origin;
+    } catch {
+      reporterOrigin = null;
+    }
+  }
+  if (!reporterOrigin || !isOriginAllowed(reporterOrigin, allowedOrigins)) {
+    return c.json({ error: 'forbidden_origin', message: 'Report must originate from the website' }, 403);
+  }
+
+  // 3) 设备指纹与 PoW nonce 格式校验（在触达 KV 前完成）
+  const deviceId = c.req.header('X-Device-Id') ?? '';
+  if (!DEVICE_ID_RE.test(deviceId)) {
+    return c.json({ error: 'bad_request', message: 'Missing or invalid device id' }, 400);
+  }
+  const nonceRaw = c.req.header('X-Pow-Nonce') ?? '';
+  if (!NONCE_RE.test(nonceRaw)) {
+    return c.json({ error: 'bad_request', message: 'Missing or invalid proof-of-work nonce' }, 400);
   }
 
   const synced = await getSyncedCatalog(c.env, catalog);
@@ -58,9 +120,17 @@ report.post('/:id', async (c) => {
     return c.json({ error: 'not_found', message: 'Software not found' }, 404);
   }
 
-  const { count, hidden } = await recordFailureReport(c.env, software.id);
+  // 4) 工作量证明校验：必须在 softwareId+deviceId 上完成足量计算
+  const difficulty = reportPowDifficulty(c.env);
+  if (difficulty > 0 && !verifyPow(buildPowInput(software.id, deviceId), Number(nonceRaw), difficulty)) {
+    return c.json({ error: 'pow_invalid', message: 'Proof-of-work verification failed' }, 400);
+  }
+
+  // 5) 计数：服务端派生上报者键（IP+UA），与设备指纹共同去重
+  const reporterKey = sha256Hex(`rk1|${ip}|${c.req.header('User-Agent') ?? ''}`);
+  const { count, hidden, duplicate } = await recordFailureReport(c.env, software.id, reporterKey, deviceId);
   c.header('Cache-Control', NO_STORE);
-  return c.json({ ok: true, id: software.id, count, hidden });
+  return c.json({ ok: true, id: software.id, count, hidden, duplicate });
 });
 
 /**

@@ -30,7 +30,8 @@ custom_domain = true
 #                    留空时使用代码内置默认值（生产 Pages 域名 + 本地开发地址）。
 # - SYNC_TOKEN：手动触发 /api/sync 时的鉴权 token（请通过 `wrangler secret put SYNC_TOKEN` 设置）
 # - GITHUB_TOKEN：GitHub API token（提升速率限制，请通过 `wrangler secret put GITHUB_TOKEN` 设置）
-# - REPORT_HIDE_THRESHOLD：同一软件累计失效上报达该次数后标记「暂不可用」并置底（默认 5）
+# - REPORT_HIDE_THRESHOLD：同一软件累计达到该数量的「不同上报者」后标记「暂不可用」并置底（默认 5）
+# - REPORT_POW_DIFFICULTY：上报接口工作量证明难度（前导零比特，默认 15；设为 0 可关闭）
 [vars]
 UPSTREAM_API = ""
 ALLOWED_ORIGINS = ""
@@ -47,9 +48,12 @@ id = "15c9157a3d5c4195a4349ac128b8f407"
 # 查询示例（Cloudflare dashboard → Workers → Analytics Engine → SQL）：
 #   SELECT blob1 AS path, quantileWeighted(0.75)(double1, _sample_interval) AS p75_lcp
 #   FROM fastdl_rum GROUP BY path ORDER BY p75_lcp DESC
-[[analytics_engine_datasets]]
-binding = "RUM"
-dataset = "fastdl_rum"
+#
+# 临时停用：账号尚未开通 Analytics Engine（部署报 code 10089）。
+# 待控制台启用后可取消下方注释恢复 RUM 采集：
+# [[analytics_engine_datasets]]
+# binding = "RUM"
+# dataset = "fastdl_rum"
 
 # 原生速率限制绑定：下载接口每 IP 每分钟 60 次
 # 相比 KV 计数器：原子计数（无竞态）、零 KV 读写消耗（免费版 KV 每日仅 1000 次写入）
@@ -58,6 +62,14 @@ name = "DOWNLOAD_RATE_LIMIT"
 type = "ratelimit"
 namespace_id = "1001"
 simple = { limit = 60, period = 60 }
+
+# 上报接口专用限流：每 IP 每分钟 5 次（正常用户一次即可），防止失效上报被单 IP 爆破。
+# 使用独立的 namespace_id，与下载限流互不挤占。
+[[unsafe.bindings]]
+name = "REPORT_RATE_LIMIT"
+type = "ratelimit"
+namespace_id = "1002"
+simple = { limit = 5, period = 60 }
 
 # Cron Trigger：每天 03:00 UTC（北京时间 11:00）自动同步所有软件版本
 # 在 wrangler.toml 中配置后，部署时自动注册到 Cloudflare

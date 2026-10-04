@@ -19,6 +19,7 @@ import {
   CN_REDIRECT_HOSTS,
   softwareSlug,
 } from '../../shared/constants';
+import { buildPowInput, solvePow, DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
 import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
 import catalogData from '../src/data/catalog.json';
 
@@ -270,35 +271,80 @@ describe('目录接口 /api/catalog', () => {
 
 describe('下载失效上报 /api/report', () => {
   const target = catalog[0];
+  const pythonEntry = catalog.find((s) => softwareSlug(s.id) === 'python')!;
+
+  /** 构造带来源 / 设备指纹 / PoW 的合法上报请求 */
+  function reportInit(
+    softwareId: string,
+    opts: {
+      ip?: string;
+      deviceId?: string;
+      origin?: string | null;
+      nonce?: number;
+      difficulty?: number;
+    } = {},
+  ): RequestInit {
+    const deviceId = opts.deviceId ?? 'a'.repeat(32);
+    const difficulty = opts.difficulty ?? DEFAULT_POW_DIFFICULTY;
+    const nonce = opts.nonce ?? solvePow(buildPowInput(softwareId, deviceId), difficulty);
+    const headers: Record<string, string> = {
+      'X-Device-Id': deviceId,
+      'X-Pow-Nonce': String(nonce),
+    };
+    if (opts.origin !== null) headers['Origin'] = opts.origin ?? 'https://kodao.site';
+    if (opts.ip) headers['CF-Connecting-IP'] = opts.ip;
+    return { method: 'POST', headers };
+  }
 
   it('POST /api/report/:id 计数并写入单 key 聚合', async () => {
     const env = createEnv();
     const res = await request(
       `/api/report/${encodeURIComponent(target.id)}`,
-      { method: 'POST' },
+      reportInit(target.id),
       env,
     );
     expect(res.status).toBe(200);
-    const body = await readJson<{ ok: boolean; id: string; count: number; hidden: boolean }>(res);
+    const body = await readJson<{
+      ok: boolean;
+      id: string;
+      count: number;
+      hidden: boolean;
+      duplicate: boolean;
+    }>(res);
     expect(body.ok).toBe(true);
     expect(body.id).toBe(target.id);
     expect(body.count).toBe(1);
     expect(body.hidden).toBe(false);
+    expect(body.duplicate).toBe(false);
     // 全部上报聚合到单 key，避免逐个 key 耗尽 KV 写入配额
     const kv = env.CATALOG_CACHE as unknown as { store: Map<string, string> };
     expect(kv.store.has('reports:v1')).toBe(true);
   });
 
-  it('累计达阈值后目录接口标记 unavailable 并附 reportCount', async () => {
-    const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
-    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
-    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+  it('同一来源重复上报不重复计数（duplicate，防爆破核心）', async () => {
+    const env = createEnv();
+    const init = reportInit(target.id, { deviceId: 'b'.repeat(32) });
+    await request(`/api/report/${encodeURIComponent(target.id)}`, init, env);
+    const res = await request(`/api/report/${encodeURIComponent(target.id)}`, init, env);
+    const body = await readJson<{ count: number; duplicate: boolean }>(res);
+    expect(body.count).toBe(1);
+    expect(body.duplicate).toBe(true);
+  });
 
-    const detailRes = await request(
-      `/api/catalog/${encodeURIComponent(target.id)}`,
-      undefined,
+  it('不同上报者累计达阈值后目录接口标记 unavailable 并附 reportCount', async () => {
+    const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
+    await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id, { ip: '1.1.1.1', deviceId: '1'.repeat(32) }),
       env,
     );
+    await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id, { ip: '2.2.2.2', deviceId: '2'.repeat(32) }),
+      env,
+    );
+
+    const detailRes = await request(`/api/catalog/${encodeURIComponent(target.id)}`, undefined, env);
     const detail = await readJson<SoftwareEntry>(detailRes);
     expect(detail.reportCount).toBe(2);
     expect(detail.unavailable).toBe(true);
@@ -311,7 +357,7 @@ describe('下载失效上报 /api/report', () => {
 
   it('未达阈值时目录条目不标记 unavailable', async () => {
     const env = createEnv({ REPORT_HIDE_THRESHOLD: '5' });
-    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+    await request(`/api/report/${encodeURIComponent(target.id)}`, reportInit(target.id), env);
     const res = await request(`/api/catalog/${encodeURIComponent(target.id)}`, undefined, env);
     const body = await readJson<SoftwareEntry>(res);
     expect(body.reportCount).toBe(1);
@@ -320,18 +366,90 @@ describe('下载失效上报 /api/report', () => {
 
   it('支持版本无关 slug 上报，未知软件与原型链键返回 404', async () => {
     const env = createEnv();
-    const ok = await request('/api/report/python', { method: 'POST' }, env);
+    const ok = await request('/api/report/python', reportInit(pythonEntry.id), env);
     expect(ok.status).toBe(200);
-    const bad = await request('/api/report/no-such-software', { method: 'POST' }, env);
+    const bad = await request('/api/report/no-such-software', reportInit('no-such-software'), env);
     expect(bad.status).toBe(404);
-    const proto = await request('/api/report/__proto__', { method: 'POST' }, env);
+    const proto = await request('/api/report/__proto__', reportInit('__proto__'), env);
     expect(proto.status).toBe(404);
+  });
+
+  it('非白名单来源 / 缺少来源被拒绝（仅允许网页上报）', async () => {
+    const env = createEnv();
+    const noOrigin = await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id, { origin: null }),
+      env,
+    );
+    expect(noOrigin.status).toBe(403);
+    const badOrigin = await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id, { origin: 'https://evil.example.com' }),
+      env,
+    );
+    expect(badOrigin.status).toBe(403);
+  });
+
+  it('跨站上下文 Sec-Fetch-Site=cross-site 被拒绝', async () => {
+    const env = createEnv();
+    const init = reportInit(target.id);
+    (init.headers as Record<string, string>)['Sec-Fetch-Site'] = 'cross-site';
+    const res = await request(`/api/report/${encodeURIComponent(target.id)}`, init, env);
+    expect(res.status).toBe(403);
+  });
+
+  it('缺失设备指纹或 PoW 无效时拒绝', async () => {
+    const env = createEnv();
+    const noDevice = await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      {
+        method: 'POST',
+        headers: { Origin: 'https://kodao.site', 'X-Device-Id': '', 'X-Pow-Nonce': '0' },
+      },
+      env,
+    );
+    expect(noDevice.status).toBe(400);
+    // 格式合法但未达标（nonce=1 几乎不可能满足默认难度）
+    const badPow = await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id, { nonce: 1 }),
+      env,
+    );
+    expect(badPow.status).toBe(400);
+  });
+
+  it('上报限流触发时返回 429', async () => {
+    const env = createEnv({
+      REPORT_RATE_LIMIT: { limit: async () => ({ success: false }) },
+    });
+    const res = await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id),
+      env,
+    );
+    expect(res.status).toBe(429);
+  });
+
+  it('GET /api/report/challenge 返回 PoW 难度', async () => {
+    const res = await request('/api/report/challenge');
+    expect(res.status).toBe(200);
+    const body = await readJson<{ ok: boolean; version: string; difficulty: number }>(res);
+    expect(body.ok).toBe(true);
+    expect(body.difficulty).toBe(DEFAULT_POW_DIFFICULTY);
   });
 
   it('GET /api/report 返回按次数降序的汇总与阈值', async () => {
     const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
-    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
-    await request(`/api/report/${encodeURIComponent(target.id)}`, { method: 'POST' }, env);
+    await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id, { ip: '1.1.1.1', deviceId: '1'.repeat(32) }),
+      env,
+    );
+    await request(
+      `/api/report/${encodeURIComponent(target.id)}`,
+      reportInit(target.id, { ip: '2.2.2.2', deviceId: '2'.repeat(32) }),
+      env,
+    );
     const res = await request('/api/report', undefined, env);
     expect(res.status).toBe(200);
     const body = await readJson<{

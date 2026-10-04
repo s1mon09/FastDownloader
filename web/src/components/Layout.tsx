@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
-import { API_BASE } from '../api';
+import { API_BASE, checkHealth } from '../api';
 import CommandPalette from './CommandPalette';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
@@ -36,6 +36,9 @@ export default function Layout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   // 移动端导航抽屉开关
   const [menuOpen, setMenuOpen] = useState(false);
+  // 后端真实连接状态（顶栏 ONLINE / OFFLINE 指示）
+  const [conn, setConn] = useState<'checking' | 'online' | 'offline'>('checking');
+  const [apiVersion, setApiVersion] = useState<string | null>(null);
 
   // 路由切换时滚动到顶部（React Router v6 不自动滚动），并收起移动端菜单
   useEffect(() => {
@@ -48,6 +51,33 @@ export default function Layout() {
     const onScroll = () => setShowTop(window.scrollY > 400);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // 后端连接状态：真实探测 /api/health，定时轮询 + 恢复可见/网络时立即重测
+  useEffect(() => {
+    let cancelled = false;
+    const probe = async () => {
+      const res = await checkHealth();
+      if (cancelled) return;
+      setConn(res.ok ? 'online' : 'offline');
+      setApiVersion(res.ok && res.version ? res.version : null);
+    };
+    probe();
+    const timer = window.setInterval(probe, 30000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') probe();
+    };
+    const onOffline = () => setConn('offline');
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('online', probe);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('online', probe);
+      window.removeEventListener('offline', onOffline);
+    };
   }, []);
 
   // 全局键盘快捷键
@@ -168,9 +198,18 @@ export default function Layout() {
             >
               <kbd>?</kbd>
             </button>
-            <span className="status-dot">
+            <span
+              className={`status-dot status-${conn}`}
+              title={
+                conn === 'online'
+                  ? `后端服务正常${apiVersion ? ` · ${apiVersion}` : ''}`
+                  : conn === 'offline'
+                    ? `无法连接后端服务 (${getBackendHost()})`
+                    : '正在检测后端连接…'
+              }
+            >
               <span className="dot" />
-              ONLINE
+              {conn === 'online' ? 'ONLINE' : conn === 'offline' ? 'OFFLINE' : 'CHECKING'}
             </span>
             <span className="sys">{APP_VERSION}</span>
           </div>

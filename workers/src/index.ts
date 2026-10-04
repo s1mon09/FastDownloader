@@ -16,6 +16,7 @@ import { syncAll } from './sync';
 import { submitChangedSoftware } from './indexnow';
 import localCatalog from './data/catalog.json';
 import type { SoftwareEntry } from './types';
+import { isOriginAllowed, resolveAllowedOrigins } from './origins';
 
 /**
  * 路由总览：
@@ -43,79 +44,14 @@ const app = new Hono<{ Bindings: Env }>();
  * 本地开发地址仅在未配置环境变量时默认放行，生产部署应显式配置。
  * 写接口（POST /api/sync）受 SYNC_TOKEN 保护，防止恶意网页滥用。
  */
-const DEV_ORIGINS = [
-  'http://localhost:5173', // Vite dev
-  'http://127.0.0.1:5173',
-  'http://localhost:8787', // Wrangler dev
-  'http://127.0.0.1:8787',
-  'http://localhost:4173', // Vite preview
-  'http://127.0.0.1:4173',
-];
-
-const DEFAULT_PRODUCTION_ORIGINS = [
-  'https://mirror-download-station.pages.dev',
-  // Pages 每次部署都会生成独立预览域名（形如 https://<hash>.mirror-download-station.pages.dev），
-  // 用通配符覆盖，避免访问 / 分享预览链接时所有 API 请求被 CORS 拦截
-  'https://*.mirror-download-station.pages.dev',
-  'https://api.kodao.site',
-  'https://kodao.site',
-  'https://*.kodao.site',
-];
-
-/**
- * 判断某个 origin 是否命中白名单条目。
- *
- * 条目支持 `*` 通配符（匹配除 `/` 外的任意字符），用于覆盖 Pages 的分支/部署预览域名。
- * 含通配符的条目必须同时包含 `.`，避免把 `*`、`https://*` 这类过宽条目理解为「允许所有站点」。
- */
-function isOriginAllowed(origin: string, patterns: readonly string[]): boolean {
-  return patterns.some((pattern) => {
-    if (!pattern.includes('*')) return origin === pattern;
-    if (!pattern.includes('.')) return false;
-    const escaped = pattern
-      .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*/g, '[^/]*');
-    return new RegExp(`^${escaped}$`, 'i').test(origin);
-  });
-}
-
-/**
- * 判断请求是否来自本地开发环境（host 为 localhost / 127.0.0.1 / IPv6 环回）。
- *
- * 仅本地请求才并入 DEV_ORIGINS：生产请求（host=api.kodao.site 等）即使未配置
- * ALLOWED_ORIGINS，也不会默认放行 localhost 开发源，避免开发源在线上被信任。
- */
-function isLocalRequest(reqUrl: string): boolean {
-  try {
-    const { hostname } = new URL(reqUrl);
-    return (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '[::1]' ||
-      hostname === '::1'
-    );
-  } catch {
-    return false;
-  }
-}
-
-/** 解析允许的 origin 白名单（支持通配符）；未配置环境变量时使用内置默认值 */
-function buildAllowedOrigins(env: { ALLOWED_ORIGINS?: string }, includeDev: boolean): string[] {
-  const configured = (env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  // 显式配置了环境变量时以其为准；否则使用生产域名，仅本地请求额外并入开发地址
-  if (configured.length > 0) return configured;
-  return includeDev ? [...DEFAULT_PRODUCTION_ORIGINS, ...DEV_ORIGINS] : [...DEFAULT_PRODUCTION_ORIGINS];
-}
+// 来源白名单相关逻辑见 ./origins.ts
 
 app.use('*', async (c, next) => {
-  const allowedOrigins = buildAllowedOrigins(
-    c.env as { ALLOWED_ORIGINS?: string },
-    isLocalRequest(c.req.url),
-  );
+  const allowedOrigins = resolveAllowedOrigins(c.env as { ALLOWED_ORIGINS?: string }, c.req.url);
   await cors({
     origin: (origin) => (origin && isOriginAllowed(origin, allowedOrigins)) ? origin : null,
     allowMethods: ['GET', 'POST', 'OPTIONS'],
-    allowHeaders: ['Content-Type', 'Authorization'],
+    allowHeaders: ['Content-Type', 'Authorization', 'X-Device-Id', 'X-Pow-Nonce'],
     exposeHeaders: ['Content-Disposition', 'Content-Length', 'Content-Range'],
     maxAge: 86400,
   })(c, next);
