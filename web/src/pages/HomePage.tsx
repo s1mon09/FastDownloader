@@ -22,22 +22,7 @@ import { getFavorites, clearFavorites } from '../favorites';
 import type { FavoriteItem } from '../favorites';
 import { getDownloadHistory, clearDownloadHistory } from '../downloads';
 import type { DownloadRecord } from '../downloads';
-
-/** 左侧专栏分组：按类别组织软件，便于用户按主题浏览 */
-const CATEGORY_GROUPS: { key: string; label: string }[] = [
-  { key: '', label: '全部软件' },
-  { key: 'language', label: '编程语言' },
-  { key: 'browser', label: '浏览器' },
-  { key: 'editor', label: '编辑器' },
-  { key: 'tool', label: '开发工具' },
-  { key: 'cli', label: '命令行工具' },
-  { key: 'security', label: '安全隐私' },
-  { key: 'media', label: '多媒体' },
-  { key: 'runtime', label: '运行时' },
-  { key: 'database', label: '数据库' },
-  { key: 'devops', label: 'DevOps' },
-  { key: 'ai', label: 'AI 工具' },
-];
+import { CATEGORY_META } from '../../../shared/constants';
 
 /** 排序方式 */
 type SortKey = 'default' | 'name' | 'size-asc' | 'size-desc';
@@ -507,9 +492,9 @@ export default function HomePage() {
   const showHistory = showSuggestions && !query.trim() && searchHistory.length > 0;
   const showSuggestionList = showSuggestions && query.trim() && suggestions.length > 0;
 
-  // 左侧栏：按类别分组的软件快捷入口（基于已加载的全量目录）
+  // 左侧栏：按类别组织的软件入口（含一句话说明与计数），文案来自 CATEGORY_META 单一真相源
   const sidebarGroups = useMemo(() => {
-    return CATEGORY_GROUPS.map((g) => {
+    return CATEGORY_META.map((g) => {
       const base = g.key
         ? allItemsRef.current.filter((s) => s.category === g.key)
         : allItemsRef.current;
@@ -517,8 +502,8 @@ export default function HomePage() {
       const list = onlyMyPlatform
         ? base.filter((s) => getSupportedPlatforms(s).includes(currentPlatform))
         : base;
-      return { ...g, items: list };
-    }).filter((g) => g.items.length > 0);
+      return { ...g, count: list.length };
+    }).filter((g) => g.key === '' || g.count > 0);
   }, [suggestionsVersion, onlyMyPlatform, currentPlatform]);
 
   // 根据排序偏好对结果排序（不修改原数组）
@@ -547,7 +532,7 @@ export default function HomePage() {
     return sortedItems.filter((s) => getSupportedPlatforms(s).includes(currentPlatform));
   }, [sortedItems, onlyMyPlatform, currentPlatform]);
 
-  const activeCategory = CATEGORY_GROUPS.find((c) => c.key === category);
+  const activeCategory = CATEGORY_META.find((c) => c.key === category);
 
   // 搜索建议是否展开（combobox aria-expanded）
   const suggestionsExpanded = showSuggestionList || showHistory;
@@ -563,8 +548,10 @@ export default function HomePage() {
 
   return (
     <>
-      {/* 搜索栏 — 置顶，第一眼看到 */}
-      <div className="search-wrap search-top">
+      {/* Hero 标题区 + 搜索栏：搜索栏在视觉上位于 Hero 内且居中放大（CSS order 调整视觉顺序） */}
+      <div className="hero-block">
+      {/* 搜索栏 — 居中醒目，第一眼看到 */}
+      <div className="search-wrap search-hero">
           <svg
             className="search-icon"
             width="16"
@@ -737,6 +724,7 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      </div>
 
       {/* 热门下载排行（基于服务端统计，无搜索/筛选时展示） */}
       {!query && !category && <TopRanking items={topRanked} />}
@@ -839,84 +827,87 @@ export default function HomePage() {
         </section>
       )}
 
-      {/* 类别筛选条 — 水平 chip 形式，紧凑不占整列 */}
-      <div className="cat-bar reveal" aria-label="软件类别筛选">
-        <div className="cat-bar-scroll">
-          {sidebarGroups.map((g) => {
-            const active = category === g.key;
-            return (
-              <button
-                key={g.key || 'all'}
-                type="button"
-                className={`cat-chip${active ? ' active' : ''}`}
-                onClick={() => setCategory(g.key)}
-                aria-pressed={active}
-                title={g.label}
-              >
-                <span className="cat-chip-label">{g.label}</span>
-                <span className="cat-chip-count">{g.items.length}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* 两栏布局：左侧分类侧栏 + 右侧结果区 */}
+      <div className="home-layout reveal">
+        <aside className="home-sidebar" aria-label="软件类别">
+          <nav className="cat-nav">
+            {sidebarGroups.map((g) => {
+              const active = category === g.key;
+              return (
+                <button
+                  key={g.key || 'all'}
+                  type="button"
+                  className={`cat-nav-item${active ? ' active' : ''}`}
+                  onClick={() => setCategory(g.key)}
+                  aria-pressed={active}
+                  title={g.desc || g.label}
+                >
+                  <span className="cat-nav-head">
+                    <span className="cat-nav-label">{g.label}</span>
+                    <span className="cat-nav-count">{g.count}</span>
+                  </span>
+                  {g.desc && <span className="cat-nav-desc">{g.desc}</span>}
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
 
-      {/* 结果计数 + 本机平台筛选 */}
-      {!loading && !error && (
-        <div className="breadcrumb" style={{ marginBottom: 16 }}>
-          <span>
-            扫描到 <b style={{ color: 'var(--neon-cyan)' }}>{visibleItems.length}</b> 个结果
-          </span>
-          {onlyMyPlatform && items.length !== visibleItems.length && (
-            <span className="current filtered-note">
-              已隐藏 {items.length - visibleItems.length} 个不支持 {PLATFORM_LABELS_FULL[currentPlatform]} 的软件
-            </span>
+        <div className="home-main">
+          {/* 结果条：计数 + 本机平台筛选 + 排序 */}
+          {!loading && !error && (
+            <div className="results-bar">
+              <div className="results-count">
+                <span>
+                  扫描到 <b style={{ color: 'var(--neon-cyan)' }}>{visibleItems.length}</b> 个结果
+                </span>
+                {onlyMyPlatform && items.length !== visibleItems.length && (
+                  <span className="filtered-note">
+                    已隐藏 {items.length - visibleItems.length} 个不支持 {PLATFORM_LABELS_FULL[currentPlatform]} 的软件
+                  </span>
+                )}
+                {activeCategory && activeCategory.key && (
+                  <span className="results-tag">{activeCategory.label}</span>
+                )}
+                {debouncedQuery && (
+                  <span className="results-tag">关键词: {debouncedQuery}</span>
+                )}
+              </div>
+              <div className="results-controls">
+                <button
+                  type="button"
+                  className={`platform-filter-toggle${onlyMyPlatform ? ' active' : ''}`}
+                  aria-pressed={onlyMyPlatform}
+                  onClick={() => setOnlyMyPlatform((v) => !v)}
+                  title={`只显示支持 ${PLATFORM_LABELS_FULL[currentPlatform]} 的软件`}
+                >
+                  <span className="pft-dot" aria-hidden="true" />
+                  只看支持本机（{PLATFORM_LABELS_FULL[currentPlatform]}）
+                </button>
+                {items.length > 1 && (
+                  <label className="sort-control">
+                    <span className="sort-label">排序</span>
+                    <select
+                      className="sort-select"
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value as SortKey)}
+                      aria-label="结果排序方式"
+                    >
+                      {SORT_OPTIONS.map((o) => (
+                        <option key={o.key} value={o.key}>
+                          {o.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+              </div>
+            </div>
           )}
-          {activeCategory && activeCategory.key && (
-            <>
-              <span className="sep">|</span>
-              <span className="current">{activeCategory.label}</span>
-            </>
-          )}
-          {debouncedQuery && (
-            <>
-              <span className="sep">|</span>
-              <span className="current">关键词: {debouncedQuery}</span>
-            </>
-          )}
-          <button
-            type="button"
-            className={`platform-filter-toggle${onlyMyPlatform ? ' active' : ''}`}
-            aria-pressed={onlyMyPlatform}
-            onClick={() => setOnlyMyPlatform((v) => !v)}
-            title={`只显示支持 ${PLATFORM_LABELS_FULL[currentPlatform]} 的软件`}
-          >
-            <span className="pft-dot" aria-hidden="true" />
-            只看支持本机（{PLATFORM_LABELS_FULL[currentPlatform]}）
-          </button>
-          {items.length > 1 && (
-            <label className="sort-control">
-              <span className="sort-label">排序</span>
-              <select
-                className="sort-select"
-                value={sortBy}
-                onChange={(e) => setSortBy(e.target.value as SortKey)}
-                aria-label="结果排序方式"
-              >
-                {SORT_OPTIONS.map((o) => (
-                  <option key={o.key} value={o.key}>
-                    {o.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-      )}
 
-      {/* 内容区 — 最新软件（单列全宽，无左侧栏挤压） */}
-      {loading ? (
-        <LoadingState />
+      {/* 内容区 — 软件卡片网格 */}
+          {loading ? (
+            <LoadingState />
       ) : error ? (
         <ErrorState message={error} onRetry={fetchCatalog} />
       ) : visibleItems.length === 0 ? (
@@ -954,7 +945,9 @@ export default function HomePage() {
             </div>
           ))}
         </div>
-      )}
+          )}
+        </div>
+      </div>
 
       {/* 全局统计栏 */}
       {globalStats && (

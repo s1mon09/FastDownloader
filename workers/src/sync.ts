@@ -93,34 +93,74 @@ export interface SyncBatchResult {
   results: SyncResult[];
 }
 
+/** 确定性失败（如 404 等 4xx）：重试无意义，立即上抛 */
+class DeterministicFetchError extends Error {}
+
+/** 可重试的瞬时错误：429（限流）与 5xx（上游抖动），4xx 其余为确定性失败 */
+function isRetryableStatus(status: number): boolean {
+  return status === 429 || status >= 500;
+}
+
+/** 轻量 sleep，用于重试退避 */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /**
- * 带超时的 fetch
+ * 带超时与自动重试的 fetch
  *
  * Accept 头按目标站点区分：GitHub API 需要 application/vnd.github+json，
  * 而其他站点（如 python.org）会对该 Accept 值直接返回 406 Not Acceptable，
  * 故仅对 api.github.com 发送 GitHub 专用 Accept。
+ *
+ * 对「网络异常 / 超时 / 429 / 5xx」这类瞬时失败自动重试（默认 1 次，带抖动退避），
+ * 提升同步成功率；404 等确定性失败立即抛出，不浪费请求。
  */
-async function fetchWithTimeout(url: string, env: Env, timeoutMs = FETCHER_TIMEOUT_MS): Promise<Response> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const isGitHub = url.startsWith(GITHUB_API);
-    const headers: Record<string, string> = {
-      'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
-      'Accept': isGitHub ? 'application/vnd.github+json' : 'application/json',
-    };
-    // 注入 GitHub Token 提升速率限制（匿名 60/h → 授权 5000/h）
-    if (isGitHub && env.GITHUB_TOKEN) {
-      headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+async function fetchWithTimeout(
+  url: string,
+  env: Env,
+  timeoutMs = FETCHER_TIMEOUT_MS,
+  retries = 1,
+): Promise<Response> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const isGitHub = url.startsWith(GITHUB_API);
+      const headers: Record<string, string> = {
+        'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
+        'Accept': isGitHub ? 'application/vnd.github+json' : 'application/json',
+      };
+      // 注入 GitHub Token 提升速率限制（匿名 60/h → 授权 5000/h）
+      if (isGitHub && env.GITHUB_TOKEN) {
+        headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
+      }
+      const resp = await fetch(url, { signal: controller.signal, headers });
+      if (resp.ok) return resp;
+      if (!isRetryableStatus(resp.status)) {
+        throw new DeterministicFetchError(`HTTP ${resp.status} for ${url}`);
+      }
+      // 可重试的状态码：释放响应体后进入退避重试
+      try {
+        await resp.body?.cancel();
+      } catch {
+        // ignore
+      }
+      lastError = new Error(`HTTP ${resp.status} for ${url}`);
+    } catch (e) {
+      // 确定性失败直接上抛；网络异常/超时/可重试状态码进入退避重试
+      if (e instanceof DeterministicFetchError) throw e;
+      lastError = e;
+    } finally {
+      clearTimeout(timeout);
     }
-    const resp = await fetch(url, { signal: controller.signal, headers });
-    if (!resp.ok) {
-      throw new Error(`HTTP ${resp.status} for ${url}`);
+    if (attempt < retries) {
+      // 指数退避 + 抖动，避免多个条目同时重试形成惊群
+      await sleep(150 * 2 ** attempt + Math.floor(Math.random() * 100));
     }
-    return resp;
-  } finally {
-    clearTimeout(timeout);
   }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError));
 }
 
 /**
@@ -363,11 +403,38 @@ export async function fetchChecksumsFromJson(
 }
 
 /**
+ * 从 GitHub 官方 Atom 发布流取最新正式版 tag（不消耗 API 配额）。
+ *
+ * 用于匿名 API 配额（60/h，Cloudflare 出口 IP 共享）被限流时的版本兜底：
+ * Atom 静态订阅源无需鉴权、不计配额，但条目不含 assets，故仅用于「不依赖
+ * assetMatch」的软件。返回归一化后的版本号；解析失败返回 null。
+ */
+async function fetchLatestTagFromAtom(repo: string, env: Env): Promise<string | null> {
+  // 兜底请求自身不再重试，避免与主请求叠加放大延迟
+  const resp = await fetchWithTimeout(`https://github.com/${repo}/releases.atom`, env, 8000, 0);
+  const xml = await resp.text();
+  // 每个 <entry> 一个发布，按出现顺序取第一个正式版（Atom 流不区分 prerelease，按常见后缀过滤）
+  for (const block of xml.split('<entry>').slice(1)) {
+    const link = block.match(/href="([^"]*\/releases\/tag\/[^"]+)"/);
+    if (!link) continue;
+    const rawTag = decodeURIComponent(link[1].split('/releases/tag/')[1] ?? '');
+    if (!rawTag) continue;
+    if (/[-.](rc|alpha|beta|pre|preview|dev|nightly|canary)\d*$/i.test(rawTag)) continue;
+    return normalizeVersion(rawTag);
+  }
+  return null;
+}
+
+/**
  * GitHub Releases fetcher
  *
  * 调用 GET /repos/{repo}/releases/latest，解析 tag_name 作为版本号。
  * 若配置了 assetMatch，则从 assets 中匹配各平台文件 URL；
  * 否则使用 platformUrls 模板 + {version} 替换。
+ *
+ * 主请求失败且该条目不依赖 assetMatch 时，回退到官方 Atom 发布流取版本号
+ * （应对 GitHub API 被限流）；依赖 assetMatch 的条目无法用 Atom 兜底
+ * （会只更新版本号却不更新下载链接，导致版本与链接不一致），故直接失败。
  */
 async function fetchGitHubLatest(
   repo: string,
@@ -379,10 +446,20 @@ async function fetchGitHubLatest(
   assetUrls?: Record<string, string>;
   checksums?: Partial<Record<'windows' | 'macos' | 'linux', string>>;
 }> {
-  const resp = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/releases/latest`, env);
-  const data = (await resp.json()) as GitHubRelease;
-  if (!data.tag_name) {
-    throw new Error('GitHub release missing tag_name');
+  let data: GitHubRelease;
+  try {
+    const resp = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/releases/latest`, env);
+    data = (await resp.json()) as GitHubRelease;
+    if (!data.tag_name) {
+      throw new Error('GitHub release missing tag_name');
+    }
+  } catch (e) {
+    // 仅版本获取失败才兜底；依赖 assetMatch 的条目无法用 Atom 兜底（会版本/链接不一致）
+    if (assetMatch) throw e;
+    // Atom 兜底解析失败时保留原始错误，便于诊断
+    const tag = await fetchLatestTagFromAtom(repo, env).catch(() => null);
+    if (!tag) throw e;
+    return { version: tag };
   }
   const assets = data.assets ?? [];
   const assetUrls = assetMatch ? matchAssetUrls(assets, assetMatch) : undefined;
@@ -535,10 +612,12 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     //   2. platformUrls[plat] 模板 + 新版本号变量替换
     // 注意：即使 entry.platformUrls 缺失，只要 assetMatch 命中也会填充。
     //
-    // 探测兜底（只针对「模板拼出来」的链接）：
+    // 探测兜底（只针对「模板拼出来、且链接确实变化」的链接）：
     //   - assetMatch 命中的地址来自 GitHub 最新 release 的精确文件名，必然存在，无需探测；
-    //   - 模板拼接的链接才可能因上游命名规则变化而 404，故先探测可达性，
-    //     确认 404 时回退到「用旧版本号解析出的旧链接」，避免把坏链接写进线上目录；
+    //   - 模板拼接的新链接与旧链接相同时（版本未变、或模板不含 {version}），
+    //     探测结果与上次一致，直接复用，跳过网络探测（每日同步多数软件版本未变，
+    //     可省下绝大多数探测请求与耗时）；
+    //   - 仅当链接变化时才探测可达性，确认 404 时回退到「用旧版本号解析出的旧链接」；
     //   - 探测无法判定（unknown，如 CDN 拒绝 HEAD/超时）时按原样写入新链接，绝不阻断同步。
     const oldUrls: PlatformUrls = {};
     for (const plat of ['windows', 'macos', 'linux'] as const) {
@@ -558,6 +637,11 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         const tpl = entry.platformUrls?.[plat];
         if (!tpl) return;
         const candidate = replaceVars(tpl, newVersion);
+        // 链接未变化（版本未变或模板无版本占位符）：无需探测，直接复用
+        if (candidate === oldUrls[plat]) {
+          resolved[plat] = candidate;
+          return;
+        }
         const verdict = await probeUrlVerdict(candidate, env);
         resolved[plat] = verdict === 'bad' && oldUrls[plat] ? oldUrls[plat] : candidate;
       }),
@@ -633,7 +717,7 @@ export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]):
  * 批量同步所有可同步软件
  *
  * 用于 /api/sync 路由与 cron 触发器。
- * 并发度限制为 5（避免 GitHub API 速率限制）。
+ * 以固定并发度 5 的工作池推进（限制 GitHub API 速率），无批次屏障。
  *
  * @param localCatalog 本地 catalog 作为基准
  * @param env Worker 环境
@@ -647,20 +731,25 @@ export async function syncAll(
   const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(localCatalog));
 
   const results: SyncResult[] = [];
-  // 分批并发（每批 5 个）避免 GitHub API 速率限制
+  // 固定并发度的工作池：始终维持 CONCURRENCY 个在途同步，某个完成后立即补位。
+  // 相比「每批 5 个、批间串行」的批次屏障，单条慢同步不再拖住整批，
+  // 总耗时取决于最慢的少数条目，而非「每批最慢者之和」。
   const CONCURRENCY = 5;
-  for (let i = 0; i < workCatalog.length; i += CONCURRENCY) {
-    const batch = workCatalog.slice(i, i + CONCURRENCY);
-    const batchResults = await Promise.all(batch.map((entry) => syncOne(entry, env)));
-    for (const r of batchResults) {
+  let cursor = 0;
+  const worker = async (): Promise<void> => {
+    while (cursor < workCatalog.length) {
+      // cursor 的自增在 await 之前同步完成，工作池内不会重复取到同一条
+      const entry = workCatalog[cursor++];
+      const r = await syncOne(entry, env);
       // skipped 字段未在 SyncResult 类型中声明，这里通过 in 判断
-      if ('skipped' in r) {
-        // 跳过的软件保持原状
-      } else {
+      if (!('skipped' in r)) {
         results.push(r);
       }
     }
-  }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, workCatalog.length) }, () => worker()),
+  );
 
   const success = results.filter((r) => r.ok).length;
   const failed = results.filter((r) => !r.ok).length;

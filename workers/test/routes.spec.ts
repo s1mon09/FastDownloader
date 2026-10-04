@@ -192,12 +192,26 @@ describe('安全响应头与错误兜底', () => {
 });
 
 describe('目录接口 /api/catalog', () => {
-  it('返回完整目录数组', async () => {
+  it('返回目录数组，且不含 hidden 家族成员', async () => {
     const res = await request('/api/catalog');
     expect(res.status).toBe(200);
     const body = await readJson(res);
     expect(Array.isArray(body)).toBe(true);
-    expect(body.length).toBe(catalog.length);
+    // 家族成员（hidden）不在列表中：只保留非 hidden 条目（含家族父条目）
+    expect(body.length).toBe(catalog.filter((e) => !e.hidden).length);
+    expect((body as SoftwareEntry[]).some((e) => e.hidden)).toBe(false);
+  });
+
+  it('GET /api/catalog/:id 家族父条目附带已解析成员', async () => {
+    const parent = catalog.find((e) => e.family);
+    expect(parent).toBeTruthy();
+    const res = await request(`/api/catalog/${encodeURIComponent(parent!.id)}`);
+    expect(res.status).toBe(200);
+    const body = await readJson<SoftwareEntry>(res);
+    expect(body.family).toBe(true);
+    // 成员按 members 顺序展开，且都是 catalog 中真实存在的条目
+    expect(body.memberEntries?.map((m) => m.id)).toEqual(parent!.members);
+    expect(body.memberEntries?.every((m) => m.familyId === parent!.id)).toBe(true);
   });
 
   it('?category= 精确过滤', async () => {
@@ -241,6 +255,8 @@ describe('目录接口 /api/catalog', () => {
 
   it('每个条目都已 enrich：platformUrls 覆盖其声明的所有平台', () => {
     for (const entry of catalog) {
+      // 家族父条目仅作入口聚合，无自身下载链接（下载由所选成员提供）
+      if (entry.family) continue;
       const urls = entry.platformUrls ?? {};
       for (const platform of entry.platforms) {
         expect(
@@ -502,8 +518,10 @@ describe('版本无关 slug softwareSlug', () => {
     expect(softwareSlug('rust-latest')).toBe('rust-latest');
   });
 
-  it('全部 catalog 条目的 slug 非空且唯一（保证别名解析无歧义）', () => {
-    const slugs = catalog.map((e) => softwareSlug(e.id));
+  it('全部可见条目的 slug 非空且唯一（保证别名解析无歧义）', () => {
+    // hidden 家族成员的 slug 可能与父条目 id 相同（openjdk-25.0.3 → openjdk），
+    // 但两者均为精确 id、查找以精确匹配优先，故仅要求可见条目 slug 唯一。
+    const slugs = catalog.filter((e) => !e.hidden).map((e) => softwareSlug(e.id));
     expect(slugs.every(Boolean)).toBe(true);
     expect(new Set(slugs).size).toBe(slugs.length);
   });

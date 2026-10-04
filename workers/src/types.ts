@@ -17,7 +17,9 @@ export type SoftwareCategory =
   | 'devops'
   | 'ai'
   | 'security'
-  | 'media';
+  | 'media'
+  | 'network'
+  | 'system';
 
 /** 支持的平台标识 */
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -198,11 +200,22 @@ export interface SoftwareEntry {
    * 不写入 catalog.json，属于运行时统计字段。
    */
   reportCount?: number;
-  /**
-   * 是否因失效报告达到阈值被标记为「暂不可用」。
+  /** 是否因失效报告达到阈值被标记为「暂不可用」。
    * 前端据此在列表中置底并加标签，但不阻止下载（可能是临时故障）。
    */
   unavailable?: boolean;
+  /** 家族父条目：聚合多个变体成员（如 OpenJDK 的多个大版本） */
+  family?: boolean;
+  /** 家族父条目上的成员 id 列表（有序，用于选择器展示顺序） */
+  members?: string[];
+  /** 成员条目：所属家族 id（如 'openjdk'） */
+  familyId?: string;
+  /** 成员条目：从主列表/网格中隐藏，仅经家族页或直链访问 */
+  hidden?: boolean;
+  /** 家族父条目：服务端在 /api/catalog/:id 中按 members 顺序展开的成员条目 */
+  memberEntries?: SoftwareEntry[];
+  /** 是否为长期支持（LTS）版本；仅具备该概念的软件（如 OpenJDK / Node.js）设置 */
+  lts?: boolean;
 }
 
 /** 历史版本信息 */
@@ -327,6 +340,17 @@ export interface Env {
    * 未配置或非法时回退默认值 5。
    */
   REPORT_HIDE_THRESHOLD?: string;
+  /**
+   * Analytics Engine 数据集绑定：接收前端 RUM（Core Web Vitals）数据点。
+   * 采用结构化类型，避免依赖 Workers 全局类型定义；未绑定时 RUM 路由降级为日志。
+   */
+  RUM?: {
+    writeDataPoint(event: {
+      blobs?: (string | null)[];
+      doubles?: number[];
+      indexes?: string[];
+    }): void;
+  };
 }
 
 /** 类别标签的中英文映射 */
@@ -340,4 +364,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   runtime: '运行时',
   devops: '运维工具',
   ai: 'AI/ML',
+  security: '安全隐私',
+  media: '多媒体',
+  network: '网络工具',
+  system: '系统工具',
 };

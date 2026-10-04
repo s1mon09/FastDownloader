@@ -14,6 +14,7 @@ import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } f
 import CopyButton from '../components/CopyButton';
 import Explainer, { StepsStrip } from '../components/Explainer';
 import DownloadDialog from '../components/DownloadDialog';
+import FamilyVariantPicker from '../components/FamilyVariantPicker';
 import VersionHistory from '../components/VersionHistory';
 
 /** 站点规范域名（与 robots.txt / sitemap / 预渲染页保持一致） */
@@ -263,6 +264,9 @@ export default function SoftwareDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [software, setSoftware] = useState<SoftwareEntry | null>(null);
+  // 家族父条目（「多版本合一」条目）与其当前选中的成员 id；非家族时为 null
+  const [family, setFamily] = useState<SoftwareEntry | null>(null);
+  const [selectedVariant, setSelectedVariant] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
@@ -288,7 +292,19 @@ export default function SoftwareDetailPage() {
     setError(null);
     getSoftwareById(id)
       .then((data) => {
-        if (!cancelled) {
+        if (cancelled) return;
+        // 家族父条目：按 ?variant 选择成员，未指定或无效时默认第一个（通常为最新版本）
+        if (data.family && data.memberEntries?.length) {
+          const wanted = new URLSearchParams(window.location.search).get('variant');
+          const chosen = data.memberEntries.find((m) => m.id === wanted) ?? data.memberEntries[0];
+          setFamily(data);
+          setSelectedVariant(chosen.id);
+          setSoftware(chosen);
+          setFavorited(isFavorite(chosen.id));
+          addRecentView({ id: chosen.id, name: chosen.name, category: chosen.category });
+        } else {
+          setFamily(null);
+          setSelectedVariant(null);
           setSoftware(data);
           setFavorited(isFavorite(data.id));
           addRecentView({ id: data.id, name: data.name, category: data.category });
@@ -312,6 +328,22 @@ export default function SoftwareDetailPage() {
     const cleanup = fetchDetail();
     return cleanup;
   }, [fetchDetail]);
+
+  // 切换家族成员：更新选中态并同步 URL ?variant，便于分享与前进/后退
+  const handleSelectVariant = useCallback(
+    (memberId: string) => {
+      if (!family) return;
+      const chosen = family.memberEntries?.find((m) => m.id === memberId);
+      if (!chosen) return;
+      setSelectedVariant(memberId);
+      setSoftware(chosen);
+      setFavorited(isFavorite(chosen.id));
+      const url = new URL(window.location.href);
+      url.searchParams.set('variant', memberId);
+      window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+    },
+    [family],
+  );
 
   // 获取专题教程（换源命令）
   const tutorial = useMemo(
@@ -404,9 +436,15 @@ export default function SoftwareDetailPage() {
     const prevOgDesc = ogDescMeta?.getAttribute('content') ?? '';
     const canonicalLink = document.querySelector('link[rel="canonical"]');
     const prevCanonical = canonicalLink?.getAttribute('href') ?? '';
-    const newTitle = `${software.name} ${software.version} 下载 · 国内镜像加速 · 换源命令 | MIRROR_STATION`;
-    const newDesc = `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}，附换源命令与安装指南。`;
-    const canonical = `${SITE_ORIGIN}/software/${software.id}/`;
+    // 家族页以父条目为 SEO 主体（canonical 指向父页），成员页用所选成员
+    const seoEntry = family ?? software;
+    const canonical = `${SITE_ORIGIN}/software/${seoEntry.id}/`;
+    const newTitle = family
+      ? `${family.name} 全部版本下载 · 国内镜像加速 · 换源命令 | MIRROR_STATION`
+      : `${software.name} ${software.version} 下载 · 国内镜像加速 · 换源命令 | MIRROR_STATION`;
+    const newDesc = family
+      ? `${family.name}（${family.version}）国内加速镜像下载：${family.description} 附各版本换源命令与安装指南。`
+      : `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}，附换源命令与安装指南。`;
     document.title = newTitle;
     if (descMeta) descMeta.setAttribute('content', newDesc);
     if (ogTitleMeta) ogTitleMeta.setAttribute('content', newTitle);
@@ -424,11 +462,11 @@ export default function SoftwareDetailPage() {
       ld.textContent = JSON.stringify({
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
-        name: software.name,
+        name: seoEntry.name,
         softwareVersion: software.version,
         operatingSystem: 'Windows, macOS, Linux',
         applicationCategory: 'DeveloperApplication',
-        description: software.description,
+        description: seoEntry.description,
         url: canonical,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
       });
@@ -442,7 +480,7 @@ export default function SoftwareDetailPage() {
       if (canonicalLink) canonicalLink.setAttribute('href', prevCanonical);
       ld?.remove();
     };
-  }, [software]);
+  }, [software, family]);
 
   // URL hash 同步：支持 #install / #swap / #plugins / #related 直接定位
   useEffect(() => {
@@ -674,6 +712,16 @@ export default function SoftwareDetailPage() {
         </nav>
       </div>
 
+      {/* 家族成员回链：直链进入某成员页时，提供返回家族页选择其他版本的入口 */}
+      {software.familyId && !family && (
+        <div className="detail-family-back reveal" style={{ animationDelay: '30ms' }}>
+          <Link to={`/software/${encodeURIComponent(software.familyId)}`}>
+            属于「{software.name.replace(/[\s-]*\d[\d.]*$/, '').trim() || software.name}」家族
+            <span className="dfb-arrow" aria-hidden="true">· 查看全部版本 →</span>
+          </Link>
+        </div>
+      )}
+
       {/* 步骤指引条 */}
       <StepsStrip
         steps={[
@@ -728,6 +776,18 @@ export default function SoftwareDetailPage() {
           <p className="detail-desc">{software.description}</p>
         </div>
       </section>
+
+      {/* 家族版本选择器：选择后下方下载/校验和/教程/历史版本同步切换 */}
+      {family && family.memberEntries && (
+        <div className="reveal" style={{ animationDelay: '90ms' }}>
+          <FamilyVariantPicker
+            members={family.memberEntries}
+            selectedId={selectedVariant}
+            onSelect={handleSelectVariant}
+            familyName={family.name}
+          />
+        </div>
+      )}
 
       {/* 下载与镜像源 — 固定始终可见区域（不在选项里） */}
       <section className="panel reveal download-zone" style={{ ...catStyle, animationDelay: '120ms' }} aria-label="下载与镜像源">

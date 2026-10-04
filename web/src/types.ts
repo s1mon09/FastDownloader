@@ -16,7 +16,9 @@ export type SoftwareCategory =
   | 'devops'
   | 'ai'
   | 'security'
-  | 'media';
+  | 'media'
+  | 'network'
+  | 'system';
 
 /** 支持的目标平台 */
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -70,6 +72,18 @@ export interface SoftwareEntry {
   reportCount?: number;
   /** 是否因失效上报达阈值被标记为「暂不可用」（由后端注入） */
   unavailable?: boolean;
+  /** 家族父条目：聚合多个变体成员（如 OpenJDK 的多个大版本） */
+  family?: boolean;
+  /** 家族父条目上的成员 id 列表（有序，用于选择器展示顺序） */
+  members?: string[];
+  /** 成员条目：所属家族 id（如 'openjdk'） */
+  familyId?: string;
+  /** 成员条目：从主列表/网格中隐藏，仅经家族页或直链访问 */
+  hidden?: boolean;
+  /** 家族父条目：服务端在 /api/catalog/:id 中按 members 顺序展开的成员条目 */
+  memberEntries?: SoftwareEntry[];
+  /** 是否为长期支持（LTS）版本；仅具备该概念的软件（如 OpenJDK / Node.js）设置 */
+  lts?: boolean;
 }
 
 /** 单个镜像源选项（多镜像支持） */
@@ -140,6 +154,8 @@ export const CATEGORY_LABELS: Record<string, string> = {
   ai: 'AI/ML',
   security: '安全隐私',
   media: '多媒体',
+  network: '网络工具',
+  system: '系统工具',
 };
 
 /** 平台标签的中英文映射 */

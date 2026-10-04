@@ -16,6 +16,8 @@ export const CATEGORY_COLORS: Record<string, { color: string; glow: string }> =
     ai: { color: '#A855F7', glow: 'rgba(168, 85, 247, 0.18)' },
     security: { color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.18)' },
     media: { color: '#f59e0b', glow: 'rgba(245, 158, 11, 0.18)' },
+    network: { color: '#22d3ee', glow: 'rgba(34, 211, 238, 0.18)' },
+    system: { color: '#a78bfa', glow: 'rgba(167, 139, 250, 0.18)' },
   };
 
 /** 获取类别主题色，未知类别回退为青色 */

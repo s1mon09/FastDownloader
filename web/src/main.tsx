@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
+import { initRum } from './rum';
 import './styles.css';
 
 // 挂载 React 应用，启用 BrowserRouter 以支持客户端路由
@@ -26,3 +27,6 @@ createRoot(document.getElementById('root')!).render(
 // 文档导航，导致控制台出现 net::ERR_ABORTED（针对当前页面 URL）。
 // 这里只做注册，把更新时机交还给插件，避免重复刷新。
 registerSW();
+
+// 启动前端 RUM：采集 Core Web Vitals 并在页面隐藏时匿名上报（仅生产构建生效）
+initRum();

@@ -22,7 +22,13 @@ const stats = new Hono<{ Bindings: Env }>();
 /** 动态统计接口的缓存策略：禁止缓存，避免浏览器/CDN 持有陈旧计数。 */
 const STATS_CACHE_CONTROL = 'no-cache, no-store, must-revalidate';
 
-const catalog = catalogData as Array<{ id: string; name: string }>;
+const catalog = catalogData as Array<{ id: string; name: string; hidden?: boolean }>;
+
+/**
+ * 家族成员（hidden）不计入公开统计与排行：它们经家族父条目（如 openjdk）聚合展示，
+ * 单独计数会让「收录软件数」「下载排行」出现网格中不存在的条目。
+ */
+const HIDDEN_IDS = new Set(catalog.filter((e) => e.hidden).map((e) => e.id));
 
 /**
  * GET /api/stats — 获取全局下载统计
@@ -35,7 +41,7 @@ stats.get('/', async (c) => {
   return c.json({
     data: {
       totalDownloads: s.totalDownloads ?? 0,
-      uniqueSoftware: Object.keys(s.software ?? {}).length,
+      uniqueSoftware: Object.keys(s.software ?? {}).filter((id) => !HIDDEN_IDS.has(id)).length,
       lastUpdated: s.lastUpdated ?? null,
     },
   });
@@ -49,15 +55,17 @@ stats.get('/', async (c) => {
  */
 stats.get('/top/ranked', async (c) => {
   const s = await getStats(c.env);
-  const entries = catalog.map((item) => {
-    const st = s.software?.[item.id];
-    return {
-      id: item.id,
-      name: item.name,
-      downloads: st?.downloads ?? 0,
-      lastDownloaded: st?.lastDownloaded ?? null,
-    };
-  });
+  const entries = catalog
+    .filter((item) => !item.hidden)
+    .map((item) => {
+      const st = s.software?.[item.id];
+      return {
+        id: item.id,
+        name: item.name,
+        downloads: st?.downloads ?? 0,
+        lastDownloaded: st?.lastDownloaded ?? null,
+      };
+    });
 
   // 按下载量降序排列
   entries.sort((a, b) => b.downloads - a.downloads);

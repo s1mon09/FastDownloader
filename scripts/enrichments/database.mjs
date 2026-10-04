@@ -1,0 +1,54 @@
+/**
+ * database 类软件的 platformUrls / versionSync 配置
+ *
+ * 新增软件：在此对象内追加一条 `'<id>': { platformUrls?, versionSync, checksums? }`。
+ * id 必须与 workers/src/data/catalog.json 中的条目 id 一致。
+ */
+export default {
+  'redis-7.2.3': {
+    // Windows 无官方构建，采用社区维护的 redis-windows（跟随上游版本，当前 8.x）；
+    // macOS/Linux 走 redis.io 官方源码包。两者版本号同源，故可共用一个 version。
+    platformUrls: {
+      windows: 'https://github.com/redis-windows/redis-windows/releases/download/{version}/Redis-{version}-Windows-x64-msys2-with-Service.zip',
+      macos: 'https://download.redis.io/releases/redis-{version_no_v}.tar.gz',
+      linux: 'https://download.redis.io/releases/redis-{version_no_v}.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'redis-windows/redis-windows',
+      // 发行版资产名随版本变化，用正则自愈，避免模板拼错
+      assetMatch: {
+        windows: '^Redis-[\\d.]+-Windows-x64-msys2-with-Service\\.zip$',
+      },
+    },
+  },
+  'mysql-8.2.0': {
+    // MySQL 8.2 属 innovation release，归档目录为 MySQL-8.2（非 MySQL-8.0）。
+    // 直连官方 CDN（cdn.mysql.com）而非 dev.mysql.com/get 跳转器：
+    // 后者对数据中心 IP 有反爬限制，Worker 侧会稳定失败。
+    platformUrls: {
+      windows: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-winx64.msi',
+      macos: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg',
+      linux: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz',
+    },
+    versionSync: { type: 'static' },
+  },
+  'postgresql-16.1': {
+    // Windows/macOS 用 EDB 官方安装包；EDB 不提供 Linux 安装包
+    // （其 linux 路径恒定 403），故 Linux 改指 postgresql.org 官方源码包。
+    platformUrls: {
+      windows: 'https://get.enterprisedb.com/postgresql/postgresql-{version}-1-windows-x64.exe',
+      macos: 'https://get.enterprisedb.com/postgresql/postgresql-{version}-1-osx.dmg',
+      linux: 'https://ftp.postgresql.org/pub/source/v{version}/postgresql-{version}.tar.gz',
+    },
+    versionSync: { type: 'static' },
+  },
+  'mongodb-7.0.4': {
+    platformUrls: {
+      windows: 'https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-{version}.zip',
+      macos: 'https://fastdl.mongodb.com/osx/mongodb-macos-x86_64-{version}.tgz',
+      linux: 'https://fastdl.mongodb.com/linux/mongodb-linux-x86_64-ubuntu2204-{version}.tgz',
+    },
+    versionSync: { type: 'static' },
+  },
+};

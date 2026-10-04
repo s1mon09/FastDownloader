@@ -1,0 +1,102 @@
+/**
+ * 前端 RUM（Real User Monitoring）：采集 Core Web Vitals 并在页面隐藏时匿名上报。
+ *
+ * 采集 LCP / INP / CLS / TTFB 四项指标，通过 sendBeacon 上报到后端 /api/rum
+ * （载荷不含 IP、Cookie、用户标识等可识别信息）。
+ * 仅在生产构建启用；浏览器不支持对应 PerformanceObserver 入口时自动跳过。
+ */
+import { API_BASE } from './api';
+
+/** 上报载荷（与后端 workers/src/routes/rum.ts 的字段约定保持一致） */
+interface RumPayload {
+  lcp?: number;
+  inp?: number;
+  cls?: number;
+  ttfb?: number;
+  path: string;
+  device: 'mobile' | 'desktop';
+  conn?: string;
+}
+
+export function initRum(): void {
+  if (!import.meta.env.PROD) return;
+  if (typeof PerformanceObserver === 'undefined') return;
+
+  const metrics: Omit<RumPayload, 'path' | 'device' | 'conn'> = {};
+
+  /** 注册单个入口类型的观察器；浏览器不支持时静默跳过 */
+  const observe = (
+    type: string,
+    cb: (entries: PerformanceEntry[]) => void,
+    extra?: Record<string, unknown>,
+  ) => {
+    try {
+      const po = new PerformanceObserver((list) => cb(list.getEntries() as PerformanceEntry[]));
+      po.observe({ type, buffered: true, ...extra } as PerformanceObserverInit);
+    } catch {
+      /* 不支持该入口类型，忽略 */
+    }
+  };
+
+  // LCP：保留最后一次候选（用户交互后浏览器会停止上报，最终值即稳定值）
+  observe('largest-contentful-paint', (entries) => {
+    const last = entries[entries.length - 1];
+    if (last) metrics.lcp = last.startTime;
+  });
+
+  // CLS：累计「非用户输入引起」的布局偏移
+  let cls = 0;
+  observe('layout-shift', (entries) => {
+    for (const e of entries) {
+      const entry = e as PerformanceEntry & { hadRecentInput?: boolean; value?: number };
+      if (!entry.hadRecentInput && typeof entry.value === 'number') cls += entry.value;
+    }
+    metrics.cls = cls;
+  });
+
+  // INP：取交互事件中最长的一次处理耗时（近似指标）
+  let maxEvent = 0;
+  observe(
+    'event',
+    (entries) => {
+      for (const e of entries) {
+        const entry = e as PerformanceEntry & { interactionId?: number };
+        if (entry.interactionId && typeof entry.duration === 'number' && entry.duration > maxEvent) {
+          maxEvent = entry.duration;
+        }
+      }
+      if (maxEvent > 0) metrics.inp = maxEvent;
+    },
+    { durationThreshold: 40 },
+  );
+
+  // TTFB：取自导航计时
+  const nav = performance.getEntriesByType('navigation')[0] as
+    | PerformanceNavigationTiming
+    | undefined;
+  if (nav) metrics.ttfb = nav.responseStart;
+
+  let sent = false;
+  const send = () => {
+    if (sent) return;
+    sent = true;
+    const payload: RumPayload = {
+      ...metrics,
+      path: location.pathname,
+      device: window.innerWidth < 768 ? 'mobile' : 'desktop',
+      conn: (navigator as Navigator & { connection?: { effectiveType?: string } }).connection
+        ?.effectiveType,
+    };
+    try {
+      navigator.sendBeacon(`${API_BASE}/api/rum`, JSON.stringify(payload));
+    } catch {
+      /* 上报失败不影响页面 */
+    }
+  };
+
+  // 页面隐藏 / 卸载时上报，保证指标不丢失
+  window.addEventListener('pagehide', send);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') send();
+  });
+}

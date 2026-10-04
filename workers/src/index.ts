@@ -11,6 +11,7 @@ import stats from './routes/stats';
 import report from './routes/report';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
+import rum from './routes/rum';
 import { syncAll } from './sync';
 import { submitChangedSoftware } from './indexnow';
 import localCatalog from './data/catalog.json';
@@ -27,6 +28,7 @@ import type { SoftwareEntry } from './types';
  *   GET /api/stats/:id         获取指定软件下载统计
  *   GET /api/stats/top/ranked  获取下载量排行
  *   GET /api/mirror-test       获取可测镜像清单（按包管理器分组）
+ *   POST /api/rum              前端 RUM 指标上报（Core Web Vitals）
  *   GET /api/sync              获取同步状态
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
  *   POST /api/sync/:id         触发单个软件同步（需 SYNC_TOKEN）
@@ -110,13 +112,16 @@ app.use('*', async (c, next) => {
     c.env as { ALLOWED_ORIGINS?: string },
     isLocalRequest(c.req.url),
   );
-  return cors({
+  await cors({
     origin: (origin) => (origin && isOriginAllowed(origin, allowedOrigins)) ? origin : null,
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization'],
     exposeHeaders: ['Content-Disposition', 'Content-Length', 'Content-Range'],
     maxAge: 86400,
   })(c, next);
+  // CORS 头是按请求 Origin 动态反射的，而边缘缓存键不含 Origin；
+  // 声明 Vary: Origin 让 Workers Cache 按 Origin 分变体，避免把某来源的 CORS 头复用给其他来源。
+  c.header('Vary', 'Origin');
 });
 
 // 安全响应头中间件：为所有响应注入安全头，防止 MIME 嗅探 / 点击劫持 / Referrer 泄漏
@@ -131,6 +136,17 @@ app.use('*', async (c, next) => {
   );
 });
 
+// 默认缓存策略（配合 Workers Cache）：未显式声明 Cache-Control 的响应一律 no-store。
+// Workers Cache 会对无 Cache-Control 的响应套用启发式新鲜度，若不兜底，
+// 动态路由（/api/health、/api/mirror-test、/api/report、根路径等）可能被边缘缓存。
+// 只有显式声明 public 的路由（如 /api/catalog）才会进入边缘缓存。
+app.use('*', async (c, next) => {
+  await next();
+  if (!c.res.headers.has('Cache-Control')) {
+    c.header('Cache-Control', 'no-store');
+  }
+});
+
 // 路由挂载
 app.route('/api/catalog', catalogRoute);
 app.route('/api/guide', guide);
@@ -139,6 +155,7 @@ app.route('/api/stats', stats);
 app.route('/api/report', report);
 app.route('/api/sync', syncRoute);
 app.route('/api/mirror-test', mirrorTest);
+app.route('/api/rum', rum);
 app.route('/download', download);
 app.route('/api/gh', ghproxy);
 app.route('/api/health', health);
@@ -162,6 +179,7 @@ app.get('/', (c) => {
       'POST /api/report/:id',
       'GET /api/report',
       'GET /api/mirror-test',
+      'POST /api/rum',
       'GET /api/sync',
       'POST /api/sync',
       'POST /api/sync/:id',

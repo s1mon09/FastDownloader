@@ -17,8 +17,13 @@ export type {
 
 /**
  * 获取软件的专题教程
+ *
+ * 家族成员若无自身教程，则回退到家族父条目的教程（如各 OpenJDK 大版本共用
+ * `openjdk` 家族教程），避免为每个成员重复编写。
+ *
  * @returns 教程数据，若无匹配返回 null
  */
 export function getSoftwareTutorial(software: SoftwareEntry): SoftwareTutorial | null {
-  return TUTORIALS[software.id] ?? null;
+  return TUTORIALS[software.id]
+    ?? (software.familyId ? TUTORIALS[software.familyId] ?? null : null);
 }

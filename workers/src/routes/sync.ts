@@ -91,8 +91,7 @@ sync.get('/', async (c) => {
 /**
  * POST /api/sync
  *
- * 触发全量同步。并发度 5，预计 30-60 秒完成。
- * Cloudflare Workers CPU 时间限制 30s（免费）/50s（付费），超时风险已通过分批并发控制。
+ * 触发全量同步。以固定并发度 5 的工作池推进；版本未变化时跳过链接探测，显著缩短耗时。
  */
 sync.post('/', async (c) => {
   const local = localCatalog as SoftwareEntry[];

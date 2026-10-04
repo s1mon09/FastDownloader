@@ -26,10 +26,10 @@ const CACHE_TTL = 3600; // 1 小时
 const UPSTREAM_TIMEOUT_MS = 5000; // 5 秒
 const VERSIONS_TIMEOUT_MS = 8000; // 8 秒
 const VERSIONS_CACHE_TTL = 86400; // 24 小时
-const VERSIONS_CACHE_CONTROL = 'public, max-age=3600';
+const VERSIONS_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
 const VERSIONS_MAX = 10;
 /** 目录列表/详情的边缘缓存：5 分钟。目录为静态数据，边缘缓存可减少 Worker 调用与 KV 读取。 */
-const CATALOG_CACHE_CONTROL = 'public, max-age=300';
+const CATALOG_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=600';
 
 /**
  * 从上游 API 拉取目录，带 5 秒超时。
@@ -171,6 +171,10 @@ catalog.get('/', async (c) => {
 
   let entries = await getCatalog(c.env);
 
+  // 家族成员（hidden）不进入列表；仅经家族父条目 / 直链访问。
+  // 置于 category/q 过滤之前，使分类筛选与搜索同样排除hidden成员。
+  entries = entries.filter((e) => !e.hidden);
+
   if (category) {
     entries = entries.filter((e) => e.category === category);
   }
@@ -210,8 +214,19 @@ catalog.get('/:id', async (c) => {
     );
   }
 
+  // 家族父条目：按 members 顺序展开成员条目，供前端版本选择器直接渲染。
+  // 成员虽 hidden（不在网格中），但需在此完整返回其版本/平台/厂商等信息。
+  let payload: SoftwareEntry = entry;
+  if (entry.family && entry.members?.length) {
+    const byId = new Map(entries.map((e) => [e.id, e]));
+    const memberEntries = entry.members
+      .map((memberId) => byId.get(memberId))
+      .filter((m): m is SoftwareEntry => Boolean(m));
+    payload = { ...entry, memberEntries };
+  }
+
   c.header('Cache-Control', CATALOG_CACHE_CONTROL);
-  const [withStatus] = await withReportStatus(c.env, [entry]);
+  const [withStatus] = await withReportStatus(c.env, [payload]);
   return c.json(withStatus satisfies SoftwareEntry);
 });
 

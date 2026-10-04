@@ -171,6 +171,46 @@ const TUTORIALS: Record<string, SoftwareTutorial> = {
     ],
   },
 
+  // ===== OpenJDK 家族（多版本合一）=====
+  // 家族父条目教程：供没有独立教程的成员（如 16/18/19/20/22）回退使用，
+  // 文案保持版本无关，避免随小版本漂移而失效。
+  openjdk: {
+    installSteps: [
+      { title: '解压下载的安装包', desc: 'Windows 版为 .zip，解压到如 C:\\Program Files\\Java\\jdk-<大版本>（把 <大版本> 换成实际版本号，如 jdk-22）' },
+      { title: '设置 JAVA_HOME', desc: '新建系统环境变量 JAVA_HOME，指向解压后的 JDK 目录', command: 'setx JAVA_HOME "C:\\Program Files\\Java\\jdk-22"' },
+      { title: '配置 PATH', desc: '把 %JAVA_HOME%\\bin 追加到系统 PATH', command: 'setx PATH "%PATH%;%JAVA_HOME%\\bin"' },
+      { title: '验证安装', desc: '重开命令行，能打印出版本号即安装成功', command: 'java -version' },
+    ],
+    swapCommands: [
+      {
+        title: 'Maven 换源（华为云）',
+        command: 'mkdir -p ~/.m2 && cat > ~/.m2/settings.xml << \'EOF\'\n<settings>\n  <mirrors>\n    <mirror>\n      <id>huawei</id>\n      <name>Huawei Cloud Mirror</name>\n      <url>https://mirrors.huaweicloud.com/repository/maven/public/</url>\n      <mirrorOf>central</mirrorOf>\n    </mirror>\n  </mirrors>\n</settings>\nEOF',
+        winCmd: '$m2 = "$env:USERPROFILE\\.m2"\nif (!(Test-Path $m2)) { New-Item -ItemType Directory -Path $m2 }\n@\'\n<settings>\n  <mirrors>\n    <mirror>\n      <id>huawei</id>\n      <name>Huawei Cloud Mirror</name>\n      <url>https://mirrors.huaweicloud.com/repository/maven/public/</url>\n      <mirrorOf>central</mirrorOf>\n    </mirror>\n  </mirrors>\n</settings>\n\'@ | Set-Content -Path "$m2\\settings.xml" -Encoding UTF8',
+        desc: '创建/覆盖 ~/.m2/settings.xml，添加华为云 Maven 镜像',
+      },
+      {
+        title: 'Gradle 换源',
+        command: 'allprojects {\n  repositories {\n    maven { url \'https://mirrors.huaweicloud.com/repository/maven/public/\' }\n  }\n}',
+        desc: '在项目 build.gradle 中加入华为云 Maven 镜像',
+      },
+    ],
+    plugins: [
+      { name: 'Lombok', purpose: '注解化消除 Java 样板代码（getter/setter/构造器）', installCmd: '<dependency>\n  <groupId>org.projectlombok</groupId>\n  <artifactId>lombok</artifactId>\n  <version>1.18.34</version>\n  <scope>provided</scope>\n</dependency>' },
+      { name: 'Spring Boot', purpose: '快速构建生产级 Java Web 应用', installCmd: '<dependency>\n  <groupId>org.springframework.boot</groupId>\n  <artifactId>spring-boot-starter-web</artifactId>\n  <version>3.3.4</version>\n</dependency>' },
+      { name: 'JUnit', purpose: '主流 Java 单元测试框架（JUnit 5 Jupiter）', installCmd: '<dependency>\n  <groupId>org.junit.jupiter</groupId>\n  <artifactId>junit-jupiter</artifactId>\n  <version>5.11.0</version>\n  <scope>test</scope>\n</dependency>' },
+    ],
+    firstRun: [
+      { title: '确认 JAVA_HOME 生效', desc: '重开命令行查看 JAVA_HOME 是否指向解压目录', command: 'echo %JAVA_HOME%' },
+      { title: '确认编译器可用', desc: 'javac 能打印版本号即环境配置正确', command: 'javac -version' },
+    ],
+    tips: [
+      'Java 8 / 11 / 17 / 21 / 25 为 LTS 长期支持版本，生产环境优先选择',
+      '16 / 18 / 19 / 20 / 22 等非 LTS 版本已停止更新，仅建议用于兼容性测试',
+      '多版本共存时，PATH 中 %JAVA_HOME%\\bin 的先后顺序决定默认 java 版本',
+      'macOS / Linux 用户解压 .tar.gz 后同样配置 JAVA_HOME 与 PATH 即可',
+    ],
+  },
+
   // ===== OpenJDK 25 (Temurin) =====
   'openjdk-25.0.3': {
     installSteps: [

@@ -88,7 +88,38 @@ export const CATEGORY_SEARCH_LABELS: Record<string, string> = {
   database: '数据库',
   devops: '运维 部署 容器',
   ai: '人工智能 AI',
+  security: '安全 隐私 加密 密码',
+  media: '多媒体 音视频 图像',
+  network: '网络 抓包 传输 代理 远程',
+  system: '系统 磁盘 效率 增强 维护',
 };
+
+/** 类别元信息：侧边栏筛选与说明文案的单一真相源（顺序即展示顺序） */
+export interface CategoryMeta {
+  /** 类别 key（空串表示「全部软件」） */
+  key: string;
+  /** 展示名称 */
+  label: string;
+  /** 一句话说明 */
+  desc: string;
+}
+
+export const CATEGORY_META: CategoryMeta[] = [
+  { key: '', label: '全部软件', desc: '浏览全部收录软件' },
+  { key: 'language', label: '编程语言', desc: '语言编译器与官方发行版，如 Python、Node.js、Go、OpenJDK' },
+  { key: 'runtime', label: '运行时', desc: '程序运行环境与依赖运行时' },
+  { key: 'editor', label: '编辑器', desc: '代码编辑与集成开发环境' },
+  { key: 'cli', label: '命令行工具', desc: '终端里使用的提效工具' },
+  { key: 'tool', label: '开发工具', desc: '构建、调试、协作等开发辅助工具' },
+  { key: 'devops', label: '运维工具', desc: '容器、部署与运维工具' },
+  { key: 'database', label: '数据库', desc: '数据库与数据管理客户端' },
+  { key: 'browser', label: '浏览器', desc: '主流浏览器与驱动' },
+  { key: 'network', label: '网络工具', desc: '抓包、传输、远程连接与代理工具' },
+  { key: 'system', label: '系统工具', desc: '系统维护、磁盘与效率增强工具' },
+  { key: 'security', label: '安全隐私', desc: '加密、密码与隐私保护工具' },
+  { key: 'media', label: '多媒体', desc: '音视频播放、剪辑与图像处理' },
+  { key: 'ai', label: 'AI/ML', desc: '本地大模型与 AI 应用' },
+];
 
 /**
  * 去除版本号前缀 v/V

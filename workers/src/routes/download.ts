@@ -29,7 +29,7 @@ import { recordDownload } from '../statsStore';
  * - 国内客户端提速：当 `cf.country === 'CN'` 且候选源含可重定向镜像站（华为云 / 腾讯云）时，探测后
  *   302 重定向到该镜像站，绕开 Worker 中转；未命中则回退流式代理
  * - 并行竞争：官方源 → 华为云 / 南京大学 / 清华 TUNA / 阿里云 / 腾讯云镜像，首个返回 2xx/206 的源胜出，其余立即取消
- * - 设置 Content-Disposition: attachment、Cache-Control: public, max-age=86400、正确的 Content-Type
+ * - 设置 Content-Disposition: attachment、Cache-Control: private, max-age=86400、正确的 Content-Type
  * - 透传 Range 请求头支持断点续传（透传上游 206 Partial Content 状态码）
  * - 所有源均失败返回 502，单源响应头超时（8s）触发取消
  */
@@ -288,12 +288,32 @@ async function probeSource(url: string): Promise<boolean> {
 }
 
 /**
+ * Workers 出口不可靠、仅作兜底的镜像主机（见 shared/constants.ts 中 CN_REDIRECT_HOSTS 的说明）。
+ *
+ * 南大 / 清华 TUNA 对国内客户端极快，但从 Cloudflare Workers 出口常不可达/被拒，
+ * 在并行竞争里往往注定失败。对它们采用「对冲」策略：延后 HEDGE_DELAY_MS 才启动，
+ * 若官方或可达镜像已在延迟窗口内响应，就不再发起这些注定失败的请求；
+ * 若可达源全部缓慢/失败，它们仍会兜底参与竞争，不牺牲可用性。
+ */
+const DEFERRED_MIRROR_HOSTS = ['mirror.nju.edu.cn', 'mirrors.tuna.tsinghua.edu.cn'];
+/** 对冲延迟：给官方 / 可达源一个先发窗口（毫秒） */
+const HEDGE_DELAY_MS = 400;
+
+/** 轻量 sleep，用于对冲延迟 */
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/**
  * 并行竞争所有候选源，首个返回 2xx/206（且非 HTML）的源胜出，其余立即取消。
  *
  * 相比顺序回退，并行竞争将最坏情况下的回退延迟从 N × timeout 压缩为 1 × timeout，
  * 对首源不可达/被墙的场景有显著提速。使用 Promise.any 实现：
  *   - 任一源 fulfilled → 返回该响应，其余源通过 AbortController 取消
  *   - 全部 rejected → 返回 null，所有失败原因已收集到 out
+ *
+ * 对冲：Workers 出口不可靠的镜像（南大/TUNA）延后启动，避免白白发起注定失败的请求；
+ * 官方与可达镜像仍立即竞争，故不影响正常路径的延迟。
  *
  * 注意：超时仅作用于响应头阶段。一旦响应头到达，超时定时器被清除，
  * 后续流式传输不再受超时控制（大文件下载需要充足时间）。
@@ -317,6 +337,11 @@ async function raceSources(
 
   const tryOne = async (url: string, i: number): Promise<Response> => {
     try {
+      // 对冲：Workers 出口不可靠的镜像延后启动；窗口内若已有源胜出则不再发起
+      if (DEFERRED_MIRROR_HOSTS.includes(hostFromUrl(url))) {
+        await sleep(HEDGE_DELAY_MS);
+        if (winnerIndex !== -1) throw new Error('hedged_skip');
+      }
       const headers: Record<string, string> = {
         'User-Agent': BROWSER_UA,
         Accept: 'application/octet-stream,*/*;q=0.8',
@@ -537,7 +562,8 @@ download.get('/:softwareId', async (c) => {
     // filename 已经过 sanitizeFilename 清洗（移除 CR/LF/Tab/引号/路径分隔符）
     // 同时提供 RFC 5987 编码的 filename* 以支持非 ASCII 字符
     'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-    'Cache-Control': 'public, max-age=86400',
+    // private：仅供浏览器缓存，禁止 Cloudflare 边缘（共享缓存）缓存安装包，避免大文件占满边缘缓存
+    'Cache-Control': 'private, max-age=86400',
     'Accept-Ranges': 'bytes',
     // 暴露 Content-Disposition 给前端 JS 读取（跨域时默认不可见）
     'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length, Content-Range',

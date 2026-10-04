@@ -1,7 +1,22 @@
 name = "mirror-download-platform"
 main = "src/index.ts"
-compatibility_date = "2024-01-01"
+# 启用 Workers Cache 需要较新的兼容日期（该特性 2026-07 上线，文档建议设为当天日期）
+compatibility_date = "2026-10-03"
 workers_dev = true
+
+# Workers Cache：让命中缓存的响应由 Cloudflare 边缘直接返回，Worker 不执行、不读 KV、不耗 CPU。
+# 是否入库完全由响应头 Cache-Control 决定：
+#   - 显式 public 的路由（/api/catalog、/api/catalog/:id、/api/catalog/:id/versions、/api/gh）会进入边缘缓存；
+#   - 未显式声明的一律由 index.ts 中间件补 no-store（默认不缓存）；
+#   - 下载路由声明 private，避免把安装包缓存到边缘。
+[cache]
+enabled = true
+
+# Smart Placement：自动把 Worker 调度到「实测请求耗时最短」的位置（通常更靠近上游镜像/官方源）。
+# 官方会基于真实请求耗时评估候选位置，并在发现移动后更慢时自动回退（UNSUPPORTED_APPLICATION），
+# 因此属于安全的自适应优化：仅在本项目「Worker 出口拉取上游」确有收益时才会生效。
+[placement]
+mode = "smart"
 
 # 自定义域名：Workers 后端 API
 # 部署后可通过 https://api.kodao.site 访问
@@ -26,6 +41,15 @@ REPORT_HIDE_THRESHOLD = "5"
 [[kv_namespaces]]
 binding = "CATALOG_CACHE"
 id = "15c9157a3d5c4195a4349ac128b8f407"
+
+# Analytics Engine 数据集绑定：接收前端 RUM（Core Web Vitals）数据点。
+# 未绑定时 /api/rum 自动降级为写日志，不影响可用性。
+# 查询示例（Cloudflare dashboard → Workers → Analytics Engine → SQL）：
+#   SELECT blob1 AS path, quantileWeighted(0.75)(double1, _sample_interval) AS p75_lcp
+#   FROM fastdl_rum GROUP BY path ORDER BY p75_lcp DESC
+[[analytics_engine_datasets]]
+binding = "RUM"
+dataset = "fastdl_rum"
 
 # 原生速率限制绑定：下载接口每 IP 每分钟 60 次
 # 相比 KV 计数器：原子计数（无竞态）、零 KV 读写消耗（免费版 KV 每日仅 1000 次写入）

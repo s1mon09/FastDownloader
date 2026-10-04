@@ -46,6 +46,9 @@ function SoftwareCardInner({
   const supportsCurrent =
     !currentPlatform || getSupportedPlatforms(software).includes(currentPlatform);
 
+  // 家族父条目（多版本合一）：无自身下载地址，需进入详情页选择具体版本
+  const isFamily = Boolean(software.family && software.members?.length);
+
   // 下载源选择弹窗
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
   // 收藏状态（监听全局事件，与其他位置同步）
@@ -125,6 +128,14 @@ function SoftwareCardInner({
               </span>
             ))}
           </span>
+          {isFamily && (
+            <span
+              className="card-family-badge"
+              title={`含 ${software.members?.length} 个可下载版本，点击可进入详情页选择`}
+            >
+              多版本 · {software.members?.length} 个版本
+            </span>
+          )}
           {!supportsCurrent && currentPlatform && (
             <span
               className="card-unsupported-badge"
@@ -174,14 +185,24 @@ function SoftwareCardInner({
       </div>
 
       <div className="card-foot">
-        <button
-          className="btn btn-primary grow"
-          type="button"
-          onClick={handleDownloadClick}
-          title={`选择下载源 · ${software.name} ${software.version}`}
-        >
-          <span className="arrow">{'\u2193'}</span> 镜像下载
-        </button>
+        {isFamily ? (
+          <Link
+            className="btn btn-primary grow"
+            to={`/software/${encodeURIComponent(software.id)}`}
+            title={`进入详情页选择 ${software.members?.length} 个版本下载`}
+          >
+            <span className="arrow">{'\u2193'}</span> 选择版本下载
+          </Link>
+        ) : (
+          <button
+            className="btn btn-primary grow"
+            type="button"
+            onClick={handleDownloadClick}
+            title={`选择下载源 · ${software.name} ${software.version}`}
+          >
+            <span className="arrow">{'\u2193'}</span> 镜像下载
+          </button>
+        )}
         <Link
           className="btn btn-ghost"
           to={`/software/${encodeURIComponent(software.id)}`}
@@ -191,12 +212,14 @@ function SoftwareCardInner({
         </Link>
       </div>
 
-      {/* 下载源选择弹窗 */}
-      <DownloadDialog
-        software={software}
-        open={dlDialogOpen}
-        onClose={() => setDlDialogOpen(false)}
-      />
+      {/* 下载源选择弹窗（家族父条目无自身下载地址，不渲染） */}
+      {!isFamily && (
+        <DownloadDialog
+          software={software}
+          open={dlDialogOpen}
+          onClose={() => setDlDialogOpen(false)}
+        />
+      )}
     </article>
   );
 }
