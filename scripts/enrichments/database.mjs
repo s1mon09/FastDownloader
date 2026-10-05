@@ -31,6 +31,8 @@ export default {
       macos: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg',
       linux: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz',
     },
+    // MySQL 8.2 为 innovation release，该系列最后版本即 8.2.0，无后续更新；
+    // 官方未提供可用的版本 JSON/目录列表接口，故保留静态。
     versionSync: { type: 'static' },
   },
   'postgresql-16.1': {
@@ -41,6 +43,8 @@ export default {
       macos: 'https://get.enterprisedb.com/postgresql/postgresql-{version}-1-osx.dmg',
       linux: 'https://ftp.postgresql.org/pub/source/v{version}/postgresql-{version}.tar.gz',
     },
+    // postgresql.org/versions.json 只分别给出 major 与 latestMinor 两个独立字段，
+    // 拼成完整 "X.Y" 需要连接两字段（当前同步器不支持），故保留静态。
     versionSync: { type: 'static' },
   },
   'mongodb-7.0.4': {
@@ -49,6 +53,12 @@ export default {
       macos: 'https://fastdl.mongodb.com/osx/mongodb-macos-x86_64-{version}.tgz',
       linux: 'https://fastdl.mongodb.com/linux/mongodb-linux-x86_64-ubuntu2204-{version}.tgz',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'json-api',
+      // downloads.mongodb.org/current.json 的 versions[0] 为当前最新正式版（如 9.0.2）。
+      // 仅取顶层数组下标（同步器的 pick.where 只能作用于顶层数组，无法筛选嵌套的 versions）。
+      url: 'https://downloads.mongodb.org/current.json',
+      jsonPath: { version: 'versions.0.version' },
+    },
   },
 };

@@ -46,6 +46,8 @@ export default {
       linux:
         'https://installers.lmstudio.ai/linux/x64/{version}/LM-Studio-{version}-x64.AppImage',
     },
+    // LM Studio 无公开版本 API：versions-prod 接口返回 400，changelog 无机器可读版本，
+    // 且 installers 路径对较新版本号（0.4.21+）普遍 404，模板无法安全代入，故保留静态。
     versionSync: { type: 'static' },
   },
 };

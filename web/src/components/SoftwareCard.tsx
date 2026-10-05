@@ -6,6 +6,7 @@ import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { categoryTheme, formatFileSize } from '../utils';
 import { highlight } from '../search';
 import { isFavorite, toggleFavorite } from '../favorites';
+import { getDownloadedVersion, hasNewerVersion } from '../downloads';
 import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import DownloadDialog from './DownloadDialog';
 
@@ -53,12 +54,28 @@ function SoftwareCardInner({
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
   // 收藏状态（监听全局事件，与其他位置同步）
   const [favorited, setFavorited] = useState(() => isFavorite(software.id));
+  // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
+  const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
 
   useEffect(() => {
     const refresh = () => setFavorited(isFavorite(software.id));
     window.addEventListener('favorites-change', refresh);
     return () => window.removeEventListener('favorites-change', refresh);
   }, [software.id]);
+
+  // 订阅下载历史变更：仅在浏览器环境（effect 内）读取 localStorage，并同步「有新版本」状态
+  useEffect(() => {
+    const refresh = () => setDownloadedVersion(getDownloadedVersion(software.id));
+    refresh();
+    window.addEventListener('downloads-change', refresh);
+    return () => window.removeEventListener('downloads-change', refresh);
+  }, [software.id]);
+
+  // 已下载过且当前目录版本更高时提示「有新版本」
+  const hasUpdate =
+    downloadedVersion !== null &&
+    Boolean(software.version) &&
+    hasNewerVersion(downloadedVersion, software.version);
 
   // 点击下载按钮 → 打开下载源选择弹窗
   const handleDownloadClick = () => {
@@ -134,6 +151,14 @@ function SoftwareCardInner({
               title={`含 ${software.members?.length} 个可下载版本，点击可进入详情页选择`}
             >
               多版本 · {software.members?.length} 个版本
+            </span>
+          )}
+          {hasUpdate && downloadedVersion && (
+            <span
+              className="swap-tag tag-yellow"
+              title={`你上次下载的是 v${downloadedVersion}，当前最新为 v${software.version}`}
+            >
+              有新版本
             </span>
           )}
           {!supportsCurrent && currentPlatform && (

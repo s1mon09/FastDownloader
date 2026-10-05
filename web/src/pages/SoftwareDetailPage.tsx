@@ -7,6 +7,7 @@ import { getSoftwareById, getCatalog, ApiError, reportFailure } from '../api';
 import { categoryTheme, formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
+import { getDownloadedVersion, hasNewerVersion } from '../downloads';
 import { getSoftwareTutorial } from '../softwareTutorials';
 import type { SwapCommand, InstallStep, TutorialPlugin } from '../softwareTutorials';
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
@@ -271,6 +272,8 @@ export default function SoftwareDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
   const [favorited, setFavorited] = useState(false);
+  // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
+  const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
   const [related, setRelated] = useState<SoftwareEntry[]>([]);
   // 当前选中板块（默认 swap；若无 swap 数据则 related）
   const [activeTab, setActiveTab] = useState<DetailTab>('swap');
@@ -508,6 +511,15 @@ export default function SoftwareDetailPage() {
     return () => window.removeEventListener('favorites-change', refresh);
   }, [software]);
 
+  // 监听下载历史变更：仅在浏览器环境（effect 内）读取 localStorage，同步「有新版本」提示
+  useEffect(() => {
+    if (!software) return;
+    const refresh = () => setDownloadedVersion(getDownloadedVersion(software.id));
+    refresh();
+    window.addEventListener('downloads-change', refresh);
+    return () => window.removeEventListener('downloads-change', refresh);
+  }, [software]);
+
   // 切换收藏
   const handleToggleFav = useCallback(() => {
     if (!software) return;
@@ -556,6 +568,12 @@ export default function SoftwareDetailPage() {
 
   // 该软件是否支持用户当前系统
   const supportsCurrent = getSupportedPlatforms(software).includes(currentPlatform);
+
+  // 已下载过且当前条目版本更高时，在下载区提示新版本
+  const hasUpdate =
+    downloadedVersion !== null &&
+    Boolean(software.version) &&
+    hasNewerVersion(downloadedVersion, software.version);
 
   const availableTabs = tabs.filter((t) => t.available);
 
@@ -814,8 +832,23 @@ export default function SoftwareDetailPage() {
             </div>
           )}
           <Explainer variant="info" noMargin>
-            点击「下载」按钮会弹出<b>镜像源选择对话框</b>，可选华为云、南京大学等国内镜像加速下载，无需从国外源缓慢拉取。
+            点击「下载」会打开下载弹窗，主按钮由本平台镜像加速（服务端自动在官方源与国内镜像间挑选可用源）。
+            需要换源时可展开「下载失败？换个下载源」，部分软件还提供华为云、南京大学等国内镜像直链。
           </Explainer>
+          {/* 新版本提醒：上次下载版本低于当前目录版本时提示，并复用下方弹窗提供下载入口 */}
+          {hasUpdate && downloadedVersion && (
+            <Explainer variant="warn" noMargin>
+              你上次下载的是 <b>v{downloadedVersion}</b>，当前最新为 <b>v{software.version}</b>。
+              <button
+                type="button"
+                className="btn btn-cyan"
+                style={{ marginLeft: 10 }}
+                onClick={() => setDlDialogOpen(true)}
+              >
+                下载新版本
+              </button>
+            </Explainer>
+          )}
           <button
             className="dl-main-btn"
             type="button"

@@ -58,13 +58,23 @@ export default {
       windows:
         'https://www.sumatrapdfreader.org/dl/rel/{version}/SumatraPDF-{version}-64-install.exe',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 官网首页标题中的 "SumatraPDF X.Y.Z" 即当前版本（GitHub tag 形如 3.6.1rel 且无资产，不用）。
+      url: 'https://www.sumatrapdfreader.org/download-free-pdf-viewer',
+      regex: 'SumatraPDF\\s+([0-9.]+)',
+    },
   },
   everything: {
     platformUrls: {
       windows: 'https://www.voidtools.com/Everything-{version}.x64-Setup.exe',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 官网下载页正文中的正式版安装包名（正则锚定 .x64-Setup.exe，避开页面同时列出的 Beta 版）。
+      url: 'https://www.voidtools.com/downloads/',
+      regex: 'Everything-([0-9.]+)\\.x64-Setup\\.exe',
+    },
   },
   virtualbox: {
     // VirtualBox 路径含递增的 build 号（如 175154），无法由版本号推导，
@@ -77,6 +87,8 @@ export default {
       linux:
         'https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Linux_amd64.run',
     },
+    // 下载路径同时含版本与递增 build 号（175154），且 LATEST.TXT 与官网显示的轨道不一致，
+    // 单版本号无法重建链接，故保留静态。
     versionSync: { type: 'static' },
   },
   powertoys: {
@@ -98,6 +110,7 @@ export default {
       // 微软官方固定直链，无版本号，始终指向最新工具合集
       windows: 'https://download.sysinternals.com/files/SysinternalsSuite.zip',
     },
+    // 微软未提供任何版本号/manifest 端点，无法获取当前版本，故保留静态。
     versionSync: { type: 'static' },
   },
 };

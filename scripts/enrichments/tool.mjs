@@ -28,6 +28,8 @@ export default {
       macos: 'https://desktop.docker.com/mac/main/amd64/Docker.dmg',
       linux: 'https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb',
     },
+    // Docker Desktop 的 appcast.xml 已停更（仍停留在 2023/2024 的旧版本），
+    // exe/dmg 为二进制无法取版本，无可靠的机器可读来源，故保留静态。
     versionSync: { type: 'static' },
   },
   'postman-12.18.5': {
@@ -36,15 +38,30 @@ export default {
       macos: 'https://dl.pstmn.io/download/latest/osx_64',
       linux: 'https://dl.pstmn.io/download/latest/linux_64',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'json-api',
+      // Postman 官方更新状态接口：返回 JSON 的 version 字段即最新稳定版。
+      // 三条下载链接均为 dl.pstmn.io/latest 定值，此处只用于展示版本。
+      url: 'https://dl.pstmn.io/update/status?currentVersion=12.18.5&platform=win64',
+      jsonPath: { version: 'version' },
+    },
   },
   'dbeaver-23.3.0': {
+    // DBeaver 现资产命名已从 -x86_64-setup.exe/-macos.dmg/-linux.gtk.* 变为
+    // windows-x86_64.exe / macos-x86_64.dmg / linux-x86_64.tar.gz，模板随之更新。
     platformUrls: {
-      windows: 'https://dbeaver.io/files/{version}/dbeaver-ce-{version}-x86_64-setup.exe',
-      macos: 'https://dbeaver.io/files/{version}/dbeaver-ce-{version}-macos.dmg',
-      linux: 'https://dbeaver.io/files/{version}/dbeaver-ce-{version}-linux.gtk.x86_64.tar.gz',
+      windows: 'https://dbeaver.io/files/{version}/dbeaver-ce-{version}-windows-x86_64.exe',
+      macos: 'https://dbeaver.io/files/{version}/dbeaver-ce-{version}-macos-x86_64.dmg',
+      linux: 'https://dbeaver.io/files/{version}/dbeaver-ce-{version}-linux-x86_64.tar.gz',
     },
-    versionSync: { type: 'static' },
+    // 不能用 github-releases：dbeaver 的 /releases/latest 实测返回 2020 年的陈旧 7.2.5。
+    // 改用 /releases 列表并筛掉 prerelease，取首条（=最新正式版）的 tag_name。
+    versionSync: {
+      type: 'json-api',
+      url: 'https://api.github.com/repos/dbeaver/dbeaver/releases?per_page=10',
+      pick: { where: { prerelease: false } },
+      jsonPath: { version: 'tag_name' },
+    },
   },
   'redis-insight-2.56.0': {
     // 旧版直链（download.redis.io/...v2...）已全 404；改用官方 GitHub Releases。
@@ -83,7 +100,13 @@ export default {
       macos: 'https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.tar.gz',
       linux: 'https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.tar.gz',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 官网下载页（download.cgi）主表格中首个 apache-maven-X-bin 链接即当前正式版
+      // （实测为 3.10.0，其后的 3.9.16 是 previous 版本链接）。
+      url: 'https://maven.apache.org/download.cgi',
+      regex: 'apache-maven-([0-9.]+)-bin\\.zip',
+    },
   },
   'yt-dlp-2026.08.19': {
     // tag 即日期版本号（如 2026.08.19），无 v 前缀，直接用 {version}
@@ -230,9 +253,10 @@ export default {
     versionSync: {
       type: 'json-api',
       url: 'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json',
-      // releases 数组按日期倒序混排各 channel（首条常为 beta），
-      // 故先按 channel=stable 严格筛选，取首个即最新稳定版。
-      pick: { where: { channel: 'stable' } },
+      // 响应是 { base_url, current_release, releases } 对象，列表在 releases 属性下，
+      // 故需 pick.from 先定位到该数组；releases 按日期倒序混排各 channel，
+      // 再按 channel=stable 严格筛选，取首个即最新稳定版。
+      pick: { from: 'releases', where: { channel: 'stable' } },
       jsonPath: { version: 'version' },
     },
   },
@@ -242,13 +266,20 @@ export default {
       windows: 'https://central.github.com/deployments/desktop/desktop/latest/win32',
       macos: 'https://central.github.com/deployments/desktop/desktop/latest/darwin',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      // tag 形如 release-3.6.6，normalizeVersion 会去掉 release- 前缀。
+      // 下载链接为 central.github.com 的固定 latest 直链，此处只用于展示版本。
+      type: 'github-releases',
+      repo: 'desktop/desktop',
+    },
   },
   tortoisegit: {
     platformUrls: {
       windows:
         'https://download.tortoisegit.org/tgit/{version}/TortoiseGit-{version}-64bit.msi',
     },
+    // TortoiseGit 官网目录名（如 2.19.0.0）与目录内实际安装包版本（2.19.1.0）不一致，
+    // 无稳定机器可读来源，模板代入会拼出落后一版的链接，故保留静态。
     versionSync: { type: 'static' },
   },
   'android-platform-tools': {
@@ -258,7 +289,11 @@ export default {
       macos: 'https://dl.google.com/android/repository/platform-tools-latest-darwin.zip',
       linux: 'https://dl.google.com/android/repository/platform-tools-latest-linux.zip',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      // Google 的 Release Notes 页面是前端 JS 渲染的（原始 HTML 中无版本串），
+      // 无可稳定抓取的机器可读来源；下载链接为固定 latest 直链，故保留静态。
+      type: 'static',
+    },
   },
   'telegram-desktop': {
     platformUrls: {
@@ -309,6 +344,11 @@ export default {
       linux:
         'https://download.zotero.org/client/release/{version}/Zotero-{version}_linux-x86_64.tar.xz',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'json-api',
+      // Zotero 官方版本接口返回各平台版本号（win-x64/win32/mac/linux-x86_64 同值）。
+      url: 'https://www.zotero.org/download/client/version',
+      jsonPath: { version: 'win-x64' },
+    },
   },
 };

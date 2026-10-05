@@ -5,6 +5,9 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- 主题引导：尽早为 <html> 设置 data-theme，避免首屏主题闪烁；因 CSP 禁止内联脚本，故以外部脚本引入 -->
+    <script src="/theme-init.js"></script>
+    <meta name="color-scheme" content="light dark" />
     <meta name="description" content="镜像下载加速平台 - 汇集 Python、Node.js、Go、Rust、OpenJDK、Chrome、Firefox、VSCode、Git、Docker 等主流软件的国内加速镜像下载，附安装指南与换源命令。" />
     <meta name="keywords" content="镜像下载,国内加速,Python 下载,Node.js 下载,Go 下载,Rust 下载,OpenJDK 下载,Chrome 下载,Firefox 下载,VSCode 下载,Git 下载,Docker 下载,华为云镜像,南京大学镜像,pip 换源,npm 换源,安装指南" />
     <meta name="author" content="MIRROR_STATION" />
@@ -18,11 +21,15 @@
     <!-- 站点验证：百度搜索资源平台 -->
     <meta name="baidu-site-verification" content="codeva-013vCxoEvc" />
 
-    <!-- 站点统计：Cloudflare Web Analytics（zone 级自动注入对静态/缓存响应不生效，故显式引用） -->
-    <script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "8227ead6708d44fd83dca841e5b21b85"}'></script>
+    <!-- 站点统计：改用自研 RUM（web/src/rum.ts → /api/rum → Analytics Engine）。
+         原手动嵌入的 Cloudflare Web Analytics 信标固定上报第三方 cloudflareinsights.com，
+         该域名在大陆不可达，会在控制台稳定报 net::ERR_FAILED / ERR_CONNECTION_RESET，故移除。
+         若需要 Cloudflare 仪表盘分析，请在 Cloudflare 后台为 Pages 项目开启 Web Analytics
+         「自动安装」——届时由边缘自动注入同源信标（上报到同源 /cdn-cgi/rum），无需改代码。 -->
 
-    <!-- Content-Security-Policy：限制资源加载源，防 XSS 纵深防御 -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://api.kodao.site https://kodao.site https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" />
+    <!-- Content-Security-Policy：限制资源加载源，防 XSS 纵深防御。
+         script-src 保留 static.cloudflareinsights.com，以便日后启用「自动安装」时边缘注入的信标不被 CSP 拦截。 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://api.kodao.site https://kodao.site; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta http-equiv="Referrer-Policy" content="no-referrer" />
 

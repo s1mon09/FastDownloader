@@ -40,6 +40,66 @@ export function getDownloadHistory(): DownloadRecord[] {
 }
 
 /**
+ * 读取某软件「最近一次」下载记录的版本号。
+ * 下载历史按最近下载倒序存储，故取第一条匹配 id 的记录即可；无记录返回 null。
+ */
+export function getDownloadedVersion(id: string): string | null {
+  try {
+    const list = getDownloadHistory();
+    const found = list.find((it) => it.id === id);
+    return found ? found.version : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 版本号比较：判断当前版本 current 是否严格新于用户已下载版本 downloaded。
+ *
+ * 规则（简单可靠，尽量不误报）：
+ * 1. 规范化：去除首尾空白、前导 v/V，并丢弃构建元数据（`+` 之后的部分）。
+ * 2. 按 `.` 与 `-` 切分，逐段以「数字段」比较（缺失段按 0）；数字段相同、
+ *    一侧带非数字后缀（如 `-beta`）时，视为该侧更旧（预发布版本低于正式版）。
+ * 3. 仅当 current 严格大于 downloaded 时返回 true；相等或更低返回 false，
+ *    以此避免用户已装更高版本时被误报「有新版本」。
+ * 4. 兜底：当两侧都解析不出任何数字段（如纯文字版本名）时，退化为
+ *    「规范化后字符串不同即视为有更新」——这是最后手段，可能有误报。
+ */
+export function hasNewerVersion(downloaded: string, current: string): boolean {
+  const normalize = (s: string): string =>
+    (s ?? '').trim().replace(/^v/i, '').split('+')[0].trim();
+  const a = normalize(downloaded);
+  const b = normalize(current);
+  if (a === b) return false;
+
+  // 提取数字段：非数字段记为 null（如 beta、rc）
+  const parse = (s: string): (number | null)[] =>
+    s.split(/[.-]/).map((part) => {
+      const m = part.match(/\d+/);
+      return m ? Number(m[0]) : null;
+    });
+
+  const na = parse(a);
+  const nb = parse(b);
+
+  // 任一侧完全无数字段：退化为字符串不同即视为有更新
+  if (!na.some((n) => n !== null) || !nb.some((n) => n !== null)) return true;
+
+  const len = Math.max(na.length, nb.length);
+  for (let i = 0; i < len; i++) {
+    const x = i < na.length ? na[i] : 0; // 缺失段按 0
+    const y = i < nb.length ? nb[i] : 0;
+    if (x === null && y === null) continue;
+    // downloaded 带非数字后缀（预发布），同数字段下视为更旧 → current 更新
+    if (x === null) return true;
+    // current 带非数字后缀（预发布），视为更旧 → 不算有更新
+    if (y === null) return false;
+    if (x !== y) return y > x;
+  }
+  return false;
+}
+
+/**
  * 记录一次下载。
  * 去重规则：同一软件 + 同一平台只保留最新一条，避免重复点不同镜像源产生大量冗余记录。
  */

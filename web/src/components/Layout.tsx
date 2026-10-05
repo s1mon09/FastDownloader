@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { API_BASE, checkHealth } from '../api';
+import { getThemePref, setThemePref, applyTheme, watchSystemTheme, type ThemePref } from '../theme';
 import CommandPalette from './CommandPalette';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
@@ -14,6 +15,45 @@ function getBackendHost(): string {
   } catch {
     return API_BASE;
   }
+}
+
+/** 主题按钮文案：描述当前状态与点击后的下一状态 */
+const THEME_LABEL: Record<ThemePref, string> = {
+  light: '主题：浅色，点击切换为深色',
+  dark: '主题：深色，点击切换为跟随系统',
+  system: '主题：跟随系统，点击切换为浅色',
+};
+
+/** 链接顺序：浅色 → 深色 → 跟随系统 → 浅色 */
+const THEME_NEXT: Record<ThemePref, ThemePref> = {
+  light: 'dark',
+  dark: 'system',
+  system: 'light',
+};
+
+/** 主题切换按钮图标：太阳 / 月亮 / 自动（跟随系统） */
+function ThemeIcon({ pref }: { pref: ThemePref }) {
+  if (pref === 'light') {
+    return (
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4" />
+        <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+      </svg>
+    );
+  }
+  if (pref === 'dark') {
+    return (
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3" y="4" width="18" height="12" rx="2" />
+      <path d="M8 20h8M12 16v4" />
+    </svg>
+  );
 }
 
 /**
@@ -39,6 +79,21 @@ export default function Layout() {
   // 后端真实连接状态（顶栏 ONLINE / OFFLINE 指示）
   const [conn, setConn] = useState<'checking' | 'online' | 'offline'>('checking');
   const [apiVersion, setApiVersion] = useState<string | null>(null);
+  // 主题偏好（浅色 / 深色 / 跟随系统），从 localStorage 初始化，与 theme-init.js 保持一致
+  const [themePref, setThemePrefState] = useState<ThemePref>(() => getThemePref());
+
+  // 主题：挂载时同步一次（兜底 theme-init.js 未覆盖的场景），并监听系统配色变化
+  useEffect(() => {
+    applyTheme();
+    return watchSystemTheme();
+  }, []);
+
+  // 循环切换主题：浅色 → 深色 → 跟随系统 → 浅色
+  const cycleTheme = useCallback(() => {
+    const next = THEME_NEXT[themePref];
+    setThemePref(next); // 写 localStorage 并立即应用
+    setThemePrefState(next);
+  }, [themePref]);
 
   // 路由切换时滚动到顶部（React Router v6 不自动滚动），并收起移动端菜单
   useEffect(() => {
@@ -197,6 +252,14 @@ export default function Layout() {
               aria-label="键盘快捷键"
             >
               <kbd>?</kbd>
+            </button>
+            <button
+              className="theme-toggle"
+              onClick={cycleTheme}
+              title={THEME_LABEL[themePref]}
+              aria-label={THEME_LABEL[themePref]}
+            >
+              <ThemeIcon pref={themePref} />
             </button>
             <span
               className={`status-dot status-${conn}`}

@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, normalizeVersion, getSyncedCatalog, syncAll, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, syncAll, probeUrlVerdict } from '../src/sync';
 import {
   resolvePlatformUrl,
   resolveVersionedPlatformUrl,
@@ -189,6 +189,28 @@ describe('安全响应头与错误兜底', () => {
       headers: { Origin: 'https://a.pages.dev/../evil.example.com' },
     });
     expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  // 回归：带自定义头的跨域 POST 会先发 OPTIONS 预检。历史上 CORS 包装中间件未把
+  // cors 为预检返回的 204 响应向上返回，导致 Hono 上下文未 finalize 而回 500，
+  // 使失效上报等写接口在浏览器端被拦成 net::ERR_FAILED。
+  it('OPTIONS 预检返回 204 且携带允许头（不返回 500）', async () => {
+    const res = await request(
+      '/api/report/python-3.14.6',
+      {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://kodao.site',
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'content-type,x-device-id,x-pow-nonce',
+        },
+      },
+      createEnv(),
+      'https://api.kodao.site',
+    );
+    expect(res.status).toBe(204);
+    expect(res.headers.get('access-control-allow-origin')).toBe('https://kodao.site');
+    expect(res.headers.get('access-control-allow-headers')?.toLowerCase()).toContain('x-device-id');
   });
 });
 
@@ -621,6 +643,75 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
       'https://dl.example.com/unk-2.0.0.exe',
     );
   });
+
+  /** 构造「json-api 取版本 + 文本校验和」的最小条目 */
+  function makeChecksumEntry(id: string, checksums: Record<string, string>): SoftwareEntry {
+    return {
+      ...makeSyncEntry(id, 'owner/ck', `https://dl.example.com/${id}-{version}.exe`),
+      checksums,
+      sha256: checksums.windows ?? '',
+      versionSync: {
+        type: 'json-api',
+        url: 'https://example.com/ver.json',
+        jsonPath: { version: 'version' },
+        checksum: {
+          url: 'https://example.com/SHASUMS-{version}.txt',
+          fileMatch: { windows: `${id}-{version}\\.exe` },
+        },
+      },
+    } as SoftwareEntry;
+  }
+
+  it('版本变更时校验和整体替换：未解析到新值的平台旧哈希必须清空', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const old = { windows: '1'.repeat(64), macos: '2'.repeat(64) };
+    const entry = makeChecksumEntry('ck-app', old);
+    const fresh = '9'.repeat(64);
+
+    globalThis.fetch = (async (input) => {
+      const url = urlOf(input);
+      if (url.includes('ver.json')) {
+        return new Response(JSON.stringify({ version: '2.0.0' }), { status: 200 });
+      }
+      // 校验和文件只有 windows 一行：macos 解析不到新值
+      if (url.includes('SHASUMS-2.0.0.txt')) {
+        return new Response(`${fresh}  ck-app-2.0.0.exe`, { status: 200 });
+      }
+      return new Response('boom', { status: 500 });
+    }) as typeof fetch;
+
+    const { catalog: out } = await syncAll([entry], env);
+    const synced = out.find((e) => e.id === 'ck-app');
+    expect(synced?.version).toBe('2.0.0');
+    // 旧版本的 macos 哈希已失效，不得随新版本一起下发
+    expect(synced?.checksums).toEqual({ windows: fresh });
+    expect(synced?.sha256).toBe(fresh);
+  });
+
+  it('版本未变时校验和按平台合并：保留未重新解析到的平台旧值', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const old = { windows: '1'.repeat(64), macos: '2'.repeat(64) };
+    const entry = makeChecksumEntry('ck-same', old);
+    const fresh = '9'.repeat(64);
+
+    globalThis.fetch = (async (input) => {
+      const url = urlOf(input);
+      if (url.includes('ver.json')) {
+        return new Response(JSON.stringify({ version: '1.0.0' }), { status: 200 });
+      }
+      if (url.includes('SHASUMS-1.0.0.txt')) {
+        return new Response(`${fresh}  ck-same-1.0.0.exe`, { status: 200 });
+      }
+      return new Response('boom', { status: 500 });
+    }) as typeof fetch;
+
+    const { catalog: out } = await syncAll([entry], env);
+    // 版本未变：macos 的旧哈希仍然有效，不应被清掉
+    expect(out.find((e) => e.id === 'ck-same')?.checksums).toEqual({
+      windows: fresh,
+      macos: old.macos,
+    });
+  });
 });
 
 describe('版本无关 slug softwareSlug', () => {
@@ -698,6 +789,38 @@ describe('镜像清单接口 /api/mirror-test', () => {
       const urls = g.mirrors.map((m) => m.url);
       expect(new Set(urls).size).toBe(urls.length);
     }
+  });
+});
+
+describe('RUM 上报接口 /api/rum', () => {
+  // 回归：body 为 JSON 字面量 `null` 时 JSON.parse 会成功返回 null，
+  // 若不加对象类型判断，后续 `data.lcp` 会抛 TypeError 被全局兜底成 500。
+  it('body 为 JSON 字面量 null 时返回 400 而非 500', async () => {
+    const res = await request('/api/rum', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: 'null',
+    });
+    expect(res.status).toBe(400);
+    expect((await readJson(res)).error).toBe('invalid_payload');
+  });
+
+  it('body 为非对象 JSON（数组）时返回 400', async () => {
+    const res = await request('/api/rum', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: '[]',
+    });
+    expect(res.status).toBe(400);
+  });
+
+  it('对象但指标全空时返回 204（不写入无意义数据点）', async () => {
+    const res = await request('/api/rum', {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain' },
+      body: '{}',
+    });
+    expect(res.status).toBe(204);
   });
 });
 
@@ -794,6 +917,11 @@ describe('版本号归一化 normalizeVersion', () => {
     expect(normalizeVersion('bun-v1.4.2')).toBe('1.4.2');
     // 无连字符的产品名前缀（如 go1.24.4）不处理，保持原样
     expect(normalizeVersion('go1.24.4')).toBe('go1.24.4');
+  });
+
+  it('支持下划线分隔的产品名前缀（VeraCrypt_1.26.29）', () => {
+    expect(normalizeVersion('VeraCrypt_1.26.29')).toBe('1.26.29');
+    expect(normalizeVersion('release-3.4.3')).toBe('3.4.3');
   });
 
   it('纯数字版本保持不变，并去除首尾空白', () => {
@@ -1300,6 +1428,113 @@ describe('json-api 列表元素选择 pick（无网络，stub fetch）', () => {
     stubFetch({ TBA: [{ build: '3.8.1.88030' }] });
     const v = await fetchJsonApi('https://example.com', 'TBA.0.build', {} as Env);
     expect(v).toBe('3.8.1.88030');
+  });
+});
+
+describe('text 正则抓取 fetchTextRegex（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  function stubFetch(body: string) {
+    globalThis.fetch = (async () =>
+      new Response(body, { status: 200, headers: { 'content-type': 'text/html' } })) as typeof fetch;
+  }
+
+  it('从 HTML 中按第 1 个捕获组提取版本号', async () => {
+    // 页面首条即最新（用合成 HTML 验证「取首个捕获组」语义）
+    stubFetch(
+      '<h2>2026-08-26 - FileZilla Client 3.71.1 released</h2><h2>2026-08-19 - FileZilla Client 3.71.0 released</h2>',
+    );
+    const v = await fetchTextRegex(
+      'https://filezilla-project.org/',
+      'FileZilla Client\\s+([\\d.]+)\\s+released',
+      {} as Env,
+    );
+    expect(v).toBe('3.71.1');
+  });
+
+  it('dotAll：正则可跨行匹配', async () => {
+    stubFetch('[pkg.rust]\nversion = "1.83.0"\n');
+    const v = await fetchTextRegex(
+      'https://static.rust-lang.org/dist/channel-rust-stable.toml',
+      '\\[pkg\\.rust\\]\\s*version = "([\\d.]+)"',
+      {} as Env,
+    );
+    expect(v).toBe('1.83.0');
+  });
+
+  it('未匹配到时抛错（不静默写入错误版本号）', async () => {
+    stubFetch('<html>no version here</html>');
+    await expect(
+      fetchTextRegex('https://example.com', 'Version ([\\d.]+)', {} as Env),
+    ).rejects.toThrow(/did not match/);
+  });
+
+  it('highest=true 时在多候选中取版本号最大者（避免同步出旧版本）', async () => {
+    // 目录 listing 同时列出多个小版本，取首个会得到最旧的 5.2.0
+    stubFetch(
+      '<a href="blender-5.2.0-windows-x64.zip">a</a>' +
+        '<a href="blender-5.2.2-windows-x64.zip">c</a>' +
+        '<a href="blender-5.2.1-windows-x64.zip">b</a>',
+    );
+    const regex = 'blender-([\\d.]+)-windows-x64\\.zip';
+    const url = 'https://download.blender.org/release/Blender5.2/';
+    await expect(fetchTextRegex(url, regex, {} as Env)).resolves.toBe('5.2.0');
+    await expect(fetchTextRegex(url, regex, {} as Env, true)).resolves.toBe('5.2.2');
+  });
+
+  it('highest=true 无匹配时同样抛错', async () => {
+    stubFetch('<html>no version here</html>');
+    await expect(
+      fetchTextRegex('https://example.com', 'Version ([\\d.]+)', {} as Env, true),
+    ).rejects.toThrow(/did not match/);
+  });
+});
+
+describe('JSON API 抓取 fetchJsonApi（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  function stubJson(body: unknown) {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify(body), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+  }
+
+  it('pick.from 定位嵌套在对象属性下的列表（如 flutter releases）', async () => {
+    stubJson({
+      base_url: 'https://example.com',
+      current_release: { stable: 'abc' },
+      releases: [
+        { version: '3.99.0', channel: 'beta' },
+        { version: '3.47.6', channel: 'stable' },
+        { version: '3.47.5', channel: 'stable' },
+      ],
+    });
+    const v = await fetchJsonApi(
+      'https://storage.googleapis.com/flutter_infra_release/releases/releases_windows.json',
+      'version',
+      {} as Env,
+      { from: 'releases', where: { channel: 'stable' } },
+    );
+    expect(v).toBe('3.47.6');
+  });
+
+  it('缺 pick.from 且响应为对象时抛错（提示需要数组）', async () => {
+    stubJson({ releases: [{ version: '1.0.0', channel: 'stable' }] });
+    await expect(
+      fetchJsonApi('https://example.com/x.json', 'version', {} as Env, {
+        where: { channel: 'stable' },
+      }),
+    ).rejects.toThrow(/array/);
   });
 });
 

@@ -41,7 +41,12 @@ export default {
       windows: 'https://download.videolan.org/vlc/{version}/win64/vlc-{version}-win64.exe',
       macos: 'https://download.videolan.org/vlc/{version}/macosx/vlc-{version}-arm64.dmg',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // VideoLAN 官方 Windows 更新状态端点，首行即当前稳定版（x.y.z）。
+      url: 'https://update.videolan.org/vlc/status-win-x64',
+      regex: '^(\\d+\\.\\d+\\.\\d+)',
+    },
   },
   gimp: {
     // 路径中的 v3.2 为大版本目录（无法由 {version} 推导），GIMP 3.4 发布后需手动更新
@@ -62,7 +67,15 @@ export default {
       macos: 'https://download.kde.org/stable/krita/{version}/krita-{version}-signed.dmg',
       linux: 'https://download.kde.org/stable/krita/{version}/krita-{version}-x86_64.AppImage',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 官网下载页的 "Download Krita x.y.z" 取的是站点主推版（5.3.x 与 6.0.x 双轨，
+      // 站点仍主推 5.3.4），与 catalog 认定的稳定版不一致；故改为扫描 KDE 稳定镜像
+      // 的版本目录，取最高版本（数值最大者），与 catalog 现有版本口径一致。
+      url: 'https://download.kde.org/stable/krita/',
+      regex: '(\\d+\\.\\d+\\.\\d+)/"',
+      highest: true,
+    },
   },
   audacity: {
     platformUrls: {
@@ -84,13 +97,20 @@ export default {
     },
   },
   blender: {
-    // 路径中的 Blender5.2 为大版本目录，Blender 大版本升级后需手动更新
+    // 路径中的 Blender5.2 为大版本目录，Blender 大版本升级后需手动更新目录名
     platformUrls: {
       windows: 'https://download.blender.org/release/Blender5.2/blender-{version}-windows-x64.zip',
       macos: 'https://download.blender.org/release/Blender5.2/blender-{version}-macos-arm64.dmg',
       linux: 'https://download.blender.org/release/Blender5.2/blender-{version}-linux-x64.tar.xz',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 该大版本目录 listing 中同时存在 blender-5.2.0/5.2.1/5.2.2 等多个小版本，
+      // 取「第 1 个匹配」会同步出较旧的 5.2.0（降级），故开启 highest 取最大值。
+      url: 'https://download.blender.org/release/Blender5.2/',
+      regex: 'blender-(\\d+\\.\\d+\\.\\d+)-windows-x64\\.zip',
+      highest: true,
+    },
   },
   shotcut: {
     platformUrls: {
@@ -130,15 +150,23 @@ export default {
       macos: 'https://media.inkscape.org/media/resources/file/Inkscape-1.4.4_arm64.dmg',
       linux: 'https://media.inkscape.org/media/resources/file/Inkscape-1.4.4.AppImage',
     },
+    // 官方下载链接含随机后缀与每次发版变化的 item id，无法模板化；主站对数据中心请求 403，
+    // 亦无版本接口，故保留静态。
     versionSync: { type: 'static' },
   },
   kdenlive: {
     platformUrls: {
-      // Windows 目录只提供 26.08 系列（26.08.0），且文件名用下划线 _standalone
+      // Windows 目录为 26.08 系列（大版本目录需随 KDE 发布节奏手动更新），
+      // 文件名用下划线 _standalone，故模板用 {version} 自愈小版本。
       windows:
-        'https://download.kde.org/stable/kdenlive/26.08/windows/kdenlive-26.08.0_standalone.exe',
+        'https://download.kde.org/stable/kdenlive/26.08/windows/kdenlive-{version}_standalone.exe',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 该目录 listing 中的 kdenlive-x.y.z_standalone 文件名即最新小版本。
+      url: 'https://download.kde.org/stable/kdenlive/26.08/windows/',
+      regex: 'kdenlive-(\\d+\\.\\d+\\.\\d+)_standalone',
+    },
   },
   ffmpeg: {
     platformUrls: {
@@ -149,6 +177,7 @@ export default {
       linux:
         'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz',
     },
+    // BtbN 构建的 tag 固定为 latest（滚动覆盖），文件名不含版本号，无版本接口，故保留静态。
     versionSync: { type: 'static' },
   },
   potplayer: {
@@ -156,6 +185,7 @@ export default {
       windows:
         'https://t1.daumcdn.net/potplayer/PotPlayer/Version/Latest/PotPlayerSetup64.exe',
     },
+    // PotPlayer 下载为固定 latest 直链，官方无版本接口，故保留静态。
     versionSync: { type: 'static' },
   },
   xnviewmp: {
@@ -164,12 +194,14 @@ export default {
       macos: 'https://download.xnview.com/XnViewMP-mac.dmg',
       linux: 'https://download.xnview.com/XnViewMP-linux-x64.tgz',
     },
+    // XnViewMP 下载为固定 latest 直链，官方无版本接口，故保留静态。
     versionSync: { type: 'static' },
   },
   faststone: {
     platformUrls: {
       windows: 'https://www.faststone.org/DN/FSViewerSetup.exe',
     },
+    // FastStone 下载为固定 latest 直链，官方无版本接口，故保留静态。
     versionSync: { type: 'static' },
   },
   openshot: {

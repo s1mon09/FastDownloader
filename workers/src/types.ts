@@ -49,13 +49,31 @@ export interface VersionSync {
    * 同步源类型：
    * - github-releases  GitHub Releases API（最常用，自动解析 tag_name 与 assets）
    * - json-api         通用 JSON API（配合 jsonPath 解析）
+   * - text             纯文本 / HTML 抓取（配合 regex 从响应中提取版本号）
    * - static           静态版本（不同步，使用 catalog 中固定版本）
    */
-  type: 'github-releases' | 'json-api' | 'static';
+  type: 'github-releases' | 'json-api' | 'text' | 'static';
   /** GitHub repo（type=github-releases 时使用），例如 "oven-sh/bun" */
   repo?: string;
-  /** API URL（type=json-api 时使用） */
+  /** 抓取 URL（type=json-api / text 时使用） */
   url?: string;
+  /**
+   * 版本提取正则（type=text 时使用）
+   *
+   * 正则对响应文本（HTML 或纯文本）执行，取「第 1 个捕获组」作为版本号。
+   * 编译时自动附加 `s`（dotAll）标志，使 `.` 可跨行匹配。
+   * 仅适用于「页面/文本中有稳定版本串」的上游（如 FileZilla 官网新闻、
+   * nmap dist 目录列表）；页面结构不稳定时不要使用。
+   */
+  regex?: string;
+  /**
+   * 多候选取最高版本（type=text 可选）
+   *
+   * 目录 listing / 下载页常同时列出多个版本（如 Blender 目录含
+   * 5.2.0 / 5.2.1 / 5.2.2），默认取「第 1 个匹配」可能命中较旧版本。
+   * 开启后在所有匹配中按版本号数值取最大，避免同步出「降级」。
+   */
+  highest?: boolean;
   /**
    * JSON 路径配置（type=json-api 时使用）
    * 使用简单的点分路径，例如 "latest.version"
@@ -73,6 +91,14 @@ export interface VersionSync {
    * （如 "Python 3.14.8"）中提取纯版本号。
    */
   pick?: {
+    /**
+     * 列表所在路径（可选）
+     *
+     * 当列表嵌套在对象属性下（如 `{ releases: [...] }`）时，
+     * 先用 from 定位到该数组，再对数组应用 where 筛选。
+     * 缺省表示响应本身就是数组。
+     */
+    from?: string;
     where?: Record<string, string | number | boolean>;
     extract?: string;
   };

@@ -516,7 +516,9 @@ export async function fetchJsonApi(
 ): Promise<string> {
   const resp = await fetchWithTimeout(url, env);
   const data: unknown = await resp.json();
-  const root = pick?.where ? pickFromArray(data, pick.where) : data;
+  // pick.from 用于把「嵌套在对象属性下的数组」取出来再筛选（如 { releases: [...] }）
+  const listSource = pick?.from ? getByPath(data, pick.from) : data;
+  const root = pick?.where ? pickFromArray(listSource, pick.where) : listSource;
   let version = getByPath(root, versionPath);
   if (typeof version === 'string' && pick?.extract) {
     const matched = new RegExp(pick.extract).exec(version);
@@ -532,6 +534,78 @@ export async function fetchJsonApi(
 }
 
 /**
+ * 文本 / HTML 抓取 fetcher
+ *
+ * 调用任意返回纯文本或 HTML 的 URL，用 regex 从响应中提取版本号。
+ * 适用于没有 JSON 接口、但页面/文本中存在稳定版本串的上游
+ * （如 FileZilla 官网新闻、nmap dist 目录列表、Rust channel TOML）。
+ *
+ * regex 取「第 1 个捕获组」；编译时附加 `s` 标志，使 `.` 可跨行。
+ * 未配置捕获组或未匹配到时报错（不静默写入错误版本号）。
+ *
+ * highest=true 时改用全局匹配，收集所有候选并取版本号最大者，
+ * 适用于「目录 listing / 下载页同时列出多个版本」的上游（如 Blender 目录），
+ * 避免「第 1 个匹配恰是旧版本」导致的降级。
+ */
+export async function fetchTextRegex(
+  url: string,
+  regex: string,
+  env: Env,
+  highest = false,
+): Promise<string> {
+  const resp = await fetchWithTimeout(url, env);
+  const text = await resp.text();
+  let re: RegExp;
+  try {
+    re = new RegExp(regex, highest ? 'gs' : 's');
+  } catch (e) {
+    throw new Error(`Invalid text regex "${regex}": ${e instanceof Error ? e.message : e}`);
+  }
+  if (highest) {
+    const versions: string[] = [];
+    for (const m of text.matchAll(re)) {
+      const v = m[1] ?? m[0];
+      if (v) versions.push(v);
+    }
+    if (versions.length === 0) {
+      throw new Error(`Text regex "${regex}" did not match any version in ${url}`);
+    }
+    return versions.reduce((best, cur) =>
+      compareVersions(normalizeVersion(cur), normalizeVersion(best)) > 0 ? cur : best,
+    );
+  }
+  const matched = re.exec(text);
+  const version = matched?.[1] ?? matched?.[0];
+  if (!version) {
+    throw new Error(`Text regex "${regex}" did not match any version in ${url}`);
+  }
+  return version;
+}
+
+/**
+ * 版本号数值比较：按 `.` 分段逐段比较。
+ * 数字段按数值比较，非数字段按字符串比较，缺失段视为 0。
+ * 返回 >0 表示 a 更新，<0 表示 b 更新，0 表示相等。
+ */
+function compareVersions(a: string, b: string): number {
+  const pa = a.split('.');
+  const pb = b.split('.');
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const sa = pa[i] ?? '';
+    const sb = pb[i] ?? '';
+    const na = Number(sa);
+    const nb = Number(sb);
+    if (sa !== '' && sb !== '' && Number.isFinite(na) && Number.isFinite(nb)) {
+      if (na !== nb) return na - nb;
+    } else if (sa !== sb) {
+      return sa < sb ? -1 : 1;
+    }
+  }
+  return 0;
+}
+
+/**
  * 归一化版本号：去除上游常见的产品名前缀与 v 前缀。
  *
  * 例：
@@ -539,14 +613,22 @@ export async function fetchJsonApi(
  *   jq-1.8.2        → 1.8.2          （jqlang/jq）
  *   bun-v1.4.2      → 1.4.2          （oven-sh/bun）
  *   jdk-25.0.4.1+1  → 25.0.4.1+1     （adoptium）
- *   go1.24.4        → go1.24.4       （无 v，保持原样）
+ *   VeraCrypt_1.26.29 → 1.26.29      （veracrypt，下划线前缀）
+ *   go1.24.4        → go1.24.4       （无 v / 分隔符，保持原样）
  *   2026.08.19      → 2026.08.19     （纯数字日期版本，保持原样）
  *
  * 目的：前端多处按 `v{version}` 展示，若版本自带 v / 产品名前缀会出现「vv1.2.3」；
  * 同时 URL 模板里的 {version_no_v} 等变量也会因前缀而拼接错误。
  */
 export function normalizeVersion(raw: string): string {
-  return raw.trim().replace(/^[A-Za-z]+-/, '').replace(/^v/i, '');
+  return raw
+    .trim()
+    // 产品名前缀：字母 + 分隔符（- 或 _）+ 随后的版本号（可带 v），
+    // 如 jq-1.8.2 / VeraCrypt_1.26.29 / release-3.4.3 / bun-v1.4.2。
+    // 要求分隔符后紧跟数字（或 v+数字），避免误伤 go1.24.4 这类无分隔符版本。
+    .replace(/^[A-Za-z]+[-_](?=v?\d)/, '')
+    // 纯 v 前缀：仅当紧跟数字时剥离，避免把 VeraCrypt 这类以 V 开头的产品名截断
+    .replace(/^v(?=\d)/i, '');
 }
 
 /**
@@ -578,6 +660,8 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
       checksums = result.checksums;
     } else if (sync.type === 'json-api' && sync.url && sync.jsonPath?.version) {
       newVersion = normalizeVersion(await fetchJsonApi(sync.url, sync.jsonPath.version, env, sync.pick));
+    } else if (sync.type === 'text' && sync.url && sync.regex) {
+      newVersion = normalizeVersion(await fetchTextRegex(sync.url, sync.regex, env, sync.highest));
     } else {
       throw new Error(`Invalid versionSync config for ${entry.id}`);
     }
@@ -656,9 +740,13 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
 
     // SHA256 校验和：
     //   - 若从官方校验和文件解析到结果，按平台写入 checksums
-    //   - 版本号变更后旧哈希必然失效，未解析到新值的平台一律清空，避免误导客户端校验失败
+    //   - 版本号变更后旧哈希必然失效：整体替换，未解析到新值的平台一律清空，
+    //     否则会沿用上一版本的旧哈希，导致客户端完整性校验必然失败；
+    //   - 版本未变时合并，避免某平台校验和临时拉取失败反而清掉原本有效的旧值。
     if (checksums && Object.keys(checksums).length > 0) {
-      entry.checksums = { ...(entry.checksums ?? {}), ...checksums };
+      entry.checksums = newVersion !== oldVersion
+        ? { ...checksums }
+        : { ...(entry.checksums ?? {}), ...checksums };
     } else {
       delete entry.checksums;
     }

@@ -357,8 +357,13 @@ async function raceSources(
         out.push({ url, ok: true, status: res.status });
         return res;
       }
-      // 非 2xx 或 HTML 响应：释放响应体并视为失败
-      res.body?.cancel();
+      // 非 2xx 或 HTML 响应：释放响应体并视为失败。
+      // cancel() 返回 Promise，不 await 会产生未处理的 rejection，故这里吞掉释放异常。
+      try {
+        await res.body?.cancel();
+      } catch {
+        /* 释放响应体失败可忽略 */
+      }
       out.push({ url, ok: false, status: res.status, error: isHtml ? 'html_response' : undefined });
       throw new Error(isHtml ? 'HTML response' : `HTTP ${res.status}`);
     } catch (e) {

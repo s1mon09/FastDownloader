@@ -49,11 +49,9 @@ id = "15c9157a3d5c4195a4349ac128b8f407"
 #   SELECT blob1 AS path, quantileWeighted(0.75)(double1, _sample_interval) AS p75_lcp
 #   FROM fastdl_rum GROUP BY path ORDER BY p75_lcp DESC
 #
-# 临时停用：账号尚未开通 Analytics Engine（部署报 code 10089）。
-# 待控制台启用后可取消下方注释恢复 RUM 采集：
-# [[analytics_engine_datasets]]
-# binding = "RUM"
-# dataset = "fastdl_rum"
+[[analytics_engine_datasets]]
+binding = "RUM"
+dataset = "fastdl_rum"
 
 # 原生速率限制绑定：下载接口每 IP 每分钟 60 次
 # 相比 KV 计数器：原子计数（无竞态）、零 KV 读写消耗（免费版 KV 每日仅 1000 次写入）

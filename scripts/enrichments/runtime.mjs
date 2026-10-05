@@ -11,7 +11,13 @@ export default {
       macos: 'https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-MacOSX-x86_64.pkg',
       linux: 'https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Linux-x86_64.sh',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // repo.anaconda.com/miniconda/ 目录列表按时间倒序，首个 Windows 安装包即最新版。
+      // 正则锚定 Windows-x86_64.exe，避免匹配到其它平台/其它 Python 版本的包。
+      url: 'https://repo.anaconda.com/miniconda/',
+      regex: 'Miniconda3-py310_([0-9][0-9.]*)-1-Windows-x86_64\\.exe',
+    },
   },
   'bun-1.0.20': {
     // bun 的 release tag 形如 bun-v1.4.2，故模板需补 bun-v 前缀；
@@ -80,7 +86,8 @@ export default {
       url: 'https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/releases-index.json',
       // releases-index[0] 是最高 channel（可能是 go-live 的 RC，非稳定版），
       // 故按 support-phase=active 严格筛选当前稳定 channel，再取其 latest-sdk。
-      pick: { where: { 'support-phase': 'active' } },
+      // 响应是 { releases-index: [...] } 对象，故需 pick.from 先定位到数组。
+      pick: { from: 'releases-index', where: { 'support-phase': 'active' } },
       jsonPath: { version: 'latest-sdk' },
     },
   },

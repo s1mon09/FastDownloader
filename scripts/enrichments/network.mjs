@@ -73,6 +73,25 @@ export default {
       },
     },
   },
+  bitcomet: {
+    // BitComet 的 Windows 安装包只在官网以「一次性签名的 CloudFront 链接」分发
+    // （每次请求 token 都不同，形如 https://d1vnov0b4l0has.cloudfront.net/<rand>.exe），
+    // 无法作为稳定直链；/archive/、/achive/ 下的 .exe 也会 302 到 not_available。
+    // 因此仅收录实测可用的 macOS / Linux 官方直链，Windows 引导用户走官网。
+    platformUrls: {
+      macos: 'https://download.bitcomet.com/mac/BitComet_{version}.dmg',
+      linux: 'https://download.bitcomet.com/linux/x86_64/BitComet-{version}-x86_64.deb',
+    },
+    // 官网无版本 JSON API、GitHub 无仓库。首页 <body> 的 data-version 即当前
+    // Windows 正式版（如 data-version="2.22"）。注意下载页 /en/download 已 404，
+    // 必须用首页 /en；且 mac/linux 版本可能分叉（各自 data-mac-version /
+    // data-linux-version），本处只用 Windows 版做展示与模板基准。
+    versionSync: {
+      type: 'text',
+      url: 'https://www.bitcomet.com/en',
+      regex: 'data-version="([\\d.]+)"',
+    },
+  },
   transmission: {
     platformUrls: {
       windows:
@@ -95,7 +114,12 @@ export default {
       // 4.6.x 的 macOS 包为通用版，文件名不带 Arm/Intel 后缀
       macos: 'https://www.wireshark.org/download/osx/Wireshark%20{version}.dmg',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 官网下载页正文中的 "Stable Release: x.y.z"（GitLab API 抓取不稳定，不用）。
+      url: 'https://www.wireshark.org/download.html',
+      regex: 'Stable Release:\\s*([\\d.]+)',
+    },
   },
   winscp: {
     platformUrls: {
@@ -105,20 +129,38 @@ export default {
       // 因此该条目下载按钮不可用，仅作为「官方来源指引」展示。
       windows: 'https://winscp.net/download/WinSCP-{version}-Setup.exe/download',
     },
-    versionSync: { type: 'static' },
+    // 下载页中当前版的安装包文件名 "WinSCP-x.y.z-Setup.exe"。
+    // 因该站有 Cloudflare 防护，Worker 出口可能抓取失败，失败时同步器保持原值
+    // （不写入错误版本），故无害。
+    versionSync: {
+      type: 'text',
+      url: 'https://winscp.net/eng/downloads.php',
+      regex: 'WinSCP-([\\d.]+)-Setup\\.exe',
+    },
   },
   putty: {
     platformUrls: {
       windows:
         'https://the.earth.li/~sgtatham/putty/{version}/w64/putty-64bit-{version}-installer.msi',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // latest/ 目录 listing 中的 putty-x.y.tar.gz 即当前稳定版。
+      url: 'https://the.earth.li/~sgtatham/putty/latest/',
+      regex: 'putty-([\\d.]+)\\.tar\\.gz',
+    },
   },
   anydesk: {
     platformUrls: {
       windows: 'https://download.anydesk.com/AnyDesk.exe',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 官方 changelog.txt 首行（"<日期> - x.y.z (Windows)"）即最新 Windows 版。
+      // 下载链接为固定 latest 直链，此处只用于展示版本。
+      url: 'https://download.anydesk.com/changelog.txt',
+      regex: '- ([\\d.]+) \\(Windows\\)',
+    },
   },
   mobaxterm: {
     platformUrls: {
@@ -126,6 +168,7 @@ export default {
       windows:
         'https://download.mobatek.net/2652026082870834/MobaXterm_Installer_v26.5.zip',
     },
+    // MobaXterm 下载路径含内部构建号，无法由版本号重建，且无版本接口，故保留静态。
     versionSync: { type: 'static' },
   },
   filezilla: {
@@ -137,6 +180,11 @@ export default {
       linux:
         'https://download.filezilla-project.org/client/FileZilla_{version}_x86_64-linux-gnu.tar.bz2',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      // 实测官网首页原始 HTML 中不含版本串（新闻区为前端渲染），
+      // 且 download.filezilla-project.org/client/ 目录列表无法解析出版本文件名，
+      // 无稳定机器可读来源，故保留静态。
+      type: 'static',
+    },
   },
 };

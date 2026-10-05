@@ -48,13 +48,17 @@ const app = new Hono<{ Bindings: Env }>();
 
 app.use('*', async (c, next) => {
   const allowedOrigins = resolveAllowedOrigins(c.env as { ALLOWED_ORIGINS?: string }, c.req.url);
-  await cors({
+  const corsRes = await cors({
     origin: (origin) => (origin && isOriginAllowed(origin, allowedOrigins)) ? origin : null,
     allowMethods: ['GET', 'POST', 'OPTIONS'],
     allowHeaders: ['Content-Type', 'Authorization', 'X-Device-Id', 'X-Pow-Nonce'],
     exposeHeaders: ['Content-Disposition', 'Content-Length', 'Content-Range'],
     maxAge: 86400,
   })(c, next);
+  // OPTIONS 预检由 cors 中间件直接返回 204（不再调用 next 进入后续中间件），
+  // 必须把这个响应原样向上返回，否则 Hono 会因上下文未 finalize 抛
+  // "Context is not finalized" 并返回 500（带自定义头的跨域 POST 预检会因此全部失败）。
+  if (corsRes) return corsRes;
   // CORS 头是按请求 Origin 动态反射的，而边缘缓存键不含 Origin；
   // 声明 Vary: Origin 让 Workers Cache 按 Origin 分变体，避免把某来源的 CORS 头复用给其他来源。
   c.header('Vary', 'Origin');
@@ -105,12 +109,12 @@ app.get('/', (c) => {
       'GET /api/health',
       'GET /api/catalog',
       'GET /api/catalog/:id',
+      'GET /api/catalog/:id/versions',
       'GET /api/guides',
       'GET /api/guide/:manager',
       'GET /api/guide/:manager/commands',
       'GET /api/stats',
       'GET /api/stats/:id',
-      'POST /api/stats/:id',
       'GET /api/stats/top/ranked',
       'POST /api/report/:id',
       'GET /api/report',

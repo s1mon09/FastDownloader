@@ -37,6 +37,8 @@ export default {
       macos: 'https://windsurf.com/editor/windsurf-macos.dmg',
       linux: 'https://windsurf.com/editor/windsurf-linux-x64.tar.gz',
     },
+    // Windsurf 仅 changelog 页面含版本号，无稳定的机器可读接口；下载链接为固定 latest 直链，
+    // 无法据此自动更新版本展示，故保留静态。
     versionSync: { type: 'static' },
   },
   'cursor-0.42.0': {
@@ -47,11 +49,14 @@ export default {
       macos: 'https://api2.cursor.sh/updates/download/golden/darwin-universal/cursor/3.5',
       linux: 'https://api2.cursor.sh/updates/download/golden/linux-x64/cursor/3.5',
     },
+    // Cursor 下载接口虽有 version 字段，但现行下载已改用 commitSha，旧 golden 模板疑似失效，
+    // 无法保证同步后的链接可用，故保留静态。
     versionSync: { type: 'static' },
   },
   'sublime-text-4.4169': {
-    // Sublime 下载文件名用 build 号（4169），与展示版本（4.4169）不同，
-    // 且 mac 包为 .zip，故此处直接写死各平台 URL（该条目为 static，无需模板变量）。
+    // Sublime 官方更新检查接口返回的是 build 号（latest_version=4215，数字类型），
+    // 与展示版本（4.4169）格式不一致且同步器 json-api 只接受字符串，故不用其自动同步。
+    // 各平台 URL 按 build 号写死（该条目为 static，无需模板变量）。
     platformUrls: {
       windows: 'https://download.sublimetext.com/sublime_text_build_4169_x64_setup.exe',
       macos: 'https://download.sublimetext.com/sublime_text_build_4169_mac.zip',
@@ -126,6 +131,8 @@ export default {
       linux:
         'https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.1.8/android-studio-rabbit1-linux.tar.gz',
     },
+    // Android Studio 无稳定版本接口，且安装包名含版本代号（rabbit1）无法由版本号模板化，
+    // 故保留静态（升级需手动更新 version 与三条链接）。
     versionSync: { type: 'static' },
   },
 };

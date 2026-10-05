@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
-import { getSoftwareVersions, reportFailure } from '../api';
+import { getSoftwareVersions, reportFailure, testMirrorLatency } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
@@ -41,6 +41,43 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
   );
 }
 
+// ===== 镜像源延迟测速 =====
+
+/** 测速结果缓存有效期（5 分钟），仅内存、不落 localStorage */
+const LATENCY_CACHE_TTL_MS = 5 * 60 * 1000;
+
+/** 模块级测速缓存：url → { latency, at }，跨弹窗复用，避免重复探测 */
+const latencyCache = new Map<string, { latency: number; at: number }>();
+
+/** 读取缓存，命中且未过期返回延迟值；过期则清理并返回 undefined */
+function readLatencyCache(url: string): number | undefined {
+  const hit = latencyCache.get(url);
+  if (!hit) return undefined;
+  if (Date.now() - hit.at > LATENCY_CACHE_TTL_MS) {
+    latencyCache.delete(url);
+    return undefined;
+  }
+  return hit.latency;
+}
+
+/** 写入测速缓存 */
+function writeLatencyCache(url: string, latency: number): void {
+  latencyCache.set(url, { latency, at: Date.now() });
+}
+
+/**
+ * 生成测速徽章文案与配色类。
+ * 复用项目已有的 swap-tag 配色类：快=绿、一般=青、较慢=黄、不可达/测速中=暗。
+ * latency 为 undefined 表示尚在测速，-1 表示不可达/超时。
+ */
+function describeLatency(latency: number | undefined): { text: string; cls: string } {
+  if (latency === undefined) return { text: '测速中…', cls: 'tag-dim' };
+  if (latency === -1) return { text: '不可达', cls: 'tag-dim' };
+  if (latency <= 300) return { text: `快 · ${latency}ms`, cls: 'tag-green' };
+  if (latency <= 800) return { text: `一般 · ${latency}ms`, cls: 'tag-cyan' };
+  return { text: `较慢 · ${latency}ms`, cls: 'tag-yellow' };
+}
+
 export default function DownloadDialog({ software, open, onClose }: DownloadDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   // 保存打开弹窗前的焦点元素，关闭后恢复
@@ -60,6 +97,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [reportHidden, setReportHidden] = useState(false);
   // 本次反馈是否为重复上报（同一来源已反馈过，未重复计数）
   const [reportDuplicate, setReportDuplicate] = useState(false);
+  // 各源测速结果：url → 延迟毫秒（-1 表示不可达/超时）；缺失表示仍在测速
+  const [latencies, setLatencies] = useState<Record<string, number>>({});
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
   useEffect(() => {
@@ -223,6 +262,57 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     () => availableSources.filter((item) => item !== primarySource),
     [availableSources, primarySource],
   );
+
+  // 非主推荐源按「稳定性 + 延迟」重排：可达者按延迟升序，不可达/未测出排最后。
+  // platform（推荐）固定为主 CTA，不参与重排。
+  const sortedOtherSources = useMemo(() => {
+    const score = (url: string): number => {
+      const l = latencies[url];
+      if (l === undefined || l === -1) return Number.POSITIVE_INFINITY;
+      return l;
+    };
+    return [...otherSources].sort((a, b) => {
+      const sa = score(a.url);
+      const sb = score(b.url);
+      if (sa === sb) return 0;
+      return sa - sb;
+    });
+  }, [otherSources, latencies]);
+
+  // 打开弹窗或平台/版本切换（导致 URL 变化）时，对可用镜像源并发测速。
+  // - 命中缓存直接采用，未命中才发探测，避免重复请求；
+  // - 结果陆续到达即写入，不阻塞列表展示，到达后由 sortedOtherSources 自动重排；
+  // - cancelled 标志确保关闭弹窗或切换后丢弃过期结果，避免 setState 竞争。
+  useEffect(() => {
+    if (!open) return;
+    const targets = availableSources.filter(
+      (item) => /^https?:/i.test(item.url) && item.source.kind !== 'link',
+    );
+    const initial: Record<string, number> = {};
+    const toProbe: string[] = [];
+    for (const t of targets) {
+      const cached = readLatencyCache(t.url);
+      if (cached !== undefined) initial[t.url] = cached;
+      else toProbe.push(t.url);
+    }
+    setLatencies(initial);
+    if (toProbe.length === 0) return;
+    let cancelled = false;
+    for (const url of toProbe) {
+      testMirrorLatency(url, 4000)
+        .then((latency) => {
+          if (cancelled) return;
+          writeLatencyCache(url, latency);
+          setLatencies((prev) => ({ ...prev, [url]: latency }));
+        })
+        .catch(() => {
+          /* testMirrorLatency 自身已收敛为 -1，这里仅兜底 */
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [open, availableSources]);
 
   // 打开弹窗时：按用户偏好/系统自动选中平台；若该软件不支持则退回其支持的首个平台
   useEffect(() => {
@@ -408,7 +498,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               <span className="dl-primary-title">立即下载</span>
             </a>
             <p className="dl-primary-note">
-              自动从最快的可用镜像获取，不用自己挑源
+              服务端自动挑选可用的下载源，不用自己挑
               <span className="dl-primary-meta">
                 v{displayVersion} · {PLATFORM_LABELS[selectedPlatform]} · {formatFileSize(software.size)}
               </span>
@@ -443,8 +533,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             </button>
             {showAllSources && (
               <div className="dl-source-list dl-source-list-advanced">
-                {otherSources.map(({ source, url }) => {
+                {sortedOtherSources.map(({ source, url }) => {
                   const isHomepage = source.id === 'homepage';
+                  // 官网链接源不是下载文件，不测速、不展示延迟徽章
+                  const showLatency = source.kind !== 'link' && /^https?:/i.test(url);
+                  const badge = describeLatency(latencies[url]);
                   return (
                     <a
                       key={source.id}
@@ -459,6 +552,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                         <span className="dl-source-name">{source.name}</span>
                         <span className="dl-source-domain">{source.desc}</span>
                       </div>
+                      {showLatency && (
+                        <span className={`swap-tag ${badge.cls}`} title="基于你当前网络的测速结果">
+                          {badge.text}
+                        </span>
+                      )}
                       <span className="dl-source-action">
                         {isHomepage ? '访问' : '下载'}
                         <span className="dl-action-arrow" aria-hidden="true">{isHomepage ? '→' : '↓'}</span>

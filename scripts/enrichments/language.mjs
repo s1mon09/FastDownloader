@@ -18,9 +18,11 @@ export default {
       // ordering 参数无效；version 字段只是主版本号（数字，如 3），
       // 故改为：按 is_latest 挑出最新稳定版，再用正则从 name（"Python 3.14.8"）
       // 中提取版本号。where 里的 '^Python 3\\.' 用于排除
-      // "Python 2.7.18" 与 "Python install manager"。
+      // "Python 2.7.18" 与 "Python install manager"；
+      // pre_release: false 额外排除预发布版（如 3.15 目前仅有 alpha，
+      // 一旦其被标为 is_latest 也不会被取作「最新稳定版」）。
       pick: {
-        where: { is_latest: true, name: '^Python 3\\.' },
+        where: { is_latest: true, pre_release: false, name: '^Python 3\\.' },
         extract: '([\\d.]+)$',
       },
       jsonPath: { version: 'name' },
@@ -87,7 +89,14 @@ export default {
       macos: 'https://static.rust-lang.org/rustup/dist/x86_64-apple-darwin/rustup-init',
       linux: 'https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // Rust 稳定通道清单（TOML）：[pkg.rust] 段的 version 字段即当前稳定版
+      // （形如 "1.99.0 (b940084d7 2026-09-28)"，正则只取数字部分）。
+      // rustup-init 链接为定值，此处只用于展示版本。
+      url: 'https://static.rust-lang.org/dist/channel-rust-stable.toml',
+      regex: '\\[pkg\\.rust\\]\\s*version = "([0-9.]+)',
+    },
   },
   'openjdk-25.0.3': {
     // Temurin 的下载文件名带下划线形式的版本（25.0.4.1_1），无法由 tag

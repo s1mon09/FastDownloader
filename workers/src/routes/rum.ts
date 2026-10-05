@@ -46,12 +46,18 @@ rum.post('/', async (c) => {
     return c.json({ error: 'invalid_payload', message: 'Invalid RUM payload' }, 400);
   }
 
-  let data: Record<string, unknown>;
+  let parsed: unknown;
   try {
-    data = JSON.parse(body) as Record<string, unknown>;
+    parsed = JSON.parse(body);
   } catch {
     return c.json({ error: 'invalid_json', message: 'Invalid RUM payload' }, 400);
   }
+  // JSON.parse 对 null / 数字 / 字符串 / 数组同样会成功，但只有对象才有指标字段；
+  // 缺少这层判断时，body 为字面量 `null` 会让下面的 `data.lcp` 抛 TypeError 变成 500。
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    return c.json({ error: 'invalid_payload', message: 'Invalid RUM payload' }, 400);
+  }
+  const data = parsed as Record<string, unknown>;
 
   const lcp = toNumber(data.lcp);
   const inp = toNumber(data.inp);

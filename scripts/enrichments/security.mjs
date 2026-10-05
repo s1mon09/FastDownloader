@@ -6,8 +6,8 @@
  */
 export default {
   'tor-browser': {
-    // Tor 官方 downloads.json 长期不稳定（多次超时），改用静态配置；
-    // 版本号嵌在路径中，升级时需同时更新 version 与这三条链接。
+    // Tor 官方 downloads.json 长期不稳定（多次超时/不可达），无法确认其结构与版本字段，
+    // 故保留静态；版本号嵌在路径中，升级时需同时更新 version 与这三条链接。
     platformUrls: {
       windows:
         'https://dist.torproject.org/torbrowser/{version}/tor-browser-windows-x86_64-portable-{version}.exe',
@@ -36,9 +36,8 @@ export default {
     },
   },
   veracrypt: {
-    // VeraCrypt 的 release tag 形如 `VeraCrypt_1.26.29`，normalizeVersion 只剥离
-    // 「字母 + 连字符」前缀（如 Audacity-），下划线前缀无法剥离，同步后版本号会
-    // 变成 vVeraCrypt_1.26.29，故改用静态配置，避免版本号被污染。
+    // release tag 形如 VeraCrypt_1.26.29，normalizeVersion 已能剥离下划线产品名前缀（→1.26.29）。
+    // platformUrls 仅作同步失败时的兜底，实际链接由 assetMatch 从 release.assets 精确解析。
     platformUrls: {
       windows:
         'https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/VeraCrypt_Setup_x64_1.26.29.msi',
@@ -47,7 +46,15 @@ export default {
       linux:
         'https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/veracrypt-1.26.29-Ubuntu-24.04-amd64.deb',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'veracrypt/VeraCrypt',
+      assetMatch: {
+        windows: '^VeraCrypt_Setup_x64_[\\d.]+\\.msi$',
+        macos: '^VeraCrypt_[\\d.]+\\.dmg$',
+        linux: '^veracrypt-[\\d.]+-Ubuntu-[\\d.]+-amd64\\.deb$',
+      },
+    },
   },
   cryptomator: {
     platformUrls: {
@@ -112,7 +119,13 @@ export default {
       macos: 'https://nmap.org/dist/nmap-{version}.dmg',
       linux: 'https://nmap.org/dist/nmap-{version}.tar.bz2',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // dist/ 目录页正文中的 "The latest Nmap release is version x.y.z."。
+      // 句子以句点结尾，故用 (\\d+(?:\\.\\d+)+) 而非 ([\\d.]+)，避免把句末点号并入版本号。
+      url: 'https://nmap.org/dist/',
+      regex: 'latest Nmap release is version (\\d+(?:\\.\\d+)+)',
+    },
   },
   openvpn: {
     platformUrls: {
@@ -120,19 +133,32 @@ export default {
       windows:
         'https://swupdate.openvpn.org/community/releases/OpenVPN-2.7.7-I001-amd64.msi',
     },
+    // 文件名含构建后缀（-I001），版本号无法重建该段，且官方目录列表抓取失败，故保留静态。
     versionSync: { type: 'static' },
   },
   wireguard: {
     platformUrls: {
       windows: 'https://download.wireguard.com/windows-client/wireguard-installer.exe',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // wireguard-windows 仓库 tag 列表（gitweb），首个 wireguard-windows-x.y.tar.xz 即最新 tag。
+      // 下载链接为固定 latest 直链，此处只用于展示版本。
+      url: 'https://git.zx2c4.com/wireguard-windows/refs/tags',
+      regex: 'wireguard-windows-([\\d.]+)\\.tar\\.xz',
+    },
   },
   gpg4win: {
     platformUrls: {
       windows: 'https://files.gpg4win.org/gpg4win-{version}.exe',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      // 官网下载页正文中的 "Gpg4win x.y.z (Released..."。
+      // 不用 files.gpg4win.org/ 目录（其索引曾出现陈旧版本）。
+      url: 'https://www.gpg4win.org/download.html',
+      regex: 'Gpg4win\\s+([\\d.]+)\\s*\\(Released',
+    },
   },
   'sandboxie-plus': {
     platformUrls: {

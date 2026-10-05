@@ -36,6 +36,9 @@ export const SEARCH_ALIASES: Record<string, string> = {
   下载视频: 'yt-dlp',
   文本搜索: 'ripgrep',
   代码搜索: 'ripgrep',
+  // BT 下载客户端的中文俗称
+  比特彗星: 'bitcomet',
+  彗星: 'bitcomet',
   // 命令行工具（cli 类别）
   json: 'jq',
   json处理: 'jq',

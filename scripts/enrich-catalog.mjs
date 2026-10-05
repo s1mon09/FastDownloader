@@ -98,6 +98,19 @@ function validateEnrichments(catalog) {
       if (typeof vs.jsonPath?.version !== 'string' || !vs.jsonPath.version) {
         errors.push(`${id}: json-api 需要 jsonPath.version`);
       }
+      if (vs.pick?.from !== undefined && (typeof vs.pick.from !== 'string' || !vs.pick.from)) {
+        errors.push(`${id}: json-api pick.from 必须是非空点分路径`);
+      }
+    } else if (vs.type === 'text') {
+      if (typeof vs.url !== 'string' || !/^https:\/\//.test(vs.url)) {
+        errors.push(`${id}: text 需要合法的 https url`);
+      }
+      if (typeof vs.regex !== 'string' || !vs.regex) {
+        errors.push(`${id}: text 需要 regex（取第 1 个捕获组为版本号）`);
+      }
+      if (vs.highest !== undefined && typeof vs.highest !== 'boolean') {
+        errors.push(`${id}: text highest 必须为布尔值`);
+      }
     } else if (vs.type !== 'static') {
       errors.push(`${id}: 未知 versionSync.type「${vs.type}」`);
     }
@@ -119,6 +132,7 @@ function validateEnrichments(catalog) {
       checkRegex(`${id}.checksumJson.match.${plat}`, vs.checksumJson?.match?.[plat]);
     }
     checkRegex(`${id}.pick.extract`, vs.pick?.extract);
+    checkRegex(`${id}.regex`, vs.regex);
     for (const [key, value] of Object.entries(vs.pick?.where ?? {})) {
       // 仅以 ^ 开头的字符串会按正则解析，其余为严格相等
       if (typeof value === 'string' && value.startsWith('^')) {

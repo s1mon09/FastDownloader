@@ -50,7 +50,7 @@ export interface MirrorSource {
  * （如南京大学/阿里云/腾讯云目前只覆盖部分软件）。
  */
 export const MIRROR_SOURCES: MirrorSource[] = [
-  { id: 'platform', name: '推荐下载', desc: '自动挑一个最快的可用镜像，不用自己选', kind: 'recommended', badge: '推荐' },
+  { id: 'platform', name: '推荐下载', desc: '自动在官方源与国内镜像间挑选可用源，无需自己选', kind: 'recommended', badge: '推荐' },
   { id: 'huawei',   name: '华为云',   desc: '华为云镜像站直连，速度稳定；新版本可能晚 1-3 天', kind: 'mirror', badge: '镜像' },
   { id: 'nju',      name: '南京大学', desc: '教育网镜像，校园网内很快；新版本可能晚几天', kind: 'mirror', badge: '镜像' },
   { id: 'aliyun',   name: '阿里云',   desc: '阿里云镜像站直连，商业 CDN，通常最稳', kind: 'mirror', badge: '镜像' },

@@ -170,6 +170,31 @@ const TUTORIALS: Record<string, SoftwareTutorial> = {
     ],
   },
 
+  // ===== BitComet =====
+  bitcomet: {
+    installSteps: [
+      { title: '确认安装包', desc: 'macOS 包名为 BitComet_2.22.0.dmg；Linux 为 BitComet-2.22.0-x86_64.deb，请核对文件名与版本' },
+      { title: 'macOS 安装', desc: '打开 BitComet_2.22.0.dmg，将 BitComet 拖入「应用程序」后启动' },
+      { title: 'Linux 安装', desc: '在 Debian / Ubuntu 等发行版执行安装命令；其他发行版可改用官网提供的 AppImage / Flatpak', command: 'sudo dpkg -i BitComet-2.22.0-x86_64.deb' },
+      { title: 'Windows 用户', desc: 'BitComet 的 Windows 安装包只在官网以一次性签名链接分发，无可直链，请前往 bitcomet.com 官网下载' },
+      { title: '启动并检查版本', desc: '启动 BitComet，在「帮助」→「关于」中确认版本为 2.22.0' },
+    ],
+    swapCommands: [],
+    firstRun: [
+      { title: '设置界面语言', desc: '在「工具」→「选项」→「界面」中把语言切换为简体中文，重启后生效' },
+      { title: '设置下载目录', desc: '在「选项」→「任务」中指定默认下载保存路径，建议放在空间充足的磁盘' },
+      { title: '开启协议加密', desc: '在「选项」→「连接」中启用协议加密，并考虑使用随机端口，减少被扫描与限速' },
+      { title: '按需限速', desc: '在「选项」的带宽/连接设置中配置上传、下载限速，避免占满带宽影响其他应用' },
+    ],
+    tips: [
+      'BitComet 为非商用免费软件，个人家用免费；商用请遵守其授权协议',
+      '只从 BitComet 官网（bitcomet.com）或本站下载，避免第三方二次打包的「增强版/绿色版」',
+      'Windows 版请核对安装包的数字签名，降低捆绑与篡改风险',
+      '下载种子时注意版权，仅下载自己有权获取的资源；公开网络建议开启协议加密',
+      '本目录仅收录 macOS 与 Linux 官方直链，Windows 安装包请前往官网获取',
+    ],
+  },
+
   // ===== Transmission =====
   transmission: {
     installSteps: [

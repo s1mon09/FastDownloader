@@ -11,7 +11,13 @@ export default {
       macos: 'https://dl.google.com/chrome/mac/universal/stable/GGRO/googlechrome.dmg',
       linux: 'https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'json-api',
+      // Chrome 官方版本历史 API：versions[0] 即稳定版最新完整版本号。
+      // 三条下载链接均为 Google 固定 latest 直链（不含版本占位符），故此处只用于展示版本。
+      url: 'https://versionhistory.googleapis.com/v1/chrome/platforms/win64/channels/stable/versions?page_size=1',
+      jsonPath: { version: 'versions.0.version' },
+    },
   },
   'firefox-150.0.3': {
     platformUrls: {
@@ -47,7 +53,14 @@ export default {
     platformUrls: {
       windows: 'https://go.microsoft.com/fwlink/?linkid=2093437',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'json-api',
+      // Edge 企业更新 API：products 中 Product=Stable 的 Releases[0] 为最新稳定版
+      // （Releases 按发布时间倒序）。下载链接为 fwlink 定值，此处只用于展示版本。
+      url: 'https://edgeupdates.microsoft.com/api/products?view=enterprise',
+      pick: { where: { Product: 'Stable' } },
+      jsonPath: { version: 'Releases.0.ProductVersion' },
+    },
   },
   'opera-106.0.4998.19': {
     platformUrls: {
@@ -55,6 +68,8 @@ export default {
       macos: 'https://download3.operacdn.com/pub/opera/desktop/{version}/mac/Opera_{version}_Setup.dmg',
       linux: 'https://download3.operacdn.com/pub/opera/desktop/{version}/linux/opera-stable_{version}_amd64.deb',
     },
+    // Opera 官方自动更新接口（autoupdate.geo.opera.com）对数据中心/非本地区域返回 451，
+    // CDN 目录列表按版本字符串排序（非发布时间）无法可靠取最新，故保留静态。
     versionSync: { type: 'static' },
   },
   'brave-1.61.101': {
