@@ -3,6 +3,7 @@ import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-do
 import { API_BASE, checkHealth } from '../api';
 import { getThemePref, setThemePref, applyTheme, watchSystemTheme, type ThemePref } from '../theme';
 import CommandPalette from './CommandPalette';
+import InstallPrompt from './InstallPrompt';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
 export const APP_VERSION = 'v1.9.0';
@@ -253,6 +254,7 @@ export default function Layout() {
             >
               <kbd>?</kbd>
             </button>
+            <InstallPrompt />
             <button
               className="theme-toggle"
               onClick={cycleTheme}

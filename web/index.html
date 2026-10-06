@@ -18,6 +18,11 @@
     <meta name="apple-mobile-web-app-title" content="MIRROR_STATION" />
     <link rel="canonical" href="https://kodao.site/" />
 
+    <!-- 预连接后端 API：首页挂载即请求 /api/catalog，提前完成 DNS 解析与 TLS 握手，
+         缩短首个接口请求的往返延迟（connect-src 已包含该源，preconnect 不会被 CSP 拦截）。 -->
+    <link rel="preconnect" href="https://api.kodao.site" crossorigin />
+    <link rel="dns-prefetch" href="https://api.kodao.site" />
+
     <!-- 站点验证：百度搜索资源平台 -->
     <meta name="baidu-site-verification" content="codeva-013vCxoEvc" />
 
@@ -29,7 +34,7 @@
 
     <!-- Content-Security-Policy：限制资源加载源，防 XSS 纵深防御。
          script-src 保留 static.cloudflareinsights.com，以便日后启用「自动安装」时边缘注入的信标不被 CSP 拦截。 -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; connect-src 'self' https://api.kodao.site https://kodao.site; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https://api.kodao.site https://kodao.site; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta http-equiv="Referrer-Policy" content="no-referrer" />
 
@@ -87,13 +92,10 @@
     }
     </script>
 
-    <!-- 从 Google Fonts 加载正文字体 Inter + 等宽 JetBrains Mono + 品牌 Major Mono Display -->
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Major+Mono+Display&display=swap"
-      rel="stylesheet"
-    />
+    <!-- 不再外链 Google Fonts：fonts.googleapis.com 在中国大陆网络普遍不可达，每次访问都会在
+         控制台产生 net::ERR_ABORTED 报错，并让首屏多出一个必定失败的第三方请求（还会阻塞渲染）。
+         字体改用系统字体栈（见 styles.css 的 --font-sans / --font-mono / --font-display 令牌），
+         本机已安装 Inter / JetBrains Mono / Major Mono Display 时仍会优先使用，视觉无强制降级。 -->
     <title>镜像下载加速平台 | 国内镜像一键下载 + 安装指南 + 换源命令</title>
   </head>
   <body>

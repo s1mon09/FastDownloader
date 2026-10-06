@@ -38,9 +38,12 @@ function cspConnectSrc(origins: string[]): Plugin {
   return {
     name: 'csp-connect-src',
     transformIndexHtml(html) {
-      return html.replace(/connect-src([^;]*);/, (match, sources) => {
+      // 仅匹配「指令边界处」的 connect-src（前导 ; 或字符串开头）。
+      // 不可用裸 /connect-src([^;]*);/：HTML 注释里出现 connect-src 字样时会被误匹配，
+      // 导致镜像源被错误追加到注释后的第一条指令（如 default-src）上。
+      return html.replace(/(;\s*|^)connect-src([^;]*);/, (match, lead: string, sources: string) => {
         const additions = origins.filter((origin) => origin && !sources.includes(origin))
-        return additions.length ? `connect-src${sources} ${additions.join(' ')};` : match
+        return additions.length ? `${lead}connect-src${sources} ${additions.join(' ')};` : match
       })
     },
   }

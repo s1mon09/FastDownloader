@@ -3540,8 +3540,9 @@ mark.hl {
   color: inherit;
 }
 
-/* ===== 主题切换按钮（浅色 / 深色 / 跟随系统循环） ===== */
-.theme-toggle {
+/* ===== 顶栏图标按钮（主题切换 / 安装应用） ===== */
+.theme-toggle,
+.install-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -3555,11 +3556,13 @@ mark.hl {
   cursor: pointer;
   transition: all var(--dur-fast) var(--ease-out);
 }
-.theme-toggle:hover {
+.theme-toggle:hover,
+.install-btn:hover {
   border-color: var(--neon-cyan);
   color: var(--neon-cyan);
 }
-.theme-toggle svg {
+.theme-toggle svg,
+.install-btn svg {
   display: block;
 }
 

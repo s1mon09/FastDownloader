@@ -5,7 +5,12 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import { initRum } from './rum';
+import { initInstallPrompt } from './pwa-install';
 import './styles.css';
+
+// 尽早捕获 PWA 安装事件（beforeinstallprompt 每次加载只触发一次，
+// 需在 React 挂载前注册监听，否则可能错过导致安装入口不出现）
+initInstallPrompt();
 
 // 挂载 React 应用，启用 BrowserRouter 以支持客户端路由
 // ErrorBoundary 捕获子组件树错误，防止白屏

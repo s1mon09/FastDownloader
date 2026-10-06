@@ -156,8 +156,6 @@ export default function GuidesPage() {
   const abortRef = useRef(false);
   // 用户是否手动选过镜像：选过就不再被「自动选最快」覆盖
   const userPickedRef = useRef(false);
-  // 已自动测速过的包管理器，避免重复触发
-  const autoTestedRef = useRef<string>('');
 
   // 加载包管理器列表（优先读 sessionStorage 缓存，后台静默刷新）
   useEffect(() => {
@@ -206,9 +204,8 @@ export default function GuidesPage() {
     setGuideError(null);
     setSelectedMirrorIdx(0);
     setLatencies({});
-    // 切换包管理器：重置「用户已手动选择」与「自动测速」标记
+    // 切换包管理器：重置「用户已手动选择」标记
     userPickedRef.current = false;
-    autoTestedRef.current = '';
 
     // 优先用缓存快速渲染
     const cached = readCachedGuideDetail(manager);
@@ -283,17 +280,6 @@ export default function GuidesPage() {
     }
   }, [guide, testingAll, testOne]);
 
-  // 进入某个包管理器后自动测速一次（≥2 个镜像时才有意义）
-  useEffect(() => {
-    if (!guide?.manager) return;
-    if (!guide.mirrors || guide.mirrors.length < 2) return;
-    if (autoTestedRef.current === guide.manager) return;
-    autoTestedRef.current = guide.manager;
-    testAll();
-    // 仅在切换包管理器时触发一次
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [guide?.manager]);
-
   /** 手动选择镜像：记录用户意图，之后不再被自动选最快覆盖 */
   const pickMirror = useCallback((idx: number) => {
     userPickedRef.current = true;
@@ -359,7 +345,7 @@ export default function GuidesPage() {
           <span className="cursor" aria-hidden="true" />
         </h1>
         <p className="page-sub">
-          选好包管理器后，页面会<b>自动测速并选中最快的国内镜像</b>，你只要复制命令到终端执行。
+          选好包管理器后，点「测速」即可实测各镜像延迟并<b>自动选中最快的国内镜像</b>，再复制命令到终端执行。
         </p>
         <StepsStrip
           steps={[
@@ -466,9 +452,9 @@ export default function GuidesPage() {
                           className="test-all-btn"
                           onClick={testAll}
                           disabled={testingAll}
-                          title="重新测试所有镜像源的延迟"
+                          title="测试所有镜像源的延迟（仅在你点击时发起探测）"
                         >
-                          {testingAll ? '测速中…' : '重新测速'}
+                          {testingAll ? '测速中…' : '测速'}
                         </button>
                       </div>
                       <SectionExplainer>
@@ -476,7 +462,7 @@ export default function GuidesPage() {
                           ? '正在测速，完成后会自动选中最快的镜像…'
                           : fastestIdx >= 0
                             ? <>已自动选中最快镜像，你也可以点其它镜像切换。</>
-                            : <>点任一镜像即可切换，右侧命令会同步更新。</>}
+                            : <>点「测速」对比各镜像延迟；点任一镜像即可切换，右侧命令会同步更新。</>}
                       </SectionExplainer>
                       <div className="mirror-list">
                         {guide.mirrors.map((m, i) => {
