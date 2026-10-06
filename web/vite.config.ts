@@ -1,39 +1,11 @@
 import { defineConfig, loadEnv, type Plugin } from 'vite'
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 
-// 收集换源指南中各镜像站的源（origin）。
-// 镜像测速由前端直接 fetch 各镜像站，这些源必须出现在 CSP connect-src 中，
-// 否则会被 CSP 拦截导致「测速全部报错」。此处从数据源自动派生，新增镜像无需手改 CSP。
-function mirrorOrigins(): string[] {
-  try {
-    const path = fileURLToPath(new URL('../workers/src/data/guides.json', import.meta.url))
-    const guides = JSON.parse(readFileSync(path, 'utf8')) as Array<{
-      mirror?: string
-      mirrors?: Array<{ url?: string }>
-    }>
-    const origins = new Set<string>()
-    for (const guide of guides) {
-      const urls = [guide.mirror, ...(guide.mirrors ?? []).map((m) => m.url)]
-      for (const url of urls) {
-        if (!url) continue
-        try {
-          origins.add(new URL(url).origin)
-        } catch {
-          // 忽略非法地址
-        }
-      }
-    }
-    return [...origins]
-  } catch {
-    return []
-  }
-}
-
-// 将 VITE_API_BASE 与各镜像站的源注入 index.html 的 CSP connect-src，
-// 否则本地开发（localhost:8787）的接口请求与镜像测速会被硬编码白名单拦截。
+// 将 VITE_API_BASE 的源注入 index.html 的 CSP connect-src。
+// 生产环境的 connect-src 已放行 https:（见 index.html，覆盖各镜像站与目录中任意下载源），
+// 此处主要是为了本地开发：接口在 http://localhost:8787（http，不在 https: 白名单内），
+// 不注入就会被 CSP 拦截。
 function cspConnectSrc(origins: string[]): Plugin {
   return {
     name: 'csp-connect-src',
@@ -61,7 +33,7 @@ export default defineConfig(({ mode }) => {
   }
   return {
   plugins: [
-    cspConnectSrc([apiOrigin, ...mirrorOrigins()]),
+    cspConnectSrc([apiOrigin]),
     react(),
     VitePWA({
       registerType: 'autoUpdate',

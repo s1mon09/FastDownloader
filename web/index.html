@@ -33,8 +33,11 @@
          「自动安装」——届时由边缘自动注入同源信标（上报到同源 /cdn-cgi/rum），无需改代码。 -->
 
     <!-- Content-Security-Policy：限制资源加载源，防 XSS 纵深防御。
-         script-src 保留 static.cloudflareinsights.com，以便日后启用「自动安装」时边缘注入的信标不被 CSP 拦截。 -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https://api.kodao.site https://kodao.site; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" />
+         script-src 保留 static.cloudflareinsights.com，以便日后启用「自动安装」时边缘注入的信标不被 CSP 拦截。
+         - connect-src 放行 https:：下载对话框会对「目录里的任意镜像/官方源」发起测速探测（主机名来自 catalog 数据，
+           无法静态枚举），与 _headers 的 HTTP CSP 保持一致；不放行则这些探测会被静默拦截。
+         - 不写 frame-ancestors：该指令经 <meta> 下发会被浏览器忽略并告警，改由 _headers 的 HTTP 头下发。 -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; connect-src 'self' https: https://api.kodao.site; base-uri 'self'; form-action 'self';" />
     <meta http-equiv="X-Content-Type-Options" content="nosniff" />
     <meta http-equiv="Referrer-Policy" content="no-referrer" />
 
