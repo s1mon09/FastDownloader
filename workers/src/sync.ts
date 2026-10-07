@@ -6,7 +6,7 @@
  *
  * 同步结果写入 KV `catalog:synced`（覆盖本地 catalog 的 version/platformUrls/originalUrl）。
  * 同步流程：
- *   1. 读取本地 catalog.json 作为基准
+ *   1. 以本地 catalog.json 为目录基准，并合并上次成功同步的快照
  *   2. 对每个 versionSync.type !== 'static' 的软件调用对应 fetcher
  *   3. 用新版本号替换 platformUrls 模板中的变量，得到各平台 URL
  *   4. 同时更新 originalUrl 为 windows 平台 URL（向后兼容）
@@ -605,6 +605,17 @@ function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** 对纯数字点分版本比较，缺失段按 0 处理（1.2 与 1.2.0 等价）。 */
+function comparePlainNumericVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 /**
  * 归一化版本号：去除上游常见的产品名前缀与 v 前缀。
  *
@@ -664,6 +675,19 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
       newVersion = normalizeVersion(await fetchTextRegex(sync.url, sync.regex, env, sync.highest));
     } else {
       throw new Error(`Invalid versionSync config for ${entry.id}`);
+    }
+
+    // 对明确的数值版本（如 1.2.3）拒绝上游意外回报旧版本，避免目录发生降级。
+    // 带发行渠道/构建后缀的版本不在此处猜测顺序，交由来源与人工目录约定处理。
+    const normalizedNewVersion = normalizeVersion(newVersion);
+    const normalizedOldVersion = normalizeVersion(oldVersion);
+    const plainNumericVersion = /^\d+(?:\.\d+){0,5}$/;
+    if (
+      plainNumericVersion.test(normalizedNewVersion)
+      && plainNumericVersion.test(normalizedOldVersion)
+      && comparePlainNumericVersions(normalizedNewVersion, normalizedOldVersion) < 0
+    ) {
+      throw new Error(`Refusing version rollback: ${oldVersion} -> ${newVersion}`);
     }
 
     // 校验和解析（与版本获取解耦，失败不影响版本同步）
@@ -815,8 +839,20 @@ export async function syncAll(
   localCatalog: SoftwareEntry[],
   env: Env,
 ): Promise<{ result: SyncBatchResult; catalog: SoftwareEntry[] }> {
-  // 深拷贝本地 catalog 作为工作副本
-  const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(localCatalog));
+  // 以最近一次成功快照为底，保证单条同步失败时保留已知可用版本/链接。
+  // KV 读取失败时仍可从打包目录继续尝试同步，但绝不写回不完整快照，避免覆盖未知的 last-known-good 数据。
+  let baseCatalog = localCatalog;
+  let canPersistSnapshot = true;
+  try {
+    baseCatalog = await getSyncedCatalog(env, localCatalog);
+  } catch (e) {
+    canPersistSnapshot = false;
+    console.error(
+      '[sync] failed to read existing catalog snapshot; skipping snapshot write',
+      e instanceof Error ? e.message : String(e),
+    );
+  }
+  const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(baseCatalog));
 
   const results: SyncResult[] = [];
   // 固定并发度的工作池：始终维持 CONCURRENCY 个在途同步，某个完成后立即补位。
@@ -851,13 +887,15 @@ export async function syncAll(
     results,
   };
 
-  // 写入 KV 缓存（即使部分失败也写入，成功的部分仍有价值）
-  try {
-    await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
-      expirationTtl: SYNCED_CATALOG_TTL,
-    });
-  } catch {
-    // KV 写入失败不影响响应
+  // 部分失败的条目仍保留 last-known-good，成功条目照常更新；无法读取旧快照时不写回冷启动目录。
+  if (canPersistSnapshot) {
+    try {
+      await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
+        expirationTtl: SYNCED_CATALOG_TTL,
+      });
+    } catch {
+      // KV 写入失败不影响响应
+    }
   }
 
   return { result: batchResult, catalog: workCatalog };
@@ -869,18 +907,27 @@ export async function syncSingle(
   localCatalog: SoftwareEntry[],
   env: Env,
 ): Promise<{ result: SyncResult; catalog: SoftwareEntry[] } | null> {
-  // 优先从 KV 同步缓存读取工作副本（保留其他软件的上次同步结果）
-  const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(SYNCED_CATALOG_KEY, 'json');
-  const workCatalog: SoftwareEntry[] = cached && Array.isArray(cached)
-    ? JSON.parse(JSON.stringify(cached))
-    : JSON.parse(JSON.stringify(localCatalog));
+  // 与全量同步一致：合并最近成功快照和最新本地目录，兼容缓存中尚未出现的新条目。
+  // KV 读取失败时继续尝试本地条目，但不写回不完整快照。
+  let baseCatalog = localCatalog;
+  let canPersistSnapshot = true;
+  try {
+    baseCatalog = await getSyncedCatalog(env, localCatalog);
+  } catch (e) {
+    canPersistSnapshot = false;
+    console.error(
+      '[sync] failed to read existing catalog snapshot; skipping snapshot write',
+      e instanceof Error ? e.message : String(e),
+    );
+  }
+  const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(baseCatalog));
 
   const idx = workCatalog.findIndex((e) => e.id === softwareId);
   if (idx === -1) return null;
 
   const result = await syncOne(workCatalog[idx], env);
 
-  if (result.ok) {
+  if (result.ok && canPersistSnapshot) {
     try {
       await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
         expirationTtl: SYNCED_CATALOG_TTL,

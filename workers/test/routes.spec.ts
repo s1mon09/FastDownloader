@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, syncAll, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, syncAll, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -689,6 +689,93 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     const ok = out.find((e) => e.id === 'ok-app');
     expect(ok?.version).toBe('2.0.0');
     expect(ok?.platformUrls?.windows).toBe('https://dl.example.com/ok-2.0.0.exe');
+  });
+
+  it('全量同步失败时保留 KV 中上次成功的版本和下载链接', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const local = makeSyncEntry('stale-app', 'owner/stale', 'https://dl.example.com/stale-{version}.exe');
+    const lastGood = {
+      ...local,
+      version: '2.4.0',
+      originalUrl: 'https://dl.example.com/stale-2.4.0.exe',
+      platformUrls: { windows: 'https://dl.example.com/stale-2.4.0.exe' },
+      lastSyncedAt: '2026-10-06T03:00:00.000Z',
+    };
+    await env.CATALOG_CACHE.put('catalog:synced:v2', JSON.stringify([lastGood]));
+
+    globalThis.fetch = (async () => new Response('upstream unavailable', { status: 500 })) as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([local], env);
+    expect(result.failed).toBe(1);
+    expect(out[0].version).toBe('2.4.0');
+    expect(out[0].platformUrls?.windows).toBe('https://dl.example.com/stale-2.4.0.exe');
+    const persisted = await env.CATALOG_CACHE.get<SoftwareEntry[]>('catalog:synced:v2', 'json');
+    expect(persisted?.[0].version).toBe('2.4.0');
+  });
+
+  it('上游回报更低的数值版本时拒绝更新，防止已发布版本被回退', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const local = makeSyncEntry('rollback-app', 'owner/rollback', 'https://dl.example.com/rollback-{version}.exe');
+    const lastGood = {
+      ...local,
+      version: '2.4.0',
+      originalUrl: 'https://dl.example.com/rollback-2.4.0.exe',
+      platformUrls: { windows: 'https://dl.example.com/rollback-2.4.0.exe' },
+    };
+    await env.CATALOG_CACHE.put('catalog:synced:v2', JSON.stringify([lastGood]));
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.3.9', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([local], env);
+    expect(result.failed).toBe(1);
+    expect(result.results[0].error).toContain('Refusing version rollback');
+    expect(out[0].version).toBe('2.4.0');
+    expect(out[0].platformUrls?.windows).toBe('https://dl.example.com/rollback-2.4.0.exe');
+  });
+
+  it('KV 快照读取失败时仍完成全量同步，但不写回可能不完整的目录', async () => {
+    let writes = 0;
+    const env = createEnv({
+      SYNC_SKIP_PROBE: '1',
+      CATALOG_CACHE: {
+        get: async () => { throw new Error('KV unavailable'); },
+        put: async () => { writes++; },
+      },
+    });
+    const local = makeSyncEntry('read-fallback', 'owner/read-fallback', 'https://dl.example.com/read-{version}.exe');
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([local], env);
+    expect(result.success).toBe(1);
+    expect(out[0].version).toBe('2.0.0');
+    expect(writes).toBe(0);
+  });
+
+  it('单软件同步会合并最新本地目录，允许更新 KV 快照中尚无的新条目', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const existing = makeSyncEntry('existing-app', 'owner/existing', 'https://dl.example.com/existing-{version}.exe');
+    const newEntry = makeSyncEntry('new-app', 'owner/new', 'https://dl.example.com/new-{version}.exe');
+    const lastGood = {
+      ...existing,
+      version: '1.8.0',
+      originalUrl: 'https://dl.example.com/existing-1.8.0.exe',
+      platformUrls: { windows: 'https://dl.example.com/existing-1.8.0.exe' },
+    };
+    await env.CATALOG_CACHE.put('catalog:synced:v2', JSON.stringify([lastGood]));
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const outcome = await syncSingle('new-app', [existing, newEntry], env);
+    expect(outcome?.result.ok).toBe(true);
+    expect(outcome?.catalog.find((entry) => entry.id === 'existing-app')?.version).toBe('1.8.0');
+    expect(outcome?.catalog.find((entry) => entry.id === 'new-app')?.version).toBe('2.0.0');
   });
 
   it('探测确认 404 时回退旧链接，无法判定时写入新链接', async () => {
