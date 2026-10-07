@@ -64,6 +64,12 @@ type GlobalStatsData = {
 };
 
 /**
+ * 首页默认标题（与 index.html 预渲染的 <title> 保持一致）。
+ * 搜索/分类清空后据此恢复，避免标题被上一次的动态值残留。
+ */
+const HOME_DEFAULT_TITLE = '镜像下载加速平台 | 国内镜像一键下载 + 安装指南 + 换源命令';
+
+/**
  * 读取 URL 上的搜索参数：?q=（来自搜索引擎站内搜索框 / 分享链接）、
  * ?category=（来自详情页面包屑）。使直达链接一进站即进入对应筛选结果。
  */
@@ -305,17 +311,16 @@ export default function HomePage() {
   }, [debouncedQuery, category]);
 
   // 搜索/分类生效时更新标签页标题，让从搜索或分享链接进入的用户一眼确认当前语境；
-  // 基础标题在首次运行时取自预渲染的默认标题，清空搜索后原样恢复。
-  const baseTitleRef = useRef('');
+  // 清空后恢复默认标题（与 index.html 预渲染的 <title> 一致）。
   useEffect(() => {
-    if (!baseTitleRef.current) baseTitleRef.current = document.title;
     const q = debouncedQuery.trim();
-    const activeCat = CATEGORY_META.find((c) => c.key === category);
+    // 仅在有实际分类（key 非空）时替换标题，「全部软件」对应 key='' 需保留默认标题
+    const activeCat = category ? CATEGORY_META.find((c) => c.key === category) : undefined;
     document.title = q
       ? `${q} · 搜索结果 | MIRROR_STATION`
       : activeCat
         ? `${activeCat.label} · 软件下载 | MIRROR_STATION`
-        : baseTitleRef.current;
+        : HOME_DEFAULT_TITLE;
   }, [debouncedQuery, category]);
 
   // 获取全局统计与下载排行（页面加载时请求一次）
