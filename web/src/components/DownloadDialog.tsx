@@ -124,6 +124,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [reportHidden, setReportHidden] = useState(false);
   // 本次反馈是否为重复上报（同一来源已反馈过，未重复计数）
   const [reportDuplicate, setReportDuplicate] = useState(false);
+  // 下载由浏览器接管；保留弹窗，让用户可查看备用源、复制链接或校验摘要。
+  const [downloadNotice, setDownloadNotice] = useState('');
   // 各源测速结果：url → 延迟毫秒（-1 表示不可达/超时）；缺失表示仍在测速
   const [latencies, setLatencies] = useState<Record<string, number>>({});
 
@@ -465,24 +467,36 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setReportState('idle');
     setReportHidden(false);
     setReportDuplicate(false);
+    setDownloadNotice('');
   }, [open, software.id, supportedPlatforms]);
 
-  // 处理源点击：记录下载历史（官网访问不计入）后关闭弹窗，导航由 <a target="_blank"> 原生处理。
+  // 下载参数改变后，清除与上一个平台/版本/架构有关的提示。
+  useEffect(() => {
+    setDownloadNotice('');
+  }, [selectedPlatform, activeArchitecture, activeVersion]);
+
+  // 处理源点击：记录发起记录，保留弹窗供用户重试；官网访问则正常关闭。
   // 下载统计由 Worker 在 GET /download/:softwareId 路由内通过 waitUntil 自动记录，
   // 此处无需再显式 POST，否则会造成同一下载被计数两次。
   const handleSourceClick = useCallback(
     (sourceName: string, isHomepage: boolean) => {
-      if (!isHomepage) {
-        recordDownload({
-          id: software.id,
-          name: software.name,
-          category: software.category,
-          version: displayVersion,
-          platform: selectedPlatform,
-          source: sourceName,
-        });
+      if (isHomepage) {
+        onClose();
+        return;
       }
-      onClose();
+
+      recordDownload({
+        id: software.id,
+        name: software.name,
+        category: software.category,
+        version: displayVersion,
+        platform: selectedPlatform,
+        source: sourceName,
+      });
+      setDownloadNotice(
+        `已将「${software.name} v${displayVersion}」交给浏览器下载管理器（${sourceName}）。如未开始或速度过慢，可从下方备用源重试；弹窗会保留。`,
+      );
+      setShowAllSources(true);
     },
     [onClose, software, displayVersion, selectedPlatform],
   );
@@ -757,6 +771,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               />
               <span className="dl-primary-tools-hint">可粘贴到 IDM、迅雷等下载工具</span>
             </div>
+            {downloadNotice && (
+              <div className="dl-download-status" role="status" aria-live="polite">
+                <span className="dl-download-status-icon" aria-hidden="true">✓</span>
+                <span>{downloadNotice}</span>
+              </div>
+            )}
           </div>
         )}
 

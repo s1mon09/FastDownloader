@@ -1738,6 +1738,38 @@ describe('架构下载请求校验', () => {
   });
 });
 
+describe('下载代理断点续传条件', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('转发 If-Range；资源标识变化时透传上游返回的完整 200 响应', async () => {
+    const forwarded: Headers[] = [];
+    globalThis.fetch = (async (_input, init) => {
+      forwarded.push(new Headers(init?.headers));
+      return new Response('full installer', {
+        status: 200,
+        headers: { 'content-length': '14', etag: '"new-version"' },
+      });
+    }) as typeof fetch;
+
+    const res = await request('/download/kubectl?platform=linux&arch=arm64', {
+      headers: {
+        Range: 'bytes=1024-',
+        'If-Range': '"previous-version"',
+      },
+    });
+
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('full installer');
+    expect(forwarded.length).toBeGreaterThan(0);
+    expect(forwarded[0].get('Range')).toBe('bytes=1024-');
+    expect(forwarded[0].get('If-Range')).toBe('"previous-version"');
+  });
+});
+
 describe('GitHub 加速代理 /api/gh', () => {
   it('缺少 url 参数返回 400', async () => {
     const res = await request('/api/gh');

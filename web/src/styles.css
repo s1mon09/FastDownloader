@@ -4298,6 +4298,24 @@ mark.hl {
   font-size: var(--fs-xs);
   color: var(--text-faint);
 }
+.dl-download-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid rgba(63, 125, 84, 0.32);
+  border-radius: var(--radius-sm);
+  background: rgba(63, 125, 84, 0.08);
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
+.dl-download-status-icon {
+  flex-shrink: 0;
+  color: var(--neon-green);
+  font-weight: 700;
+}
 
 /* 下载弹窗中的 SHA256 校验码：数据醒目、可一键复制 */
 .dl-sha {

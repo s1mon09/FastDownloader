@@ -324,6 +324,7 @@ function sleep(ms: number): Promise<void> {
 async function raceSources(
   urls: string[],
   range: string | null,
+  ifRange: string | null,
   out: FetchAttempt[],
 ): Promise<Response | null> {
   if (urls.length === 0) return null;
@@ -350,6 +351,7 @@ async function raceSources(
         Accept: 'application/octet-stream,*/*;q=0.8',
       };
       if (range) headers['Range'] = range;
+      if (ifRange) headers['If-Range'] = ifRange;
       const res = await fetch(url, { method: 'GET', headers, signal: controllers[i].signal });
       // 部分镜像站对不存在的路径返回状态 200 的 HTML 门户/错误页（而非 404）。
       // 若不过滤，这类响应会与真实安装包一同竞争，可能「胜出」并把 HTML 当二进制下发。
@@ -428,6 +430,7 @@ async function raceSources(
 download.get('/:softwareId', async (c) => {
   const softwareId = c.req.param('softwareId');
   const range = c.req.header('range') ?? null;
+  const ifRange = c.req.header('if-range') ?? null;
   const platform = c.req.query('platform') ?? null;
   // 可选：指定历史版本下载（catalog 的 platformUrls 为模板，可按版本重建官方 URL）
   const requestedVersion = c.req.query('version') ?? null;
@@ -561,7 +564,7 @@ download.get('/:softwareId', async (c) => {
 
   // 5. 并行竞争所有候选源，收集每个源的尝试结果用于内部诊断
   const attempts: FetchAttempt[] = [];
-  const upstreamRes = await raceSources(candidateUrls, range, attempts);
+  const upstreamRes = await raceSources(candidateUrls, range, ifRange, attempts);
 
   if (!upstreamRes) {
     // 仅记录到日志，不向客户端泄露上游 URL 与错误细节
