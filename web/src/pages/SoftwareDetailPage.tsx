@@ -831,6 +831,16 @@ export default function SoftwareDetailPage() {
               </div>
             </div>
           )}
+          {/* 意图对齐标题：明确本页提供「<软件名> 下载」，既是可见正文（利于 SEO），
+              也让搜索引擎来客一眼确认落地页与「xxx下载」查询相符 */}
+          <div className="dl-intent">
+            <h2 className="dl-intent-title">下载 {software.name}</h2>
+            <p className="dl-intent-sub">
+              {software.name} {software.version} 官方原版 · 支持{' '}
+              {software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} ·{' '}
+              {formatFileSize(software.size)} · 国内镜像加速，免费下载
+            </p>
+          </div>
           <Explainer variant="info" noMargin>
             点击「下载」会打开下载弹窗，主按钮由本平台镜像加速（服务端自动在官方源与国内镜像间挑选可用源）。
             需要换源时可展开「下载失败？换个下载源」，部分软件还提供华为云、南京大学等国内镜像直链。

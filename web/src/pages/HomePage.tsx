@@ -304,6 +304,20 @@ export default function HomePage() {
     if (next !== current) window.history.replaceState(null, '', next);
   }, [debouncedQuery, category]);
 
+  // 搜索/分类生效时更新标签页标题，让从搜索或分享链接进入的用户一眼确认当前语境；
+  // 基础标题在首次运行时取自预渲染的默认标题，清空搜索后原样恢复。
+  const baseTitleRef = useRef('');
+  useEffect(() => {
+    if (!baseTitleRef.current) baseTitleRef.current = document.title;
+    const q = debouncedQuery.trim();
+    const activeCat = CATEGORY_META.find((c) => c.key === category);
+    document.title = q
+      ? `${q} · 搜索结果 | MIRROR_STATION`
+      : activeCat
+        ? `${activeCat.label} · 软件下载 | MIRROR_STATION`
+        : baseTitleRef.current;
+  }, [debouncedQuery, category]);
+
   // 获取全局统计与下载排行（页面加载时请求一次）
   useEffect(() => {
     let cancelled = false;

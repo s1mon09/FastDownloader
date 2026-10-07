@@ -6007,6 +6007,20 @@ mark.hl {
   gap: var(--sp-4);
 }
 
+/* 下载区意图标题：与「<软件名> 下载」查询对齐的可见正文 */
+.dl-intent-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+}
+.dl-intent-sub {
+  margin: 6px 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  line-height: 1.6;
+}
+
 /* 主布局：左右两栏 */
 .detail-split {
   display: grid;
