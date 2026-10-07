@@ -376,6 +376,22 @@ describe('搜索权重（shared/search，前后端共用同一套打分）', () 
     expect(scoreEntry(e, 'python windows')).toBeGreaterThan(scoreEntry(e, 'python'));
   });
 
+  it('搜索意图词（下载 / download）不参与匹配：「python下载」仍命中 Python', () => {
+    const py = mk({ id: 'python-3.14.6', name: 'Python', description: '解释型语言' });
+    expect(scoreEntry(py, 'python下载')).toBe(scoreEntry(py, 'python'));
+    expect(scoreEntry(py, 'python 下载')).toBe(scoreEntry(py, 'python'));
+    expect(scoreEntry(py, '下载 python')).toBe(scoreEntry(py, 'python'));
+    expect(scoreEntry(py, 'python download')).toBe(scoreEntry(py, 'python'));
+    expect(scoreEntry(py, 'python下载')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('整串都是意图词时回退原始分词，不会解析出空关键词', () => {
+    expect(parseKeywords('python 下载')).toEqual(['python']);
+    expect(parseKeywords('python下载')).toEqual(['python']);
+    expect(parseKeywords('下载')).toEqual(['下载']);
+    expect(parseKeywords('   ')).toEqual([]);
+  });
+
   it('GET /api/catalog?q= 按同一权重排序：name 命中全部排在仅他字段命中之前', async () => {
     const res = await request('/api/catalog?q=python');
     const body = (await readJson(res)) as SoftwareEntry[];
@@ -385,6 +401,13 @@ describe('搜索权重（shared/search，前后端共用同一套打分）', () 
     const lastHit = nameHit.lastIndexOf(true);
     const firstMiss = nameHit.indexOf(false);
     if (firstMiss >= 0) expect(firstMiss).toBeGreaterThan(lastHit);
+  });
+
+  it('GET /api/catalog?q=python下载 命中 Python（「下载」作为意图词被忽略）', async () => {
+    const res = await request(`/api/catalog?q=${encodeURIComponent('python下载')}`);
+    const body = (await readJson(res)) as SoftwareEntry[];
+    expect(body.length).toBeGreaterThan(0);
+    expect(body[0].name.toLowerCase()).toContain('python');
   });
 });
 

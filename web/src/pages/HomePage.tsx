@@ -64,6 +64,19 @@ type GlobalStatsData = {
 };
 
 /**
+ * 读取 URL 上的搜索参数：?q=（来自搜索引擎站内搜索框 / 分享链接）、
+ * ?category=（来自详情页面包屑）。使直达链接一进站即进入对应筛选结果。
+ */
+function readHomeParams(): { q: string; category: string } {
+  if (typeof window === 'undefined') return { q: '', category: '' };
+  const params = new URLSearchParams(window.location.search);
+  const q = params.get('q') ?? '';
+  const rawCategory = params.get('category') ?? '';
+  const category = CATEGORY_META.some((c) => c.key === rawCategory) ? rawCategory : '';
+  return { q, category };
+}
+
+/**
  * 首页：专栏式布局
  *
  * 顶部搜索框（含实时建议、搜索历史、键盘导航）+ Hero 标题区，
@@ -80,9 +93,11 @@ export default function HomePage() {
   const [items, setItems] = useState<SoftwareEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
-  const [category, setCategory] = useState('');
+  // 首次进入时从 URL 读取搜索条件，跳转到详情页再返回也能原样恢复
+  const [initialParams] = useState(readHomeParams);
+  const [query, setQuery] = useState(initialParams.q);
+  const [debouncedQuery, setDebouncedQuery] = useState(initialParams.q);
+  const [category, setCategory] = useState(initialParams.category);
   const [globalStats, setGlobalStats] = useState<GlobalStatsData | null>(null);
   const [topRanked, setTopRanked] = useState<RankedItem[]>([]);
 
@@ -273,6 +288,21 @@ export default function HomePage() {
     const t = setTimeout(() => setDebouncedQuery(query), 300);
     return () => clearTimeout(t);
   }, [query]);
+
+  // 把生效的搜索词与分类同步回 URL，便于分享、刷新保留与前进/后退恢复。
+  // 用 debouncedQuery 避免逐键刷写；replaceState 不新增历史记录，并保留 ?lang= 等其它参数。
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const q = debouncedQuery.trim();
+    if (q) url.searchParams.set('q', q);
+    else url.searchParams.delete('q');
+    if (category) url.searchParams.set('category', category);
+    else url.searchParams.delete('category');
+    const search = url.searchParams.toString();
+    const next = `${url.pathname}${search ? `?${search}` : ''}${url.hash}`;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    if (next !== current) window.history.replaceState(null, '', next);
+  }, [debouncedQuery, category]);
 
   // 获取全局统计与下载排行（页面加载时请求一次）
   useEffect(() => {

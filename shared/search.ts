@@ -99,13 +99,34 @@ export function keywordScore(entry: SearchableEntry, keyword: string): number {
 }
 
 /**
- * 把查询串解析为关键词数组：整体别名优先，否则按空格分词。
- * 两端共用，保证 "vs code" 被当作整体别名而非拆成 vs / code 两词。
+ * 搜索意图词：用户常跟在软件名后的修饰词（下载 / 安装 / 官网 …）。
+ * 它们本身不区分软件，参与匹配只会把「python下载」这类查询判成无结果。
+ * 中文词常与软件名粘连（python下载），需在整串上剔除；
+ * 英文词是独立 token（python download），在分词后过滤。
+ */
+const INTENT_WORDS_ZH = /(下载|安装包|安装|官网|官方|免费|加速|镜像|中文版|中文|最新版|最新|客户端|软件)/g;
+const INTENT_WORDS_EN = new Set([
+  'download', 'downloads', 'install', 'installer', 'setup',
+  'free', 'official', 'latest', 'mirror',
+]);
+
+/**
+ * 把查询串解析为关键词数组：整体别名优先，否则剔除意图词后按空格分词。
+ * 两端共用，保证 "vs code" 被当作整体别名而非拆成 vs / code 两词，
+ * 同时让「python下载」「python download」「下载 python」都能命中 Python。
  */
 export function parseKeywords(query: string): string[] {
   const raw = query.trim().toLowerCase();
   if (!raw) return [];
-  return SEARCH_ALIASES[raw] ? [raw] : raw.split(/\s+/).filter(Boolean);
+  if (SEARCH_ALIASES[raw]) return [raw];
+
+  const cleaned = raw.replace(INTENT_WORDS_ZH, ' ').replace(/\s+/g, ' ').trim();
+  // 整串都是意图词（如仅输入「下载」）时不剔除，回退原始分词，避免检索为空
+  if (!cleaned) return raw.split(/\s+/).filter(Boolean);
+  if (SEARCH_ALIASES[cleaned]) return [cleaned];
+
+  const tokens = cleaned.split(/\s+/).filter((t) => t && !INTENT_WORDS_EN.has(t));
+  return tokens.length > 0 ? tokens : cleaned.split(/\s+/).filter(Boolean);
 }
 
 /**
