@@ -94,9 +94,15 @@ export function initRum(): void {
     }
   };
 
-  // 页面隐藏 / 卸载时上报，保证指标不丢失
+  // 页面隐藏 / 卸载时上报，保证提前离开的会话指标不丢失
   window.addEventListener('pagehide', send);
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') send();
   });
+
+  // 可见时就先兜底上报一次：隐藏/卸载阶段发出的 beacon 常被浏览器取消，
+  // 控制台会留下 net::ERR_ABORTED。提前在可见状态下发送，绝大多数会话都能拿到干净的 204 响应。
+  // 代价是 CLS/INP 只统计到这一刻（约 15s），足以覆盖首屏骨架屏切换等主要布局偏移；
+  // pagehide / visibilitychange 仍保留，供 15s 内就离开的会话上报。
+  window.setTimeout(send, 15000);
 }

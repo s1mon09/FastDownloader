@@ -120,7 +120,12 @@ export default function Layout() {
       setApiVersion(res.ok && res.version ? res.version : null);
     };
     probe();
-    const timer = window.setInterval(probe, 30000);
+    // 仅在页面可见时轮询：后台标签页的定时请求会被浏览器冻结/取消，
+    // 在控制台留下一串无意义的 ERR_ABORTED / ERR_CONNECTION_CLOSED。
+    // 回到前台时由下面的 visibilitychange 立即补测，状态不会滞后。
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') probe();
+    }, 30000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') probe();
     };
