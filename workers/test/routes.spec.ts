@@ -1693,12 +1693,20 @@ describe('浏览器设备信息解析', () => {
     })).toEqual({ platform: null, architecture: null, unsupportedMobile: true });
   });
 
+  it('将 ChromeOS 与 Linux 桌面安装目标分开，要求用户确认可用环境', () => {
+    expect(normalizePlatformString('CrOS x86_64')).toBeNull();
+    expect(normalizePlatformString('Chrome OS')).toBeNull();
+    expect(resolveDeviceProfile({
+      platformHint: 'Linux',
+      userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 16000.0.0)',
+    })).toEqual({ platform: null, architecture: 'x64', unsupportedMobile: false });
+  });
+
   it('识别常见桌面系统提示，并保持 macOS/Darwin 优先于 win 子串', () => {
     expect(normalizePlatformString('MacIntel')).toBe('macos');
     expect(normalizePlatformString('Darwin')).toBe('macos');
     expect(normalizePlatformString('Win32')).toBe('windows');
     expect(normalizePlatformString('Linux x86_64')).toBe('linux');
-    expect(normalizePlatformString('CrOS x86_64')).toBe('linux');
     expect(normalizePlatformString('FreeBSD amd64')).toBeNull();
     expect(normalizePlatformString('Unknown')).toBeNull();
   });

@@ -27,9 +27,13 @@ export function isUnsupportedMobilePlatform(raw?: string, mobileHint = false): b
   return mobileHint || /android|iphone|ipad|ipod|\bios\b|windows phone|windows mobile|iemobile/i.test(raw ?? '');
 }
 
+function isChromeOSPlatform(raw?: string): boolean {
+  return /\bcros\b|chrome\s*os/i.test(raw ?? '');
+}
+
 /** Normalize public platform strings to the desktop systems supported by the catalog. */
 export function normalizePlatformString(raw?: string): UrlPlatform | null {
-  if (!raw || isUnsupportedMobilePlatform(raw)) return null;
+  if (!raw || isUnsupportedMobilePlatform(raw) || isChromeOSPlatform(raw)) return null;
   const value = raw.toLowerCase();
   // Check macOS first; Darwin also contains the substring "win".
   if (value.includes('mac') || value.includes('darwin')) return 'macos';
@@ -37,8 +41,6 @@ export function normalizePlatformString(raw?: string): UrlPlatform | null {
   if (
     value.includes('linux')
     || value.includes('x11')
-    || value.includes('cros')
-    || value.includes('chrome os')
   ) {
     return 'linux';
   }
@@ -72,8 +74,9 @@ export function resolveDeviceProfile(input: DeviceDetectionInput): DeviceDetecti
   const unsupportedMobile = ipadDesktopUserAgent
     || isUnsupportedMobilePlatform(input.platformHint, input.mobileHint)
     || candidates.some((value) => isUnsupportedMobilePlatform(value));
+  const chromeOS = candidates.some((value) => isChromeOSPlatform(value));
 
-  const platform = unsupportedMobile
+  const platform = unsupportedMobile || chromeOS
     ? null
     : candidates.map(normalizePlatformString).find((value): value is UrlPlatform => value !== null) ?? null;
   const architecture = unsupportedMobile

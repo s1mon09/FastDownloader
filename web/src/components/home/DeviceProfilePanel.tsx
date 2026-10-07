@@ -20,7 +20,7 @@ interface DeviceProfilePanelProps {
 const PLATFORM_SOURCE_COPY: Record<PlatformDetectionSource, string> = {
   detected: '系统已自动识别',
   manual: '系统设置已保存',
-  unknown: '系统未识别',
+  unknown: '未匹配桌面系统',
   unsupported: '检测到移动设备',
 };
 
@@ -44,7 +44,7 @@ export default function DeviceProfilePanel({
   const platformSummary = platformSource === 'unsupported'
     ? '移动设备，暂不提供原生桌面安装包'
     : platformSource === 'unknown'
-      ? '系统未识别'
+    ? '请选择目标系统'
       : PLATFORM_LABELS[platform];
   const architectureSummary = source === 'unknown'
     ? '芯片未识别'
@@ -76,7 +76,7 @@ export default function DeviceProfilePanel({
           >
             {(platformSource === 'unknown' || platformSource === 'unsupported') && (
               <option value="" disabled>
-                {platformSource === 'unsupported' ? '请选择桌面系统' : '请选择系统'}
+                {platformSource === 'unsupported' ? '请选择桌面系统' : '请选择目标系统'}
               </option>
             )}
             {(['windows', 'macos', 'linux'] as Platform[]).map((item) => (

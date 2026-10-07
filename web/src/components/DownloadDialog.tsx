@@ -594,7 +594,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             <span>
               {unsupportedMobile
                 ? '当前目录提供的是 Windows、macOS 和 Linux 桌面安装包。请选择要下载的电脑系统；确认前不会生成下载链接。'
-                : '浏览器无法可靠识别你的操作系统。请手动选择 Windows、macOS 或 Linux；确认前不会生成默认下载链接。'}
+                : '当前系统尚未匹配到目录支持的桌面平台。请手动选择 Windows、macOS 或 Linux；Chromebook 用户仅在 Linux 开发环境可用时选择 Linux。确认前不会生成下载链接。'}
             </span>
           </div>
         )}
