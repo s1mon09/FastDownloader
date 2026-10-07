@@ -1,0 +1,1 @@
+{"routes":[{"path":"/","title":"主页"},{"path":"/software/:id","title":"软件详情"},{"path":"/guides","title":"镜像指南"},{"path":"/quickstart","title":"快速开始"},{"path":"/tools","title":"开发者工具箱"},{"path":"/docs","title":"文档"},{"path":"/github","title":"GitHub 加速"},{"path":"/status","title":"镜像状态"}]}

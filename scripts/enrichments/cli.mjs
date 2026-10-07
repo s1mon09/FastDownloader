@@ -5,6 +5,19 @@
  * id 必须与 workers/src/data/catalog.json 中的条目 id 一致。
  */
 export default {
+  'aws-cli': {
+    platformUrls: {
+      windows: 'https://awscli.amazonaws.com/AWSCLIV2.msi',
+      macos: 'https://awscli.amazonaws.com/AWSCLIV2.pkg',
+      linux: 'https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip',
+    },
+    versionSync: {
+      type: 'text',
+      url: 'https://raw.githubusercontent.com/aws/aws-cli/v2/CHANGELOG.rst',
+      // 变更日志按正式版本标题倒序列出，取首个 X.Y.Z + reStructuredText 下划线标题。
+      regex: '([0-9]+\\.[0-9]+\\.[0-9]+)\\n=+',
+    },
+  },
   'jq-1.8.2': {
     platformUrls: {
       windows: 'https://github.com/jqlang/jq/releases/download/jq-{version}/jq-windows-amd64.exe',

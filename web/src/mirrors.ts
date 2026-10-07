@@ -7,14 +7,16 @@
  *
  * 前后端规则保持一致（后端 download.ts 用同样规则做多源回退）。
  */
-import type { SoftwareEntry, Platform } from './types';
+import type { SoftwareEntry, Platform, Architecture } from './types';
 import {
   HUAWEI_RULES,
   NJU_RULES,
   ALIYUN_RULES,
   TENCENT_RULES,
   applyRules,
+  resolveArchitectureUrl,
   resolvePlatformUrl,
+  resolveVersionedArchitectureUrl,
   resolveVersionedPlatformUrl,
   softwareSlug,
 } from '../../shared/constants';
@@ -69,8 +71,21 @@ export const MIRROR_SOURCES: MirrorSource[] = [
  * 注意：platformUrls 是模板而非成品 URL，未经 replaceVars 替换会得到
  * 含字面量 {version} 的无效链接（镜像站链接会因此全部 404）。
  */
-export function resolveDownloadUrl(software: SoftwareEntry, platform: Platform): string {
-  return resolvePlatformUrl(software, platform);
+export function resolveDownloadUrl(
+  software: SoftwareEntry,
+  platform: Platform,
+  architecture?: Architecture | null,
+  version?: string,
+): string | null {
+  const useVersion = Boolean(version && version !== software.version);
+  if (architecture) {
+    return useVersion
+      ? resolveVersionedArchitectureUrl(software, platform, architecture, version!)
+      : resolveArchitectureUrl(software, platform, architecture);
+  }
+  return useVersion
+    ? resolveVersionedPlatformUrl(software, platform, version!)
+    : resolvePlatformUrl(software, platform);
 }
 
 /**
@@ -83,9 +98,12 @@ export function supportsVersionedDownload(
   software: SoftwareEntry,
   platform: Platform,
   version: string,
+  architecture?: Architecture | null,
 ): boolean {
   if (!version || version === software.version) return true;
-  return resolveVersionedPlatformUrl(software, platform, version) !== null;
+  return architecture
+    ? resolveVersionedArchitectureUrl(software, platform, architecture, version) !== null
+    : resolveVersionedPlatformUrl(software, platform, version) !== null;
 }
 
 /**
@@ -95,25 +113,29 @@ export function supportsVersionedDownload(
  *
  * @param platform  目标平台（windows/macos/linux），影响下载 URL 选择
  * @param version   可选，指定历史版本；缺省或等于当前版本时按当前版本处理
+ * @param architecture 可选，指定架构；传入后推荐代理会只从目录中的对应资产选择
  */
 export function getMirrorUrl(
   source: MirrorSource,
   software: SoftwareEntry,
   platform: Platform = 'windows',
   version?: string,
+  architecture?: Architecture | null,
 ): string | null {
   const useVersion = !!version && version !== software.version;
   // 指定历史版本时按版本重建官方 URL；不支持重建（null）时，除本平台镜像外的源均不可用
   const downloadUrl = useVersion
-    ? resolveVersionedPlatformUrl(software, platform, version!)
-    : resolveDownloadUrl(software, platform);
+    ? resolveDownloadUrl(software, platform, architecture, version)
+    : resolveDownloadUrl(software, platform, architecture);
 
   switch (source.id) {
     case 'platform': {
       // 本平台镜像代理：用「版本无关 slug」构造链接，避免链接里出现 id 内嵌的过期版本号
       // （如 /download/python-3.14.6 与页面显示的 3.14.8 不一致），路由同时接受 id 与 slug
-      const versionQuery = useVersion ? `&version=${encodeURIComponent(version!)}` : '';
-      return `${getDownloadUrl(softwareSlug(software.id))}?platform=${platform}${versionQuery}`;
+      const params = new URLSearchParams({ platform });
+      if (architecture) params.set('arch', architecture);
+      if (useVersion) params.set('version', version!);
+      return `${getDownloadUrl(softwareSlug(software.id))}?${params.toString()}`;
     }
     case 'official':
       return downloadUrl;

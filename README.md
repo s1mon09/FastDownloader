@@ -20,6 +20,8 @@
 > 后端运行时实际读取的是 `workers/src/data/catalog.json` 与 `guides.json`；
 > `shared/` 下为同结构的参考副本，修改字段时请两边保持一致。
 
+首页 `web/src/pages/HomePage.tsx` 负责数据编排与交互状态；加载/错误等状态视图、分类侧栏、个人活动区已拆到 `web/src/components/home/`，排序与平台筛选偏好集中在 `web/src/pages/home/preferences.ts`。
+
 ## 快速开始
 
 **环境要求**：Node.js ≥ 18.17（含 npm）。
@@ -57,7 +59,7 @@ npm run dev:web
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/` | 服务信息与端点清单 |
-| GET | `/api/health` | 健康检查（状态、版本、目录条目数） |
+| GET | `/api/health` | 健康检查（状态、版本、原始目录条目数 `catalogCount`、公开可见数 `visibleCatalogCount`） |
 | GET | `/api/catalog` | 软件目录，支持 `?category=` 与 `?q=`（多关键词 AND、别名、相关度排序） |
 | GET | `/api/catalog/:id` | 单个软件详情 |
 | GET | `/api/catalog/:id/versions` | 历史版本列表（最多 10 个） |
@@ -126,9 +128,13 @@ node scripts/enrich-catalog.mjs
 
 ## 版本
 
-各端版本号统一为 **1.3.0**。后端运行时版本由单一数据源
-[`workers/src/version.ts`](workers/src/version.ts) 提供，发版时请同步更新根目录与
-`workers/`、`web/` 的 `package.json`。
+前后端按组件独立发布，避免将前端版本误当作 API 版本：
+
+- 前端显示版本来自 `web/package.json`，由 `web/src/components/Layout.tsx` 导入；当前为 **1.9.0**。
+- Workers API 运行时版本来自 `workers/src/version.ts`；当前为 **1.5.0**，并与根目录、`workers/` 的包元数据保持一致。
+- `/api/health` 的 `catalogCount` 是目录原始条目总数（包含隐藏的家族成员），`visibleCatalogCount` 排除隐藏成员，与公开目录列表口径一致。
+
+发布某一组件时更新对应版本；更新 Workers 时同步 `workers/src/version.ts` 与其包元数据。
 
 ## 许可证
 

@@ -23,12 +23,20 @@ export type SoftwareCategory =
 /** 支持的目标平台 */
 export type Platform = 'windows' | 'macos' | 'linux';
 
+/** 安装包架构；universal 表示同一安装包可运行于多种 CPU 架构 */
+export type Architecture = 'x64' | 'arm64' | 'x86' | 'universal';
+
 /** 各平台下载 URL 配置 */
 export interface PlatformUrls {
   windows?: string;
   macos?: string;
   linux?: string;
 }
+
+/** 明确区分系统与 CPU 架构的官方下载链接 */
+export type ArchitectureUrls = Partial<
+  Record<Platform, Partial<Record<Architecture, string>>>
+>;
 
 /** 软件目录条目 */
 export interface SoftwareEntry {
@@ -60,6 +68,8 @@ export interface SoftwareEntry {
   homepage: string;
   /** 各平台下载 URL（由后端同步器填充，优先于 originalUrl） */
   platformUrls?: PlatformUrls;
+  /** 按系统与 CPU 架构区分的官方下载 URL 模板 */
+  architectureUrls?: ArchitectureUrls;
   /** 是否提供历史版本选择，默认 true（false 表示 URL 无法按版本安全重建） */
   historicalVersions?: boolean;
   /** 安装包类型，默认 'offline'；'bootstrapper' 表示在线引导安装器（非完整离线包） */

@@ -5,6 +5,10 @@ import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
 import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, syncAll, probeUrlVerdict } from '../src/sync';
 import {
+  resolveArchitectureUrl,
+  recommendArchitectureForDevice,
+  supportsArchitectureForDevice,
+  resolveVersionedArchitectureUrl,
   resolvePlatformUrl,
   resolveVersionedPlatformUrl,
   replaceVars,
@@ -20,6 +24,12 @@ import {
   softwareSlug,
 } from '../../shared/constants';
 import { buildPowInput, solvePow, DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
+import {
+  isUnsupportedMobilePlatform,
+  normalizeDeviceArchitecture,
+  normalizePlatformString,
+  resolveDeviceProfile,
+} from '../../shared/device-detection';
 import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
 import catalogData from '../src/data/catalog.json';
 
@@ -84,6 +94,7 @@ describe('健康检查与根路由', () => {
     expect(body.status).toBe('ok');
     expect(body.version).toBe(APP_VERSION);
     expect(body.catalogCount).toBe(catalog.length);
+    expect(body.visibleCatalogCount).toBe(catalog.filter((item) => !item.hidden).length);
     expect(body.upstreamConfigured).toBe(false);
   });
 
@@ -100,6 +111,32 @@ describe('健康检查与根路由', () => {
     const res = await request('/api/health', undefined, createEnv({ UPSTREAM_API: 'https://up.example.com' }));
     const body = await readJson(res);
     expect(body.upstreamConfigured).toBe(true);
+  });
+});
+
+describe('新增软件目录完整性', () => {
+  it('五款软件均有稳定 ID、版本源和可解析的三平台官方下载链接', () => {
+    const expectedVersions: Record<string, string> = {
+      'kotlin-compiler': '2.4.20',
+      kubectl: '1.37.1',
+      'aws-cli': '2.37.9',
+      zed: '1.22.0',
+      insomnia: '13.3.0',
+    };
+    expect(new Set(catalog.map((item) => item.id)).size).toBe(catalog.length);
+
+    for (const [id, version] of Object.entries(expectedVersions)) {
+      const entry = catalog.find((item) => item.id === id);
+      expect(entry, `${id} 应存在于 catalog`).toBeTruthy();
+      expect(entry?.version).toBe(version);
+      expect(entry?.versionSync).toBeTruthy();
+      for (const platform of ['windows', 'macos', 'linux'] as const) {
+        const template = entry?.platformUrls?.[platform];
+        expect(template, `${id} 缺少 ${platform} 官方链接`).toMatch(/^https:\/\//);
+        expect(replaceVars(template!, version)).not.toMatch(/\{[^}]+\}/);
+      }
+      expect(replaceVars(entry!.platformUrls!.windows!, version)).toBe(entry!.originalUrl);
+    }
   });
 });
 
@@ -551,6 +588,46 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     }
     return String(input);
   }
+
+  it('kubectl 与 AWS CLI 的官方纯文本版本源可解析', async () => {
+    globalThis.fetch = (async (input) => {
+      const url = urlOf(input);
+      return new Response(
+        url.includes('stable.txt') ? 'v1.37.1\n' : '2.37.9\n======\n',
+        { status: 200 },
+      );
+    }) as typeof fetch;
+
+    for (const id of ['kubectl', 'aws-cli']) {
+      const sync = catalog.find((item) => item.id === id)?.versionSync;
+      expect(sync?.type).toBe('text');
+      if (sync?.type !== 'text' || !sync.url || !sync.regex) {
+        throw new Error(`${id} 必须使用配置完整的 text 版本源`);
+      }
+      expect(await fetchTextRegex(sync.url, sync.regex, createEnv())).toBe(
+        id === 'kubectl' ? '1.37.1' : '2.37.9',
+      );
+    }
+  });
+
+  it('Insomnia 只选 core@ 正式版并把 tag 提取为纯数字版本', async () => {
+    globalThis.fetch = (async () =>
+      new Response(
+        JSON.stringify([
+          { tag_name: 'core@13.4.0-beta.1', prerelease: true },
+          { tag_name: 'core@13.3.0', prerelease: false },
+          { tag_name: 'v10.0.0', prerelease: false },
+        ]),
+        { status: 200, headers: { 'content-type': 'application/json' } },
+      )) as typeof fetch;
+
+    const sync = catalog.find((item) => item.id === 'insomnia')?.versionSync;
+    expect(sync?.type).toBe('json-api');
+    if (sync?.type !== 'json-api' || !sync.url || !sync.jsonPath?.version) {
+      throw new Error('Insomnia 必须使用配置完整的 json-api 版本源');
+    }
+    expect(await fetchJsonApi(sync.url, sync.jsonPath.version, createEnv(), sync.pick)).toBe('13.3.0');
+  });
 
   it('probeUrlVerdict 按状态码判读：200/206→ok，404/410→bad，其余→unknown', async () => {
     const env = createEnv();
@@ -1535,6 +1612,121 @@ describe('JSON API 抓取 fetchJsonApi（无网络，stub fetch）', () => {
         where: { channel: 'stable' },
       }),
     ).rejects.toThrow(/array/);
+  });
+});
+
+describe('架构下载映射', () => {
+  const byId = (id: string) => catalogData.find((entry) => entry.id === id)!;
+
+  it('为 Node.js 选择正确的 Windows ARM64 与 macOS 通用安装包', () => {
+    const node = byId('node-v24.18.0');
+    expect(resolveArchitectureUrl(node, 'windows', 'arm64')).toBe(
+      `https://nodejs.org/dist/v${node.version}/node-v${node.version}-arm64.msi`,
+    );
+    expect(resolveArchitectureUrl(node, 'macos', 'x64')).toBe(
+      `https://nodejs.org/dist/v${node.version}/node-v${node.version}.pkg`,
+    );
+  });
+
+  it('为 VS Code 与 kubectl 生成 x64/ARM64 官方地址', () => {
+    const vscode = byId('vscode-1.127.0');
+    const kubectl = byId('kubectl');
+    expect(resolveArchitectureUrl(vscode, 'windows', 'arm64')).toBe(
+      `https://update.code.visualstudio.com/${vscode.version}/win32-arm64-user/stable`,
+    );
+    expect(resolveArchitectureUrl(kubectl, 'linux', 'arm64')).toBe(
+      `https://dl.k8s.io/release/v${kubectl.version}/bin/linux/arm64/kubectl`,
+    );
+  });
+
+  it('拒绝目录未列出的 x86 资产，并可重建 Node.js 历史 ARM64 版本', () => {
+    const node = byId('node-v24.18.0');
+    const kubectl = byId('kubectl');
+    expect(resolveArchitectureUrl(kubectl, 'windows', 'x86')).toBeNull();
+    expect(resolveVersionedArchitectureUrl(node, 'windows', 'arm64', '24.17.0')).toBe(
+      'https://nodejs.org/dist/v24.17.0/node-v24.17.0-arm64.msi',
+    );
+  });
+});
+
+describe('设备架构推荐策略', () => {
+  const armOnly = { architectureUrls: { linux: { arm64: 'https://example.com/arm64' } } };
+  const universal = { architectureUrls: { macos: { universal: 'https://example.com/universal' } } };
+
+  it('设备芯片未知或与唯一资产不匹配时不自动推荐其他架构', () => {
+    expect(recommendArchitectureForDevice(armOnly, 'linux', 'x64')).toBeNull();
+    expect(recommendArchitectureForDevice(armOnly, 'linux', null)).toBeNull();
+    expect(recommendArchitectureForDevice(armOnly, 'linux', 'arm64')).toBe('arm64');
+  });
+
+  it('设备芯片未知时只推荐通用包，架构过滤退回仅按系统', () => {
+    expect(recommendArchitectureForDevice(universal, 'macos', null)).toBe('universal');
+    expect(supportsArchitectureForDevice(armOnly, 'linux', null)).toBe(true);
+    expect(supportsArchitectureForDevice(armOnly, 'linux', 'x64')).toBe(false);
+  });
+});
+
+describe('浏览器设备信息解析', () => {
+  it('将 Android、iPhone 和 iPad 标记为非桌面系统，不误判成 Linux/macOS', () => {
+    expect(isUnsupportedMobilePlatform('Android 15; Linux; arm64')).toBe(true);
+    expect(isUnsupportedMobilePlatform('Linux', true)).toBe(true);
+    expect(normalizePlatformString('Android 15; Linux; arm64')).toBeNull();
+    expect(normalizePlatformString('iPhone; CPU iPhone OS 19_0 like Mac OS X')).toBeNull();
+    expect(normalizePlatformString('iPad')).toBeNull();
+  });
+
+  it('优先尊重 UA-CH mobile=true，即使平台与 UA 看起来像 Linux/x64', () => {
+    expect(resolveDeviceProfile({
+      platformHint: 'Linux',
+      mobileHint: true,
+      userAgent: 'Mozilla/5.0 (X11; Linux x86_64)',
+      legacyPlatform: 'Linux x86_64',
+      architectureHint: 'x86',
+      bitnessHint: '64',
+    })).toEqual({ platform: null, architecture: null, unsupportedMobile: true });
+  });
+
+  it('将 Windows Phone 8/IEMobile 视为移动设备，不命中 Win32 桌面回退', () => {
+    expect(resolveDeviceProfile({
+      userAgent: 'Mozilla/5.0 (compatible; MSIE 10.0; Windows Phone 8.0; ARM; Trident/6.0)',
+      legacyPlatform: 'Win32',
+    })).toEqual({ platform: null, architecture: null, unsupportedMobile: true });
+  });
+
+  it('识别常见桌面系统提示，并保持 macOS/Darwin 优先于 win 子串', () => {
+    expect(normalizePlatformString('MacIntel')).toBe('macos');
+    expect(normalizePlatformString('Darwin')).toBe('macos');
+    expect(normalizePlatformString('Win32')).toBe('windows');
+    expect(normalizePlatformString('Linux x86_64')).toBe('linux');
+    expect(normalizePlatformString('CrOS x86_64')).toBe('linux');
+    expect(normalizePlatformString('FreeBSD amd64')).toBeNull();
+    expect(normalizePlatformString('Unknown')).toBeNull();
+  });
+
+  it('只在浏览器明确暴露架构与位数时识别 x64/ARM64，不猜模糊值', () => {
+    expect(normalizeDeviceArchitecture('arm64')).toBe('arm64');
+    expect(normalizeDeviceArchitecture('aarch64')).toBe('arm64');
+    expect(normalizeDeviceArchitecture('arm', '64')).toBe('arm64');
+    expect(normalizeDeviceArchitecture('arm64', '32')).toBeNull();
+    expect(normalizeDeviceArchitecture('arm')).toBeNull();
+    expect(normalizeDeviceArchitecture('x86', '64')).toBe('x64');
+    expect(normalizeDeviceArchitecture('x86', '32')).toBeNull();
+    expect(normalizeDeviceArchitecture('x86_64', '32')).toBeNull();
+    expect(normalizeDeviceArchitecture('Intel')).toBeNull();
+  });
+});
+
+describe('架构下载请求校验', () => {
+  it('不支持的 CPU 架构返回 400，不退回可能错误的默认包', async () => {
+    const res = await request('/download/kubectl?platform=windows&arch=x86');
+    expect(res.status).toBe(400);
+    expect((await readJson(res)).error).toBe('architecture_unsupported');
+  });
+
+  it('格式非法的 CPU 架构返回 400', async () => {
+    const res = await request('/download/kubectl?platform=windows&arch=../../');
+    expect(res.status).toBe(400);
+    expect((await readJson(res)).error).toBe('invalid_architecture');
   });
 });
 

@@ -5,6 +5,26 @@
  * id 必须与 workers/src/data/catalog.json 中的条目 id 一致。
  */
 export default {
+  insomnia: {
+    platformUrls: {
+      windows:
+        'https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-nsis-{version}.exe',
+      macos:
+        'https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.dmg',
+      linux:
+        'https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.deb',
+    },
+    versionSync: {
+      type: 'json-api',
+      url: 'https://api.github.com/repos/Kong/insomnia/releases?per_page=10',
+      // tag_name 带 core@ 前缀，筛掉 beta/其他频道后只提取数字版本。
+      pick: {
+        where: { prerelease: false, tag_name: '^core@' },
+        extract: '([0-9]+\\.[0-9]+\\.[0-9]+)$',
+      },
+      jsonPath: { version: 'tag_name' },
+    },
+  },
   'git-2.54.0': {
     // git-for-windows 的 tag 形如 v2.54.0.windows.1，与 kernel.org 的
     // git 版本号体系不同。故 Windows 走 assetMatch 自愈，macOS/Linux 固定

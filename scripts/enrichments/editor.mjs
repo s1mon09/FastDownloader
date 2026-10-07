@@ -5,6 +5,22 @@
  * id 必须与 workers/src/data/catalog.json 中的条目 id 一致。
  */
 export default {
+  zed: {
+    platformUrls: {
+      windows: 'https://github.com/zed-industries/zed/releases/download/v{version}/Zed-x86_64.exe',
+      macos: 'https://github.com/zed-industries/zed/releases/download/v{version}/Zed-x86_64.dmg',
+      linux: 'https://github.com/zed-industries/zed/releases/download/v{version}/zed-linux-x86_64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'zed-industries/zed',
+      assetMatch: {
+        windows: '^Zed-x86_64\\.exe$',
+        macos: '^Zed-x86_64\\.dmg$',
+        linux: '^zed-linux-x86_64\\.tar\\.gz$',
+      },
+    },
+  },
   'vscode-1.127.0': {
     platformUrls: {
       windows: 'https://update.code.visualstudio.com/{version}/win32-x64-user/stable',

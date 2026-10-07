@@ -5,6 +5,22 @@
  * id 必须与 workers/src/data/catalog.json 中的条目 id 一致。
  */
 export default {
+  'kotlin-compiler': {
+    platformUrls: {
+      windows: 'https://github.com/JetBrains/kotlin/releases/download/v{version}/kotlin-compiler-{version}.zip',
+      macos: 'https://github.com/JetBrains/kotlin/releases/download/v{version}/kotlin-compiler-{version}.zip',
+      linux: 'https://github.com/JetBrains/kotlin/releases/download/v{version}/kotlin-compiler-{version}.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'JetBrains/kotlin',
+      assetMatch: {
+        windows: '^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$',
+        macos: '^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$',
+        linux: '^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$',
+      },
+    },
+  },
   'python-3.14.6': {
     platformUrls: {
       windows: 'https://www.python.org/ftp/python/{version}/python-{version}-amd64.exe',

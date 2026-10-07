@@ -24,6 +24,9 @@ export type SoftwareCategory =
 /** 支持的平台标识 */
 export type Platform = 'windows' | 'macos' | 'linux';
 
+/** 安装包架构；universal 表示厂商提供的跨芯片通用安装包 */
+export type Architecture = 'x64' | 'arm64' | 'x86' | 'universal';
+
 /**
  * 各平台下载 URL 配置
  *
@@ -37,6 +40,11 @@ export interface PlatformUrls {
   macos?: string;
   linux?: string;
 }
+
+/** 明确区分系统与 CPU 架构的官方下载链接；仅录入经核实的资产 */
+export type ArchitectureUrls = Partial<
+  Record<Platform, Partial<Record<Architecture, string>>>
+>;
 
 /**
  * 版本同步源配置
@@ -199,6 +207,8 @@ export interface SoftwareEntry {
    * 留空时回退到 originalUrl（仅 Windows）。
    */
   platformUrls?: PlatformUrls;
+  /** 按系统与 CPU 架构区分的官方下载模板；未配置时继续使用 platformUrls */
+  architectureUrls?: ArchitectureUrls;
   /**
    * 版本同步源配置。留空表示静态版本，不同步。
    */

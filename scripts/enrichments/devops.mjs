@@ -5,6 +5,19 @@
  * id 必须与 workers/src/data/catalog.json 中的条目 id 一致。
  */
 export default {
+  kubectl: {
+    platformUrls: {
+      windows: 'https://dl.k8s.io/release/v{version}/bin/windows/amd64/kubectl.exe',
+      macos: 'https://dl.k8s.io/release/v{version}/bin/darwin/amd64/kubectl',
+      linux: 'https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl',
+    },
+    versionSync: {
+      type: 'text',
+      url: 'https://dl.k8s.io/release/stable.txt',
+      // stable.txt 返回 vX.Y.Z；目录展示纯数字版本，链接模板补回 v 前缀。
+      regex: 'v([0-9]+\\.[0-9]+\\.[0-9]+)',
+    },
+  },
   'k9s-0.51.0': {
     platformUrls: {
       // 注意：k9s 的 Windows 资产名为 k9s_Windows_amd64.zip（非 x86_64）。

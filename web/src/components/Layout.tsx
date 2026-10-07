@@ -4,9 +4,10 @@ import { API_BASE, checkHealth } from '../api';
 import { getThemePref, setThemePref, applyTheme, watchSystemTheme, type ThemePref } from '../theme';
 import CommandPalette from './CommandPalette';
 import InstallPrompt from './InstallPrompt';
+import webPackage from '../../package.json';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
-export const APP_VERSION = 'v1.9.0';
+export const APP_VERSION = `v${webPackage.version}`;
 
 /** 从 API_BASE 中提取短主机名用于页脚显示 */
 function getBackendHost(): string {

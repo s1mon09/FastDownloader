@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
-import type { Env, SoftwareEntry, Platform } from '../types';
-import type { UrlPlatform } from '../../../shared/constants';
+import type { Env, SoftwareEntry, Architecture } from '../types';
+import type { UrlPlatform, UrlArchitecture } from '../../../shared/constants';
 import {
   HUAWEI_RULES,
   NJU_RULES,
@@ -12,11 +12,14 @@ import {
   applyRules,
   hostFromUrl,
   pickRedirectTarget,
+  resolveArchitectureUrl,
   resolveVersionedPlatformUrl,
+  resolveVersionedArchitectureUrl,
+  resolvePlatformUrl,
   softwareSlug,
 } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
-import { getSyncedCatalog, replaceVars } from '../sync';
+import { getSyncedCatalog } from '../sync';
 import { recordDownload } from '../statsStore';
 
 /**
@@ -81,7 +84,9 @@ function hostOf(url: string): string | null {
  */
 const ALLOWED_DOWNLOAD_HOSTS = new Set<string>(EXTRA_ALLOWED_HOSTS);
 for (const entry of catalog) {
-  for (const url of [entry.originalUrl, ...Object.values(entry.platformUrls ?? {})]) {
+  const architectureUrls = Object.values(entry.architectureUrls ?? {})
+    .flatMap((assets) => Object.values(assets ?? {}));
+  for (const url of [entry.originalUrl, ...Object.values(entry.platformUrls ?? {}), ...architectureUrls]) {
     if (!url) continue;
     const host = hostOf(url);
     if (host) ALLOWED_DOWNLOAD_HOSTS.add(host);
@@ -196,15 +201,13 @@ function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefi
  *   1. platformUrls[platform]（同步器填充的多平台 URL）
  *   2. originalUrl（向后兼容，默认 Windows）
  */
-function resolveDownloadUrl(software: SoftwareEntry, platform: string | null): string {
-  const validPlatforms: Platform[] = ['windows', 'macos', 'linux'];
-  if (platform && validPlatforms.includes(platform as Platform)) {
-    const p = platform as Platform;
-    const url = software.platformUrls?.[p];
-    if (url) return replaceVars(url, software.version);
-  }
-  // 回退到 originalUrl（向后兼容）
-  return software.originalUrl;
+export function resolveDownloadUrl(
+  software: SoftwareEntry,
+  platform: UrlPlatform,
+  architecture?: UrlArchitecture | null,
+): string | null {
+  if (architecture) return resolveArchitectureUrl(software, platform, architecture);
+  return resolvePlatformUrl(software, platform);
 }
 
 /** 单个候选源的尝试结果 */
@@ -428,10 +431,15 @@ download.get('/:softwareId', async (c) => {
   const platform = c.req.query('platform') ?? null;
   // 可选：指定历史版本下载（catalog 的 platformUrls 为模板，可按版本重建官方 URL）
   const requestedVersion = c.req.query('version') ?? null;
+  const architectureParam = c.req.query('arch') ?? null;
 
   // 版本号字符集校验：拒绝含 `/`、`?`、`#`、`..` 等可穿越路径或注入参数的值
   if (requestedVersion && !VERSION_PATTERN.test(requestedVersion)) {
     return c.json({ error: 'invalid_version', message: '版本号格式非法' }, 400);
+  }
+  const validArchitectures: Architecture[] = ['x64', 'arm64', 'x86', 'universal'];
+  if (architectureParam && !validArchitectures.includes(architectureParam as Architecture)) {
+    return c.json({ error: 'invalid_architecture', message: 'CPU 架构参数非法' }, 400);
   }
 
   // 速率限制：每 IP 每分钟最多 60 次下载请求，防止滥用
@@ -463,10 +471,24 @@ download.get('/:softwareId', async (c) => {
   //    否则按平台分目录的镜像规则（如阿里云 python-release/windows）会不一致。
   const normalizedPlatform: UrlPlatform =
     platform === 'macos' || platform === 'linux' ? platform : 'windows';
+  const requestedArchitecture = architectureParam as UrlArchitecture | null;
+  const architectureAssets = software.architectureUrls?.[normalizedPlatform];
+  if (
+    requestedArchitecture
+    && !architectureAssets?.[requestedArchitecture]
+    && !architectureAssets?.universal
+  ) {
+    return c.json(
+      { error: 'architecture_unsupported', message: '该软件没有对应的 CPU 架构安装包' },
+      400,
+    );
+  }
 
   let downloadUrl: string;
   if (requestedVersion && requestedVersion !== software.version) {
-    const rebuilt = resolveVersionedPlatformUrl(software, normalizedPlatform, requestedVersion);
+    const rebuilt = requestedArchitecture
+      ? resolveVersionedArchitectureUrl(software, normalizedPlatform, requestedArchitecture, requestedVersion)
+      : resolveVersionedPlatformUrl(software, normalizedPlatform, requestedVersion);
     if (!rebuilt) {
       // 模板不含版本占位符（如 OpenJDK 的 GitHub 资产直链），无法按版本重建，
       // 明确拒绝而非回退到当前版本，避免用户误下到错误版本
@@ -477,7 +499,14 @@ download.get('/:softwareId', async (c) => {
     }
     downloadUrl = rebuilt;
   } else {
-    downloadUrl = resolveDownloadUrl(software, platform);
+    const resolved = resolveDownloadUrl(software, normalizedPlatform, requestedArchitecture);
+    if (!resolved) {
+      return c.json(
+        { error: 'architecture_unsupported', message: '该软件没有对应的 CPU 架构安装包' },
+        400,
+      );
+    }
+    downloadUrl = resolved;
   }
 
   // 3. 域名白名单校验：防止 Worker 被用作开放代理访问任意 URL

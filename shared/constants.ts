@@ -155,11 +155,17 @@ export function replaceVars(template: string, version: string): string {
 /** 平台类型（与前后端 Platform 保持一致的最小定义） */
 export type UrlPlatform = 'windows' | 'macos' | 'linux';
 
+/** 安装包架构；universal 表示跨 CPU 架构通用安装包 */
+export type UrlArchitecture = 'x64' | 'arm64' | 'x86' | 'universal';
+
 /** 解析下载 URL 所需的最小字段集合 */
 export interface PlatformUrlEntry {
   version: string;
   originalUrl: string;
   platformUrls?: Partial<Record<UrlPlatform, string>>;
+  architectureUrls?: Partial<
+    Record<UrlPlatform, Partial<Record<UrlArchitecture, string>>>
+  >;
 }
 
 /**
@@ -172,6 +178,54 @@ export interface PlatformUrlEntry {
 export function resolvePlatformUrl(entry: PlatformUrlEntry, platform: UrlPlatform): string {
   const template = entry.platformUrls?.[platform] ?? entry.originalUrl;
   return replaceVars(template, entry.version);
+}
+
+/** 按架构解析官方下载 URL；未维护架构数据时兼容回退到平台默认 URL。 */
+export function resolveArchitectureUrl(
+  entry: PlatformUrlEntry,
+  platform: UrlPlatform,
+  architecture: UrlArchitecture,
+): string | null {
+  const platformAssets = entry.architectureUrls?.[platform];
+  if (!platformAssets) return resolvePlatformUrl(entry, platform);
+  const template = platformAssets[architecture] ?? platformAssets.universal;
+  return template ? replaceVars(template, entry.version) : null;
+}
+
+const DOWNLOAD_ARCHITECTURE_ORDER: UrlArchitecture[] = ['x64', 'arm64', 'x86', 'universal'];
+
+/** 返回目录中为该系统明确配置的架构资产。 */
+export function getAvailableArchitectures(
+  entry: Pick<PlatformUrlEntry, 'architectureUrls'>,
+  platform: UrlPlatform,
+): UrlArchitecture[] {
+  const assets = entry.architectureUrls?.[platform];
+  if (!assets) return [];
+  return DOWNLOAD_ARCHITECTURE_ORDER.filter((architecture) => Boolean(assets[architecture]));
+}
+
+/** 只推荐精确匹配设备芯片或官方通用包；未知/不匹配时不猜。 */
+export function recommendArchitectureForDevice(
+  entry: Pick<PlatformUrlEntry, 'architectureUrls'>,
+  platform: UrlPlatform,
+  deviceArchitecture: 'x64' | 'arm64' | null,
+): UrlArchitecture | null {
+  const options = getAvailableArchitectures(entry, platform);
+  if (options.length === 0) return null;
+  if (deviceArchitecture && options.includes(deviceArchitecture)) return deviceArchitecture;
+  return options.includes('universal') ? 'universal' : null;
+}
+
+/** 设备芯片未知或目录无架构数据时只按系统判断；否则仅接受匹配架构或通用包。 */
+export function supportsArchitectureForDevice(
+  entry: Pick<PlatformUrlEntry, 'architectureUrls'>,
+  platform: UrlPlatform,
+  architecture: 'x64' | 'arm64' | null | undefined,
+): boolean {
+  if (!architecture) return true;
+  const assets = entry.architectureUrls?.[platform];
+  if (!assets || Object.keys(assets).length === 0) return true;
+  return Boolean(assets[architecture] || assets.universal);
 }
 
 /**
@@ -208,6 +262,25 @@ export function resolveVersionedPlatformUrl(
   if (!base.includes(entry.version)) return null;
   const rebuilt = base.replaceAll(entry.version, prefix + numeric);
   return rebuilt === base ? null : rebuilt;
+}
+
+/** 按架构重建历史版本下载 URL；只接受目录中明确维护的资产。 */
+export function resolveVersionedArchitectureUrl(
+  entry: PlatformUrlEntry,
+  platform: UrlPlatform,
+  architecture: UrlArchitecture,
+  requestedVersion: string,
+): string | null {
+  const platformAssets = entry.architectureUrls?.[platform];
+  if (!platformAssets) return resolveVersionedPlatformUrl(entry, platform, requestedVersion);
+  const template = platformAssets[architecture] ?? platformAssets.universal;
+  if (!template) return null;
+  const architectureEntry: PlatformUrlEntry = {
+    ...entry,
+    originalUrl: template,
+    platformUrls: { ...entry.platformUrls, [platform]: template },
+  };
+  return resolveVersionedPlatformUrl(architectureEntry, platform, requestedVersion);
 }
 
 /**

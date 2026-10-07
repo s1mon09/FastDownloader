@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { Env } from '../types';
+import type { Env, SoftwareEntry } from '../types';
 import { APP_VERSION } from '../version';
 import catalogData from '../data/catalog.json';
 
@@ -12,13 +12,16 @@ import catalogData from '../data/catalog.json';
 const health = new Hono<{ Bindings: Env }>();
 
 health.get('/', (c) => {
-  const catalog = catalogData as unknown[];
+  const catalog = catalogData as SoftwareEntry[];
   return c.json({
     status: 'ok',
     version: APP_VERSION,
     uptime: 'n/a',
     upstreamConfigured: Boolean(c.env.UPSTREAM_API),
     catalogCount: catalog.length,
+    // 家族条目（如 OpenJDK 的各版本成员）在公开目录中隐藏；同时单独报告可见数，
+    // 避免 health 的原始条目数与 /api/catalog 的公开列表数产生口径混淆。
+    visibleCatalogCount: catalog.filter((item) => !item.hidden).length,
     features: [
       'catalog',
       'guide',

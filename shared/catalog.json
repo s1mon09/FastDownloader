@@ -83,6 +83,19 @@
       "windows": "e30cd4ca15529583afe0efc978f1ae3ab3a93c2400c222d0752d17900552ebb3",
       "macos": "e5a6701100066156d69da48878e4b95986733b0688e0b83afbe1093778e3fffd",
       "linux": "55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://nodejs.org/dist/{version_v}/node-{version_v}-x64.msi",
+        "arm64": "https://nodejs.org/dist/{version_v}/node-{version_v}-arm64.msi"
+      },
+      "macos": {
+        "universal": "https://nodejs.org/dist/{version_v}/node-{version_v}.pkg"
+      },
+      "linux": {
+        "x64": "https://nodejs.org/dist/{version_v}/node-{version_v}-linux-x64.tar.xz",
+        "arm64": "https://nodejs.org/dist/{version_v}/node-{version_v}-linux-arm64.tar.xz"
+      }
     }
   },
   {
@@ -873,6 +886,20 @@
       "url": "https://update.code.visualstudio.com/api/releases/stable",
       "jsonPath": {
         "version": "0"
+      }
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://update.code.visualstudio.com/{version}/win32-x64-user/stable",
+        "arm64": "https://update.code.visualstudio.com/{version}/win32-arm64-user/stable"
+      },
+      "macos": {
+        "x64": "https://update.code.visualstudio.com/{version}/darwin/stable",
+        "arm64": "https://update.code.visualstudio.com/{version}/darwin-arm64/stable"
+      },
+      "linux": {
+        "x64": "https://update.code.visualstudio.com/{version}/linux-x64/stable",
+        "arm64": "https://update.code.visualstudio.com/{version}/linux-arm64/stable"
       }
     }
   },
@@ -4244,6 +4271,178 @@
     },
     "versionSync": {
       "type": "static"
+    }
+  },
+  {
+    "id": "kotlin-compiler",
+    "name": "Kotlin 编译器",
+    "description": "Kotlin 官方独立命令行编译器，可在安装兼容 JDK 的 Windows、macOS 与 Linux 环境中使用。",
+    "category": "language",
+    "version": "2.4.20",
+    "originalUrl": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-compiler-2.4.20.zip",
+    "mirrorUrl": "/download/kotlin-compiler",
+    "size": 89729132,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "JetBrains",
+    "homepage": "https://kotlinlang.org/",
+    "platformUrls": {
+      "windows": "https://github.com/JetBrains/kotlin/releases/download/v{version}/kotlin-compiler-{version}.zip",
+      "macos": "https://github.com/JetBrains/kotlin/releases/download/v{version}/kotlin-compiler-{version}.zip",
+      "linux": "https://github.com/JetBrains/kotlin/releases/download/v{version}/kotlin-compiler-{version}.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "JetBrains/kotlin",
+      "assetMatch": {
+        "windows": "^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$",
+        "macos": "^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$",
+        "linux": "^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "kubectl",
+    "name": "kubectl",
+    "description": "Kubernetes 官方命令行客户端，用于管理集群资源与部署；版本应与目标集群控制平面保持兼容。",
+    "category": "devops",
+    "version": "1.37.1",
+    "originalUrl": "https://dl.k8s.io/release/v1.37.1/bin/windows/amd64/kubectl.exe",
+    "mirrorUrl": "/download/kubectl",
+    "size": 63456768,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kubernetes",
+    "homepage": "https://kubernetes.io/",
+    "platformUrls": {
+      "windows": "https://dl.k8s.io/release/v{version}/bin/windows/amd64/kubectl.exe",
+      "macos": "https://dl.k8s.io/release/v{version}/bin/darwin/amd64/kubectl",
+      "linux": "https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl"
+    },
+    "versionSync": {
+      "type": "text",
+      "url": "https://dl.k8s.io/release/stable.txt",
+      "regex": "v([0-9]+\\.[0-9]+\\.[0-9]+)"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://dl.k8s.io/release/v{version}/bin/windows/amd64/kubectl.exe",
+        "arm64": "https://dl.k8s.io/release/v{version}/bin/windows/arm64/kubectl.exe"
+      },
+      "macos": {
+        "x64": "https://dl.k8s.io/release/v{version}/bin/darwin/amd64/kubectl",
+        "arm64": "https://dl.k8s.io/release/v{version}/bin/darwin/arm64/kubectl"
+      },
+      "linux": {
+        "x64": "https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl",
+        "arm64": "https://dl.k8s.io/release/v{version}/bin/linux/arm64/kubectl"
+      }
+    }
+  },
+  {
+    "id": "aws-cli",
+    "name": "AWS CLI v2",
+    "description": "Amazon Web Services 官方命令行工具，用于配置凭证并管理 AWS 云资源与服务。",
+    "category": "cli",
+    "version": "2.37.9",
+    "originalUrl": "https://awscli.amazonaws.com/AWSCLIV2.msi",
+    "mirrorUrl": "/download/aws-cli",
+    "size": 50057216,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Amazon Web Services",
+    "homepage": "https://aws.amazon.com/cli/",
+    "historicalVersions": false,
+    "platformUrls": {
+      "windows": "https://awscli.amazonaws.com/AWSCLIV2.msi",
+      "macos": "https://awscli.amazonaws.com/AWSCLIV2.pkg",
+      "linux": "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+    },
+    "versionSync": {
+      "type": "text",
+      "url": "https://raw.githubusercontent.com/aws/aws-cli/v2/CHANGELOG.rst",
+      "regex": "([0-9]+\\.[0-9]+\\.[0-9]+)\\n=+"
+    }
+  },
+  {
+    "id": "zed",
+    "name": "Zed",
+    "description": "高性能协作代码编辑器，提供 Windows、macOS 与 Linux x64 构建；Linux 版本需满足 Vulkan 与 glibc 运行要求。",
+    "category": "editor",
+    "version": "1.22.0",
+    "originalUrl": "https://github.com/zed-industries/zed/releases/download/v1.22.0/Zed-x86_64.exe",
+    "mirrorUrl": "/download/zed",
+    "size": 84005568,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Zed Industries",
+    "homepage": "https://zed.dev/",
+    "platformUrls": {
+      "windows": "https://github.com/zed-industries/zed/releases/download/v{version}/Zed-x86_64.exe",
+      "macos": "https://github.com/zed-industries/zed/releases/download/v{version}/Zed-x86_64.dmg",
+      "linux": "https://github.com/zed-industries/zed/releases/download/v{version}/zed-linux-x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "zed-industries/zed",
+      "assetMatch": {
+        "windows": "^Zed-x86_64\\.exe$",
+        "macos": "^Zed-x86_64\\.dmg$",
+        "linux": "^zed-linux-x86_64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "insomnia",
+    "name": "Insomnia",
+    "description": "Kong 出品的 API 设计与调试客户端；Linux 提供官方 Debian/Ubuntu .deb 安装包。",
+    "category": "tool",
+    "version": "13.3.0",
+    "originalUrl": "https://github.com/Kong/insomnia/releases/download/core%4013.3.0/Insomnia.Core-nsis-13.3.0.exe",
+    "mirrorUrl": "/download/insomnia",
+    "size": 524800768,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kong",
+    "homepage": "https://insomnia.rest/",
+    "platformUrls": {
+      "windows": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-nsis-{version}.exe",
+      "macos": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.dmg",
+      "linux": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.deb"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://api.github.com/repos/Kong/insomnia/releases?per_page=10",
+      "pick": {
+        "where": {
+          "prerelease": false,
+          "tag_name": "^core@"
+        },
+        "extract": "([0-9]+\\.[0-9]+\\.[0-9]+)$"
+      },
+      "jsonPath": {
+        "version": "tag_name"
+      }
     }
   }
 ]

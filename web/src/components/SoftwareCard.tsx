@@ -8,6 +8,8 @@ import { highlight } from '../search';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getDownloadedVersion, hasNewerVersion } from '../downloads';
 import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
+import { architectureLabel, recommendPackageArchitecture, supportsDeviceArchitecture } from '../architecture';
+import type { DeviceArchitecture } from '../architecture';
 import DownloadDialog from './DownloadDialog';
 
 /** 平台缩写元数据：用可读短名替代单字母，避免 W/M/L 难以辨识 */
@@ -31,11 +33,14 @@ function SoftwareCardInner({
   software,
   highlightQuery,
   currentPlatform,
+  currentArchitecture,
 }: {
   software: SoftwareEntry;
   highlightQuery?: string;
   /** 当前用户系统：传入时用于标记「本机不支持」并高亮对应平台标签 */
   currentPlatform?: Platform;
+  /** 当前设备芯片：仅对明确声明架构支持的软件进行提示与筛选 */
+  currentArchitecture?: DeviceArchitecture;
 }) {
   const theme = categoryTheme(software.category);
   const catStyle = {
@@ -44,8 +49,17 @@ function SoftwareCardInner({
   } as CSSProperties;
 
   // 该软件是否支持用户当前系统（未传入 currentPlatform 时不判定，避免误标）
-  const supportsCurrent =
-    !currentPlatform || getSupportedPlatforms(software).includes(currentPlatform);
+  const supportsCurrent = !currentPlatform
+    || (getSupportedPlatforms(software).includes(currentPlatform)
+      && (!currentArchitecture || supportsDeviceArchitecture(software, currentPlatform, currentArchitecture)));
+  const recommendedArchitecture = currentPlatform && currentArchitecture
+    ? recommendPackageArchitecture(software, currentPlatform, currentArchitecture)
+    : null;
+  const cardSizeLabel = currentPlatform === 'windows'
+    && (recommendedArchitecture === 'x64'
+      || (!recommendedArchitecture && (!currentArchitecture || currentArchitecture === 'x64')))
+    ? formatFileSize(software.size)
+    : '以所选安装包为准';
 
   // 家族父条目（多版本合一）：无自身下载地址，需进入详情页选择具体版本
   const isFamily = Boolean(software.family && software.members?.length);
@@ -164,9 +178,14 @@ function SoftwareCardInner({
           {!supportsCurrent && currentPlatform && (
             <span
               className="card-unsupported-badge"
-              title={`该软件不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}，可在其他系统上下载使用`}
+              title={`目录暂未标注该软件支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitecture ? ` · ${currentArchitecture}` : ''}，请核对官方下载要求`}
             >
-              本机不支持
+              暂无本机版本
+            </span>
+          )}
+          {recommendedArchitecture && (
+            <span className="card-architecture-badge" title="依据官方发布资产自动推荐，可在下载弹窗中更改">
+              推荐 · {architectureLabel(recommendedArchitecture, currentPlatform)}
             </span>
           )}
           {software.unavailable && (
@@ -199,11 +218,11 @@ function SoftwareCardInner({
 
         <div className="card-meta">
           <span>
-            <span className="k">size:</span>
-            <span className="v">{formatFileSize(software.size)}</span>
+            <span className="k">包体积:</span>
+            <span className="v">{cardSizeLabel}</span>
           </span>
           <span>
-            <span className="k">vendor:</span>
+            <span className="k">厂商:</span>
             <span className="v">{software.vendor}</span>
           </span>
         </div>
@@ -223,9 +242,11 @@ function SoftwareCardInner({
             className="btn btn-primary grow"
             type="button"
             onClick={handleDownloadClick}
-            title={`选择下载源 · ${software.name} ${software.version}`}
+            title={recommendedArchitecture
+              ? `获取 ${architectureLabel(recommendedArchitecture, currentPlatform)} 安装包`
+              : `查看 ${software.name} 的可用下载版本`}
           >
-            <span className="arrow">{'\u2193'}</span> 镜像下载
+            <span className="arrow">{'\u2193'}</span> 获取安装包
           </button>
         )}
         <Link

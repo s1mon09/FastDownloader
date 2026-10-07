@@ -35,7 +35,7 @@ workers/
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
 | GET | `/` | 服务信息与端点清单 |
-| GET | `/api/health` | 健康检查（状态、版本、目录条目数） |
+| GET | `/api/health` | 健康检查（状态、版本、原始条目数 `catalogCount`、公开可见数 `visibleCatalogCount`） |
 | GET | `/api/catalog` | 获取软件目录，支持 `?category=` 与 `?q=` |
 | GET | `/api/catalog/:id` | 获取指定软件详情 |
 | GET | `/api/catalog/:id/versions` | 历史版本列表（最多 10 个） |

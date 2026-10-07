@@ -5,6 +5,7 @@
  * 需要区分平台的位置复用：打开页面即按用户系统自动选中，无需手动选择。
  */
 import type { Platform } from './types';
+import { resolveDeviceProfile } from '../../shared/device-detection';
 
 /** 平台展示名（统一文案，避免各处重复定义） */
 export const PLATFORM_LABELS_FULL: Record<Platform, string> = {
@@ -13,12 +14,16 @@ export const PLATFORM_LABELS_FULL: Record<Platform, string> = {
   linux: 'Linux',
 };
 
+export type PlatformDetectionSource = 'detected' | 'manual' | 'unknown' | 'unsupported';
+
 /** 平台识别结果 */
 export interface PlatformDetection {
   /** 识别到的平台；识别失败时为兜底平台 */
   platform: Platform;
   /** 是否识别成功（false 表示使用了兜底默认值） */
   detected: boolean;
+  /** 明确识别到 Android/iOS 等本站未提供原生桌面安装包的设备。 */
+  unsupported?: boolean;
 }
 
 /**
@@ -32,42 +37,21 @@ export interface PlatformDetection {
  */
 export function detectPlatform(fallback: Platform = 'windows'): PlatformDetection {
   if (typeof navigator === 'undefined') return { platform: fallback, detected: false };
-  const platform = matchPlatform(readPlatformString());
-  return platform ? { platform, detected: true } : { platform: fallback, detected: false };
-}
-
-/** 读取浏览器暴露的平台字符串：userAgentData 优先，其次 userAgent */
-function readPlatformString(): string {
-  const uaData = (navigator as Navigator & { userAgentData?: { platform?: string } })
-    .userAgentData;
-  // 未启用该 API 或返回 "Unknown" 时回退到 UA 字符串
-  if (uaData?.platform && uaData.platform !== 'Unknown') return uaData.platform;
-  return navigator.userAgent;
-}
-
-/**
- * 把平台字符串映射为受支持的三个平台之一。
- *
- * 注意顺序：macOS 的 UA 含 "Darwin"，而 "darwin" 里也含有子串 "win"，
- * 因此必须先判定 macOS，再判定 Windows。
- */
-function matchPlatform(raw: string): Platform | null {
-  const s = raw.toLowerCase();
-  if (s.includes('mac') || s.includes('darwin') || s.includes('ipad') || s.includes('iphone')) {
-    return 'macos';
+  const uaData = (navigator as Navigator & { userAgentData?: { platform?: string; mobile?: boolean } }).userAgentData;
+  const userAgent = navigator.userAgent ?? '';
+  const profile = resolveDeviceProfile({
+    platformHint: uaData?.platform,
+    mobileHint: uaData?.mobile,
+    userAgent,
+    legacyPlatform: navigator.platform ?? '',
+    maxTouchPoints: navigator.maxTouchPoints ?? 0,
+  });
+  if (profile.unsupportedMobile) {
+    return { platform: fallback, detected: false, unsupported: true };
   }
-  if (s.includes('win')) return 'windows';
-  if (
-    s.includes('linux') ||
-    s.includes('x11') ||
-    s.includes('cros') ||
-    s.includes('chrome os') ||
-    s.includes('android') ||
-    s.includes('bsd')
-  ) {
-    return 'linux';
-  }
-  return null;
+  return profile.platform
+    ? { platform: profile.platform, detected: true, unsupported: false }
+    : { platform: fallback, detected: false, unsupported: false };
 }
 
 /**
@@ -107,6 +91,18 @@ export function rememberPlatform(platform: Platform): void {
     localStorage.setItem(PLATFORM_PREF_KEY, platform);
   } catch {
     /* ignore */
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('device-profile-change'));
+  }
+}
+
+/** 清除本机手动平台偏好，供用户主动恢复自动识别时使用。 */
+export function clearPlatformPref(): void {
+  try {
+    localStorage.removeItem(PLATFORM_PREF_KEY);
+  } catch {
+    /* localStorage 不可用时忽略 */
   }
 }
 

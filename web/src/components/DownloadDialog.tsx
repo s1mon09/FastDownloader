@@ -1,14 +1,28 @@
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { MouseEvent } from 'react';
-import type { SoftwareEntry, Platform } from '../types';
+import type { SoftwareEntry, Platform, Architecture } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
 import { getSoftwareVersions, reportFailure, testMirrorLatency } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
-import { resolveInitialPlatform, rememberPlatform, getSupportedPlatforms } from '../platform';
+import {
+  detectPlatform,
+  readPlatformPref,
+  rememberPlatform,
+  resolveInitialPlatform,
+  getSupportedPlatforms,
+} from '../platform';
+import {
+  architectureLabel,
+  getArchitectureOptions,
+  readArchitecturePref,
+  recommendPackageArchitecture,
+} from '../architecture';
+import type { DeviceArchitecture } from '../architecture';
+import { detectBrowserDeviceProfile } from '../deviceDetection';
 import PlatformAutoHint from './PlatformAutoHint';
 import CopyButton from './CopyButton';
 
@@ -84,6 +98,19 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const prevFocusRef = useRef<HTMLElement | null>(null);
   // 当前选中的平台（优先记住的用户选择，其次按识别结果）
   const [selectedPlatform, setSelectedPlatform] = useState<Platform>(() => resolveInitialPlatform());
+  const [platformKnown, setPlatformKnown] = useState(
+    () => Boolean(readPlatformPref()) || detectPlatform().detected,
+  );
+  const [unsupportedMobile, setUnsupportedMobile] = useState(
+    () => !readPlatformPref() && Boolean(detectPlatform().unsupported),
+  );
+  // 当前设备芯片偏好与该软件具体选中的安装包架构
+  const [deviceArchitecture, setDeviceArchitecture] = useState<DeviceArchitecture>(
+    () => readArchitecturePref() ?? 'x64',
+  );
+  const [deviceArchitectureKnown, setDeviceArchitectureKnown] = useState(() => Boolean(readArchitecturePref()));
+  const [selectedArchitecture, setSelectedArchitecture] = useState<Architecture | null>(null);
+  const [architectureWasDetected, setArchitectureWasDetected] = useState(false);
   // 历史版本列表（仅部分软件提供）与当前选中的版本（空串表示最新版）
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [selectedVersion, setSelectedVersion] = useState('');
@@ -120,6 +147,59 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return () => {
       cancelled = true;
     };
+  }, [open, software.id]);
+
+  // 直达详情页时也尝试识别系统与芯片；系统未知/移动设备时不生成默认桌面下载链接。
+  useEffect(() => {
+    if (!open) return;
+    const savedPlatform = readPlatformPref();
+    const savedArchitecture = readArchitecturePref();
+    if (savedPlatform) {
+      setPlatformKnown(true);
+      setUnsupportedMobile(false);
+    } else {
+      const immediate = detectPlatform();
+      setPlatformKnown(immediate.detected);
+      setUnsupportedMobile(Boolean(immediate.unsupported));
+    }
+    if (savedArchitecture) {
+      setDeviceArchitecture(savedArchitecture);
+      setDeviceArchitectureKnown(true);
+      setArchitectureWasDetected(false);
+    } else {
+      setDeviceArchitectureKnown(false);
+      setArchitectureWasDetected(false);
+    }
+    if (savedPlatform && savedArchitecture) return;
+    let cancelled = false;
+    detectBrowserDeviceProfile().then((profile) => {
+      if (cancelled) return;
+      if (!readPlatformPref()) {
+        const fallback = detectPlatform();
+        if (profile.platform) {
+          const supported = getSupportedPlatforms(software);
+          setSelectedPlatform(
+            supported.includes(profile.platform) ? profile.platform : supported[0] ?? profile.platform,
+          );
+          setPlatformKnown(true);
+          setUnsupportedMobile(false);
+        } else {
+          setPlatformKnown(fallback.detected);
+          setUnsupportedMobile(profile.unsupportedMobile || Boolean(fallback.unsupported));
+        }
+      }
+      if (!readArchitecturePref()) {
+        if (profile.architecture) {
+          setDeviceArchitecture(profile.architecture);
+          setDeviceArchitectureKnown(true);
+          setArchitectureWasDetected(true);
+        } else {
+          setDeviceArchitectureKnown(false);
+          setArchitectureWasDetected(false);
+        }
+      }
+    });
+    return () => { cancelled = true; };
   }, [open, software.id]);
 
   // ESC 键关闭 + Tab 焦点陷阱
@@ -200,51 +280,112 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [onClose],
   );
 
-  // 版本选择：仅有历史版本、且当前平台支持按版本重建 URL 时才提供
+  const platformChoiceRequired = !platformKnown;
+  const architectureOptions = useMemo(
+    () => platformKnown ? getArchitectureOptions(software, selectedPlatform) : [],
+    [software, selectedPlatform, platformKnown],
+  );
+  const activeArchitecture = architectureOptions.length > 0
+    ? architectureOptions.includes(selectedArchitecture as Architecture)
+      ? selectedArchitecture
+      : recommendPackageArchitecture(
+          software,
+          selectedPlatform,
+          deviceArchitectureKnown ? deviceArchitecture : null,
+        )
+    : null;
+  const architectureChoiceRequired = platformKnown && architectureOptions.length > 0 && activeArchitecture === null;
+
+  // 打开弹窗或系统/芯片档案变化时，默认切换到与本机匹配的官方资产。
+  useEffect(() => {
+    if (!open) return;
+    if (!platformKnown) {
+      setSelectedArchitecture(null);
+      return;
+    }
+    setSelectedArchitecture(
+      recommendPackageArchitecture(
+        software,
+        selectedPlatform,
+        deviceArchitectureKnown ? deviceArchitecture : null,
+      ),
+    );
+  }, [open, software, selectedPlatform, deviceArchitecture, deviceArchitectureKnown, platformKnown]);
+
+  const selectedArchitectureAssets = software.architectureUrls?.[selectedPlatform];
+  const profileArchitectureAvailable = !selectedArchitectureAssets
+    || (deviceArchitectureKnown
+      ? Boolean(selectedArchitectureAssets[deviceArchitecture] || selectedArchitectureAssets.universal)
+      : Boolean(selectedArchitectureAssets.universal));
+  const needsArchitectureFallback = platformKnown && deviceArchitectureKnown
+    && Boolean(selectedArchitectureAssets)
+    && !profileArchitectureAvailable;
+  const needsUnverifiedArmNotice = platformKnown
+    && !selectedArchitectureAssets
+    && deviceArchitectureKnown
+    && deviceArchitecture === 'arm64';
+  const needsUnverifiedArchitectureNotice = platformKnown && !selectedArchitectureAssets && !deviceArchitectureKnown;
+
+  // 版本选择：仅有历史版本、且当前平台与所选架构支持按版本重建 URL 时才提供
   const canSelectVersion =
+    !platformChoiceRequired &&
+    !architectureChoiceRequired &&
     versions.length > 0 &&
-    supportsVersionedDownload(software, selectedPlatform, versions[0].version);
+    supportsVersionedDownload(software, selectedPlatform, versions[0].version, activeArchitecture);
   const activeVersion = canSelectVersion ? selectedVersion : '';
   const isHistorical = activeVersion !== '' && activeVersion !== software.version;
   // 当前实际下载的版本号（用于头部展示与源链接生成）
   const displayVersion = isHistorical ? activeVersion : software.version;
+  const packageSizeLabel = !isHistorical
+    && !platformChoiceRequired
+    && !architectureChoiceRequired
+    && selectedPlatform === 'windows'
+    && (activeArchitecture ?? deviceArchitecture) === 'x64'
+    ? formatFileSize(software.size)
+    : '大小因版本、系统与架构而异';
 
   // 在线引导安装器（非完整离线包）：需要在 UI 明确说明，避免用户误以为拿到了完整安装包
   const isBootstrapper = software.installerType === 'bootstrapper';
 
   // 当前平台/当前版本的官方 SHA256 校验码（历史版本校验和不同，故仅当前版本展示）
   const checksum = useMemo(() => {
-    if (isHistorical) return '';
+    if (isHistorical || platformChoiceRequired || architectureChoiceRequired) return '';
+    if (activeArchitecture && activeArchitecture !== 'x64' && activeArchitecture !== 'universal') return '';
     const byPlatform = software.checksums?.[selectedPlatform];
     if (byPlatform) return byPlatform;
     return selectedPlatform === 'windows' ? (software.sha256 ?? '') : '';
-  }, [software, selectedPlatform, isHistorical]);
+  }, [software, selectedPlatform, isHistorical, activeArchitecture, platformChoiceRequired, architectureChoiceRequired]);
 
   // 校验命令：带当前平台的真实下载文件名，复制后可直接粘贴执行
   const shaCommand = useMemo(() => {
     if (!checksum) return '';
-    const fileName = fileNameFromUrl(resolveDownloadUrl(software, selectedPlatform));
+    const downloadUrl = resolveDownloadUrl(software, selectedPlatform, activeArchitecture, displayVersion)
+      ?? resolveDownloadUrl(software, selectedPlatform)
+      ?? software.originalUrl;
+    const fileName = fileNameFromUrl(downloadUrl);
     return buildVerifyCommand(selectedPlatform, fileName);
-  }, [checksum, software, selectedPlatform]);
+  }, [checksum, software, selectedPlatform, activeArchitecture, displayVersion]);
 
   // 过滤出有有效 URL 的源，推荐源已通过 MIRROR_SOURCES 顺序置顶
   // 平台/版本切换时重新计算；指定历史版本时无对应镜像规则的源会被过滤掉
   const availableSources = useMemo(
-    () =>
-      MIRROR_SOURCES.map((source) => {
+    () => {
+      if (platformChoiceRequired || architectureChoiceRequired) return [];
+      return MIRROR_SOURCES.map((source) => {
         // 历史版本在该平台不受支持时隐藏代理源（后端会返回 400）
         if (
           source.id === 'platform' &&
-          !supportsVersionedDownload(software, selectedPlatform, activeVersion)
+          !supportsVersionedDownload(software, selectedPlatform, activeVersion, activeArchitecture)
         ) {
           return null;
         }
-        return { source, url: getMirrorUrl(source, software, selectedPlatform, activeVersion) };
+        return { source, url: getMirrorUrl(source, software, selectedPlatform, activeVersion, activeArchitecture) };
       }).filter(
         (item): item is { source: (typeof MIRROR_SOURCES)[number]; url: string } =>
           item !== null && item.url !== null,
-      ),
-    [software, selectedPlatform, activeVersion],
+      );
+    },
+    [software, selectedPlatform, activeVersion, activeArchitecture, platformChoiceRequired, architectureChoiceRequired],
   );
 
   // 软件支持的平台列表（与首页「只看支持本机」判定共用同一实现，避免两处漂移）
@@ -255,8 +396,10 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
 
   // 主操作源（推荐）与其余源分开：普通用户只需点主按钮，其余源收进折叠区
   const primarySource = useMemo(
-    () => availableSources.find((item) => item.source.kind === 'recommended') ?? availableSources[0] ?? null,
-    [availableSources],
+    () => platformChoiceRequired || architectureChoiceRequired
+      ? null
+      : availableSources.find((item) => item.source.kind === 'recommended') ?? availableSources[0] ?? null,
+    [availableSources, platformChoiceRequired, architectureChoiceRequired],
   );
   const otherSources = useMemo(
     () => availableSources.filter((item) => item !== primarySource),
@@ -391,7 +534,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             <div className="dl-meta-row">
               <span className="dl-meta-tag">{categoryLabel}</span>
               <span className="dl-meta-sep">·</span>
-              <span className="dl-meta-text">{formatFileSize(software.size)}</span>
+              <span className="dl-meta-text">{packageSizeLabel}</span>
               {isBootstrapper && (
                 <span className="dl-installer-badge" title="下载的是在线安装器，不是完整离线包">
                   在线安装器
@@ -405,11 +548,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
         </div>
 
         {/* 平台选择器 — 仅在多平台时显示 */}
-        {supportedPlatforms.length > 1 && (
+        {(supportedPlatforms.length > 1 || platformChoiceRequired) && (
           <div className="dl-platform-bar" role="radiogroup" aria-label="选择下载平台">
             {(['windows', 'macos', 'linux'] as Platform[]).map((p) => {
               const supported = supportedPlatforms.includes(p);
-              const active = selectedPlatform === p;
+              const active = platformKnown && selectedPlatform === p;
               return (
                 <button
                   key={p}
@@ -420,6 +563,15 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                   className={`dl-platform-btn${active ? ' active' : ''}${!supported ? ' disabled' : ''}`}
                   onClick={() => {
                     setSelectedPlatform(p);
+                    setPlatformKnown(true);
+                    setUnsupportedMobile(false);
+                    setSelectedArchitecture(
+                      recommendPackageArchitecture(
+                        software,
+                        p,
+                        deviceArchitectureKnown ? deviceArchitecture : null,
+                      ),
+                    );
                     // 记住手动选择，下次打开任意软件都按此平台预设
                     rememberPlatform(p);
                   }}
@@ -434,7 +586,92 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             })}
           </div>
         )}
-        {supportedPlatforms.length > 1 && <PlatformAutoHint />}
+        {platformKnown && supportedPlatforms.length > 1 && <PlatformAutoHint />}
+
+        {platformChoiceRequired && (
+          <div className="dl-architecture-notice" role="alert">
+            <strong>{unsupportedMobile ? '检测到移动设备' : '尚未确认操作系统'}</strong>
+            <span>
+              {unsupportedMobile
+                ? '当前目录提供的是 Windows、macOS 和 Linux 桌面安装包。请选择要下载的电脑系统；确认前不会生成下载链接。'
+                : '浏览器无法可靠识别你的操作系统。请手动选择 Windows、macOS 或 Linux；确认前不会生成默认下载链接。'}
+            </span>
+          </div>
+        )}
+
+        {/* 架构选择：只展示目录中明确维护的资产，不猜测兼容关系 */}
+        {architectureOptions.length > 0 && (
+          <section className="dl-architecture" aria-label="选择 CPU 架构版本">
+            <div className="dl-architecture-head">
+              <div>
+                <strong>芯片版本</strong>
+                <small>
+                  {architectureWasDetected
+                    ? `已自动识别为 ${architectureLabel(deviceArchitecture, selectedPlatform)}`
+                    : deviceArchitectureKnown
+                      ? `按已保存的 ${architectureLabel(deviceArchitecture, selectedPlatform)} 设置推荐`
+                      : '尚未识别芯片；请手动确认安装包'}
+                </small>
+              </div>
+              {architectureOptions.length > 1 && <span className="dl-architecture-count">{architectureOptions.length} 个官方包</span>}
+            </div>
+            {architectureOptions.length > 1 || architectureChoiceRequired ? (
+              <div className="dl-architecture-options" role="radiogroup" aria-label="选择安装包架构">
+                {architectureOptions.map((architecture) => {
+                  const active = activeArchitecture === architecture;
+                  const isDeviceMatch = (deviceArchitectureKnown && architecture === deviceArchitecture)
+                    || architecture === 'universal';
+                  return (
+                    <button
+                      key={architecture}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      className={`dl-architecture-option${active ? ' active' : ''}`}
+                      onClick={() => setSelectedArchitecture(architecture)}
+                    >
+                      <span className="dl-architecture-option-title">
+                        {architectureLabel(architecture, selectedPlatform)}
+                      </span>
+                      <span className="dl-architecture-option-note">
+                        {isDeviceMatch ? '适配当前设备 · 推荐' : '手动选择此版本'}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="dl-architecture-single">
+                <span>{architectureLabel(architectureOptions[0], selectedPlatform)}</span>
+                <small>
+                  {architectureOptions[0] === 'universal'
+                    ? '无需区分 Intel 与 Apple 芯片'
+                    : `官方仅维护此架构 · ${architectureWasDetected ? '与设备识别结果核对后可下载' : '可在首页修改设备信息'}`}
+                </small>
+              </div>
+            )}
+          </section>
+        )}
+        {((needsArchitectureFallback && !architectureChoiceRequired)
+          || needsUnverifiedArmNotice
+          || needsUnverifiedArchitectureNotice) && (
+          <div className="dl-architecture-notice" role="note">
+            <strong>
+              {needsArchitectureFallback
+                ? '当前设备没有对应的独立安装包'
+                : needsUnverifiedArmNotice
+                  ? '该软件的 ARM64 安装包尚未核验'
+                  : '尚未确认当前设备芯片'}
+            </strong>
+            <span>
+              {needsArchitectureFallback
+                ? `已手动选择官方 ${architectureLabel(activeArchitecture!, selectedPlatform)}；在你的设备上可能需要兼容层。`
+                : needsUnverifiedArmNotice
+                  ? '继续使用厂商当前提供的默认链接；如安装失败，请先在官网核对芯片版本。'
+                  : '该软件没有已核实的架构清单，默认下载链接未按芯片确认；建议先在首页手动设置设备信息。'}
+            </span>
+          </div>
+        )}
 
         {/* 在线安装器提示：明确告知下载的不是完整离线包 */}
         {isBootstrapper && (
@@ -485,7 +722,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
         )}
 
         {/* 主操作：普通用户只需点这一个按钮 */}
-        {primarySource && (
+        {architectureChoiceRequired ? (
+          <div className="dl-architecture-notice" role="alert">
+            <strong>尚未选择可用架构</strong>
+            <span>当前设备没有已核实的匹配包。请先在上方明确选择一个版本；不确定时请核对厂商说明。</span>
+          </div>
+        ) : primarySource && (
           <div className="dl-primary">
             <a
               className="dl-primary-btn"
@@ -500,7 +742,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             <p className="dl-primary-note">
               服务端自动挑选可用的下载源，不用自己挑
               <span className="dl-primary-meta">
-                v{displayVersion} · {PLATFORM_LABELS[selectedPlatform]} · {formatFileSize(software.size)}
+                v{displayVersion} · {PLATFORM_LABELS[selectedPlatform]}
+                {activeArchitecture ? ` · ${architectureLabel(activeArchitecture, selectedPlatform)}` : ''}
+                {' · '}{packageSizeLabel}
               </span>
             </p>
             {/* 复制直链：方便粘贴到 IDM / 迅雷等下载工具，或分享给他人 */}

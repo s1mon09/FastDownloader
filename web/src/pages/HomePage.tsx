@@ -3,7 +3,30 @@ import { Link } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
 import { getCatalog, ApiError, getGlobalStats, getTopRanked } from '../api';
 import type { RankedItem } from '../api';
-import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
+import {
+  clearPlatformPref,
+  detectPlatform,
+  getSupportedPlatforms,
+  PLATFORM_LABELS_FULL,
+  readPlatformPref,
+  rememberPlatform,
+  resolveInitialPlatform,
+} from '../platform';
+import type { PlatformDetectionSource } from '../platform';
+import {
+  architectureLabel,
+  clearArchitecturePref,
+  DEVICE_PROFILE_CHANGE_EVENT,
+  readArchitecturePref,
+  rememberArchitecture,
+  supportsDeviceArchitecture,
+} from '../architecture';
+import type { DeviceArchitecture } from '../architecture';
+import { detectBrowserDeviceProfile } from '../deviceDetection';
+import { ErrorState, EmptyState, LoadingState, TopRanking } from '../components/home/HomeStates';
+import HomeCategorySidebar from '../components/home/HomeCategorySidebar';
+import HomePersonalActivity from '../components/home/HomePersonalActivity';
+import DeviceProfilePanel, { type ArchitectureDetectionSource } from '../components/home/DeviceProfilePanel';
 import {
   clientSearch,
   getSuggestions,
@@ -16,67 +39,21 @@ import SoftwareCard from '../components/SoftwareCard';
 import Explainer from '../components/Explainer';
 import { APP_VERSION } from '../components/Layout';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
-import { getRecentViews, clearRecentViews, formatRelativeTime } from '../recent';
+import { getRecentViews, clearRecentViews } from '../recent';
 import type { RecentItem } from '../recent';
 import { getFavorites, clearFavorites } from '../favorites';
 import type { FavoriteItem } from '../favorites';
 import { getDownloadHistory, clearDownloadHistory } from '../downloads';
 import type { DownloadRecord } from '../downloads';
 import { CATEGORY_META } from '../../../shared/constants';
-
-/** 排序方式 */
-type SortKey = 'default' | 'name' | 'size-asc' | 'size-desc';
-
-/** 可选的排序方式 */
-const SORT_OPTIONS: { key: SortKey; label: string }[] = [
-  { key: 'default', label: '默认排序' },
-  { key: 'name', label: '名称 A-Z' },
-  { key: 'size-asc', label: '体积 小→大' },
-  { key: 'size-desc', label: '体积 大→小' },
-];
-
-const SORT_STORAGE_KEY = 'ms_sort_pref';
-
-/** 读取持久化的排序偏好 */
-function readSortPref(): SortKey {
-  try {
-    const v = localStorage.getItem(SORT_STORAGE_KEY);
-    if (v && SORT_OPTIONS.some((o) => o.key === v)) return v as SortKey;
-  } catch {
-    /* ignore */
-  }
-  return 'default';
-}
-
-/** 写入排序偏好 */
-function writeSortPref(key: SortKey): void {
-  try {
-    localStorage.setItem(SORT_STORAGE_KEY, key);
-  } catch {
-    /* ignore */
-  }
-}
-
-/** 「只看支持本机」筛选偏好存储键 */
-const PLATFORM_FILTER_KEY = 'ms_platform_filter';
-
-/** 读取「只看支持本机」偏好 */
-function readPlatformFilterPref(): boolean {
-  try {
-    return localStorage.getItem(PLATFORM_FILTER_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-/** 写入「只看支持本机」偏好 */
-function writePlatformFilterPref(on: boolean): void {
-  try {
-    localStorage.setItem(PLATFORM_FILTER_KEY, on ? '1' : '0');
-  } catch {
-    /* ignore */
-  }
-}
+import {
+  readPlatformFilterPref,
+  readSortPref,
+  SORT_OPTIONS,
+  writePlatformFilterPref,
+  writeSortPref,
+} from './home/preferences';
+import type { SortKey } from './home/preferences';
 
 /** 全局统计类型 */
 type GlobalStatsData = {
@@ -84,106 +61,6 @@ type GlobalStatsData = {
   uniqueSoftware: number;
   lastUpdated: string | null;
 };
-
-/** 热门下载排行榜 — 展示下载量 Top 5（仅统计有下载记录的软件） */
-function TopRanking({ items }: { items: RankedItem[] }) {
-  const ranked = items.filter((r) => r.downloads > 0).slice(0, 5);
-  if (ranked.length === 0) return null;
-
-  return (
-    <section className="recent-section rank-section reveal" aria-label="热门下载排行">
-      <div className="recent-head">
-        <span className="recent-title rank-title">{'\u2666'} 热门下载</span>
-        <span className="rank-hint">按下载量实时排序</span>
-      </div>
-      <div className="recent-chips">
-        {ranked.map((r, i) => (
-          <Link
-            key={r.id}
-            to={`/software/${encodeURIComponent(r.id)}`}
-            className="recent-chip rank-chip"
-            title={`${r.name} · ${r.downloads} 次下载`}
-          >
-            <span className={`rank-badge${i < 3 ? ` rank-${i + 1}` : ''}`} aria-hidden="true">
-              {String(i + 1).padStart(2, '0')}
-            </span>
-            <span className="recent-chip-name">{r.name}</span>
-            <span className="recent-chip-time">{r.downloads} 次</span>
-          </Link>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-/** 加载骨架屏 — 品牌感占位 */
-function LoadingState() {
-  return (
-    <div className="skeleton-grid">
-      {[0, 1, 2, 3].map((i) => (
-        <div className="skeleton-card" key={i} style={{ animationDelay: `${i * 80}ms` }}>
-          <div className="skeleton-card-head">
-            <span className="sk-dot" />
-            <span className="sk-dot" />
-            <span className="sk-dot" />
-          </div>
-          <div className="skeleton-card-body">
-            <div className="skeleton-line w-50" />
-            <div className="skeleton-line w-30" />
-            <div className="skeleton-line w-90" />
-            <div className="skeleton-line w-60" />
-          </div>
-          <div className="skeleton-card-foot" />
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** 空结果状态 */
-function EmptyState({
-  query,
-  hint,
-  onReset,
-}: {
-  query: string;
-  hint?: string;
-  /** 存在筛选条件时提供一键清除入口 */
-  onReset?: () => void;
-}) {
-  return (
-    <div className="state">
-      <div className="empty-mark">{'\u00d7'}</div>
-      <h3>未找到匹配的软件</h3>
-      <p>
-        {hint
-          ? hint
-          : query
-            ? `没有与 "${query}" 匹配的结果，请尝试其他关键词或清除筛选条件。`
-            : '当前筛选条件下暂无软件，请切换类别查看。'}
-      </p>
-      {onReset && (
-        <button className="btn btn-cyan" style={{ marginTop: 18 }} type="button" onClick={onReset}>
-          清除全部筛选
-        </button>
-      )}
-    </div>
-  );
-}
-
-/** 错误状态 */
-function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div className="state error">
-      <div className="empty-mark">[!]</div>
-      <h3>加载失败</h3>
-      <p>{message}</p>
-      <button className="btn btn-cyan" style={{ marginTop: 18 }} onClick={onRetry}>
-        重新加载
-      </button>
-    </div>
-  );
-}
 
 /**
  * 首页：专栏式布局
@@ -212,6 +89,8 @@ export default function HomePage() {
   const allItemsRef = useRef<SoftwareEntry[]>([]);
   // 防止初次加载重复请求
   const initialFetchRef = useRef(false);
+  // 缓存首屏的首次全量 API 刷新静默进行；由 fetchCatalog 统一管理取消和筛选竞态。
+  const cachedInitialRefreshRef = useRef(false);
 
   // 搜索建议状态
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -266,9 +145,123 @@ export default function HomePage() {
     writeSortPref(sortBy);
   }, [sortBy]);
 
-  // 当前用户系统（优先记住的手动选择，其次自动识别），用于「只看支持本机」筛选与卡片标记
-  const [currentPlatform] = useState<Platform>(() => resolveInitialPlatform());
-  // 只看支持当前系统的软件（持久化，避免每次进站都要重新开启）
+  // 当前设备档案。未知值仅作内部占位，不会被 UI 当作已确认的 Windows/x64。
+  const [currentPlatform, setCurrentPlatform] = useState<Platform>(() => resolveInitialPlatform());
+  const [currentArchitecture, setCurrentArchitecture] = useState<DeviceArchitecture>(
+    () => readArchitecturePref() ?? 'x64',
+  );
+  const [platformSource, setPlatformSource] = useState<PlatformDetectionSource>(() => {
+    if (readPlatformPref()) return 'manual';
+    const detection = detectPlatform();
+    return detection.unsupported ? 'unsupported' : detection.detected ? 'detected' : 'unknown';
+  });
+  const [architectureSource, setArchitectureSource] = useState<ArchitectureDetectionSource>(
+    () => readArchitecturePref() ? 'manual' : 'unknown',
+  );
+  const [deviceDetectionRunning, setDeviceDetectionRunning] = useState(false);
+  const deviceDetectionRunRef = useRef(0);
+  const currentPlatformKnown = platformSource === 'detected' || platformSource === 'manual';
+  const currentArchitectureKnown = architectureSource !== 'unknown';
+  useEffect(() => {
+    let cancelled = false;
+    const runId = ++deviceDetectionRunRef.current;
+    detectBrowserDeviceProfile().then((profile) => {
+      if (cancelled || runId !== deviceDetectionRunRef.current) return;
+      if (!readPlatformPref()) {
+        const fallback = detectPlatform();
+        setCurrentPlatform(profile.platform ?? fallback.platform);
+        setPlatformSource(
+          profile.platform
+            ? 'detected'
+            : profile.unsupportedMobile || fallback.unsupported
+              ? 'unsupported'
+              : fallback.detected ? 'detected' : 'unknown',
+        );
+      }
+      if (!readArchitecturePref()) {
+        if (profile.architecture) {
+          setCurrentArchitecture(profile.architecture);
+          setArchitectureSource('detected');
+        } else {
+          setArchitectureSource('unknown');
+        }
+      }
+    }).catch(() => {
+      // 自动识别失败时保留未知状态；用户仍可手动选择。
+    });
+    return () => {
+      cancelled = true;
+      if (deviceDetectionRunRef.current === runId) deviceDetectionRunRef.current += 1;
+    };
+  }, []);
+  useEffect(() => {
+    const syncDeviceProfile = () => {
+      deviceDetectionRunRef.current += 1;
+      setDeviceDetectionRunning(false);
+      const platform = readPlatformPref();
+      if (platform) {
+        setCurrentPlatform(platform);
+        setPlatformSource('manual');
+      }
+      const architecture = readArchitecturePref();
+      if (architecture) {
+        setCurrentArchitecture(architecture);
+        setArchitectureSource('manual');
+      }
+    };
+    window.addEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncDeviceProfile);
+    return () => window.removeEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncDeviceProfile);
+  }, []);
+  const handlePlatformChange = (platform: Platform) => {
+    deviceDetectionRunRef.current += 1;
+    setDeviceDetectionRunning(false);
+    setCurrentPlatform(platform);
+    setPlatformSource('manual');
+    rememberPlatform(platform);
+  };
+  const handleArchitectureChange = (architecture: DeviceArchitecture) => {
+    deviceDetectionRunRef.current += 1;
+    setDeviceDetectionRunning(false);
+    setCurrentArchitecture(architecture);
+    setArchitectureSource('manual');
+    rememberArchitecture(architecture);
+  };
+  const handleRedetectDevice = async () => {
+    clearPlatformPref();
+    clearArchitecturePref();
+    const runId = ++deviceDetectionRunRef.current;
+    setDeviceDetectionRunning(true);
+    setCurrentArchitecture('x64');
+    setArchitectureSource('unknown');
+    const immediate = detectPlatform();
+    setCurrentPlatform(immediate.platform);
+    setPlatformSource(immediate.unsupported ? 'unsupported' : immediate.detected ? 'detected' : 'unknown');
+    try {
+      const profile = await detectBrowserDeviceProfile();
+      if (runId !== deviceDetectionRunRef.current) return;
+      const fallback = detectPlatform();
+      setCurrentPlatform(profile.platform ?? fallback.platform);
+      setPlatformSource(
+        profile.platform
+          ? 'detected'
+          : profile.unsupportedMobile || fallback.unsupported
+            ? 'unsupported'
+            : fallback.detected ? 'detected' : 'unknown',
+      );
+      if (profile.architecture) {
+        setCurrentArchitecture(profile.architecture);
+        setArchitectureSource('detected');
+      } else {
+        setArchitectureSource('unknown');
+      }
+    } catch {
+      setArchitectureSource('unknown');
+    } finally {
+      if (runId === deviceDetectionRunRef.current) setDeviceDetectionRunning(false);
+    }
+  };
+
+  // 只看支持当前系统与芯片的软件（本机偏好持久化）
   const [onlyMyPlatform, setOnlyMyPlatform] = useState<boolean>(readPlatformFilterPref);
   useEffect(() => {
     writePlatformFilterPref(onlyMyPlatform);
@@ -312,7 +305,11 @@ export default function HomePage() {
    */
   const fetchCatalog = useCallback(() => {
     let cancelled = false;
-    setLoading(true);
+    const quietCachedRefresh = cachedInitialRefreshRef.current && !category && !debouncedQuery;
+    if (!quietCachedRefresh) {
+      if (category || debouncedQuery) cachedInitialRefreshRef.current = false;
+      setLoading(true);
+    }
     setError(null);
     const currentAllItems = allItemsRef.current;
 
@@ -357,9 +354,12 @@ export default function HomePage() {
         } else {
           setError('发生未知错误');
         }
-      })
+    })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (!cancelled) {
+          setLoading(false);
+          if (quietCachedRefresh) cachedInitialRefreshRef.current = false;
+        }
       });
     return () => {
       cancelled = true;
@@ -373,19 +373,11 @@ export default function HomePage() {
 
     const cached = readCachedCatalog();
     if (cached && cached.length > 0) {
+      cachedInitialRefreshRef.current = true;
       allItemsRef.current = cached;
       setItems(cached);
       setLoading(false);
       setSuggestionsVersion((v) => v + 1);
-      // 后台静默刷新（不显示 loading）
-      getCatalog({})
-        .then((data) => {
-          allItemsRef.current = data;
-          writeCachedCatalog(data);
-          setItems(data);
-          setSuggestionsVersion((v) => v + 1);
-        })
-        .catch(() => {});
     }
   }, []);
 
@@ -498,13 +490,16 @@ export default function HomePage() {
       const base = g.key
         ? allItemsRef.current.filter((s) => s.category === g.key)
         : allItemsRef.current;
-      // 开启「只看支持本机」时，类别计数同步按平台过滤，避免计数与结果数不一致
-      const list = onlyMyPlatform
-        ? base.filter((s) => getSupportedPlatforms(s).includes(currentPlatform))
+      // 芯片尚未识别时只按系统过滤，不用 x64 默认显示成已确认的架构结果
+      const list = onlyMyPlatform && currentPlatformKnown
+        ? base.filter(
+            (s) => getSupportedPlatforms(s).includes(currentPlatform)
+              && supportsDeviceArchitecture(s, currentPlatform, currentArchitectureKnown ? currentArchitecture : null),
+          )
         : base;
       return { ...g, count: list.length };
     }).filter((g) => g.key === '' || g.count > 0);
-  }, [suggestionsVersion, onlyMyPlatform, currentPlatform]);
+  }, [suggestionsVersion, onlyMyPlatform, currentPlatformKnown, currentPlatform, currentArchitecture, currentArchitectureKnown]);
 
   // 根据排序偏好对结果排序（不修改原数组）
   const sortedItems = useMemo(() => {
@@ -528,9 +523,12 @@ export default function HomePage() {
 
   // 应用「只看支持本机」筛选（在排序之后，保持排序结果稳定）
   const visibleItems = useMemo(() => {
-    if (!onlyMyPlatform) return sortedItems;
-    return sortedItems.filter((s) => getSupportedPlatforms(s).includes(currentPlatform));
-  }, [sortedItems, onlyMyPlatform, currentPlatform]);
+    if (!onlyMyPlatform || !currentPlatformKnown) return sortedItems;
+    return sortedItems.filter(
+      (s) => getSupportedPlatforms(s).includes(currentPlatform)
+        && supportsDeviceArchitecture(s, currentPlatform, currentArchitectureKnown ? currentArchitecture : null),
+    );
+  }, [sortedItems, onlyMyPlatform, currentPlatformKnown, currentPlatform, currentArchitecture, currentArchitectureKnown]);
 
   const activeCategory = CATEGORY_META.find((c) => c.key === category);
 
@@ -695,11 +693,23 @@ export default function HomePage() {
           镜像下载<span className="accent">加速站</span>
         </h1>
         <p className="hero-sub reveal" style={{ animationDelay: '180ms' }}>
-          汇集主流编程语言、浏览器、编辑器与开发工具的国内加速镜像，一键下载，告别龟速。
+          告诉我们你的系统和芯片，先帮你选对安装包；再由镜像自动挑选可用下载源。
         </p>
+        <div className="reveal" style={{ animationDelay: '210ms', marginBottom: 18 }}>
+          <DeviceProfilePanel
+            platform={currentPlatform}
+            architecture={currentArchitecture}
+            platformSource={platformSource}
+            source={architectureSource}
+            detecting={deviceDetectionRunning}
+            onPlatformChange={handlePlatformChange}
+            onArchitectureChange={handleArchitectureChange}
+            onRedetect={handleRedetectDevice}
+          />
+        </div>
         <div className="reveal" style={{ animationDelay: '220ms', marginBottom: 16 }}>
           <Explainer variant="info" noMargin>
-            <b>怎么用？</b>① 搜索或点选软件 → ② 点「立即下载」即可，镜像源会自动挑最快的。
+            <b>怎么用？</b>① 确认设备信息 → ② 搜索软件 → ③ 下载已为你推荐的版本。
             {' '}<Link to="/guides" className="link-cyan">换源命令</Link> · <Link to="/tools" className="link-cyan">开发者工具箱</Link>
           </Explainer>
         </div>
@@ -708,7 +718,7 @@ export default function HomePage() {
             <span className="hero-stat-v">
               {globalStats ? globalStats.uniqueSoftware.toLocaleString() : '--'}
             </span>
-            <span className="hero-stat-k">软件数量</span>
+            <span className="hero-stat-k">有下载记录的软件</span>
           </div>
           <span className="hero-stat-sep" />
           <div className="hero-stat">
@@ -729,129 +739,29 @@ export default function HomePage() {
       {/* 热门下载排行（基于服务端统计，无搜索/筛选时展示） */}
       {!query && !category && <TopRanking items={topRanked} />}
 
-      {/* 收藏夹（基于 localStorage，仅本机，用户主动收藏） */}
-      {favorites.length > 0 && !query && !category && (
-        <section className="recent-section fav-section reveal" aria-label="收藏夹">
-          <div className="recent-head">
-            <span className="recent-title fav-title">{'\u2605'} 收藏夹</span>
-            <button
-              type="button"
-              className="recent-clear-btn"
-              onClick={() => {
-                clearFavorites();
-                setFavorites([]);
-              }}
-            >
-              清空
-            </button>
-          </div>
-          <div className="recent-chips">
-            {favorites.slice(0, 12).map((fv) => (
-              <Link
-                key={fv.id}
-                to={`/software/${encodeURIComponent(fv.id)}`}
-                className="recent-chip fav-chip"
-                title={`${fv.name} · ${formatRelativeTime(fv.favoritedAt)}`}
-              >
-                <span className="recent-chip-name">{fv.name}</span>
-                <span className="recent-chip-time">{formatRelativeTime(fv.favoritedAt)}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 最近浏览记录（基于 localStorage，仅本机） */}
-      {recentViews.length > 0 && !query && !category && (
-        <section className="recent-section reveal" aria-label="最近浏览">
-          <div className="recent-head">
-            <span className="recent-title">{'\u23f1'} 最近浏览</span>
-            <button
-              type="button"
-              className="recent-clear-btn"
-              onClick={() => {
-                clearRecentViews();
-                setRecentViews([]);
-              }}
-            >
-              清空
-            </button>
-          </div>
-          <div className="recent-chips">
-            {recentViews.slice(0, 8).map((rv) => (
-              <Link
-                key={rv.id}
-                to={`/software/${encodeURIComponent(rv.id)}`}
-                className="recent-chip"
-                title={`${rv.name} · ${formatRelativeTime(rv.visitedAt)}`}
-              >
-                <span className="recent-chip-name">{rv.name}</span>
-                <span className="recent-chip-time">{formatRelativeTime(rv.visitedAt)}</span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* 我的下载（基于 localStorage，仅本机） */}
-      {downloads.length > 0 && !query && !category && (
-        <section className="recent-section dl-hist-section reveal" aria-label="我的下载">
-          <div className="recent-head">
-            <span className="recent-title dl-hist-title">{'\u2913'} 我的下载</span>
-            <button
-              type="button"
-              className="recent-clear-btn"
-              onClick={() => {
-                clearDownloadHistory();
-                setDownloads([]);
-              }}
-            >
-              清空
-            </button>
-          </div>
-          <div className="recent-chips">
-            {downloads.slice(0, 8).map((d) => (
-              <Link
-                key={`${d.id}-${d.platform}`}
-                to={`/software/${encodeURIComponent(d.id)}`}
-                className="recent-chip dl-hist-chip"
-                title={`${d.name} v${d.version} · ${d.platform} · ${d.source}`}
-              >
-                <span className="recent-chip-name">{d.name}</span>
-                <span className="recent-chip-time">
-                  {d.platform} · {formatRelativeTime(d.downloadedAt)}
-                </span>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* 本机私有活动区：收藏、最近浏览和下载历史 */}
+      <HomePersonalActivity
+        visible={!query && !category}
+        favorites={favorites}
+        recentViews={recentViews}
+        downloads={downloads}
+        onClearFavorites={() => {
+          clearFavorites();
+          setFavorites([]);
+        }}
+        onClearRecentViews={() => {
+          clearRecentViews();
+          setRecentViews([]);
+        }}
+        onClearDownloads={() => {
+          clearDownloadHistory();
+          setDownloads([]);
+        }}
+      />
 
       {/* 两栏布局：左侧分类侧栏 + 右侧结果区 */}
       <div className="home-layout reveal">
-        <aside className="home-sidebar" aria-label="软件类别">
-          <nav className="cat-nav">
-            {sidebarGroups.map((g) => {
-              const active = category === g.key;
-              return (
-                <button
-                  key={g.key || 'all'}
-                  type="button"
-                  className={`cat-nav-item${active ? ' active' : ''}`}
-                  onClick={() => setCategory(g.key)}
-                  aria-pressed={active}
-                  title={g.desc || g.label}
-                >
-                  <span className="cat-nav-head">
-                    <span className="cat-nav-label">{g.label}</span>
-                    <span className="cat-nav-count">{g.count}</span>
-                  </span>
-                  {g.desc && <span className="cat-nav-desc">{g.desc}</span>}
-                </button>
-              );
-            })}
-          </nav>
-        </aside>
+        <HomeCategorySidebar groups={sidebarGroups} category={category} onSelect={setCategory} />
 
         <div className="home-main">
           {/* 结果条：计数 + 本机平台筛选 + 排序 */}
@@ -861,9 +771,9 @@ export default function HomePage() {
                 <span>
                   扫描到 <b style={{ color: 'var(--neon-cyan)' }}>{visibleItems.length}</b> 个结果
                 </span>
-                {onlyMyPlatform && items.length !== visibleItems.length && (
+                {onlyMyPlatform && currentPlatformKnown && items.length !== visibleItems.length && (
                   <span className="filtered-note">
-                    已隐藏 {items.length - visibleItems.length} 个不支持 {PLATFORM_LABELS_FULL[currentPlatform]} 的软件
+                    已隐藏 {items.length - visibleItems.length} 个不支持 {PLATFORM_LABELS_FULL[currentPlatform]}{currentArchitectureKnown ? ` · ${architectureLabel(currentArchitecture, currentPlatform)}` : ''} 的软件
                   </span>
                 )}
                 {activeCategory && activeCategory.key && (
@@ -876,13 +786,22 @@ export default function HomePage() {
               <div className="results-controls">
                 <button
                   type="button"
-                  className={`platform-filter-toggle${onlyMyPlatform ? ' active' : ''}`}
-                  aria-pressed={onlyMyPlatform}
+                  className={`platform-filter-toggle${onlyMyPlatform && currentPlatformKnown ? ' active' : ''}`}
+                  aria-pressed={onlyMyPlatform && currentPlatformKnown}
+                  disabled={!currentPlatformKnown}
                   onClick={() => setOnlyMyPlatform((v) => !v)}
-                  title={`只显示支持 ${PLATFORM_LABELS_FULL[currentPlatform]} 的软件`}
+                  title={!currentPlatformKnown
+                    ? '系统未识别；请选择操作系统后再筛选'
+                    : currentArchitectureKnown
+                      ? '按系统筛选全部目录；芯片仅对已维护官方架构的条目生效'
+                      : '当前芯片未识别，此筛选仅按操作系统过滤'}
                 >
                   <span className="pft-dot" aria-hidden="true" />
-                  只看支持本机（{PLATFORM_LABELS_FULL[currentPlatform]}）
+                  {!currentPlatformKnown
+                    ? platformSource === 'unsupported' ? '检测到移动设备（请选择桌面系统）' : '请先确认操作系统'
+                    : currentArchitectureKnown
+                      ? `只看适配项（${PLATFORM_LABELS_FULL[currentPlatform]} · ${currentArchitecture}）`
+                      : `只看 ${PLATFORM_LABELS_FULL[currentPlatform]} 可用项（芯片未识别）`}
                 </button>
                 {items.length > 1 && (
                   <label className="sort-control">
@@ -914,8 +833,8 @@ export default function HomePage() {
         <EmptyState
           query={debouncedQuery}
           hint={
-            onlyMyPlatform && items.length > 0
-              ? `已过滤掉不支持 ${PLATFORM_LABELS_FULL[currentPlatform]} 的软件，可关闭「只看支持本机」查看全部。`
+            onlyMyPlatform && currentPlatformKnown && items.length > 0
+              ? `已过滤掉不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitectureKnown ? ` · ${currentArchitecture}` : ''} 的软件，可关闭筛选查看全部。`
               : undefined
           }
           onReset={
@@ -940,7 +859,8 @@ export default function HomePage() {
               <SoftwareCard
                 software={sw}
                 highlightQuery={debouncedQuery}
-                currentPlatform={currentPlatform}
+                currentPlatform={currentPlatformKnown ? currentPlatform : undefined}
+                currentArchitecture={currentArchitectureKnown ? currentArchitecture : undefined}
               />
             </div>
           ))}
@@ -960,7 +880,7 @@ export default function HomePage() {
           </div>
           <div className="stats-sep" />
           <div className="stats-item">
-            <span className="stats-k">软件数量</span>
+            <span className="stats-k">有下载记录的软件</span>
             <span className="stats-v">{globalStats.uniqueSoftware}</span>
           </div>
           <div className="stats-sep" />
