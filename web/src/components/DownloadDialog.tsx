@@ -81,15 +81,24 @@ function writeLatencyCache(url: string, latency: number): void {
 
 /**
  * 生成测速徽章文案与配色类。
- * 复用项目已有的 swap-tag 配色类：快=绿、一般=青、较慢=黄、不可达/测速中=暗。
- * latency 为 undefined 表示尚在测速，-1 表示不可达/超时。
+ * 复用项目已有的 swap-tag 配色类：快=绿、一般=青、较慢=黄、未测出/测速中=暗。
+ * latency 为 undefined 表示尚在测速，-1 表示探测未返回结果（超时或被 CDN 拦截）。
+ *
+ * 注意：探测使用 no-cors HEAD，无法区分「源真的不可用」与「HEAD 被拦截/重定向」，
+ * 因此失败时只说「未测出」，不武断地宣称不可达，避免把可用镜像吓退。
  */
-function describeLatency(latency: number | undefined): { text: string; cls: string } {
-  if (latency === undefined) return { text: '测速中…', cls: 'tag-dim' };
-  if (latency === -1) return { text: '不可达', cls: 'tag-dim' };
-  if (latency <= 300) return { text: `快 · ${latency}ms`, cls: 'tag-green' };
-  if (latency <= 800) return { text: `一般 · ${latency}ms`, cls: 'tag-cyan' };
-  return { text: `较慢 · ${latency}ms`, cls: 'tag-yellow' };
+function describeLatency(latency: number | undefined): { text: string; cls: string; hint: string } {
+  if (latency === undefined) return { text: '测速中…', cls: 'tag-dim', hint: '正在从你的网络探测该源' };
+  if (latency === -1) {
+    return {
+      text: '未测出',
+      cls: 'tag-dim',
+      hint: '测速未返回结果，该源通常仍可下载；已排到列表末尾',
+    };
+  }
+  if (latency <= 300) return { text: `快 · ${latency}ms`, cls: 'tag-green', hint: '基于你当前网络的测速结果' };
+  if (latency <= 800) return { text: `一般 · ${latency}ms`, cls: 'tag-cyan', hint: '基于你当前网络的测速结果' };
+  return { text: `较慢 · ${latency}ms`, cls: 'tag-yellow', hint: '基于你当前网络的测速结果' };
 }
 
 export default function DownloadDialog({ software, open, onClose }: DownloadDialogProps) {
@@ -126,7 +135,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [reportDuplicate, setReportDuplicate] = useState(false);
   // 下载由浏览器接管；保留弹窗，让用户可查看备用源、复制链接或校验摘要。
   const [downloadNotice, setDownloadNotice] = useState('');
-  // 各源测速结果：url → 延迟毫秒（-1 表示不可达/超时）；缺失表示仍在测速
+  // 各源测速结果：url → 延迟毫秒（-1 表示探测未返回结果，如超时或被 CDN 拦截）；缺失表示仍在测速
   const [latencies, setLatencies] = useState<Record<string, number>>({});
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
@@ -408,7 +417,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [availableSources, primarySource],
   );
 
-  // 非主推荐源按「稳定性 + 延迟」重排：可达者按延迟升序，不可达/未测出排最后。
+  // 非主推荐源按「稳定性 + 延迟」重排：可达者按延迟升序，未测出/超时排最后。
   // platform（推荐）固定为主 CTA，不参与重排。
   const sortedOtherSources = useMemo(() => {
     const score = (url: string): number => {
@@ -424,21 +433,26 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     });
   }, [otherSources, latencies]);
 
-  // 打开弹窗或平台/版本切换（导致 URL 变化）时，对可用镜像源并发测速。
-  // - 命中缓存直接采用，未命中才发探测，避免重复请求；
+  // 用户展开「换个下载源」后才开始对备用源并发测速。
+  // 备用源默认收起，展开前测速结果无人可见；提前探测只会白白向各镜像发跨域请求并污染控制台。
+  // - 命中缓存直接采用，未命中才发探测，同一 URL 只探测一次；
   // - 结果陆续到达即写入，不阻塞列表展示，到达后由 sortedOtherSources 自动重排；
-  // - cancelled 标志确保关闭弹窗或切换后丢弃过期结果，避免 setState 竞争。
+  // - cancelled 标志确保折叠弹窗或切换后丢弃过期结果，避免 setState 竞争。
   useEffect(() => {
-    if (!open) return;
-    const targets = availableSources.filter(
-      (item) => /^https?:/i.test(item.url) && item.source.kind !== 'link',
+    if (!open || !showAllSources) return;
+    const uniqueUrls = Array.from(
+      new Set(
+        availableSources
+          .filter((item) => /^https?:/i.test(item.url) && item.source.kind !== 'link')
+          .map((item) => item.url),
+      ),
     );
     const initial: Record<string, number> = {};
     const toProbe: string[] = [];
-    for (const t of targets) {
-      const cached = readLatencyCache(t.url);
-      if (cached !== undefined) initial[t.url] = cached;
-      else toProbe.push(t.url);
+    for (const url of uniqueUrls) {
+      const cached = readLatencyCache(url);
+      if (cached !== undefined) initial[url] = cached;
+      else toProbe.push(url);
     }
     setLatencies(initial);
     if (toProbe.length === 0) return;
@@ -457,7 +471,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return () => {
       cancelled = true;
     };
-  }, [open, availableSources]);
+  }, [open, showAllSources, availableSources]);
 
   // 打开弹窗时：按用户偏好/系统自动选中平台；若该软件不支持则退回其支持的首个平台
   useEffect(() => {
@@ -788,6 +802,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               className="dl-advanced-toggle"
               aria-expanded={showAllSources}
               onClick={() => setShowAllSources((v) => !v)}
+              title={
+                showAllSources
+                  ? '收起备用源列表'
+                  : '展开后会从你的网络为各备用源测速，只测量响应速度，不会开始下载'
+              }
             >
               <span className={`dl-advanced-caret${showAllSources ? ' open' : ''}`} aria-hidden="true">
                 {'\u25b8'}
@@ -817,7 +836,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                         <span className="dl-source-domain">{source.desc}</span>
                       </div>
                       {showLatency && (
-                        <span className={`swap-tag ${badge.cls}`} title="基于你当前网络的测速结果">
+                        <span className={`swap-tag ${badge.cls}`} title={badge.hint}>
                           {badge.text}
                         </span>
                       )}
