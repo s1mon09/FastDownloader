@@ -1,0 +1,125 @@
+/**
+ * 前后端共享的搜索相关度模型（单一真相来源）
+ *
+ * Web (`web/src/search.ts`) 与 Workers (`workers/src/routes/catalog.ts`)
+ * 均引用本文件，避免「字段权重」这套排序规则在两处各写一份而逐渐漂移。
+ * 仅包含纯函数，不依赖 DOM 或 Workers Runtime。
+ *
+ * 核心思路：排序的主导因素是「命中哪个字段」，而不是「匹配得多精细」。
+ * 命中 name 的条目必须永远排在仅命中 description 的条目之前，
+ * 因此字段权重乘以一个远大于匹配质量量级的系数。
+ */
+
+import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS } from './constants';
+
+/** 参与搜索的条目最小结构；两端完整的 SoftwareEntry 均满足此结构 */
+export interface SearchableEntry {
+  name: string;
+  id: string;
+  description?: string;
+  vendor?: string;
+  category?: string;
+  platforms?: string[];
+}
+
+/**
+ * 字段权重（越小越权威，0 为最高）。
+ * 乘数 FIELD_SCALE 远大于匹配质量的最大值，保证字段优先级压过匹配细节。
+ */
+const FIELD_SCALE = 1000;
+
+/** 匹配质量上限（含子序列间隙惩罚），确保不会溢入下一档字段权重 */
+const TIER_MAX = FIELD_SCALE - 1;
+
+/**
+ * 单字段匹配质量：精确(0) > 前缀(1) > 词首(2) > 词中(3) > 子序列(4+间隙)。
+ * 返回 -1 表示不匹配。
+ */
+export function matchQuality(text: string, term: string): number {
+  if (!text || !term) return -1;
+  const t = text.toLowerCase();
+  const q = term.toLowerCase();
+
+  if (t === q) return 0;
+  if (t.startsWith(q)) return 1;
+
+  const idx = t.indexOf(q);
+  if (idx > 0) {
+    // 词首匹配（前一个字符是分隔符）优于词中匹配：
+    // 查 "code" 时 name "Visual Studio Code" 应胜过 id 里的 "unicode"
+    return /[\s\-_./]/.test(t[idx - 1]) ? 2 : 3;
+  }
+
+  // 子序列匹配：逐字符命中，按累计间隔惩罚
+  let qi = 0;
+  let gaps = 0;
+  let lastPos = -1;
+  for (let ti = 0; ti < t.length && qi < q.length; ti++) {
+    if (t[ti] === q[qi]) {
+      if (lastPos >= 0) gaps += ti - lastPos - 1;
+      lastPos = ti;
+      qi++;
+    }
+  }
+  if (qi === q.length) return Math.min(4 + gaps, TIER_MAX);
+
+  return -1;
+}
+
+/**
+ * 单个关键词对单个条目的最佳得分；-1 表示未命中任何字段。
+ *
+ * 字段权重：name(0) > id(1) > 类别标签(2) > vendor(3) > platforms(4) > description(5)。
+ * 关键词有别名时（如 vscode → visual studio code），别名文本在所有字段上同样参与匹配。
+ */
+export function keywordScore(entry: SearchableEntry, keyword: string): number {
+  const alias = SEARCH_ALIASES[keyword];
+  const terms = alias ? [keyword, alias] : [keyword];
+
+  const fields: Array<[weight: number, text: string]> = [
+    [0, entry.name],
+    [1, entry.id],
+    [2, CATEGORY_SEARCH_LABELS[entry.category ?? ''] ?? entry.category ?? ''],
+    [3, entry.vendor ?? ''],
+    [4, (entry.platforms ?? []).join(' ')],
+    [5, entry.description ?? ''],
+  ];
+
+  let best = -1;
+  for (const [weight, text] of fields) {
+    if (!text) continue;
+    for (const term of terms) {
+      const quality = matchQuality(text, term);
+      if (quality < 0) continue;
+      const score = weight * FIELD_SCALE + quality;
+      if (best < 0 || score < best) best = score;
+    }
+  }
+  return best;
+}
+
+/**
+ * 把查询串解析为关键词数组：整体别名优先，否则按空格分词。
+ * 两端共用，保证 "vs code" 被当作整体别名而非拆成 vs / code 两词。
+ */
+export function parseKeywords(query: string): string[] {
+  const raw = query.trim().toLowerCase();
+  if (!raw) return [];
+  return SEARCH_ALIASES[raw] ? [raw] : raw.split(/\s+/).filter(Boolean);
+}
+
+/**
+ * 条目对整串查询的相关度：AND 语义（任一关键词不命中即返回 -1），
+ * 排序分取「最差」关键词的分（短板效应），避免用多个强匹配掩盖一个弱匹配。
+ */
+export function scoreEntry(entry: SearchableEntry, query: string): number {
+  const keywords = parseKeywords(query);
+  if (keywords.length === 0) return -1;
+  let worst = -1;
+  for (const k of keywords) {
+    const s = keywordScore(entry, k);
+    if (s < 0) return -1;
+    if (s > worst) worst = s;
+  }
+  return worst;
+}

@@ -7,69 +7,11 @@
  */
 
 import type { SoftwareEntry } from './types';
-import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS } from '../../shared/constants';
+import { scoreEntry } from '../../shared/search';
 
 /** 搜索历史存储 key */
 const HISTORY_KEY = 'mirror_station_search_history';
 const MAX_HISTORY = 8;
-
-/**
- * 简单的 fuzzy match：判断 query 是否以（大小写不敏感的）子序列形式出现在 text 中。
- * 返回 -1 表示不匹配，否则返回匹配度分数（越小越好）。
- */
-export function fuzzyScore(text: string, query: string): number {
-  if (!query) return 0;
-  const t = text.toLowerCase();
-  const q = query.toLowerCase();
-
-  // 精确包含 → 最高优先
-  const idx = t.indexOf(q);
-  if (idx === 0) return 0;        // 前缀匹配，最佳
-  if (idx > 0) return 1;          // 子串匹配
-
-  // 子序列匹配
-  let qi = 0;
-  let gaps = 0;
-  let lastPos = -1;
-  for (let ti = 0; ti < t.length && qi < q.length; ti++) {
-    if (t[ti] === q[qi]) {
-      if (lastPos >= 0) gaps += ti - lastPos - 1;
-      lastPos = ti;
-      qi++;
-    }
-  }
-  if (qi === q.length) return 2 + gaps; // 子序列匹配，按间隔排序
-
-  return -1; // 不匹配
-}
-
-/**
- * 单关键词对单个条目的最佳匹配分。
- * 在 name / id / description / vendor / category（含中文类别标签）上 fuzzy 匹配；
- * 关键词有别名时（如 vscode → visual studio code），别名文本同样参与匹配。
- * 返回 -1 表示不匹配。
- */
-function keywordScore(item: SoftwareEntry, keyword: string): number {
-  const alias = SEARCH_ALIASES[keyword];
-  const fields = [
-    item.name,
-    item.id,
-    item.description,
-    item.vendor,
-    item.category,
-    CATEGORY_LABELS[item.category] ?? '',
-    (item.platforms ?? []).join(' '),
-  ];
-
-  let best = -1;
-  for (const field of fields) {
-    for (const term of alias ? [keyword, alias] : [keyword]) {
-      const s = fuzzyScore(field, term);
-      if (s >= 0 && (best < 0 || s < best)) best = s;
-    }
-  }
-  return best;
-}
 
 /**
  * 对软件列表进行客户端搜索，返回按匹配度排序的结果。
@@ -82,19 +24,11 @@ export function clientSearch(
 ): SoftwareEntry[] {
   if (!query.trim()) return items;
 
-  const raw = query.trim().toLowerCase();
-  const keywords = SEARCH_ALIASES[raw]
-    ? [raw]
-    : raw.split(/\s+/).filter(Boolean);
-
+  // 打分统一交给 shared/search：字段权重（name > id > 类别 > vendor > 平台 > description）
+  // 与后端 /api/catalog?q= 完全一致，避免两端排序结果互相打架。
   const results = items
-    .map((item) => {
-      // AND 语义：任一关键词不匹配即排除；排序分取最差关键词的分
-      const scores = keywords.map((k) => keywordScore(item, k));
-      if (scores.some((s) => s < 0)) return null;
-      return { item, score: Math.max(...scores) };
-    })
-    .filter((r): r is { item: SoftwareEntry; score: number } => r !== null)
+    .map((item) => ({ item, score: scoreEntry(item, query) }))
+    .filter((r): r is { item: SoftwareEntry; score: number } => r.score >= 0)
     .sort((a, b) => a.score - b.score);
 
   return results.map((r) => r.item);

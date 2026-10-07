@@ -30,6 +30,7 @@ import {
   normalizePlatformString,
   resolveDeviceProfile,
 } from '../../shared/device-detection';
+import { scoreEntry, parseKeywords } from '../../shared/search';
 import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
 import catalogData from '../src/data/catalog.json';
 
@@ -325,6 +326,65 @@ describe('目录接口 /api/catalog', () => {
         ).toBeTruthy();
       }
     }
+  });
+});
+
+describe('搜索权重（shared/search，前后端共用同一套打分）', () => {
+  /** 构造最小可用条目，字段按需覆盖 */
+  const mk = (over: Partial<SoftwareEntry>): SoftwareEntry => ({
+    id: 'x',
+    name: 'X',
+    description: '',
+    category: 'tool',
+    version: '1.0.0',
+    originalUrl: '',
+    mirrorUrl: '',
+    size: 0,
+    sha256: '',
+    platforms: ['windows'],
+    vendor: '',
+    homepage: '',
+    ...over,
+  });
+
+  it('命中 name 永远排在仅命中 description 之前（字段权重压过匹配细节）', () => {
+    const nameHit = mk({ id: 'a', name: 'Python', description: '解释型语言' });
+    const descHit = mk({ id: 'b', name: 'Anaconda', description: 'Python 发行版' });
+    expect(scoreEntry(nameHit, 'python')).toBeLessThan(scoreEntry(descHit, 'python'));
+  });
+
+  it('name 命中优先于 id 命中', () => {
+    const nameHit = mk({ id: 'z-1', name: 'CodeBlocks' });
+    const idHit = mk({ id: 'visual-studio-code-1.0', name: '编辑器' });
+    expect(scoreEntry(nameHit, 'code')).toBeLessThan(scoreEntry(idHit, 'code'));
+  });
+
+  it('整体别名生效：vscode 命中 Visual Studio Code 的 name，且不拆词', () => {
+    const vs = mk({ id: 'visual-studio-code-1.0', name: 'Visual Studio Code' });
+    expect(scoreEntry(vs, 'vscode')).toBe(0); // name 与别名完全相等：权重 0 + 质量 0（最佳）
+    expect(parseKeywords('vs code')).toEqual(['vs code']);
+  });
+
+  it('AND 语义：任一关键词不命中即 -1', () => {
+    const e = mk({ name: 'Python', description: 'Windows 安装包', platforms: ['windows'] });
+    expect(scoreEntry(e, 'python windows')).toBeGreaterThanOrEqual(0);
+    expect(scoreEntry(e, 'python macos')).toBe(-1);
+  });
+
+  it('多关键词取最差关键词的分（短板效应，不用强匹配掩盖弱匹配）', () => {
+    const e = mk({ name: 'Python', description: 'windows', platforms: [] });
+    expect(scoreEntry(e, 'python windows')).toBeGreaterThan(scoreEntry(e, 'python'));
+  });
+
+  it('GET /api/catalog?q= 按同一权重排序：name 命中全部排在仅他字段命中之前', async () => {
+    const res = await request('/api/catalog?q=python');
+    const body = (await readJson(res)) as SoftwareEntry[];
+    expect(body.length).toBeGreaterThan(0);
+    expect(body[0].name.toLowerCase()).toContain('python');
+    const nameHit = body.map((e) => e.name.toLowerCase().includes('python'));
+    const lastHit = nameHit.lastIndexOf(true);
+    const firstMiss = nameHit.indexOf(false);
+    if (firstMiss >= 0) expect(firstMiss).toBeGreaterThan(lastHit);
   });
 });
 

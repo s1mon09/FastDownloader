@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse } from '../types';
-import { SEARCH_ALIASES, CATEGORY_SEARCH_LABELS as CATEGORY_LABELS, softwareSlug } from '../../../shared/constants';
+import { softwareSlug } from '../../../shared/constants';
+import { scoreEntry } from '../../../shared/search';
 import localCatalog from '../data/catalog.json';
 import { getSyncedCatalog, normalizeVersion } from '../sync';
 import { getReports, reportHideThreshold } from '../reportStore';
@@ -120,50 +121,13 @@ async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<Sof
 }
 
 /**
- * 判断单个关键词是否命中条目的任一可搜索字段（别名文本同样参与命中判断）
- */
-function matchesKeyword(e: SoftwareEntry, keyword: string): boolean {
-  const k = keyword.toLowerCase();
-  const alias = SEARCH_ALIASES[k];
-  const haystacks = [
-    e.name,
-    e.description,
-    e.id,
-    e.vendor,
-    e.category,
-    CATEGORY_LABELS[e.category] ?? '',
-    // 平台关键词（如 "python windows" 的第二词命中 platforms）
-    (e.platforms ?? []).join(' '),
-  ].map((s) => s.toLowerCase());
-
-  return haystacks.some((h) => h.includes(k) || (alias ? h.includes(alias) : false));
-}
-
-/** 搜索相关度：name 前缀(0) > name 子串(1) > 别名/其他字段(2) */
-function relevanceScore(e: SoftwareEntry, keywords: string[]): number {
-  let score = 0;
-  for (const k of keywords) {
-    const key = k.toLowerCase();
-    const alias = SEARCH_ALIASES[key];
-    const name = e.name.toLowerCase();
-    if (name.startsWith(key) || (alias && name.startsWith(alias))) {
-      score += 0;
-    } else if (name.includes(key) || (alias && name.includes(alias))) {
-      score += 1;
-    } else {
-      score += 2; // 命中的是 description/id/vendor/category
-    }
-  }
-  return score;
-}
-
-/**
  * GET /api/catalog
  *
  * 查询参数：
  * - category: 按类别过滤（精确匹配）
  * - q:        关键词搜索，支持空格分隔多关键词（AND 语义），
- *             匹配 name / description / id / vendor / category（含中文类别标签）与别名表
+ *             匹配 name / id / category（含中文类别标签）/ vendor / platforms / description 与别名表；
+ *             排序权重与前端共用 shared/search，name 命中优先于仅命中 description
  */
 catalog.get('/', async (c) => {
   const category = c.req.query('category');
@@ -179,14 +143,11 @@ catalog.get('/', async (c) => {
     entries = entries.filter((e) => e.category === category);
   }
   if (q && q.trim()) {
-    const raw = q.trim().toLowerCase();
-    // 整体别名优先于分词："vs code" 整体映射 VSCode，而非拆成 vs/code 两词
-    const keywords = SEARCH_ALIASES[raw]
-      ? [raw]
-      : raw.split(/\s+/).filter(Boolean);
-    const matched = entries.filter((e) => keywords.every((k) => matchesKeyword(e, k)));
-    // 按相关度排序（稳定排序，同分保持 catalog 原序）
-    const indexed = matched.map((e, i) => ({ e, i, s: relevanceScore(e, keywords) }));
+    // 打分与前端共用 shared/search（字段权重一致），AND 语义与整体别名优先的行为
+    // 也与 Web 端完全对齐；同分保持 catalog 原序（稳定排序）。
+    const indexed = entries
+      .map((e, i) => ({ e, i, s: scoreEntry(e, q) }))
+      .filter((x) => x.s >= 0);
     indexed.sort((a, b) => a.s - b.s || a.i - b.i);
     entries = indexed.map((x) => x.e);
   }

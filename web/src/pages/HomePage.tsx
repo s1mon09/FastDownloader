@@ -326,12 +326,18 @@ export default function HomePage() {
           writeCachedCatalog(data);
           setSuggestionsVersion((v) => v + 1);
         }
-        // 对 API 返回结果再进行客户端 fuzzy 搜索补充
-        if (debouncedQuery && currentAllItems.length > data.length) {
-          const apiIds = new Set(data.map((d) => d.id));
-          const clientResults = clientSearch(currentAllItems, debouncedQuery);
-          const extra = clientResults.filter((d) => !apiIds.has(d.id));
-          setItems([...data, ...extra]);
+        // 搜索结果统一按 shared/search 的字段权重排序：
+        // 本地已有全量目录时以客户端排序为准（与后端同一套权重，顺序一致），
+        // 仅把本地目录里没有、而 API 额外返回的条目补在末尾。
+        // 注意：客户端补搜要沿用当前分类过滤，避免混入分类外的条目。
+        if (debouncedQuery && currentAllItems.length > 0) {
+          const pool = category
+            ? currentAllItems.filter((d) => d.category === category)
+            : currentAllItems;
+          const ranked = clientSearch(pool, debouncedQuery);
+          const rankedIds = new Set(ranked.map((d) => d.id));
+          const apiOnly = data.filter((d) => !rankedIds.has(d.id));
+          setItems([...ranked, ...apiOnly]);
         } else {
           setItems(data);
         }
