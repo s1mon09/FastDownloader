@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
+import { CATEGORY_LABELS } from '../types';
 import { getCatalog, ApiError, getGlobalStats, getTopRanked } from '../api';
 import type { RankedItem } from '../api';
 import {
@@ -633,7 +634,7 @@ export default function HomePage() {
                     className="sug-name"
                     dangerouslySetInnerHTML={{ __html: highlight(item.name, query) }}
                   />
-                  <span className="sug-cat">{item.category}</span>
+                  <span className="sug-cat">{CATEGORY_LABELS[item.category] ?? item.category}</span>
                 </button>
               ))}
             </div>

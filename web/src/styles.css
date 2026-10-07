@@ -2265,11 +2265,12 @@ mark.hl {
 .sug-cat {
   font-size: 11px;
   color: var(--text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
   border: 1px solid var(--line-bright);
   padding: 1px 6px;
   border-radius: var(--radius-sm);
+  /* 中文类别名（如「编程语言」）不可被压缩换行，也不做英文式大写/字距处理 */
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .search-suggestions::-webkit-scrollbar {
