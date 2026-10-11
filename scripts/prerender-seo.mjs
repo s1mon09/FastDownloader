@@ -141,6 +141,22 @@ function detailBodyHtml(entry) {
   ].join('\n');
 }
 
+/**
+ * 静态路由页首屏正文：与详情页同理，为不执行 JS 的爬虫提供可见的标题与要点，
+ * 避免这些页面只有 <head> 而没有正文。
+ */
+function staticBodyHtml(route) {
+  const topics = (route.topics ?? []).map((t) => `    <li>${esc(t)}</li>`).join('\n');
+  return [
+    '<main class="seo-prerender" style="max-width:920px;margin:0 auto;padding:24px 16px;line-height:1.7">',
+    `  <p style="font-size:13px;color:#6b6b6b"><a href="/">首页</a> / ${esc(route.heading)}</p>`,
+    `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(route.heading)}</h1>`,
+    `  <p>${esc(route.description)}</p>`,
+    topics ? `  <ul>\n${topics}\n  </ul>` : '',
+    '</main>',
+  ].filter(Boolean).join('\n');
+}
+
 // ---------- 1. 软件详情页 ----------
 
 let detailCount = 0;
@@ -197,31 +213,43 @@ const STATIC_ROUTES = [
     path: '/quickstart/',
     title: '快速上手 · 下载 / 校验 / 换源 新手一条龙 | MIRROR_STATION',
     description: '新手快速上手：四步完成一次安全下载，教你识别盗版与捆绑安装包，安装后一键换源加速，下载慢或失败时的排查与兜底方法，并直达热门软件安装指南。',
+    heading: '快速上手',
+    topics: ['四步完成一次安全下载', '识别盗版与捆绑安装包', '安装后一键换源加速', '下载慢或失败的排查与兜底方法'],
   },
   {
     path: '/guides/',
     title: '换源指南 · pip / npm / apt / docker 国内镜像一键换源 | MIRROR_STATION',
     description: 'pip、npm、apt、docker、maven、gradle 等主流工具的国内镜像换源命令与恢复方法，复制即用。',
+    heading: '换源指南',
+    topics: ['pip 永久 / 临时换源', 'npm、yarn、pnpm 换源', 'apt、maven、gradle 换源', '恢复官方源的命令'],
   },
   {
     path: '/tools/',
     title: '开发者工具导航 · 国内加速镜像下载 | MIRROR_STATION',
     description: '命令行、DevOps、编辑器等开发者工具的国内加速镜像下载入口与校验信息。',
+    heading: '开发者工具导航',
+    topics: ['命令行工具', 'DevOps 工具', '编辑器与 IDE', '均附校验信息与下载入口'],
   },
   {
     path: '/docs/',
     title: '使用文档 · 镜像下载加速平台 | MIRROR_STATION',
     description: '镜像下载加速平台的使用说明：如何选择平台、校验文件完整性、遇到 502 / 断点续传问题如何处理。',
+    heading: '使用文档',
+    topics: ['如何选择下载平台', '校验文件完整性', '502 错误的处理', '断点续传与下载失败排查'],
   },
   {
     path: '/github/',
     title: 'GitHub 加速下载 · Release 资产国内加速 | MIRROR_STATION',
     description: 'GitHub Releases 资产国内加速下载，缓解直连超时与缓慢问题。',
+    heading: 'GitHub 加速下载',
+    topics: ['GitHub Releases 资产直链加速', '缓解直连超时与缓慢', '支持 releases/latest 与指定 tag'],
   },
   {
     path: '/status/',
     title: '镜像站状态监控 · 实时可用性 | MIRROR_STATION',
     description: '各国内镜像站的实时可用性与速度监控，帮助选择最快的下载源。',
+    heading: '镜像站状态监控',
+    topics: ['各国内镜像站实时可用性', '下载速度监控', '帮助选择最快的下载源'],
   },
 ];
 
@@ -237,7 +265,7 @@ for (const route of STATIC_ROUTES) {
   };
   writeDist(
     join(route.path.slice(1), 'index.html'),
-    renderPage({ ...route, canonical, jsonLd, seoType: 'page' }),
+    renderPage({ ...route, canonical, jsonLd, seoType: 'page', bodyHtml: staticBodyHtml(route) }),
   );
 }
 
