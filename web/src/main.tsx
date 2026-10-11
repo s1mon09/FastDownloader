@@ -4,6 +4,8 @@ import { BrowserRouter } from 'react-router-dom';
 import { registerSW } from 'virtual:pwa-register';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
+// 必须在 React 首次渲染前导入：读取预渲染注入的详情页数据（render 会清空 #root 内静态正文）
+import './prerender';
 import { initRum } from './rum';
 import { initInstallPrompt } from './pwa-install';
 import './styles.css';

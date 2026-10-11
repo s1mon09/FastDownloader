@@ -3,7 +3,8 @@ import type { CSSProperties, ReactNode } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
-import { getSoftwareById, getCatalog, ApiError, reportFailure } from '../api';
+import { getSoftwareById, getCatalog, ApiError, reportFailure, getDownloadUrl } from '../api';
+import { getPrerenderEntry } from '../prerender';
 import { categoryTheme, formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
@@ -21,8 +22,40 @@ import VersionHistory from '../components/VersionHistory';
 /** 站点规范域名（与 robots.txt / sitemap / 预渲染页保持一致） */
 const SITE_ORIGIN = 'https://kodao.site';
 
-/** 详情页加载状态 — 骨架屏 */
-function DetailLoading() {
+/**
+ * 「为什么用国内镜像下载」文案（需与 scripts/prerender-seo.mjs 的 mirrorIntro 保持一致，
+ * 保证预渲染静态正文与 React 渲染版本内容一致，避免首屏内容跳变）
+ */
+function mirrorIntro(name: string): string {
+  return `本站把 ${name} 的官方安装包接入国内镜像，缓解直连官方源缓慢或超时的问题。下载后建议先校验文件完整性，再按安装指引完成安装；如需加速包管理工具，可使用页面内的换源命令。`;
+}
+
+// 预渲染注入的详情页数据由入口 main.tsx 在 React 首次渲染前读取并缓存
+// （render 会清空 #root 内静态正文），这里取缓存用于首屏直出；客户端路由跳转时为空。
+
+/** 详情页加载状态 — 有预渲染数据时直出正文（无闪烁），否则展示骨架屏 */
+function DetailLoading({ info }: { info?: SoftwareEntry | null }) {
+  if (info) {
+    const platforms = info.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ');
+    return (
+      <main className="seo-prerender" style={{ maxWidth: 920, margin: '0 auto', padding: '24px 16px', lineHeight: 1.7 }}>
+        <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
+          <Link to="/">首页</Link> / {info.name}
+        </p>
+        <h1 style={{ fontSize: 26, margin: '12px 0 8px' }}>{info.name} {info.version} 下载</h1>
+        <p>
+          {info.name} {info.version} 官方原版 · 支持 {platforms} · {formatFileSize(info.size)} · 国内镜像加速，免费下载。
+        </p>
+        <p>
+          <a className="btn btn-cyan" href={getDownloadUrl(info.id)}>立即下载 {info.name}</a>
+        </p>
+        <h2 style={{ fontSize: 18, margin: '20px 0 8px' }}>关于 {info.name}</h2>
+        <p>{info.description}</p>
+        <h2 style={{ fontSize: 18, margin: '20px 0 8px' }}>为什么用国内镜像下载</h2>
+        <p>{mirrorIntro(info.name)}</p>
+      </main>
+    );
+  }
   return (
     <div className="detail-skeleton">
       <div className="skeleton-line w-40" style={{ height: 28, marginBottom: 14 }} />
@@ -264,6 +297,11 @@ interface TabDef {
 export default function SoftwareDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // 预渲染首屏数据：仅在硬加载且 id 匹配时可用（客户端路由切换后自动失效）
+  const prerenderEntry = useMemo(() => {
+    const cached = getPrerenderEntry();
+    return cached && cached.id === id ? cached : null;
+  }, [id]);
   const [software, setSoftware] = useState<SoftwareEntry | null>(null);
   // 家族父条目（「多版本合一」条目）与其当前选中的成员 id；非家族时为 null
   const [family, setFamily] = useState<SoftwareEntry | null>(null);
@@ -545,7 +583,7 @@ export default function SoftwareDetailPage() {
     }
   }, [software, reportState]);
 
-  if (loading) return <DetailLoading />;
+  if (loading) return <DetailLoading info={prerenderEntry} />;
 
   if (error || !software) {
     return (
@@ -960,6 +998,21 @@ export default function SoftwareDetailPage() {
             )}
           </div>
         </div>
+      </section>
+
+      {/* 内容深度：镜像机制说明，既服务搜索引擎（可见正文），也帮助首次来访者理解下载方式 */}
+      <section className="reveal" style={{ animationDelay: '150ms' }}>
+        <article className="content-card">
+          <header className="content-card-head">
+            <h2 className="content-card-title">
+              <span className="cc-icon">{'\u2139'}</span>
+              为什么用国内镜像下载 {software.name}
+            </h2>
+          </header>
+          <div className="content-card-body">
+            <p className="mirror-intro-text">{mirrorIntro(software.name)}</p>
+          </div>
+        </article>
       </section>
 
       {/* 左侧 sticky 侧边栏 + 右侧主内容区 */}

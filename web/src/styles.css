@@ -6020,6 +6020,12 @@ mark.hl {
   color: var(--text-dim);
   line-height: 1.6;
 }
+.mirror-intro-text {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--text-dim);
+  line-height: 1.75;
+}
 
 /* 主布局：左右两栏 */
 .detail-split {

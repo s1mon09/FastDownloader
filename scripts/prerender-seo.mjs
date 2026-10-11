@@ -29,6 +29,8 @@ const templatePath = join(distDir, 'index.html');
 
 /** 站点规范域名（与 robots.txt / sitemap / IndexNow 保持一致） */
 const SITE = 'https://kodao.site';
+/** 后端 API 域名：真实下载入口在此（kodao.site/download/* 无对应页面，会落到 SPA 404） */
+const API = 'https://api.kodao.site';
 
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf-8'));
 const template = readFileSync(templatePath, 'utf-8');
@@ -49,11 +51,6 @@ function formatSize(bytes) {
   return mb >= 1024 ? `${(mb / 1024).toFixed(1)} GB` : `${Math.round(mb)} MB`;
 }
 
-/** 与 shared/constants.ts 的 softwareSlug 保持一致的「版本无关」别名 */
-function slugOf(id) {
-  return id.replace(/-v?\d[\w.]*$/, '') || id;
-}
-
 /** 匹配「含 ItemList 的那个」结构化数据脚本块（用负向断言避免吞掉前一个脚本块） */
 const ITEMLIST_SCRIPT_RE =
   /<script type="application\/ld\+json">(?:(?!<\/script>)[\s\S])*?"ItemList"(?:(?!<\/script>)[\s\S])*?<\/script>/;
@@ -62,7 +59,7 @@ const ITEMLIST_SCRIPT_RE =
  * 基于首页模板渲染一份带专属 head 的页面。
  * 首页模板的 head 结构固定，替换失败时会静默保留原值（不写坏 HTML）。
  */
-function renderPage({ title, description, canonical, jsonLd, seoType }) {
+function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml }) {
   let html = template;
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
   html = html.replace(
@@ -99,6 +96,10 @@ function renderPage({ title, description, canonical, jsonLd, seoType }) {
     '</head>',
     `  <script type="application/ld+json" data-prerendered-seo="${seoType}">\n${JSON.stringify(jsonLd, null, 2)}\n    </script>\n  </head>`,
   );
+  // 首屏可见正文：写入 #root，供不执行 JS 的爬虫读取；React 挂载后会用同内容的交互版本替换。
+  if (bodyHtml) {
+    html = html.replace('<div id="root"></div>', `<div id="root">\n${bodyHtml}\n</div>`);
+  }
   return html;
 }
 
@@ -107,6 +108,37 @@ function writeDist(relPath, content) {
   const full = join(distDir, relPath);
   mkdirSync(dirname(full), { recursive: true });
   writeFileSync(full, content, 'utf-8');
+}
+
+/** 「为什么用国内镜像下载」文案（需与 web/src/pages/SoftwareDetailPage.tsx 的同名段落保持一致） */
+function mirrorIntro(name) {
+  return `本站把 ${name} 的官方安装包接入国内镜像，缓解直连官方源缓慢或超时的问题。下载后建议先校验文件完整性，再按安装指引完成安装；如需加速包管理工具，可使用页面内的换源命令。`;
+}
+
+/**
+ * 详情页首屏静态正文。
+ * 不执行 JS 的爬虫此前只能看到空 <body>，这里写入可见的标题、描述、下载入口与说明文字，
+ * 让静态 HTML 本身即可被索引；同时用 <script id="prerender-data"> 把条目数据交给前端做首屏直出，
+ * 使有 JS 的访客也不会先看到骨架屏（React 会用同内容的交互版本接管 #root）。
+ */
+function detailBodyHtml(entry) {
+  const platforms = (entry.platforms ?? []).map((p) => PLATFORM_LABELS[p] ?? p).join(' / ');
+  const downloadUrl = `${API}/download/${entry.id}`;
+  // 防止描述中出现 </script> 导致数据脚本被提前闭合
+  const dataJson = JSON.stringify(entry).replace(/<\//g, '<\\/');
+  return [
+    '<main class="seo-prerender" style="max-width:920px;margin:0 auto;padding:24px 16px;line-height:1.7">',
+    `  <p style="font-size:13px;color:#6b6b6b"><a href="/">首页</a> / ${esc(entry.name)}</p>`,
+    `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(entry.name)} ${esc(entry.version)} 下载</h1>`,
+    `  <p>${esc(entry.name)} ${esc(entry.version)} 官方原版 · 支持 ${esc(platforms) || '多平台'} · ${esc(formatSize(entry.size))} · 国内镜像加速，免费下载。</p>`,
+    `  <p><a href="${downloadUrl}">立即下载 ${esc(entry.name)}</a></p>`,
+    `  <h2 style="font-size:18px;margin:20px 0 8px">关于 ${esc(entry.name)}</h2>`,
+    `  <p>${esc(entry.description ?? '')}</p>`,
+    '  <h2 style="font-size:18px;margin:20px 0 8px">为什么用国内镜像下载</h2>',
+    `  <p>${esc(mirrorIntro(entry.name))}</p>`,
+    '</main>',
+    `<script id="prerender-data" type="application/json">${dataJson}</script>`,
+  ].join('\n');
 }
 
 // ---------- 1. 软件详情页 ----------
@@ -132,7 +164,7 @@ for (const entry of catalog) {
         applicationCategory: 'DeveloperApplication',
         description: entry.description,
         url: canonical,
-        downloadUrl: `${SITE}/download/${slugOf(entry.id)}`,
+        downloadUrl: `${API}/download/${entry.id}`,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
       },
       {
@@ -146,7 +178,14 @@ for (const entry of catalog) {
   };
   writeDist(
     join('software', entry.id, 'index.html'),
-    renderPage({ title, description, canonical, jsonLd, seoType: 'software' }),
+    renderPage({
+      title,
+      description,
+      canonical,
+      jsonLd,
+      seoType: 'software',
+      bodyHtml: detailBodyHtml(entry),
+    }),
   );
   detailCount++;
 }
@@ -233,12 +272,14 @@ const urlEntries = [
     priority: '0.9',
   })),
 ];
+// lastmod 用构建日期：内容随每日版本同步更新，向爬虫提供明确的「新鲜度」信号
+const LAST_MOD = new Date().toISOString().slice(0, 10);
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urlEntries
   .map(
     (u) =>
-      `  <url>\n    <loc>${u.loc}</loc>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
+      `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${LAST_MOD}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
   )
   .join('\n')}
 </urlset>
