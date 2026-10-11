@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { RankedItem } from '../../api';
+import LoadingQuips from '../LoadingQuips';
 
 /** 热门下载排行 — 展示下载量 Top 5（仅统计有下载记录的软件） */
 export function TopRanking({ items }: { items: RankedItem[] }) {
@@ -35,23 +36,26 @@ export function TopRanking({ items }: { items: RankedItem[] }) {
 /** 加载骨架屏 — 品牌感占位 */
 export function LoadingState() {
   return (
-    <div className="skeleton-grid">
-      {[0, 1, 2, 3].map((index) => (
-        <div className="skeleton-card" key={index} style={{ animationDelay: `${index * 80}ms` }}>
-          <div className="skeleton-card-head">
-            <span className="sk-dot" />
-            <span className="sk-dot" />
-            <span className="sk-dot" />
+    <div className="loading-wrap">
+      <LoadingQuips />
+      <div className="skeleton-grid">
+        {[0, 1, 2, 3].map((index) => (
+          <div className="skeleton-card" key={index} style={{ animationDelay: `${index * 80}ms` }}>
+            <div className="skeleton-card-head">
+              <span className="sk-dot" />
+              <span className="sk-dot" />
+              <span className="sk-dot" />
+            </div>
+            <div className="skeleton-card-body">
+              <div className="skeleton-line w-50" />
+              <div className="skeleton-line w-30" />
+              <div className="skeleton-line w-90" />
+              <div className="skeleton-line w-60" />
+            </div>
+            <div className="skeleton-card-foot" />
           </div>
-          <div className="skeleton-card-body">
-            <div className="skeleton-line w-50" />
-            <div className="skeleton-line w-30" />
-            <div className="skeleton-line w-90" />
-            <div className="skeleton-line w-60" />
-          </div>
-          <div className="skeleton-card-foot" />
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

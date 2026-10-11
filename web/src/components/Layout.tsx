@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
+import type { SyntheticEvent } from 'react';
 import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
-import { API_BASE, checkHealth } from '../api';
+import { API_BASE, checkHealth, getGlobalStats } from '../api';
 import { getThemePref, setThemePref, applyTheme, watchSystemTheme, type ThemePref } from '../theme';
 import CommandPalette from './CommandPalette';
 import InstallPrompt from './InstallPrompt';
@@ -8,6 +9,58 @@ import webPackage from '../../package.json';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
 export const APP_VERSION = `v${webPackage.version}`;
+
+/** 站点上线日期（页脚「稳定运行 N 天」用；与首个提交保持一致，可按需调整） */
+const LAUNCH_DATE = new Date('2026-07-24');
+/** 项目仓库（页脚 Star 入口） */
+const GITHUB_REPO = 'https://github.com/s1mon09/FastDownloader';
+
+/**
+ * 页脚作者签名 — 默认只显示一行小字；点击展开「作者的话」、运行天数与站点统计。
+ * 统计仅在首次展开时拉取，避免每次进站都请求接口。
+ */
+function FooterSign() {
+  const days = Math.max(1, Math.floor((Date.now() - LAUNCH_DATE.getTime()) / 86400000));
+  const [stats, setStats] = useState<{ totalDownloads: number; uniqueSoftware: number } | null>(null);
+  const [loaded, setLoaded] = useState(false);
+
+  const onToggle = (e: SyntheticEvent<HTMLDetailsElement>) => {
+    if (e.currentTarget.open && !loaded) {
+      setLoaded(true);
+      getGlobalStats().then(setStats).catch(() => {});
+    }
+  };
+
+  return (
+    <details className="author-sign" onToggle={onToggle}>
+      <summary>
+        <span className="sig-line">本站由 1 个人用爱发电维护 · 已稳定运行 {days} 天</span>
+      </summary>
+      <div className="author-panel">
+        <p className="author-note">
+          一个人，把官方源搬到离你更近的地方。没有广告、没有付费墙，只有一个想让大家下载快一点的人。
+        </p>
+        <ul className="author-meta">
+          <li>
+            <span>上线日期</span>
+            <b>{LAUNCH_DATE.toISOString().slice(0, 10)}</b>
+          </li>
+          <li>
+            <span>累计下载</span>
+            <b>{stats ? stats.totalDownloads.toLocaleString() : '—'}</b>
+          </li>
+          <li>
+            <span>收录软件</span>
+            <b>{stats ? stats.uniqueSoftware : '—'}</b>
+          </li>
+        </ul>
+        <a className="author-link" href={GITHUB_REPO} target="_blank" rel="noreferrer">
+          如果它帮到了你，去 GitHub 点个 Star ★
+        </a>
+      </div>
+    </details>
+  );
+}
 
 /** 从 API_BASE 中提取短主机名用于页脚显示 */
 function getBackendHost(): string {
@@ -377,6 +430,9 @@ export default function Layout() {
           <span className="sys">
             backend: <b>{getBackendHost()}</b> · 提供国内加速镜像与换源指南
           </span>
+        </div>
+        <div className="container footer-sign">
+          <FooterSign />
         </div>
       </footer>
     </div>

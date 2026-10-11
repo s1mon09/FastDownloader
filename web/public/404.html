@@ -4,38 +4,51 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>页面不存在（404）| MIRROR_STATION</title>
-    <meta name="description" content="你访问的页面不存在或已下线，可返回首页或前往换源指南、快速上手继续浏览。" />
+    <title>404 · 这个「包」没找到 | MIRROR_STATION</title>
+    <meta name="description" content="你访问的页面不存在或已下线。别慌，可能是地址拼错了，返回首页重新搜索即可。" />
     <!-- 404 页不应被收录 -->
     <meta name="robots" content="noindex, follow" />
     <meta name="color-scheme" content="light dark" />
     <style>
-      :root { --bg: #f6f4ee; --fg: #1f1f1f; --dim: #6b6b6b; --line: #e2ddd0; --accent: #b4632a; }
+      :root { --bg: #f6f4ee; --fg: #1f1f1f; --dim: #6b6b6b; --line: #e2ddd0; --accent: #b4632a; --term: #10131a; --term-fg: #d6e0f0; --term-dim: #6b7a90; --err: #ff6b6b; }
       @media (prefers-color-scheme: dark) { :root { --bg: #17171a; --fg: #ececec; --dim: #9a9a9a; --line: #2c2c30; --accent: #e0964f; } }
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
              background: var(--bg); color: var(--fg); font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif; }
-      main { max-width: 560px; padding: 32px 24px; text-align: center; }
-      .code { font-size: 64px; font-weight: 800; line-height: 1; color: var(--accent); letter-spacing: 0.02em; }
-      h1 { font-size: 22px; margin: 16px 0 8px; }
-      p { color: var(--dim); line-height: 1.7; margin: 0 0 24px; }
-      .links { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
-      a { display: inline-block; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line);
-          color: var(--fg); text-decoration: none; font-size: 14px; }
-      a.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-      a:hover { border-color: var(--accent); }
+      main { max-width: 560px; padding: 32px 24px; }
+      .code { font-size: 56px; font-weight: 800; line-height: 1; color: var(--accent); letter-spacing: 0.02em; }
+      h1 { font-size: 21px; margin: 14px 0 8px; }
+      p.lead { color: var(--dim); line-height: 1.7; margin: 0 0 18px; }
+      .term { background: var(--term); color: var(--term-fg); border-radius: 12px; padding: 14px 16px;
+              font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace; font-size: 13px; line-height: 1.7;
+              overflow-x: auto; border: 1px solid var(--line); }
+      .term .p { color: var(--term-dim); }
+      .term .err { color: var(--err); }
+      #quip { margin: 14px 0 22px; color: var(--dim); font-size: 13px; font-style: italic; min-height: 1.2em; }
+      .links { display: flex; flex-wrap: wrap; gap: 12px; }
+      a.btn { display: inline-block; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line);
+              color: var(--fg); text-decoration: none; font-size: 14px; }
+      a.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      a.btn:hover { border-color: var(--accent); }
     </style>
   </head>
   <body>
     <main>
       <div class="code">404</div>
-      <h1>页面不存在或已下线</h1>
-      <p>你访问的地址可能拼写有误，或对应的软件已下线。可以返回首页重新搜索，或查看换源指南与快速上手。</p>
+      <h1>这个「包」没找到</h1>
+      <p class="lead">你访问的地址可能拼错了，或者它已经下架。就像装了一个不存在的依赖——不是你的错，也不是镜像的错。</p>
+      <div class="term">
+        <div><span class="p">$</span> npm i 你要找的页面</div>
+        <div class="err">npm ERR! code E404</div>
+        <div class="err">npm ERR! 404 Not Found - 这个包不存在</div>
+      </div>
+      <p id="quip"></p>
       <div class="links">
-        <a class="primary" href="/">返回首页</a>
-        <a href="/quickstart/">快速上手</a>
-        <a href="/guides/">换源指南</a>
+        <a class="btn primary" href="/">返回首页</a>
+        <a class="btn" href="/quickstart/">快速上手</a>
+        <a class="btn" href="/guides/">换源指南</a>
       </div>
     </main>
+    <script src="/404.js" defer></script>
   </body>
 </html>

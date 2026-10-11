@@ -8582,3 +8582,69 @@ mark.hl {
   .dl-architecture-single { align-items: flex-start; flex-direction: column; gap: 4px; }
   .dl-architecture-single small { text-align: left; }
 }
+
+/* ---------- 加载吐槽彩蛋（LoadingQuips） ---------- */
+.loading-wrap { display: flex; flex-direction: column; }
+.loading-quips {
+  margin: 0 0 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  color: var(--text-dim);
+  letter-spacing: 0.01em;
+}
+.loading-quips .lq-prompt { color: var(--accent-strong); font-weight: 700; }
+.loading-quips .lq-cursor {
+  display: inline-block;
+  width: 7px;
+  height: 1em;
+  background: currentColor;
+  animation: lq-blink 1s steps(1) infinite;
+}
+.detail-skeleton .loading-quips { margin-bottom: 20px; }
+@keyframes lq-blink { 0%, 50% { opacity: 0.75; } 50.01%, 100% { opacity: 0; } }
+
+/* ---------- 页脚作者签名 ---------- */
+.footer-sign { margin-top: 16px; }
+.author-sign { border-top: 1px dashed var(--line); padding-top: 12px; }
+.author-sign > summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--text-dim);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+  user-select: none;
+}
+.author-sign > summary::-webkit-details-marker { display: none; }
+.author-sign > summary::before {
+  content: '$_';
+  color: var(--accent-strong);
+  font-family: var(--font-mono);
+}
+.author-sign > summary:hover { color: var(--text-main); }
+.author-panel {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+}
+.author-note { margin: 0 0 12px; font-size: var(--fs-sm); color: var(--text-dim); line-height: 1.75; }
+.author-meta {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.author-meta li { display: inline-flex; align-items: baseline; gap: 8px; font-size: var(--fs-sm); }
+.author-meta li span { color: var(--text-faint); }
+.author-meta li b { font-variant-numeric: tabular-nums; color: var(--text-main); }
+.author-link { font-size: var(--fs-sm); color: var(--accent-strong); text-decoration: none; }
+.author-link:hover { text-decoration: underline; }

@@ -15,6 +15,7 @@ import type { SwapCommand, InstallStep, TutorialPlugin } from '../softwareTutori
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
 import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import CopyButton from '../components/CopyButton';
+import LoadingQuips from '../components/LoadingQuips';
 import Explainer, { StepsStrip } from '../components/Explainer';
 import DownloadDialog from '../components/DownloadDialog';
 import FamilyVariantPicker from '../components/FamilyVariantPicker';
@@ -59,6 +60,7 @@ function DetailLoading({ info }: { info?: SoftwareEntry | null }) {
   }
   return (
     <div className="detail-skeleton">
+      <LoadingQuips />
       <div className="skeleton-line w-40" style={{ height: 28, marginBottom: 14 }} />
       <div className="skeleton-line w-25" style={{ height: 12, marginBottom: 24 }} />
       <div className="detail-skel-grid">
