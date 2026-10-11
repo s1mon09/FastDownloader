@@ -46,8 +46,9 @@ id = "15c9157a3d5c4195a4349ac128b8f407"
 # Analytics Engine 数据集绑定：接收前端 RUM（Core Web Vitals）数据点。
 # 未绑定时 /api/rum 自动降级为写日志，不影响可用性。
 # 查询示例（Cloudflare dashboard → Workers → Analytics Engine → SQL）：
+#   缺失指标写 -1 哨兵（见 routes/rum.ts），统计前须过滤 `doubleN >= 0`，否则百分位会被 0 拉低而失真：
 #   SELECT blob1 AS path, quantileWeighted(0.75)(double1, _sample_interval) AS p75_lcp
-#   FROM fastdl_rum GROUP BY path ORDER BY p75_lcp DESC
+#   FROM fastdl_rum WHERE double1 >= 0 GROUP BY path ORDER BY p75_lcp DESC
 #
 [[analytics_engine_datasets]]
 binding = "RUM"

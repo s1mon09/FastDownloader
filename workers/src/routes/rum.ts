@@ -69,9 +69,13 @@ rum.post('/', async (c) => {
   }
 
   // Analytics Engine 数据点：blobs=字符串维度，doubles=数值指标，indexes=采样键
+  // 缺失指标写 -1 哨兵而非 0：CLS/INP 常常没有数据，若写 0 会把百分位整体拉低、
+  // 让 p75 看起来异常优秀（失真）。查询这些指标时需先过滤 `doubleN >= 0`，
+  // 示例见 wrangler.toml 中 analytics_engine_datasets 的注释。
+  const MISSING = -1;
   const point = {
     blobs: [toLabel(data.path), toLabel(data.device, 16), toLabel(data.conn, 16)],
-    doubles: [lcp ?? 0, inp ?? 0, cls ?? 0, ttfb ?? 0],
+    doubles: [lcp ?? MISSING, inp ?? MISSING, cls ?? MISSING, ttfb ?? MISSING],
     indexes: [toLabel(data.device, 16) ?? 'unknown'],
   };
 
