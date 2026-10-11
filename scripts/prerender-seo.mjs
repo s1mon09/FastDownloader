@@ -17,8 +17,8 @@
  *
  * 运行：node scripts/prerender-seo.mjs（已挂在 web 的 build 脚本末尾）
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -36,6 +36,66 @@ const catalog = JSON.parse(readFileSync(catalogPath, 'utf-8'));
 const template = readFileSync(templatePath, 'utf-8');
 
 const PLATFORM_LABELS = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
+
+// ---------- 教程数据（供 HowTo / FAQPage 结构化数据） ----------
+// 教程以 TS 模块维护在 web/src/tutorials/*.ts，Node 24 可直接 import（类型剥离）。
+// index.ts（Vite glob 聚合入口，Node 无法执行）与 types.ts（纯类型）跳过。
+const tutorialsDir = join(root, 'web', 'src', 'tutorials');
+const TUTORIALS = {};
+for (const f of readdirSync(tutorialsDir)) {
+  if (!f.endsWith('.ts') || f === 'index.ts' || f === 'types.ts') continue;
+  const mod = await import(pathToFileURL(join(tutorialsDir, f)).href);
+  Object.assign(TUTORIALS, mod.default ?? {});
+}
+
+// 版本无关 slug 生成：直接复用 shared/constants.ts 的 softwareSlug，保证与 Worker / 前端单一可信源
+const { softwareSlug } = await import(pathToFileURL(join(root, 'shared', 'constants.ts')).href);
+
+/** 由教程数据生成 HowTo 与 FAQPage 结构化数据；无教程时返回空数组 */
+function tutorialJsonLd(entry) {
+  const t = TUTORIALS[entry.id];
+  const nodes = [];
+  const steps = t?.installSteps ?? [];
+  if (steps.length) {
+    nodes.push({
+      '@type': 'HowTo',
+      name: `如何安装 ${entry.name}`,
+      totalTime: 'PT10M',
+      step: steps.map((s) => ({
+        '@type': 'HowToStep',
+        name: s.title,
+        text: s.command ? `${s.desc}（命令：${s.command}）` : s.desc,
+      })),
+    });
+  }
+  const faq = [];
+  if (entry.sha256) {
+    faq.push({
+      q: `如何校验 ${entry.name} 下载文件的完整性？`,
+      a: `本站提供官方 SHA-256 校验值：${entry.sha256}。Windows 可用 certutil -hashfile 文件名 SHA256，Linux / macOS 用 shasum -a 256 文件名，将输出与本值比对即可。`,
+    });
+  }
+  faq.push({
+    q: `在国内下载 ${entry.name} 慢或失败怎么办？`,
+    a: `本站已将官方安装包接入国内镜像，可直接下载；下载中断可断点续传重试，如需加速包管理工具可使用页面内的换源命令。`,
+  });
+  // 教程 tips 中形如「标题：说明」的条目可自然拆为问答
+  for (const tip of t?.tips ?? []) {
+    const m = String(tip).match(/^(.{2,40}?)[：:]\s*(.+)$/);
+    if (m) faq.push({ q: m[1], a: m[2] });
+  }
+  if (faq.length) {
+    nodes.push({
+      '@type': 'FAQPage',
+      mainEntity: faq.slice(0, 6).map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    });
+  }
+  return nodes;
+}
 
 function esc(s) {
   return String(s)
@@ -159,9 +219,11 @@ function staticBodyHtml(route) {
 
 // ---------- 1. 软件详情页 ----------
 
-let detailCount = 0;
-for (const entry of catalog) {
-  const canonical = `${SITE}/software/${entry.id}/`;
+/**
+ * 由条目生成一张详情页 HTML。
+ * canonical 可指向版本化正式地址；别名页（版本无关 slug）也复用它，从而保持内容与结构化数据一致。
+ */
+function buildDetailPage(entry, canonical) {
   const platforms = (entry.platforms ?? [])
     .map((p) => PLATFORM_LABELS[p] ?? p)
     .join('/');
@@ -190,20 +252,41 @@ for (const entry of catalog) {
           { '@type': 'ListItem', position: 2, name: entry.name, item: canonical },
         ],
       },
+      ...tutorialJsonLd(entry),
     ],
   };
+  return renderPage({
+    title,
+    description,
+    canonical,
+    jsonLd,
+    seoType: 'software',
+    bodyHtml: detailBodyHtml(entry),
+  });
+}
+
+let detailCount = 0;
+for (const entry of catalog) {
   writeDist(
     join('software', entry.id, 'index.html'),
-    renderPage({
-      title,
-      description,
-      canonical,
-      jsonLd,
-      seoType: 'software',
-      bodyHtml: detailBodyHtml(entry),
-    }),
+    buildDetailPage(entry, `${SITE}/software/${entry.id}/`),
   );
   detailCount++;
+}
+
+// ---------- 1b. 版本无关 slug 别名页 ----------
+// QuickStart 等页面链接 /software/<slug>（如 /software/chrome）。站点已配置自定义 404
+// （见 web/public/404.html），未预渲染的路径会返回 404；故为每个 slug 生成一张别名页，
+// 其 canonical 指向版本化正式地址，使 /software/<slug>/ 仍返回 200 且不与正式页重复收录。
+let aliasCount = 0;
+const aliasWritten = new Set();
+for (const entry of catalog) {
+  const slug = softwareSlug(entry.id);
+  const canonical = `${SITE}/software/${entry.id}/`;
+  if (slug === entry.id || aliasWritten.has(slug)) continue;
+  aliasWritten.add(slug);
+  writeDist(join('software', slug, 'index.html'), buildDetailPage(entry, canonical));
+  aliasCount++;
 }
 
 // ---------- 2. 静态路由页（各自拥有正确的 canonical，避免被判为首页重复） ----------
@@ -315,5 +398,5 @@ ${urlEntries
 writeDist('sitemap.xml', sitemap);
 
 console.log(
-  `✓ prerender-seo: ${detailCount} 个详情页 + ${STATIC_ROUTES.length} 个静态页 + sitemap(${urlEntries.length} 条) + 首页 ItemList(${catalog.length} 项)`,
+  `✓ prerender-seo: ${detailCount} 个详情页 + ${aliasCount} 个 slug 别名页 + ${STATIC_ROUTES.length} 个静态页 + sitemap(${urlEntries.length} 条) + 首页 ItemList(${catalog.length} 项)`,
 );

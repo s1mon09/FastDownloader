@@ -5,6 +5,7 @@ import type { SoftwareEntry } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { getSoftwareById, getCatalog, ApiError, reportFailure, getDownloadUrl } from '../api';
 import { getPrerenderEntry } from '../prerender';
+import { softwareSlug } from '../../../shared/constants';
 import { categoryTheme, formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
@@ -298,9 +299,10 @@ export default function SoftwareDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   // 预渲染首屏数据：仅在硬加载且 id 匹配时可用（客户端路由切换后自动失效）
+  // 同时兼容版本无关 slug 别名页（/software/<slug> → 缓存条目 id 为版本化 id）
   const prerenderEntry = useMemo(() => {
     const cached = getPrerenderEntry();
-    return cached && cached.id === id ? cached : null;
+    return cached && (cached.id === id || softwareSlug(cached.id) === id) ? cached : null;
   }, [id]);
   const [software, setSoftware] = useState<SoftwareEntry | null>(null);
   // 家族父条目（「多版本合一」条目）与其当前选中的成员 id；非家族时为 null

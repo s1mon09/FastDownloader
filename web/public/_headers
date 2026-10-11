@@ -1,3 +1,7 @@
+# 内容哈希资源（/assets/*）文件名随内容变化，可长期强缓存，避免回访时反复回源校验
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /*
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
