@@ -2,17 +2,30 @@ import { Hono } from 'hono';
 import type { Env, SoftwareEntry } from '../types';
 import { APP_VERSION } from '../version';
 import catalogData from '../data/catalog.json';
+import { getSyncHealth } from '../sync';
 
 /**
  * 健康检查路由
  *
  * 挂载于 `/api/health`：
- * - GET /   返回服务状态、版本信息、软件目录数量
+ * - GET /   返回服务状态、版本信息、软件目录数量、定时同步健康度
+ *
+ * 定时同步停滞（stale）不会改变 HTTP 状态码或顶层 status，避免影响基础存活探测；
+ * 通过 sync.healthy / sync.stale 字段暴露给监控系统解析告警。
  */
 const health = new Hono<{ Bindings: Env }>();
 
-health.get('/', (c) => {
+/** 定时同步超过该时长未运行即视为停滞（cron 每 10 分钟一次，留足冗余） */
+const STALE_MS = 25 * 60 * 1000;
+
+health.get('/', async (c) => {
   const catalog = catalogData as SoftwareEntry[];
+  // 同步健康度：cron 若停止推进，lastBatchAt 会逐渐变旧，据此判定停滞
+  const syncHealth = await getSyncHealth(c.env);
+  const stale =
+    !syncHealth?.lastBatchAt
+    || Date.now() - new Date(syncHealth.lastBatchAt).getTime() > STALE_MS;
+
   return c.json({
     status: 'ok',
     version: APP_VERSION,
@@ -31,6 +44,18 @@ health.get('/', (c) => {
       'download-stats',
       'top-ranking',
     ],
+    // 定时同步健康度：供外部监控/拨测解析（stale=true 视为需要告警）
+    sync: {
+      healthy: !stale,
+      stale,
+      lastBatchAt: syncHealth?.lastBatchAt ?? null,
+      lastBatchSuccess: syncHealth?.lastBatchSuccess ?? 0,
+      lastBatchFailed: syncHealth?.lastBatchFailed ?? 0,
+      lastCycleCompletedAt: syncHealth?.lastCycleCompletedAt ?? null,
+      cyclesCompleted: syncHealth?.cyclesCompleted ?? 0,
+      // 连续失败达阈值的条目（长期失效上游）
+      persistentFailures: syncHealth?.persistentFailures ?? [],
+    },
     timestamp: new Date().toISOString(),
   });
 });

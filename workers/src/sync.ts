@@ -12,6 +12,11 @@
  *   4. 同时更新 originalUrl 为 windows 平台 URL（向后兼容）
  *   5. 写入 lastSyncedAt
  *   6. 结果写入 KV `catalog:synced:v2`，TTL 25 小时（略大于同步周期）
+ *
+ * 定时任务采用「分批」推进（见 syncBatch）：单次 cron 只同步一小批条目，
+ * 用 KV 游标轮转，避免一次调用发出上百个子请求、超过 Cloudflare 单次调用的
+ * 子请求上限，导致处理到中途后剩余条目全部失败（历史故障即为此）。
+ * syncAll 保留给管理员手动触发全量同步（可能超过单次子请求上限，仅适合小目录）。
  */
 import type { Env, SoftwareEntry, PlatformUrls, VersionSync } from './types';
 import { replaceVars } from '../../shared/constants';
@@ -42,6 +47,109 @@ const SYNCED_FIELDS = [
 ] as const;
 /** 同步目录 TTL：25 小时（略大于每日 cron 周期，确保下次同步前一直有效） */
 const SYNCED_CATALOG_TTL = 25 * 3600;
+/**
+ * 分批同步游标 KV key：记录下一批在「可自动同步条目」列表中的起始下标。
+ * 与快照同 TTL，即使长时间无 cron（如暂停）也会自然失效、下次从 0 重新开始。
+ */
+const SYNC_CURSOR_KEY = 'catalog:sync:cursor';
+/** 同步健康度 KV key：记录最近一批结果与整轮完成时间，供状态接口观测是否停滞 */
+const SYNC_HEALTH_KEY = 'catalog:sync:health';
+/**
+ * 条目连续失败记录 KV key：id → { 连续失败次数, 最近错误, 最近失败时间 }。
+ * 用于识别「长期失效的上游」（如某 json-api 源永久 404），单批健康度看不到这类问题。
+ * 条目一旦同步成功即从记录中移除（连续计数清零）。
+ */
+const SYNC_FAILURES_KEY = 'catalog:sync:failures';
+/** 连续失败达到该次数即视为「持续失效」，会在健康度中单列以便排查 */
+export const SYNC_FAILURE_THRESHOLD = 3;
+/** 健康度记录 TTL：7 天（留足时间，长时间停机后仍能查到「上次同步」时间以判定停滞） */
+const SYNC_HEALTH_TTL = 7 * 24 * 3600;
+/**
+ * 单次 cron 调用的默认批大小。
+ *
+ * 每个条目通常只发起 1 个上游请求（版本未变时不探测链接），最坏情况
+ * 约 4 个（版本获取 + 校验和 + HEAD/GET 探测）。取 10 可保证单批子请求数
+ * 稳定在个位数到几十之间，安全低于 Cloudflare 单次调用的子请求上限。
+ */
+export const DEFAULT_SYNC_BATCH = 10;
+/**
+ * 单次调用可安全同步的条目数硬上限。
+ *
+ * 每个条目最坏约 4 个子请求（版本获取 + 校验和 + 链接探测），取 10 时最坏约 40 个，
+ * 安全低于 Cloudflare 单次调用的子请求上限。用于兜底：
+ *   - 手动全量同步（POST /api/sync 不带 ?batch）在条目数超过该值时直接拒绝，避免撞上限；
+ *   - ?batch=<n> 的超大批次会被裁剪到该值。
+ */
+export const MAX_SYNC_BATCH = 10;
+
+/** 读取当前分批同步游标（供状态接口展示进度；读取失败或非法值按 0 处理） */
+export async function getSyncCursor(env: Env): Promise<number> {
+  try {
+    const raw = await env.CATALOG_CACHE.get(SYNC_CURSOR_KEY);
+    const n = raw ? Number(raw) : 0;
+    return Number.isFinite(n) && n >= 0 ? Math.floor(n) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** 同步健康度：最近一批结果与整轮完成情况，用于观测定时同步是否正常推进 */
+export interface SyncHealth {
+  /** 最近一次分批同步时间（ISO） */
+  lastBatchAt: string;
+  /** 最近一批成功同步的条目数 */
+  lastBatchSuccess: number;
+  /** 最近一批失败的条目数 */
+  lastBatchFailed: number;
+  /** 最近一次完成整轮覆盖的时间（从未完成为 null） */
+  lastCycleCompletedAt: string | null;
+  /** 累计完成的整轮数 */
+  cyclesCompleted: number;
+  /** 最近一批失败条目的原因（便于排查；最多保留若干条） */
+  lastBatchErrors?: { id: string; error: string }[];
+  /** 连续失败达到阈值的条目（长期失效上游；最多保留若干条，按失败次数降序） */
+  persistentFailures?: SyncFailureDetail[];
+}
+
+/** 单条失败记录（存于 failures map，以条目 id 为键，故自身不含 id） */
+export interface SyncFailureRecord {
+  /** 连续失败次数 */
+  count: number;
+  /** 最近一次错误信息 */
+  error: string;
+  /** 最近一次失败时间（ISO） */
+  lastFailAt: string;
+}
+
+/** 暴露给健康度的「持续失效」条目（带条目 id） */
+export interface SyncFailureDetail extends SyncFailureRecord {
+  id: string;
+}
+
+/** 条目连续失败记录：id → 详情 */
+export type SyncFailureMap = Record<string, SyncFailureRecord>;
+
+/** 读取同步健康度（无记录或解析失败返回 null） */
+export async function getSyncHealth(env: Env): Promise<SyncHealth | null> {
+  try {
+    const raw = await env.CATALOG_CACHE.get(SYNC_HEALTH_KEY);
+    return raw ? (JSON.parse(raw) as SyncHealth) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** 读取条目连续失败记录（无记录或解析失败返回空对象） */
+export async function getSyncFailures(env: Env): Promise<SyncFailureMap> {
+  try {
+    const raw = await env.CATALOG_CACHE.get(SYNC_FAILURES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as SyncFailureMap;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
 /** 单个 fetcher 超时：10 秒 */
 const FETCHER_TIMEOUT_MS = 10000;
 /** GitHub API 基础 URL */
@@ -899,6 +1007,174 @@ export async function syncAll(
   }
 
   return { result: batchResult, catalog: workCatalog };
+}
+
+/** 分批同步结果：含本批同步结果与下一批游标 */
+export interface SyncBatchPage {
+  /** 本批同步结果 */
+  result: SyncBatchResult;
+  /** 下一批在可同步列表中的起始下标 */
+  cursor: number;
+  /** 可自动同步条目总数 */
+  total: number;
+  /** 本批是否为循环末尾（下一批回到 0，即刚完成一轮完整覆盖） */
+  cycleCompleted: boolean;
+}
+
+/**
+ * 分批同步（供 cron 定时任务调用）
+ *
+ * 单次只同步「可自动同步条目」列表中的一小批（默认 10 条），并用 KV 游标
+ * 记录下一批起点，长期轮转即可覆盖全部条目。这样每次调用发出的子请求数
+ * 远低于 Cloudflare 单次调用的上限，避免一次性同步全部条目时「处理到中途
+ * 后剩余条目全部失败」的故障。
+ *
+ * 与 syncAll 一致：以最近成功快照为底合并，失败条目保留 last-known-good；
+ * 只写回「完整合并后的目录」，KV 读取失败时不写回，防止覆盖未知的良好数据。
+ */
+export async function syncBatch(
+  localCatalog: SoftwareEntry[],
+  env: Env,
+  batchSize = DEFAULT_SYNC_BATCH,
+): Promise<SyncBatchPage> {
+  // 可自动同步条目的下标（按本地目录顺序，跨调用稳定不变）
+  const autoIndices: number[] = [];
+  for (let i = 0; i < localCatalog.length; i++) {
+    const vs = localCatalog[i].versionSync;
+    if (vs && vs.type !== 'static') autoIndices.push(i);
+  }
+  const total = autoIndices.length;
+
+  // 读取游标（KV 读取失败或越界时从 0 开始，不阻断同步）
+  let cursor = 0;
+  try {
+    const raw = await env.CATALOG_CACHE.get(SYNC_CURSOR_KEY);
+    const n = raw ? Number(raw) : 0;
+    if (Number.isFinite(n) && n >= 0 && n < total) cursor = Math.floor(n);
+  } catch {
+    // ignore
+  }
+
+  // 以最近成功快照为底，保证未参与本批的条目保留已知可用版本/链接
+  let baseCatalog = localCatalog;
+  let canPersistSnapshot = true;
+  try {
+    baseCatalog = await getSyncedCatalog(env, localCatalog);
+  } catch (e) {
+    canPersistSnapshot = false;
+    console.error(
+      '[sync] failed to read existing catalog snapshot; skipping snapshot write',
+      e instanceof Error ? e.message : String(e),
+    );
+  }
+  const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(baseCatalog));
+
+  // 本批要处理的下标：从游标处顺序取一段；取到末尾即停止，下一批从头开始。
+  // 这样全量覆盖只需 ceil(total/batch) 轮（如 114 条 / 每批 10 → 12 轮），
+  // 且每批子请求数稳定；末批可能不足一批，不会越界。
+  const count = total > 0 ? Math.min(batchSize, total - cursor) : 0;
+  const picks: number[] = [];
+  for (let k = 0; k < count; k++) {
+    picks.push(autoIndices[cursor + k]);
+  }
+
+  const results: SyncResult[] = [];
+  // 批内仍用小并发度的工作池，缩短单批耗时（总子请求数由批大小而非并发度决定）
+  const CONCURRENCY = 5;
+  let p = 0;
+  const worker = async (): Promise<void> => {
+    while (p < picks.length) {
+      const idx = picks[p++];
+      const r = await syncOne(workCatalog[idx], env);
+      if (!('skipped' in r)) results.push(r);
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, picks.length) }, () => worker()),
+  );
+
+  const success = results.filter((r) => r.ok).length;
+  const failed = results.filter((r) => !r.ok).length;
+
+  const batchResult: SyncBatchResult = {
+    syncedAt: new Date().toISOString(),
+    success,
+    failed,
+    skipped: 0,
+    results,
+  };
+
+  // 到达末尾则下一轮从头开始，并标记「已完成一轮完整覆盖」
+  const nextCursor = total > 0 && cursor + count < total ? cursor + count : 0;
+  const cycleCompleted = total > 0 && nextCursor === 0;
+
+  if (canPersistSnapshot) {
+    try {
+      await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
+        expirationTtl: SYNCED_CATALOG_TTL,
+      });
+    } catch {
+      // KV 写入失败不影响响应
+    }
+    try {
+      await env.CATALOG_CACHE.put(SYNC_CURSOR_KEY, String(nextCursor), {
+        expirationTtl: SYNCED_CATALOG_TTL,
+      });
+    } catch {
+      // ignore
+    }
+    // 更新「条目连续失败」记录：成功即清零，失败则递增。
+    // 用于识别长期失效的上游（单批健康度看不到这类跨批累计的问题）。
+    try {
+      const prevFailures = await getSyncFailures(env);
+      const failures: SyncFailureMap = { ...prevFailures };
+      for (const r of results) {
+        if (r.ok) {
+          delete failures[r.id];
+        } else {
+          const prev = failures[r.id];
+          failures[r.id] = {
+            count: (prev?.count ?? 0) + 1,
+            error: (r.error ?? 'unknown').slice(0, 200),
+            lastFailAt: batchResult.syncedAt,
+          };
+        }
+      }
+      await env.CATALOG_CACHE.put(SYNC_FAILURES_KEY, JSON.stringify(failures), {
+        expirationTtl: SYNC_HEALTH_TTL,
+      });
+
+      // 记录健康度：最近一批结果 + 整轮完成时间 + 持续失效条目，供状态接口观测同步是否停滞
+      const prev = await getSyncHealth(env);
+      const persistentFailures = Object.entries(failures)
+        .filter(([, v]) => v.count >= SYNC_FAILURE_THRESHOLD)
+        .sort((a, b) => b[1].count - a[1].count)
+        .slice(0, 30)
+        .map(([id, v]) => ({ id, ...v }));
+      const health: SyncHealth = {
+        lastBatchAt: batchResult.syncedAt,
+        lastBatchSuccess: success,
+        lastBatchFailed: failed,
+        lastCycleCompletedAt: cycleCompleted
+          ? batchResult.syncedAt
+          : (prev?.lastCycleCompletedAt ?? null),
+        cyclesCompleted: (prev?.cyclesCompleted ?? 0) + (cycleCompleted ? 1 : 0),
+        // 失败原因（最多 30 条、每条错误截断到 200 字符，控制记录体积）
+        lastBatchErrors: results
+          .filter((r) => !r.ok)
+          .slice(0, 30)
+          .map((r) => ({ id: r.id, error: (r.error ?? 'unknown').slice(0, 200) })),
+        persistentFailures,
+      };
+      await env.CATALOG_CACHE.put(SYNC_HEALTH_KEY, JSON.stringify(health), {
+        expirationTtl: SYNC_HEALTH_TTL,
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  return { result: batchResult, cursor: nextCursor, total, cycleCompleted };
 }
 
 /** 同步单个软件并更新 KV 缓存（用于 /api/sync/:id） */

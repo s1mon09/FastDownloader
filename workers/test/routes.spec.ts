@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, syncAll, syncSingle, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, getSyncHealth, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -97,6 +97,11 @@ describe('健康检查与根路由', () => {
     expect(body.catalogCount).toBe(catalog.length);
     expect(body.visibleCatalogCount).toBe(catalog.filter((item) => !item.hidden).length);
     expect(body.upstreamConfigured).toBe(false);
+    // 无同步记录时判定为停滞，但 HTTP 状态码与顶层 status 不受影响（避免基础存活探测误报）
+    expect(body.sync.stale).toBe(true);
+    expect(body.sync.healthy).toBe(false);
+    expect(body.sync.lastBatchAt).toBeNull();
+    expect(Array.isArray(body.sync.persistentFailures)).toBe(true);
   });
 
   it('GET / 返回服务名与统一版本号', async () => {
@@ -861,6 +866,77 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     expect(outcome?.catalog.find((entry) => entry.id === 'new-app')?.version).toBe('2.0.0');
   });
 
+  it('分批同步按 KV 游标轮转，多轮覆盖全部可同步条目', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const a = makeSyncEntry('app-a', 'owner/a', 'https://dl.example.com/a-{version}.exe');
+    const b = makeSyncEntry('app-b', 'owner/b', 'https://dl.example.com/b-{version}.exe');
+    const c = makeSyncEntry('app-c', 'owner/c', 'https://dl.example.com/c-{version}.exe');
+    // 静态条目不参与同步（type=static）
+    const staticEntry = {
+      ...makeSyncEntry('app-static', '', ''),
+      versionSync: { type: 'static' },
+    } as SoftwareEntry;
+    const catalog = [a, b, c, staticEntry];
+
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    // 每批 2 条、total=3：第一批 [a,b] 游标→2；第二批仅剩 [c] 后回到 0（完成一轮）；
+    // 第三批重新从 [a,b] 开始。
+    const p1 = await syncBatch(catalog, env, 2);
+    expect(p1.result.success).toBe(2);
+    expect(p1.total).toBe(3);
+    expect(p1.cursor).toBe(2);
+    expect(p1.cycleCompleted).toBe(false);
+
+    const p2 = await syncBatch(catalog, env, 2);
+    expect(p2.result.success).toBe(1);
+    expect(p2.cursor).toBe(0);
+    expect(p2.cycleCompleted).toBe(true);
+
+    const p3 = await syncBatch(catalog, env, 2);
+    expect(p3.result.success).toBe(2);
+    expect(p3.cursor).toBe(2);
+    expect(p3.cycleCompleted).toBe(false);
+
+    // 全部可同步条目均已更新并写入 lastSyncedAt；静态条目未参与
+    const persisted = await env.CATALOG_CACHE.get<SoftwareEntry[]>('catalog:synced:v2', 'json');
+    const byId = new Map((persisted ?? []).map((e) => [e.id, e]));
+    for (const id of ['app-a', 'app-b', 'app-c']) {
+      expect(byId.get(id)?.version).toBe('2.0.0');
+      expect(byId.get(id)?.lastSyncedAt).toBeTruthy();
+    }
+    expect(byId.get('app-static')?.lastSyncedAt).toBeUndefined();
+  });
+
+  it('条目连续失败跨批累计，达阈值进入 persistentFailures，成功即清零', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const bad = makeSyncEntry('bad-app', 'owner/bad', 'https://dl.example.com/bad-{version}.exe');
+    const catalog = [bad];
+
+    // 上游持续 500（可重试失败）：同一批次被反复处理，连续失败次数递增
+    globalThis.fetch = (async () => new Response(null, { status: 500 })) as typeof fetch;
+
+    for (let i = 0; i < 3; i++) {
+      await syncBatch(catalog, env, 1);
+    }
+    const flagged = await getSyncHealth(env);
+    expect(flagged?.persistentFailures?.map((f) => f.id)).toContain('bad-app');
+    expect(flagged?.persistentFailures?.[0].count).toBe(3);
+    expect(flagged?.persistentFailures?.[0].error).toBeTruthy();
+
+    // 上游恢复后该条目同步成功，连续失败记录被清除
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+    await syncBatch(catalog, env, 1);
+    const recovered = await getSyncHealth(env);
+    expect(recovered?.persistentFailures?.some((f) => f.id === 'bad-app')).toBe(false);
+  });
+
   it('探测确认 404 时回退旧链接，无法判定时写入新链接', async () => {
     const env = createEnv(); // 不跳过探测
     const stale = makeSyncEntry('stale-app', 'owner/stale', 'https://dl.example.com/stale-{version}.exe');
@@ -1115,11 +1191,76 @@ describe('同步接口鉴权 /api/sync', () => {
     expect((await readJson(res)).error).toBe('unauthorized');
   });
 
-  it('GET /api/sync 为只读查询，无需鉴权', async () => {
+  it('GET /api/sync 为只读查询，无需鉴权，并暴露分批同步进度', async () => {
     const res = await request('/api/sync');
     expect(res.status).toBe(200);
     const body = await readJson(res);
     expect(body.total).toBe(catalog.length);
+    expect(body.batchSize).toBe(10);
+    expect(typeof body.cursor).toBe('number');
+    expect(typeof body.pending).toBe('number');
+    // 无任何同步记录时，健康度为空且视为停滞
+    expect(body.health).toBeNull();
+    expect(body.stale).toBe(true);
+  });
+
+  it('POST /api/sync?batch=2 只同步一批并推进游标，无需全量同步', async () => {
+    const env = createEnv({ SYNC_TOKEN: 'test-token', SYNC_SKIP_PROBE: '1' });
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const res = await request(
+      '/api/sync?batch=2',
+      { method: 'POST', headers: { Authorization: 'Bearer test-token' } },
+      env,
+    );
+    expect(res.status).toBe(200);
+    const body = await readJson(res);
+    expect(body.cursor).toBe(2);
+    expect(body.total).toBeGreaterThan(0);
+    expect(body.syncedAt).toBeTruthy();
+
+    // 同步写入健康度：状态接口可观测到最近一批时间，且不再判定为停滞
+    const status = await readJson(await request('/api/sync', {}, env));
+    expect(status.health?.lastBatchAt).toBeTruthy();
+    expect(status.health?.cyclesCompleted).toBe(0);
+    expect(Array.isArray(status.health?.lastBatchErrors)).toBe(true);
+    expect(status.stale).toBe(false);
+  });
+
+  it('可自动同步条目超过安全上限时拒绝全量同步，引导改用分批模式', async () => {
+    const env = createEnv({ SYNC_TOKEN: 'test-token', SYNC_SKIP_PROBE: '1' });
+    const res = await request(
+      '/api/sync',
+      { method: 'POST', headers: { Authorization: 'Bearer test-token' } },
+      env,
+    );
+    expect(res.status).toBe(400);
+    const body = await readJson(res);
+    expect(body.error).toBe('full_sync_unsafe');
+    expect(body.autoSyncable).toBeGreaterThan(10);
+    expect(body.maxSyncBatch).toBe(10);
+  });
+
+  it('?batch 的超大批次被裁剪到安全上限', async () => {
+    const env = createEnv({ SYNC_TOKEN: 'test-token', SYNC_SKIP_PROBE: '1' });
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const res = await request(
+      '/api/sync?batch=999',
+      { method: 'POST', headers: { Authorization: 'Bearer test-token' } },
+      env,
+    );
+    expect(res.status).toBe(200);
+    const body = await readJson(res);
+    expect(body.batchSize).toBe(10);
+    // 超大批次被裁剪为 10 条：本批处理的条目数恰为 10（部分条目因版本回退保护而失败）
+    expect(body.success + body.failed).toBe(10);
   });
 });
 

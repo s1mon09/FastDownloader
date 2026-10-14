@@ -12,7 +12,7 @@ import report from './routes/report';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
 import rum from './routes/rum';
-import { syncAll } from './sync';
+import { syncBatch } from './sync';
 import { submitChangedSoftware } from './indexnow';
 import localCatalog from './data/catalog.json';
 import type { SoftwareEntry } from './types';
@@ -143,8 +143,11 @@ app.onError((err, c) => {
 /**
  * Cloudflare Workers Scheduled 事件（Cron Trigger）
  *
- * 每天 03:00 UTC（北京时间 11:00）自动同步所有可同步软件。
- * 在 wrangler.toml 中配置 triggers.crons。
+ * 高频小批同步：每次只同步一小批「可自动同步」软件（见 syncBatch），
+ * 用 KV 游标轮转，多轮即可覆盖全部条目。相比一次同步全部条目，
+ * 单次调用的子请求数会稳定保持在较低水平，避免超过 Cloudflare 单次调用的
+ * 子请求上限导致后半段条目全部失败。
+ * 在 wrangler.toml 中配置 triggers.crons（如每 10 分钟一次）。
  *
  * 使用 waitUntil 确保 cron 执行不阻塞事件返回。
  */
@@ -156,12 +159,17 @@ export default {
     ctx.waitUntil(
       (async () => {
         try {
-          const { result } = await syncAll(local, env);
-          console.log(`[cron] sync completed: success=${result.success} failed=${result.failed} skipped=${result.skipped}`);
+          const { result, cursor, total, cycleCompleted } = await syncBatch(local, env);
+          console.log(
+            `[cron] sync batch: success=${result.success} failed=${result.failed} cursor=${cursor}/${total}`,
+          );
           // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
           const submitted = await submitChangedSoftware(result.results, env);
           if (submitted > 0) {
             console.log(`[cron] indexnow submitted ${submitted} urls`);
+          }
+          if (cycleCompleted) {
+            console.log('[cron] full catalog cycle completed');
           }
         } catch (e) {
           console.error('[cron] sync failed:', e instanceof Error ? e.message : String(e));

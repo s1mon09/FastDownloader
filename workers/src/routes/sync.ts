@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import localCatalog from '../data/catalog.json';
-import { syncAll, syncSingle, getSyncedCatalog } from '../sync';
+import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
 import { submitChangedSoftware } from '../indexnow';
 import type { SoftwareEntry } from '../types';
 
@@ -11,10 +11,11 @@ import type { SoftwareEntry } from '../types';
  * 挂载于 `/api/sync`：
  * - GET  /              获取同步状态（不触发同步）
  * - POST /              触发全量同步（需要 SYNC_TOKEN 鉴权）
+ * - POST /?batch=<n>    分批同步一批并推进游标（需要 SYNC_TOKEN 鉴权）
  * - POST /:id           触发单个软件同步（需要 SYNC_TOKEN 鉴权）
  *
  * 鉴权：请求头 Authorization: Bearer <SYNC_TOKEN>
- * Cron 触发器无需鉴权（通过 scheduled 事件直接调用 syncAll）
+ * Cron 触发器无需鉴权（通过 scheduled 事件直接调用 syncBatch）
  */
 const sync = new Hono<{ Bindings: Env }>();
 
@@ -79,11 +80,23 @@ sync.get('/', async (c) => {
 
   const syncedCount = items.filter((i) => i.lastSyncedAt).length;
   const autoCount = items.filter((i) => i.syncType !== 'static').length;
+  // 分批同步进度：cursor 为下一批起点，用于观测定时任务是否在正常轮转推进
+  const cursor = await getSyncCursor(c.env);
+  // 同步健康度：最近一批结果与整轮完成时间；stale 表示定时同步可能已停滞
+  const health = await getSyncHealth(c.env);
+  const STALE_MS = 25 * 60 * 1000; // cron 每 10 分钟一次，超过 ~25 分钟未跑视为停滞
+  const stale =
+    !health?.lastBatchAt || Date.now() - new Date(health.lastBatchAt).getTime() > STALE_MS;
 
   return c.json({
     total: items.length,
     synced: syncedCount,
     autoSyncable: autoCount,
+    batchSize: DEFAULT_SYNC_BATCH,
+    cursor,
+    pending: Math.max(0, autoCount - syncedCount),
+    health,
+    stale,
     items,
   });
 });
@@ -91,10 +104,50 @@ sync.get('/', async (c) => {
 /**
  * POST /api/sync
  *
- * 触发全量同步。以固定并发度 5 的工作池推进；版本未变化时跳过链接探测，显著缩短耗时。
+ * 默认触发全量同步。以固定并发度 5 的工作池推进；版本未变化时跳过链接探测，显著缩短耗时。
+ * 注意：全量同步会在单次调用内发起上百个子请求，可能超过 Cloudflare 单次调用上限
+ * （这正是定时任务改为分批同步的原因）。因此当前当可自动同步条目数超过 MAX_SYNC_BATCH 时
+ * 直接拒绝全量同步，强制调用方改用分批模式。
+ *
+ * 携带 `?batch=<n>` 时改为「分批模式」：只同步游标处的一批（默认每批
+ * DEFAULT_SYNC_BATCH 条，最多 MAX_SYNC_BATCH 条），并推进游标返回下一批位置。
+ * 可在低配额下手动多次调用逐步推进（与定时任务共用同一游标）。
  */
 sync.post('/', async (c) => {
   const local = localCatalog as SoftwareEntry[];
+
+  // 分批模式：?batch 存在即启用；值为批大小（非数字或 <=0 时用默认批大小，并裁剪到安全上限）
+  const batchParam = c.req.query('batch');
+  if (batchParam !== undefined) {
+    const requested = Number(batchParam);
+    const size = Number.isFinite(requested) && requested > 0
+      ? Math.min(Math.floor(requested), MAX_SYNC_BATCH)
+      : DEFAULT_SYNC_BATCH;
+    const page = await syncBatch(local, c.env, size);
+    const indexnowUrls = await submitChangedSoftware(page.result.results, c.env);
+    return c.json({
+      message: 'Sync batch completed',
+      ...page.result,
+      batchSize: size,
+      cursor: page.cursor,
+      total: page.total,
+      cycleCompleted: page.cycleCompleted,
+      indexnowUrls,
+    });
+  }
+
+  // 全量同步兜底：条目数超过单次调用的安全上限时拒绝，引导改用分批模式，
+  // 避免一次调用发出上百个子请求、撞 Cloudflare 上限导致后半段条目全部失败。
+  const autoCount = local.filter((e) => e.versionSync && e.versionSync.type !== 'static').length;
+  if (autoCount > MAX_SYNC_BATCH) {
+    return c.json({
+      error: 'full_sync_unsafe',
+      message: `Full sync would issue too many subrequests for ${autoCount} entries (safe limit ${MAX_SYNC_BATCH}). Use POST /api/sync?batch=<n> to sync incrementally.`,
+      autoSyncable: autoCount,
+      maxSyncBatch: MAX_SYNC_BATCH,
+    }, 400);
+  }
+
   const { result, catalog } = await syncAll(local, c.env);
   // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
   const indexnowUrls = await submitChangedSoftware(result.results, c.env);

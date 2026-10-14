@@ -70,10 +70,12 @@ type = "ratelimit"
 namespace_id = "1002"
 simple = { limit = 5, period = 60 }
 
-# Cron Trigger：每天 03:00 UTC（北京时间 11:00）自动同步所有软件版本
-# 在 wrangler.toml 中配置后，部署时自动注册到 Cloudflare
+# Cron Trigger：每 10 分钟触发一次分批同步（见 src/sync.ts 的 syncBatch）。
+# 单次只同步一小批「可自动同步」软件并用 KV 游标轮转，多轮覆盖全部条目；
+# 相比一次同步全部条目，避免单次调用子请求数超过 Cloudflare 上限导致后半段全部失败。
+# 目录当前约 114 个可同步条目、每批 10 个 → 约 2 小时完成一轮全量覆盖。
 [triggers]
-crons = ["0 3 * * *"]
+crons = ["*/10 * * * *"]
 
 # 本地开发观察日志
 [observability]
