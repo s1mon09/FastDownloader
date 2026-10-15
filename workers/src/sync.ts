@@ -217,9 +217,10 @@ function sleep(ms: number): Promise<void> {
 /**
  * 带超时与自动重试的 fetch
  *
- * Accept 头按目标站点区分：GitHub API 需要 application/vnd.github+json，
- * 而其他站点（如 python.org）会对该 Accept 值直接返回 406 Not Acceptable，
- * 故仅对 api.github.com 发送 GitHub 专用 Accept。
+ * Accept 头按目标站点区分：GitHub API 需要 application/vnd.github+json；
+ * 其余站点一律发送通配 Accept（星号 / 星号），因为部分源对特定 Accept 会直接拒绝
+ * （GitHub 专用 Accept 会被 python.org 返回 406，application/json 会被
+ * zotero.org 返回 406），通配值兼容性最好且不影响 JSON 解析。
  *
  * 对「网络异常 / 超时 / 429 / 5xx」这类瞬时失败自动重试（默认 1 次，带抖动退避），
  * 提升同步成功率；404 等确定性失败立即抛出，不浪费请求。
@@ -238,7 +239,7 @@ async function fetchWithTimeout(
       const isGitHub = url.startsWith(GITHUB_API);
       const headers: Record<string, string> = {
         'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
-        'Accept': isGitHub ? 'application/vnd.github+json' : 'application/json',
+        'Accept': isGitHub ? 'application/vnd.github+json' : '*/*',
       };
       // 注入 GitHub Token 提升速率限制（匿名 60/h → 授权 5000/h）
       if (isGitHub && env.GITHUB_TOKEN) {

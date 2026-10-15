@@ -23,17 +23,14 @@
     },
     "versionSync": {
       "type": "json-api",
-      "url": "https://www.python.org/api/v2/downloads/release/?is_published=true",
+      "url": "https://endoflife.date/api/python.json",
       "pick": {
         "where": {
-          "is_latest": true,
-          "pre_release": false,
-          "name": "^Python 3\\."
-        },
-        "extract": "([\\d.]+)$"
+          "cycle": "^3\\."
+        }
       },
       "jsonPath": {
-        "version": "name"
+        "version": "latest"
       }
     }
   },

@@ -1924,6 +1924,40 @@ describe('JSON API 抓取 fetchJsonApi（无网络，stub fetch）', () => {
       }),
     ).rejects.toThrow(/array/);
   });
+
+  it('非 GitHub 源发送 Accept: */*（zotero/python.org 会对特定 Accept 返回 406）', async () => {
+    let accept = '';
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      accept = (init?.headers as Record<string, string>).Accept;
+      return new Response(JSON.stringify([
+        { cycle: '3.15', latest: '3.15.0' },
+        { cycle: '3.14', latest: '3.14.8' },
+      ]), { status: 200, headers: { 'content-type': 'application/json' } });
+    }) as typeof fetch;
+
+    const v = await fetchJsonApi(
+      'https://endoflife.date/api/python.json',
+      'latest',
+      {} as Env,
+      { where: { cycle: '^3\\.' } },
+    );
+    expect(v).toBe('3.15.0');
+    expect(accept).toBe('*/*');
+  });
+
+  it('GitHub API 源发送 GitHub 专用 Accept', async () => {
+    let accept = '';
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      accept = (init?.headers as Record<string, string>).Accept;
+      return new Response(JSON.stringify({ tag_name: 'v1.0.0' }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    await fetchJsonApi('https://api.github.com/repos/a/b/releases/latest', 'tag_name', {} as Env);
+    expect(accept).toBe('application/vnd.github+json');
+  });
 });
 
 describe('架构下载映射', () => {
