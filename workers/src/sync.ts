@@ -107,8 +107,6 @@ export interface SyncHealth {
   cyclesCompleted: number;
   /** 最近一批失败条目的原因（便于排查；最多保留若干条） */
   lastBatchErrors?: { id: string; error: string }[];
-  /** 连续失败达到阈值的条目（长期失效上游；最多保留若干条，按失败次数降序） */
-  persistentFailures?: SyncFailureDetail[];
 }
 
 /** 单条失败记录（存于 failures map，以条目 id 为键，故自身不含 id） */
@@ -149,6 +147,44 @@ export async function getSyncFailures(env: Env): Promise<SyncFailureMap> {
   } catch {
     return {};
   }
+}
+
+/**
+ * 从连续失败记录派生出「持续失效」条目（连续失败次数 ≥ 阈值），按次数降序，最多 30 条。
+ *
+ * 由状态 / 健康接口实时派生，而非缓存在健康度记录里 —— 这样手动单条修复后
+ * 能立即从 `persistentFailures` 中消失，无需等待下一轮周期。
+ */
+export function derivePersistentFailures(failures: SyncFailureMap): SyncFailureDetail[] {
+  return Object.entries(failures)
+    .filter(([, v]) => v.count >= SYNC_FAILURE_THRESHOLD)
+    .sort((a, b) => b[1].count - a[1].count)
+    .slice(0, 30)
+    .map(([id, v]) => ({ id, ...v }));
+}
+
+/**
+ * 更新条目连续失败记录：成功条目清零（从记录中移除），失败条目递增计数。
+ *
+ * 分批、全量、单条三种同步路径共用同一份记录，保证健康数据一致。
+ */
+async function recordFailures(env: Env, results: SyncResult[], at: string): Promise<void> {
+  const prev = await getSyncFailures(env);
+  const failures: SyncFailureMap = { ...prev };
+  for (const r of results) {
+    if (r.ok) {
+      delete failures[r.id];
+    } else {
+      failures[r.id] = {
+        count: (prev[r.id]?.count ?? 0) + 1,
+        error: (r.error ?? 'unknown').slice(0, 200),
+        lastFailAt: at,
+      };
+    }
+  }
+  await env.CATALOG_CACHE.put(SYNC_FAILURES_KEY, JSON.stringify(failures), {
+    expirationTtl: SYNC_HEALTH_TTL,
+  });
 }
 /** 单个 fetcher 超时：10 秒 */
 const FETCHER_TIMEOUT_MS = 10000;
@@ -1007,6 +1043,13 @@ export async function syncAll(
     }
   }
 
+  // 记录连续失败（与分批/单条同步共用同一份记录）
+  try {
+    await recordFailures(env, results, batchResult.syncedAt);
+  } catch {
+    // ignore
+  }
+
   return { result: batchResult, catalog: workCatalog };
 }
 
@@ -1124,34 +1167,10 @@ export async function syncBatch(
     } catch {
       // ignore
     }
-    // 更新「条目连续失败」记录：成功即清零，失败则递增。
-    // 用于识别长期失效的上游（单批健康度看不到这类跨批累计的问题）。
+    // 更新条目连续失败记录，并写入批次健康度（持续失效条目由接口实时派生，不在此缓存）
     try {
-      const prevFailures = await getSyncFailures(env);
-      const failures: SyncFailureMap = { ...prevFailures };
-      for (const r of results) {
-        if (r.ok) {
-          delete failures[r.id];
-        } else {
-          const prev = failures[r.id];
-          failures[r.id] = {
-            count: (prev?.count ?? 0) + 1,
-            error: (r.error ?? 'unknown').slice(0, 200),
-            lastFailAt: batchResult.syncedAt,
-          };
-        }
-      }
-      await env.CATALOG_CACHE.put(SYNC_FAILURES_KEY, JSON.stringify(failures), {
-        expirationTtl: SYNC_HEALTH_TTL,
-      });
-
-      // 记录健康度：最近一批结果 + 整轮完成时间 + 持续失效条目，供状态接口观测同步是否停滞
+      await recordFailures(env, results, batchResult.syncedAt);
       const prev = await getSyncHealth(env);
-      const persistentFailures = Object.entries(failures)
-        .filter(([, v]) => v.count >= SYNC_FAILURE_THRESHOLD)
-        .sort((a, b) => b[1].count - a[1].count)
-        .slice(0, 30)
-        .map(([id, v]) => ({ id, ...v }));
       const health: SyncHealth = {
         lastBatchAt: batchResult.syncedAt,
         lastBatchSuccess: success,
@@ -1165,7 +1184,6 @@ export async function syncBatch(
           .filter((r) => !r.ok)
           .slice(0, 30)
           .map((r) => ({ id: r.id, error: (r.error ?? 'unknown').slice(0, 200) })),
-        persistentFailures,
       };
       await env.CATALOG_CACHE.put(SYNC_HEALTH_KEY, JSON.stringify(health), {
         expirationTtl: SYNC_HEALTH_TTL,
@@ -1209,6 +1227,15 @@ export async function syncSingle(
       await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
         expirationTtl: SYNCED_CATALOG_TTL,
       });
+    } catch {
+      // ignore
+    }
+  }
+
+  // 单条同步同样更新连续失败记录，确保手动修复后健康数据立即反映
+  if (!('skipped' in result)) {
+    try {
+      await recordFailures(env, [result], new Date().toISOString());
     } catch {
       // ignore
     }

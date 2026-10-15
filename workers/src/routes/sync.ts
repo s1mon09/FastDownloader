@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import localCatalog from '../data/catalog.json';
-import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
+import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, getSyncFailures, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
 import { submitChangedSoftware } from '../indexnow';
 import type { SoftwareEntry } from '../types';
 
@@ -87,6 +87,8 @@ sync.get('/', async (c) => {
   const STALE_MS = 25 * 60 * 1000; // cron 每 10 分钟一次，超过 ~25 分钟未跑视为停滞
   const stale =
     !health?.lastBatchAt || Date.now() - new Date(health.lastBatchAt).getTime() > STALE_MS;
+  // 持续失效条目从连续失败记录实时派生（手动单条修复后立即反映）
+  const persistentFailures = derivePersistentFailures(await getSyncFailures(c.env));
 
   return c.json({
     total: items.length,
@@ -96,6 +98,7 @@ sync.get('/', async (c) => {
     cursor,
     pending: Math.max(0, autoCount - syncedCount),
     health,
+    persistentFailures,
     stale,
     items,
   });

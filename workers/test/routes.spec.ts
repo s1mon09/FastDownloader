@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, getSyncHealth, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -829,7 +829,8 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
       SYNC_SKIP_PROBE: '1',
       CATALOG_CACHE: {
         get: async () => { throw new Error('KV unavailable'); },
-        put: async () => { writes++; },
+        // 仅统计目录快照的写入（连续失败记录等其它 key 的写入不影响本用例意图）
+        put: async (key: string) => { if (key === 'catalog:synced:v2') writes++; },
       },
     });
     const local = makeSyncEntry('read-fallback', 'owner/read-fallback', 'https://dl.example.com/read-{version}.exe');
@@ -922,10 +923,10 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     for (let i = 0; i < 3; i++) {
       await syncBatch(catalog, env, 1);
     }
-    const flagged = await getSyncHealth(env);
-    expect(flagged?.persistentFailures?.map((f) => f.id)).toContain('bad-app');
-    expect(flagged?.persistentFailures?.[0].count).toBe(3);
-    expect(flagged?.persistentFailures?.[0].error).toBeTruthy();
+    const flagged = derivePersistentFailures(await getSyncFailures(env));
+    expect(flagged.map((f) => f.id)).toContain('bad-app');
+    expect(flagged[0].count).toBe(3);
+    expect(flagged[0].error).toBeTruthy();
 
     // 上游恢复后该条目同步成功，连续失败记录被清除
     globalThis.fetch = (async () => new Response(
@@ -933,8 +934,8 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
       { status: 200, headers: { 'content-type': 'application/json' } },
     )) as typeof fetch;
     await syncBatch(catalog, env, 1);
-    const recovered = await getSyncHealth(env);
-    expect(recovered?.persistentFailures?.some((f) => f.id === 'bad-app')).toBe(false);
+    const recovered = derivePersistentFailures(await getSyncFailures(env));
+    expect(recovered.some((f) => f.id === 'bad-app')).toBe(false);
   });
 
   it('探测确认 404 时回退旧链接，无法判定时写入新链接', async () => {

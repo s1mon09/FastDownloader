@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, SoftwareEntry } from '../types';
 import { APP_VERSION } from '../version';
 import catalogData from '../data/catalog.json';
-import { getSyncHealth } from '../sync';
+import { getSyncHealth, getSyncFailures, derivePersistentFailures } from '../sync';
 
 /**
  * 健康检查路由
@@ -25,6 +25,8 @@ health.get('/', async (c) => {
   const stale =
     !syncHealth?.lastBatchAt
     || Date.now() - new Date(syncHealth.lastBatchAt).getTime() > STALE_MS;
+  // 持续失效条目从连续失败记录实时派生（手动修复后立即反映）
+  const persistentFailures = derivePersistentFailures(await getSyncFailures(c.env));
 
   return c.json({
     status: 'ok',
@@ -54,7 +56,7 @@ health.get('/', async (c) => {
       lastCycleCompletedAt: syncHealth?.lastCycleCompletedAt ?? null,
       cyclesCompleted: syncHealth?.cyclesCompleted ?? 0,
       // 连续失败达阈值的条目（长期失效上游）
-      persistentFailures: syncHealth?.persistentFailures ?? [],
+      persistentFailures,
     },
     timestamp: new Date().toISOString(),
   });
