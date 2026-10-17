@@ -2,7 +2,6 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 # 只读权限：CI 不需要写入仓库
@@ -11,16 +10,16 @@ permissions:
 
 jobs:
   workers:
-    name: Workers · typecheck & test
+    name: Workers · audit, catalog, typecheck & test
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: workers
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
@@ -29,6 +28,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+
+      - name: Validate software catalog
+        run: npm run validate:catalog
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -36,16 +41,16 @@ jobs:
         run: npm test
 
   web:
-    name: Web · typecheck & build
+    name: Web · audit, interaction tests & build
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
@@ -53,6 +58,12 @@ jobs:
 
       - name: Install dependencies
         run: npm ci
+
+      - name: Dependency security audit
+        run: npm audit --audit-level=high
+
+      - name: Unit and interaction tests
+        run: npm test
 
       - name: Build (tsc + vite build)
         run: npm run build

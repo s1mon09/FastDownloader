@@ -1,0 +1,102 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import type { SoftwareEntry } from '../types';
+import DownloadDialog from './DownloadDialog';
+
+vi.mock('../api', () => ({
+  getSoftwareVersions: vi.fn(async () => ({
+    current: '2.0.0',
+    versions: [{ version: '1.9.0', date: '2026-09-01' }],
+    fallback: false,
+    homepage: 'https://example.test',
+  })),
+  getDownloadUrl: (id: string) => `https://api.example.test/download/${encodeURIComponent(id)}`,
+  reportFailure: vi.fn(async () => ({ count: 1, hidden: false, duplicate: false })),
+  testMirrorLatency: vi.fn(async () => 42),
+}));
+
+vi.mock('../downloads', () => ({ recordDownload: vi.fn() }));
+
+const software = {
+  id: 'sample-tool',
+  name: 'Sample Tool',
+  description: 'A test application',
+  category: 'tool',
+  version: '2.0.0',
+  releaseDate: '2026-10-17',
+  originalUrl: 'https://download.example.test/{version}/sample.zip',
+  mirrorUrl: '',
+  size: 1024,
+  sha256: '',
+  platforms: ['windows', 'linux'],
+  vendor: 'Example',
+  homepage: 'https://example.test',
+  platformUrls: {
+    windows: 'https://download.example.test/{version}/windows/sample.exe',
+    linux: 'https://download.example.test/{version}/linux/sample-{version}.tar.gz',
+  },
+  architectureUrls: {
+    windows: {
+      x64: 'https://download.example.test/{version}/windows/x64/sample.exe',
+      arm64: 'https://download.example.test/{version}/windows/arm64/sample.exe',
+    },
+    linux: {
+      x64: 'https://download.example.test/{version}/linux/x64/sample.tar.gz',
+      arm64: 'https://download.example.test/{version}/linux/arm64/sample.tar.gz',
+    },
+  },
+  historicalVersions: true,
+} as unknown as SoftwareEntry;
+
+function setLinuxArm64Profile(): void {
+  localStorage.setItem('ms_platform_pref', 'linux');
+  localStorage.setItem('ms_architecture_pref', 'arm64');
+}
+
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
+
+describe('DownloadDialog user flows', () => {
+  it('recommends the matching ARM64 package and allows a deliberate x64 switch', async () => {
+    setLinuxArm64Profile();
+    const user = userEvent.setup();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    const arm64 = await screen.findByRole('radio', { name: /ARM64/ });
+    await waitFor(() => expect(arm64.getAttribute('aria-checked')).toBe('true'));
+    const download = screen.getByRole('link', { name: /立即下载/ });
+    expect(download.getAttribute('href')).toContain('platform=linux');
+    expect(download.getAttribute('href')).toContain('arch=arm64');
+
+    await user.click(screen.getByRole('radio', { name: /x64/ }));
+    expect(download.getAttribute('href')).toContain('arch=x64');
+  });
+
+  it('shows current release date and changes the download URL for a selected historical version', async () => {
+    setLinuxArm64Profile();
+    const user = userEvent.setup();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    const versionSelect = await screen.findByRole('combobox', { name: '选择要下载的版本' });
+    const latestOption = screen.getByRole('option', { name: /最新版 v2\.0\.0/ });
+    expect(latestOption.textContent).toContain('2026');
+    await user.selectOptions(versionSelect, '1.9.0');
+    expect(screen.getByText(/历史版本建议使用/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('version=1.9.0');
+    expect(screen.getByRole('heading', { name: /Sample Tool/ }).textContent).toContain('v1.9.0');
+  });
+
+  it('opens the fallback-source list for a user who needs to retry', async () => {
+    setLinuxArm64Profile();
+    const user = userEvent.setup();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    await user.click(await screen.findByRole('button', { name: /下载失败？换个下载源/ }));
+    expect(screen.getByRole('link', { name: /官方原版/ })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /访问官网/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /下载失败？换个下载源/ }).getAttribute('aria-expanded')).toBe('true');
+  });
+});

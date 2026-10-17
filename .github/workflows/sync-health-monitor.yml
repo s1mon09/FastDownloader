@@ -1,0 +1,47 @@
+name: Software sync health monitor
+
+on:
+  schedule:
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-sync-health:
+    name: Check production software sync health
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch public health status
+        env:
+          HEALTH_URL: https://api.kodao.site/api/health
+        run: curl --fail --silent --show-error --max-time 20 "$HEALTH_URL" --output "$RUNNER_TEMP/health.json"
+
+      - name: Fail on stale sync or persistent software failures
+        env:
+          HEALTH_FILE: ${{ runner.temp }}/health.json
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+
+          const health = JSON.parse(fs.readFileSync(process.env.HEALTH_FILE, 'utf8'));
+          if (health.status !== 'ok') {
+            throw new Error(`API health status is ${String(health.status)}`);
+          }
+          const sync = health.sync;
+          if (!sync || sync.healthy !== true || sync.stale === true) {
+            throw new Error(`Scheduled sync is unhealthy or stale: ${JSON.stringify(sync ?? null)}`);
+          }
+          const persistentFailures = Array.isArray(sync.persistentFailures) ? sync.persistentFailures : [];
+          if (persistentFailures.length > 0) {
+            throw new Error(`Persistent software sync failures (${persistentFailures.length}): ${JSON.stringify(persistentFailures)}`);
+          }
+          console.log(JSON.stringify({
+            status: 'healthy',
+            lastBatchAt: sync.lastBatchAt,
+            lastBatchSuccess: sync.lastBatchSuccess,
+            lastBatchFailed: sync.lastBatchFailed,
+            cyclesCompleted: sync.cyclesCompleted,
+          }, null, 2));
+          NODE

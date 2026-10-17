@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
@@ -2194,6 +2194,96 @@ describe('下载代理断点续传条件', () => {
     expect(forwarded.length).toBeGreaterThan(0);
     expect(forwarded[0].get('Range')).toBe('bytes=1024-');
     expect(forwarded[0].get('If-Range')).toBe('"previous-version"');
+  });
+});
+
+describe('下载代理上游故障回退', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('官方源返回 404/HTML 时回退到可用镜像', async () => {
+    const requested: string[] = [];
+    globalThis.fetch = (async (input) => {
+      const url = String(input);
+      requested.push(url);
+      if (url.includes('python.org')) {
+        return new Response('<html>not found</html>', {
+          status: 404,
+          headers: { 'content-type': 'text/html' },
+        });
+      }
+      return new Response('mirror installer', {
+        status: 200,
+        headers: { 'content-type': 'application/octet-stream' },
+      });
+    }) as typeof fetch;
+
+    const res = await request('/download/python-3.14.6?platform=windows');
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe('mirror installer');
+    expect(requested.some((url) => url.includes('python.org'))).toBe(true);
+    expect(requested.some((url) => !url.includes('python.org'))).toBe(true);
+  });
+
+  it('转发 Range 并保留上游 206 Content-Range 与长度', async () => {
+    const forwardedRanges: string[] = [];
+    globalThis.fetch = (async (_input, init) => {
+      forwardedRanges.push(new Headers(init?.headers).get('Range') ?? '');
+      return new Response('bytes5', {
+        status: 206,
+        headers: {
+          'content-type': 'application/octet-stream',
+          'content-length': '5',
+          'content-range': 'bytes 5-9/20',
+        },
+      });
+    }) as typeof fetch;
+
+    const res = await request('/download/python-3.14.6?platform=windows', {
+      headers: { Range: 'bytes=5-9' },
+    });
+    expect(res.status).toBe(206);
+    expect(await res.text()).toBe('bytes5');
+    expect(forwardedRanges.length).toBeGreaterThan(0);
+    expect(forwardedRanges.every((range) => range === 'bytes=5-9')).toBe(true);
+    expect(res.headers.get('content-range')).toBe('bytes 5-9/20');
+    expect(res.headers.get('content-length')).toBe('5');
+  });
+
+  it('所有上游均失败时返回统一 502，不在客户端响应中泄露 URL', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    globalThis.fetch = (async () => new Response('origin failure', { status: 503 })) as typeof fetch;
+
+    const res = await request('/download/python-3.14.6?platform=windows');
+    const body = await res.text();
+    expect(res.status).toBe(502);
+    expect(body).toContain('upstream_error');
+    expect(body).not.toContain('python.org');
+    expect(body).not.toContain('https://');
+    expect(log).toHaveBeenCalledOnce();
+  });
+
+  it('上游响应头超时后收敛为 502，而非无限等待', async () => {
+    vi.useFakeTimers();
+    globalThis.fetch = ((_input, init) => new Promise((_resolve, reject) => {
+      const signal = init?.signal;
+      if (signal?.aborted) {
+        reject(new Error('aborted'));
+        return;
+      }
+      signal?.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+    })) as typeof fetch;
+
+    const pending = request('/download/python-3.14.6?platform=windows');
+    await vi.advanceTimersByTimeAsync(9000);
+    const res = await pending;
+    expect(res.status).toBe(502);
+    expect((await readJson(res)).error).toBe('upstream_error');
   });
 });
 
