@@ -6,7 +6,7 @@ import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { getSoftwareById, getCatalog, ApiError, reportFailure, getDownloadUrl } from '../api';
 import { getPrerenderEntry } from '../prerender';
 import { softwareSlug } from '../../../shared/constants';
-import { categoryTheme, formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
+import { categoryTheme, formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getDownloadedVersion, hasNewerVersion } from '../downloads';
@@ -607,6 +607,7 @@ export default function SoftwareDetailPage() {
     '--cat-color': theme.color,
     '--cat-glow': theme.glow,
   } as CSSProperties;
+  const releaseDateLabel = formatReleaseDate(software.releaseDate, true);
 
   // 该软件是否支持用户当前系统
   const supportsCurrent = getSupportedPlatforms(software).includes(currentPlatform);
@@ -913,6 +914,14 @@ export default function SoftwareDetailPage() {
               <span className="k">文件大小</span>
               <span className="v">{formatFileSize(software.size)}</span>
             </div>
+            {releaseDateLabel && software.releaseDate && (
+              <div className="detail-meta-item">
+                <span className="k">发行时间</span>
+                <time className="v" dateTime={software.releaseDate} title={`上游原始时间：${software.releaseDate}`}>
+                  {releaseDateLabel}
+                </time>
+              </div>
+            )}
             <div className="detail-meta-item">
               <span className="k">支持平台</span>
               <span className="v">

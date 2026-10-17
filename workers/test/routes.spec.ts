@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchTextRegex, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -777,6 +777,39 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     const ok = out.find((e) => e.id === 'ok-app');
     expect(ok?.version).toBe('2.0.0');
     expect(ok?.platformUrls?.windows).toBe('https://dl.example.com/ok-2.0.0.exe');
+  });
+
+  it('GitHub 发布时间写入目录；版本变更清除旧日期，同版本缺失日期保留已知值', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const dated = makeSyncEntry('dated-app', 'owner/dated', 'https://dl.example.com/dated-{version}.exe');
+    const changedWithoutDate = makeSyncEntry('changed-app', 'owner/changed', 'https://dl.example.com/changed-{version}.exe');
+    const sameWithoutDate = makeSyncEntry('same-app', 'owner/same', 'https://dl.example.com/same-{version}.exe');
+    changedWithoutDate.releaseDate = '2025-01-02';
+    sameWithoutDate.version = '2.0.0';
+    sameWithoutDate.releaseDate = '2025-02-03';
+
+    globalThis.fetch = (async (input) => {
+      const url = urlOf(input);
+      if (url.includes('/repos/owner/dated/releases/latest')) {
+        return new Response(JSON.stringify({
+          tag_name: 'v2.0.0',
+          published_at: '2026-10-07T12:00:00Z',
+          assets: [],
+        }), { status: 200 });
+      }
+      const repo = url.includes('/repos/owner/changed/releases/latest')
+        || url.includes('/repos/owner/same/releases/latest');
+      if (repo) return new Response(JSON.stringify({ tag_name: 'v2.0.0', assets: [] }), { status: 200 });
+      return new Response('not found', { status: 404 });
+    }) as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([dated, changedWithoutDate, sameWithoutDate], env);
+    expect(result.success).toBe(3);
+    expect(out.find((entry) => entry.id === 'dated-app')?.releaseDate).toBe('2026-10-07T12:00:00.000Z');
+    expect(out.find((entry) => entry.id === 'changed-app')?.releaseDate).toBeUndefined();
+    expect(out.find((entry) => entry.id === 'same-app')?.releaseDate).toBe('2025-02-03');
+    const restored = await getSyncedCatalog(env, [dated]);
+    expect(restored[0].releaseDate).toBe('2026-10-07T12:00:00.000Z');
   });
 
   it('全量同步失败时保留 KV 中上次成功的版本和下载链接', async () => {
@@ -1855,6 +1888,18 @@ describe('text 正则抓取 fetchTextRegex（无网络，stub fetch）', () => {
     expect(v).toBe('1.83.0');
   });
 
+  it('从 Rust stable manifest 同次解析稳定版本与发行日期', async () => {
+    stubFetch('date = "2026-10-07"\n\n[pkg.rust]\nversion = "1.91.0"\n');
+    const metadata = await fetchTextMetadata(
+      'https://static.rust-lang.org/dist/channel-rust-stable.toml',
+      '\\[pkg\\.rust\\]\\s*version = "([0-9.]+)',
+      {} as Env,
+      false,
+      '^date\\s*=\\s*"([0-9]{4}-[0-9]{2}-[0-9]{2})"',
+    );
+    expect(metadata).toEqual({ version: '1.91.0', releaseDate: '2026-10-07' });
+  });
+
   it('未匹配到时抛错（不静默写入错误版本号）', async () => {
     stubFetch('<html>no version here</html>');
     await expect(
@@ -1915,6 +1960,42 @@ describe('JSON API 抓取 fetchJsonApi（无网络，stub fetch）', () => {
       { from: 'releases', where: { channel: 'stable' } },
     );
     expect(v).toBe('3.47.6');
+  });
+
+  it('从选中的 Python cycle 提取具体补丁版本发布日期', async () => {
+    stubJson([
+      { cycle: '3.15', latest: '3.15.0', latestReleaseDate: '2026-10-07' },
+      { cycle: '3.14', latest: '3.14.8', latestReleaseDate: '2025-10-07' },
+    ]);
+    const metadata = await fetchJsonApiMetadata(
+      'https://endoflife.date/api/python.json',
+      'latest',
+      {} as Env,
+      { where: { cycle: '^3\\.' } },
+      'latestReleaseDate',
+    );
+    expect(metadata).toEqual({ version: '3.15.0', releaseDate: '2026-10-07' });
+  });
+
+  it('Node.js 的 date 路径从所选 LTS 记录中提取发布日期', async () => {
+    stubJson([{ version: 'v24.10.0', date: '2026-10-06', lts: 'Krypton' }]);
+    const metadata = await fetchJsonApiMetadata(
+      'https://nodejs.org/dist/index.json',
+      'version',
+      {} as Env,
+      { where: { lts: '^.' } },
+      'date',
+    );
+    expect(metadata).toEqual({ version: 'v24.10.0', releaseDate: '2026-10-06' });
+  });
+
+  it('只接受有效 ISO 日期，规范化 RFC3339 时间并拒绝不可能日期', () => {
+    expect(normalizeReleaseDate('2026-10-07')).toBe('2026-10-07');
+    expect(normalizeReleaseDate('2026-10-07T12:00:00+08:00')).toBe('2026-10-07T04:00:00.000Z');
+    expect(normalizeReleaseDate('2026-10-07T02:00:00+08:00')).toBe('2026-10-06T18:00:00.000Z');
+    expect(normalizeReleaseDate('2026-02-30')).toBeUndefined();
+    expect(normalizeReleaseDate('2026-02-30T12:00:00Z')).toBeUndefined();
+    expect(normalizeReleaseDate('not-a-date')).toBeUndefined();
   });
 
   it('缺 pick.from 且响应为对象时抛错（提示需要数组）', async () => {

@@ -50,6 +50,8 @@ export interface SoftwareEntry {
   category: SoftwareCategory;
   /** 版本号 */
   version: string;
+  /** 上游发布该版本的日期/时间（ISO 8601；来源不提供时为空） */
+  releaseDate?: string;
   /** 原始下载地址（上游源） */
   originalUrl: string;
   /** 镜像下载相对路径，例如 `/download/python-3.12.0` */

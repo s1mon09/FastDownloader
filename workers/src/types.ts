@@ -74,6 +74,8 @@ export interface VersionSync {
    * nmap dist 目录列表）；页面结构不稳定时不要使用。
    */
   regex?: string;
+  /** 文本源中发行日期的正则（取第 1 个捕获组；应匹配 ISO 日期或时间） */
+  releaseDateRegex?: string;
   /**
    * 多候选取最高版本（type=text 可选）
    *
@@ -89,6 +91,8 @@ export interface VersionSync {
   jsonPath?: {
     version?: string;
   };
+  /** JSON 响应中所选版本的发行日期点分路径，例如 "latestReleaseDate" 或 "date" */
+  releaseDatePath?: string;
   /**
    * 列表元素选择器（type=json-api 可选）
    *
@@ -182,6 +186,8 @@ export interface SoftwareEntry {
   category: string;
   /** 版本号，例如 "3.12.0" */
   version: string;
+  /** 上游发布该版本的日期/时间（ISO 8601；来源不提供时为空） */
+  releaseDate?: string;
   /** 原始下载地址（上游源，向后兼容；优先使用 platformUrls） */
   originalUrl: string;
   /** 镜像下载地址（经 Worker 代理加速后的地址） */

@@ -6,7 +6,7 @@ import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
 import { getSoftwareVersions, reportFailure, testMirrorLatency } from '../api';
 import type { VersionInfo } from '../api';
-import { formatFileSize, fileNameFromUrl, buildVerifyCommand } from '../utils';
+import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
 import {
   detectPlatform,
@@ -347,6 +347,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const isHistorical = activeVersion !== '' && activeVersion !== software.version;
   // 当前实际下载的版本号（用于头部展示与源链接生成）
   const displayVersion = isHistorical ? activeVersion : software.version;
+  const latestReleaseDateLabel = formatReleaseDate(software.releaseDate);
   const packageSizeLabel = !isHistorical
     && !platformChoiceRequired
     && !architectureChoiceRequired
@@ -725,7 +726,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               onChange={(e) => setSelectedVersion(e.target.value)}
               aria-label="选择要下载的版本"
             >
-              <option value="">最新版 v{software.version}</option>
+              <option value="">
+                最新版 v{software.version}{latestReleaseDateLabel ? ` · ${latestReleaseDateLabel}` : ''}
+              </option>
               {versions.map((v) => (
                 <option key={v.version} value={v.version}>
                   v{v.version}

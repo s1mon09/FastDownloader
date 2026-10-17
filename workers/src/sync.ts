@@ -39,6 +39,7 @@ const SYNCED_CATALOG_KEY = 'catalog:synced:v2';
  */
 const SYNCED_FIELDS = [
   'version',
+  'releaseDate',
   'platformUrls',
   'originalUrl',
   'checksums',
@@ -206,7 +207,14 @@ export type ProbeVerdict = 'ok' | 'bad' | 'unknown';
 /** GitHub Release API 响应（仅关注用到的字段） */
 interface GitHubRelease {
   tag_name: string;
+  published_at?: string | null;
   assets?: Array<{ name: string; browser_download_url: string }>;
+}
+
+/** 最新版本号与可选官方发行日期 */
+export interface VersionMetadata {
+  version: string;
+  releaseDate?: string;
 }
 
 /** 同步结果 */
@@ -388,6 +396,43 @@ function getByPath(obj: unknown, path: string): unknown {
   return cur;
 }
 
+/** 只接受可验证的 ISO 日期/时间；日期-only 原样保留，时间统一为 UTC ISO 字符串。 */
+export function normalizeReleaseDate(value: unknown): string | undefined {
+  if (typeof value !== 'string') return undefined;
+  const raw = value.trim();
+  const isValidCalendarDate = (year: number, month: number, day: number): boolean => {
+    const parsed = new Date(0);
+    parsed.setUTCHours(0, 0, 0, 0);
+    parsed.setUTCFullYear(year, month - 1, day);
+    return parsed.getUTCFullYear() === year
+      && parsed.getUTCMonth() === month - 1
+      && parsed.getUTCDate() === day;
+  };
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    return isValidCalendarDate(year, month, day) ? raw : undefined;
+  }
+  const dateTime = /^(\d{4})-(\d{2})-(\d{2})T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.exec(raw);
+  if (!dateTime || !isValidCalendarDate(Number(dateTime[1]), Number(dateTime[2]), Number(dateTime[3]))) return undefined;
+  const timestamp = Date.parse(raw);
+  if (!Number.isFinite(timestamp)) return undefined;
+  return new Date(timestamp).toISOString();
+}
+
+/** 可选日期正则不应阻断版本同步；无匹配/无效日期只表示该源暂不提供日期。 */
+function extractReleaseDateFromText(text: string, regex?: string): string | undefined {
+  if (!regex) return undefined;
+  try {
+    const match = new RegExp(regex, 's').exec(text);
+    return normalizeReleaseDate(match?.[1] ?? match?.[0]);
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * 按 assetMatch 规则从 release.assets 中匹配各平台下载文件 URL。
  *
@@ -552,9 +597,9 @@ export async function fetchChecksumsFromJson(
  *
  * 用于匿名 API 配额（60/h，Cloudflare 出口 IP 共享）被限流时的版本兜底：
  * Atom 静态订阅源无需鉴权、不计配额，但条目不含 assets，故仅用于「不依赖
- * assetMatch」的软件。返回归一化后的版本号；解析失败返回 null。
+ * assetMatch」的软件。返回版本号与可用发布时间；解析失败返回 null。
  */
-async function fetchLatestTagFromAtom(repo: string, env: Env): Promise<string | null> {
+async function fetchLatestTagFromAtom(repo: string, env: Env): Promise<VersionMetadata | null> {
   // 兜底请求自身不再重试，避免与主请求叠加放大延迟
   const resp = await fetchWithTimeout(`https://github.com/${repo}/releases.atom`, env, 8000, 0);
   const xml = await resp.text();
@@ -565,7 +610,12 @@ async function fetchLatestTagFromAtom(repo: string, env: Env): Promise<string | 
     const rawTag = decodeURIComponent(link[1].split('/releases/tag/')[1] ?? '');
     if (!rawTag) continue;
     if (/[-.](rc|alpha|beta|pre|preview|dev|nightly|canary)\d*$/i.test(rawTag)) continue;
-    return normalizeVersion(rawTag);
+    const published = block.match(/<published>([^<]+)<\/published>/);
+    const updated = block.match(/<updated>([^<]+)<\/updated>/);
+    return {
+      version: normalizeVersion(rawTag),
+      releaseDate: normalizeReleaseDate(published?.[1] ?? updated?.[1]),
+    };
   }
   return null;
 }
@@ -588,6 +638,7 @@ async function fetchGitHubLatest(
   checksumMatch?: VersionSync['checksumMatch'],
 ): Promise<{
   version: string;
+  releaseDate?: string;
   assetUrls?: Record<string, string>;
   checksums?: Partial<Record<'windows' | 'macos' | 'linux', string>>;
 }> {
@@ -604,12 +655,17 @@ async function fetchGitHubLatest(
     // Atom 兜底解析失败时保留原始错误，便于诊断
     const tag = await fetchLatestTagFromAtom(repo, env).catch(() => null);
     if (!tag) throw e;
-    return { version: tag };
+    return tag;
   }
   const assets = data.assets ?? [];
   const assetUrls = assetMatch ? matchAssetUrls(assets, assetMatch) : undefined;
   const checksums = checksumMatch ? await fetchChecksums(assets, checksumMatch, env) : undefined;
-  return { version: data.tag_name, assetUrls, checksums };
+  return {
+    version: data.tag_name,
+    releaseDate: normalizeReleaseDate(data.published_at),
+    assetUrls,
+    checksums,
+  };
 }
 
 /**
@@ -653,18 +709,22 @@ function pickFromArray(
  * 再从该元素按 jsonPath 取值；若取到的是含版本号的长字符串（如
  * "Python 3.14.8"），可用 extract 正则提取出纯版本号。
  */
-export async function fetchJsonApi(
+export async function fetchJsonApiMetadata(
   url: string,
   versionPath: string,
   env: Env,
   pick?: VersionSync['pick'],
-): Promise<string> {
+  releaseDatePath?: string,
+): Promise<VersionMetadata> {
   const resp = await fetchWithTimeout(url, env);
   const data: unknown = await resp.json();
   // pick.from 用于把「嵌套在对象属性下的数组」取出来再筛选（如 { releases: [...] }）
   const listSource = pick?.from ? getByPath(data, pick.from) : data;
   const root = pick?.where ? pickFromArray(listSource, pick.where) : listSource;
   let version = getByPath(root, versionPath);
+  const releaseDate = releaseDatePath
+    ? normalizeReleaseDate(getByPath(root, releaseDatePath))
+    : undefined;
   if (typeof version === 'string' && pick?.extract) {
     const matched = new RegExp(pick.extract).exec(version);
     if (!matched) {
@@ -675,7 +735,17 @@ export async function fetchJsonApi(
   if (typeof version !== 'string') {
     throw new Error(`Version path "${versionPath}" did not resolve to string`);
   }
-  return version;
+  return { version, releaseDate };
+}
+
+/** 保留历史版本工具等既有调用者所需的版本号字符串接口。 */
+export async function fetchJsonApi(
+  url: string,
+  versionPath: string,
+  env: Env,
+  pick?: VersionSync['pick'],
+): Promise<string> {
+  return (await fetchJsonApiMetadata(url, versionPath, env, pick)).version;
 }
 
 /**
@@ -692,12 +762,13 @@ export async function fetchJsonApi(
  * 适用于「目录 listing / 下载页同时列出多个版本」的上游（如 Blender 目录），
  * 避免「第 1 个匹配恰是旧版本」导致的降级。
  */
-export async function fetchTextRegex(
+export async function fetchTextMetadata(
   url: string,
   regex: string,
   env: Env,
   highest = false,
-): Promise<string> {
+  releaseDateRegex?: string,
+): Promise<VersionMetadata> {
   const resp = await fetchWithTimeout(url, env);
   const text = await resp.text();
   let re: RegExp;
@@ -706,6 +777,7 @@ export async function fetchTextRegex(
   } catch (e) {
     throw new Error(`Invalid text regex "${regex}": ${e instanceof Error ? e.message : e}`);
   }
+  let version: string;
   if (highest) {
     const versions: string[] = [];
     for (const m of text.matchAll(re)) {
@@ -715,16 +787,28 @@ export async function fetchTextRegex(
     if (versions.length === 0) {
       throw new Error(`Text regex "${regex}" did not match any version in ${url}`);
     }
-    return versions.reduce((best, cur) =>
+    version = versions.reduce((best, cur) =>
       compareVersions(normalizeVersion(cur), normalizeVersion(best)) > 0 ? cur : best,
     );
+  } else {
+    const matched = re.exec(text);
+    const found = matched?.[1] ?? matched?.[0];
+    if (!found) {
+      throw new Error(`Text regex "${regex}" did not match any version in ${url}`);
+    }
+    version = found;
   }
-  const matched = re.exec(text);
-  const version = matched?.[1] ?? matched?.[0];
-  if (!version) {
-    throw new Error(`Text regex "${regex}" did not match any version in ${url}`);
-  }
-  return version;
+  return { version, releaseDate: extractReleaseDateFromText(text, releaseDateRegex) };
+}
+
+/** 保留历史版本工具与现有测试所需的版本号字符串接口。 */
+export async function fetchTextRegex(
+  url: string,
+  regex: string,
+  env: Env,
+  highest = false,
+): Promise<string> {
+  return (await fetchTextMetadata(url, regex, env, highest)).version;
 }
 
 /**
@@ -806,18 +890,36 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
   const oldVersion = entry.version;
   try {
     let newVersion: string;
+    let releaseDate: string | undefined;
     let assetUrls: Record<string, string> | undefined;
     let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
 
     if (sync.type === 'github-releases' && sync.repo) {
       const result = await fetchGitHubLatest(sync.repo, env, sync.assetMatch, sync.checksumMatch);
       newVersion = normalizeVersion(result.version);
+      releaseDate = result.releaseDate;
       assetUrls = result.assetUrls;
       checksums = result.checksums;
     } else if (sync.type === 'json-api' && sync.url && sync.jsonPath?.version) {
-      newVersion = normalizeVersion(await fetchJsonApi(sync.url, sync.jsonPath.version, env, sync.pick));
+      const metadata = await fetchJsonApiMetadata(
+        sync.url,
+        sync.jsonPath.version,
+        env,
+        sync.pick,
+        sync.releaseDatePath,
+      );
+      newVersion = normalizeVersion(metadata.version);
+      releaseDate = metadata.releaseDate;
     } else if (sync.type === 'text' && sync.url && sync.regex) {
-      newVersion = normalizeVersion(await fetchTextRegex(sync.url, sync.regex, env, sync.highest));
+      const metadata = await fetchTextMetadata(
+        sync.url,
+        sync.regex,
+        env,
+        sync.highest,
+        sync.releaseDateRegex,
+      );
+      newVersion = normalizeVersion(metadata.version);
+      releaseDate = metadata.releaseDate;
     } else {
       throw new Error(`Invalid versionSync config for ${entry.id}`);
     }
@@ -859,6 +961,12 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     // 版本号归一化：保留原始 tag（可能含 v 前缀），但在 URL 模板中按需替换
     // 对于 id 含版本号的软件（如 python-3.14.6），不更新 id（保持稳定）
     entry.version = newVersion;
+    if (releaseDate) {
+      entry.releaseDate = releaseDate;
+    } else if (newVersion !== oldVersion) {
+      // 不把上一版本的发布日期错误显示在新版本上。
+      delete entry.releaseDate;
+    }
 
     // 解析各平台下载 URL：
     //   1. assetUrls[plat]（assetMatch 命中的精确文件，优先级最高）

@@ -40,6 +40,34 @@ export function formatFileSize(bytes: number): string {
   return `${formatted} ${units[idx]}`;
 }
 
+/** 格式化 ISO 发行日期；日期-only 以本地中午解析，避免负时区显示成前一天。 */
+export function formatReleaseDate(value: string | undefined, includeTime = false): string | null {
+  if (!value) return null;
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  let date: Date;
+  if (dateOnly) {
+    date = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]), 12);
+    if (
+      date.getFullYear() !== Number(dateOnly[1])
+      || date.getMonth() !== Number(dateOnly[2]) - 1
+      || date.getDate() !== Number(dateOnly[3])
+    ) return null;
+  } else {
+    date = new Date(value);
+  }
+  if (!Number.isFinite(date.getTime())) return null;
+  const options: Intl.DateTimeFormatOptions = {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  };
+  if (includeTime && !dateOnly) {
+    options.hour = '2-digit';
+    options.minute = '2-digit';
+  }
+  return new Intl.DateTimeFormat('zh-CN', options).format(date);
+}
+
 /**
  * 从下载 URL 中解析出真实文件名。
  *
