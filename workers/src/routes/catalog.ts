@@ -275,15 +275,69 @@ function buildMirrorUrls(
   }
 }
 
+/** 语义化版本号（X.Y.Z 三段式）降序比较 */
+function compareVersionDesc(a: string, b: string): number {
+  const pa = a.split('.').map(Number);
+  const pb = b.split('.').map(Number);
+  for (let i = 0; i < 3; i++) {
+    const diff = (pb[i] || 0) - (pa[i] || 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
 /**
  * Python 历史版本
  *
- * 数据源：https://www.python.org/api/v2/downloads/release/?is_published=true
- * 响应为数组，每项含 `version`（如 "3.12.0"）与 `release_date`。
+ * 数据源（优先）：https://www.python.org/api/v2/downloads/release/?is_published=true
+ * 响应为数组，每项含 `name`（如 "Python 3.14.6"）、`release_date`（ISO8601）与
+ * `pre_release`（是否预发布）。名称正则只接受 `Python X.Y.Z` 三段式并排除
+ * `pre_release`，既能拿到每个版本的发布日期，也避免把 3.16.0a1 这类预发布当正式版。
+ *
+ * 兜底：python.org API 对 Cloudflare Workers 历史上不稳定，失败时退回华为云镜像的
+ * 目录列表（HTML 解析版本目录名）。镜像目录名不含 a1/b1/rc 后缀（`3.16.0/` 实际就是
+ * 3.16.0a1 的目录），故额外用「低于当前正式版」过滤，避免对外给出 404 的安装包链接；
+ * 目录 mtime 并非发布日，故兜底路径不填充 date。
  */
 async function fetchPythonVersions(currentVersion: string): Promise<VersionInfo[]> {
-  // CPython 无 GitHub releases，python.org API 屏蔽 Cloudflare Workers。
-  // 使用华为云镜像的 Python 目录列表（HTML 解析版本目录名）。
+  try {
+    const resp = await fetchWithTimeout(
+      'https://www.python.org/api/v2/downloads/release/?is_published=true',
+    );
+    const data = (await resp.json()) as Array<{
+      name?: string;
+      release_date?: string;
+      pre_release?: boolean;
+    }>;
+    if (Array.isArray(data)) {
+      const seen = new Set<string>();
+      const released: { version: string; date?: string }[] = [];
+      for (const item of data) {
+        if (item.pre_release === true || typeof item.name !== 'string') continue;
+        const match = /^Python (\d+\.\d+\.\d+)$/.exec(item.name);
+        if (!match) continue;
+        const version = match[1];
+        if (version === currentVersion || seen.has(version)) continue;
+        seen.add(version);
+        released.push({ version, date: item.release_date });
+      }
+      if (released.length > 0) {
+        released.sort((a, b) => compareVersionDesc(a.version, b.version));
+        return released.slice(0, VERSIONS_MAX).map((v) => ({
+          version: v.version,
+          date: v.date,
+          url: `https://www.python.org/ftp/python/${v.version}/python-${v.version}-amd64.exe`,
+        }));
+      }
+    }
+  } catch {
+    // 忽略：退回镜像目录列表
+  }
+  return fetchPythonVersionsFromMirror(currentVersion);
+}
+
+/** Python 历史版本兜底：华为云镜像目录列表（HTML 解析） */
+async function fetchPythonVersionsFromMirror(currentVersion: string): Promise<VersionInfo[]> {
   const resp = await fetchWithTimeout('https://mirrors.huaweicloud.com/python/');
   const html = await resp.text();
   // 匹配目录链接，支持相对(href="3.12.0/")和绝对(href="https://.../python/3.12.0/")URL
@@ -294,18 +348,10 @@ async function fetchPythonVersions(currentVersion: string): Promise<VersionInfo[
     versions.push(match[1]);
   }
   if (versions.length === 0) return [];
-  // 按版本号降序排序（语义化比较）
-  versions.sort((a, b) => {
-    const pa = a.split('.').map(Number);
-    const pb = b.split('.').map(Number);
-    for (let i = 0; i < 3; i++) {
-      const diff = (pb[i] || 0) - (pa[i] || 0);
-      if (diff !== 0) return diff;
-    }
-    return 0;
-  });
+  const hasCurrent = /^\d+\.\d+\.\d+$/.test(currentVersion);
   return versions
-    .filter((v) => v !== currentVersion)
+    .filter((v) => v !== currentVersion && (!hasCurrent || compareVersionDesc(v, currentVersion) > 0))
+    .sort(compareVersionDesc)
     .slice(0, VERSIONS_MAX)
     .map((v) => ({
       version: v,
@@ -575,8 +621,8 @@ catalog.get('/:id/versions', async (c) => {
     );
   }
 
-  // v5：新增 GitHub Atom 发布流兜底（应对 API 匿名配额限流），旧缓存需失效
-  const cacheKey = `versions:v5:${id}`;
+  // v7：修复镜像兜底版本过滤方向（v6 可能缓存了「高于当前版本」的错误列表），旧缓存需失效
+  const cacheKey = `versions:v7:${id}`;
 
   // 1. KV 缓存命中
   const cached = await c.env.CATALOG_CACHE.get<VersionsResponse>(cacheKey, 'json');
@@ -597,6 +643,7 @@ catalog.get('/:id/versions', async (c) => {
       versions: [],
       fallback: false,
       homepage: entry.homepage,
+      syncedAt: entry.lastSyncedAt,
     };
     c.header('Cache-Control', VERSIONS_CACHE_CONTROL);
     return c.json(response satisfies VersionsResponse);
@@ -634,6 +681,7 @@ catalog.get('/:id/versions', async (c) => {
     versions,
     fallback,
     homepage: entry.homepage,
+    syncedAt: entry.lastSyncedAt,
   };
 
   // 4. 成功结果写入 KV（失败结果不缓存），写入异常不影响响应

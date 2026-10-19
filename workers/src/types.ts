@@ -278,6 +278,8 @@ export interface VersionsResponse {
   versions: VersionInfo[];
   fallback: boolean;
   homepage: string;
+  /** 该条目在上游同步（cron）时写入的时间（ISO），供前端展示「数据同步于」 */
+  syncedAt?: string;
 }
 
 /**
