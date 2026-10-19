@@ -183,7 +183,11 @@ async function recordFailures(env: Env, results: SyncResult[], at: string): Prom
       };
     }
   }
-  await env.CATALOG_CACHE.put(SYNC_FAILURES_KEY, JSON.stringify(failures), {
+  // 仅在记录实际发生变化时写回：本批全成功且此前无失败记录时，内容与旧值一致，
+  // 跳过写入可节省一次 KV 写（免费版每日仅 1000 次写）。
+  const serialized = JSON.stringify(failures);
+  if (serialized === JSON.stringify(prev)) return;
+  await env.CATALOG_CACHE.put(SYNC_FAILURES_KEY, serialized, {
     expirationTtl: SYNC_HEALTH_TTL,
   });
 }
@@ -1261,12 +1265,15 @@ export async function syncBatch(
   const cycleCompleted = total > 0 && nextCursor === 0;
 
   if (canPersistSnapshot) {
-    try {
-      await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
-        expirationTtl: SYNCED_CATALOG_TTL,
-      });
-    } catch {
-      // KV 写入失败不影响响应
+    // 本批无任何成功条目时，合并后的目录与旧快照内容一致，跳过写回以节省 KV 写。
+    if (success > 0) {
+      try {
+        await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
+          expirationTtl: SYNCED_CATALOG_TTL,
+        });
+      } catch {
+        // KV 写入失败不影响响应
+      }
     }
     try {
       await env.CATALOG_CACHE.put(SYNC_CURSOR_KEY, String(nextCursor), {
