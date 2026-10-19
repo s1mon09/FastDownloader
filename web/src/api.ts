@@ -257,6 +257,8 @@ export interface VersionsResponse {
   versions: VersionInfo[];
   fallback: boolean;
   homepage: string;
+  /** 该条目在上游同步（cron）时写入的时间（ISO） */
+  syncedAt?: string;
 }
 
 /** 获取指定软件的历史版本列表（最多 10 个） */

@@ -4,6 +4,8 @@ import { getSoftwareVersions, getDownloadUrl } from '../api';
 import type { VersionInfo, VersionsResponse } from '../api';
 import { supportsVersionedDownload } from '../mirrors';
 import { softwareSlug } from '../../../shared/constants';
+import { formatReleaseDate } from '../utils';
+import { formatRelativeTime } from '../recent';
 import CopyButton from './CopyButton';
 import Explainer from './Explainer';
 
@@ -20,6 +22,8 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
   const [error, setError] = useState<string | null>(null);
   const [fallback, setFallback] = useState(false);
   const [homepage, setHomepage] = useState(software.homepage);
+  /** 目录数据的上游同步时间（优先取版本接口返回值，回退条目自带字段） */
+  const [syncedAt, setSyncedAt] = useState<string | undefined>(software.lastSyncedAt);
   // 展开的版本行索引集合（同時展开多行）
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
 
@@ -35,6 +39,7 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
         setVersions(data.versions ?? []);
         setFallback(!!data.fallback);
         if (data.homepage) setHomepage(data.homepage);
+        if (data.syncedAt) setSyncedAt(data.syncedAt);
       })
       .catch(() => {
         if (cancelled) return;
@@ -79,11 +84,21 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
     );
   }
 
+  // 同步时间展示文案：相对时间更直观，绝对时间放在 title 中
+  const syncRaw = syncedAt ?? software.lastSyncedAt;
+  const syncTs = syncRaw ? Date.parse(syncRaw) : NaN;
+  const syncLabel = Number.isNaN(syncTs) ? null : formatRelativeTime(syncTs);
+
   return (
     <>
       <div className="version-history">
         <div className="version-history-head">
           <span className="vh-count">共 {versions.length} 个版本</span>
+          {syncLabel && (
+            <span className="vh-sync" title={syncRaw ? `上游同步时间：${syncRaw}` : undefined}>
+              数据同步于 {syncLabel}
+            </span>
+          )}
           <span className="vh-hint">主按钮优先「本平台镜像」（服务端多源竞争，最稳）</span>
         </div>
         {versions.map((v, idx) => {
@@ -97,7 +112,8 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
             : null;
           // 主按钮：本平台镜像优先，其次华为云，最后官方
           const primaryUrl = platformUrl ?? huawei ?? official;
-          const primaryLabel = platformUrl ? '本平台镜像下载' : huawei ? '华为云镜像下载' : '官方下载';
+          const primarySource = platformUrl ? '本平台镜像' : huawei ? '华为云镜像' : '官方源';
+          const dateLabel = v.date ? formatReleaseDate(v.date, false) : null;
           // 次级源：官方 + 华为云 + 南京大学（去重与主按钮相同的源）
           const others: { label: string; url: string }[] = [];
           if (official && official !== primaryUrl) {
@@ -117,7 +133,18 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
               <span className="ver-idx">{idx + 1}</span>
               <div className="ver-info">
                 <span className="ver-num">v{v.version}</span>
-                {v.date && <span className="ver-date">{v.date}</span>}
+                <span className="ver-meta">
+                  {dateLabel && v.date ? (
+                    <time className="ver-date" dateTime={v.date} title={`上游原始时间：${v.date}`}>
+                      {dateLabel} 发布
+                    </time>
+                  ) : (
+                    <span className="ver-date ver-date-unknown">上游未提供发布日期</span>
+                  )}
+                  <span className="ver-src" title={`该版本主按钮来源：${primarySource}`}>
+                    {primarySource}
+                  </span>
+                </span>
               </div>
               <div className="ver-actions">
                 <a
@@ -125,8 +152,9 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
                   href={primaryUrl}
                   target="_blank"
                   rel="noopener noreferrer"
+                  title={`下载 v${v.version}（${primarySource}）`}
                 >
-                  <span className="arrow" aria-hidden="true">{'\u2193'}</span> {primaryLabel}
+                  <span className="arrow" aria-hidden="true">{'\u2193'}</span> 下载 v{v.version}
                 </a>
                 {platformUrl && (
                   <CopyButton text={platformUrl} label="复制链接" copiedLabel="已复制" />

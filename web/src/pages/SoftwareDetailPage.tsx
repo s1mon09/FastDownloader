@@ -610,6 +610,8 @@ export default function SoftwareDetailPage() {
     '--cat-glow': theme.glow,
   } as CSSProperties;
   const releaseDateLabel = formatReleaseDate(software.releaseDate, true);
+  /** 目录数据的上游同步时间（含时分，让用户知道版本信息的新鲜度） */
+  const syncDateLabel = formatReleaseDate(software.lastSyncedAt, true);
 
   // 该软件是否支持用户当前系统
   const supportsCurrent = getSupportedPlatforms(software).includes(currentPlatform);
@@ -921,6 +923,18 @@ export default function SoftwareDetailPage() {
                 <span className="k">发行时间</span>
                 <time className="v" dateTime={software.releaseDate} title={`上游原始时间：${software.releaseDate}`}>
                   {releaseDateLabel}
+                </time>
+              </div>
+            )}
+            {syncDateLabel && software.lastSyncedAt && (
+              <div className="detail-meta-item">
+                <span className="k">数据同步</span>
+                <time
+                  className="v"
+                  dateTime={software.lastSyncedAt}
+                  title={`目录版本数据的上游同步时间：${software.lastSyncedAt}`}
+                >
+                  {syncDateLabel}
                 </time>
               </div>
             )}

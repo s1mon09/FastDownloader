@@ -6587,9 +6587,15 @@ mark.hl {
   gap: var(--sp-3); padding: var(--sp-2) var(--sp-1);
   margin-bottom: var(--sp-1);
   border-bottom: 1px dashed var(--line);
+  flex-wrap: wrap;
 }
 .version-history-head .vh-count {
   font-size: var(--fs-sm); color: var(--neon-cyan); font-weight: 600;
+}
+/* 数据同步时间：让用户判断版本列表的新鲜度 */
+.version-history-head .vh-sync {
+  font-size: var(--fs-xs); color: var(--neon-green); font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .version-history-head .vh-hint {
   font-size: var(--fs-xs); color: var(--text-faint);
@@ -6622,12 +6628,25 @@ mark.hl {
   min-width: 140px; flex: 1 1 160px;
 }
 .version-row .ver-num {
-  font-family: var(--font-mono); font-size: var(--fs-base);
+  font-family: var(--font-mono); font-size: var(--fs-lg);
   color: var(--neon-cyan); font-weight: 700;
+}
+/* 版本行的元信息行：发布日期 + 主按钮来源 */
+.version-row .ver-meta {
+  display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap;
 }
 .version-row .ver-date {
   font-size: var(--fs-xs); color: var(--text-faint);
   font-variant-numeric: tabular-nums;
+}
+.version-row .ver-date-unknown { font-style: italic; opacity: 0.7; }
+/* 主按钮来源标签：明确「下载 vX」这一条走的是哪个源 */
+.version-row .ver-src {
+  font-family: var(--font-mono); font-size: var(--fs-xs);
+  padding: 1px 6px; border-radius: 999px;
+  color: var(--neon-green);
+  background: var(--bg-raised);
+  border: 1px solid var(--line-bright);
 }
 .version-row .ver-actions {
   display: flex; align-items: center; gap: var(--sp-2);
