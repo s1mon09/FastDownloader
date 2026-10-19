@@ -14,6 +14,8 @@ export interface FavoriteItem {
   name: string;
   category: string;
   favoritedAt: number;
+  /** 收藏时的目录版本号；旧数据可能缺失，缺失时不做「有新版本」判定 */
+  version?: string;
 }
 
 /** 从 localStorage 读取收藏列表 */
@@ -45,6 +47,23 @@ export function addFavorite(item: Omit<FavoriteItem, 'favoritedAt'>): void {
     window.dispatchEvent(new CustomEvent('favorites-change'));
   } catch {
     /* localStorage 不可用，静默处理 */
+  }
+}
+
+/**
+ * 补记某收藏条目记录的版本号（用户在收藏之后再次查看/下载了新版本时调用）。
+ * 条目不存在或版本未变化时不写入，避免多余的 localStorage 写操作。
+ */
+export function updateFavoriteVersion(id: string, version: string): void {
+  try {
+    const list = getFavorites();
+    const idx = list.findIndex((it) => it.id === id);
+    if (idx < 0 || list[idx].version === version) return;
+    list[idx] = { ...list[idx], version };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    window.dispatchEvent(new CustomEvent('favorites-change'));
+  } catch {
+    /* ignore */
   }
 }
 

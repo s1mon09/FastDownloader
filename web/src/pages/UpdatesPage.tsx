@@ -1,0 +1,236 @@
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { Link } from 'react-router-dom';
+import type { SoftwareEntry } from '../types';
+import { CATEGORY_LABELS } from '../types';
+import { CATEGORY_META } from '../../../shared/constants';
+import { getCatalog, ApiError } from '../api';
+import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
+import { categoryTheme, formatFileSize, formatReleaseDate } from '../utils';
+import { formatRelativeTime } from '../recent';
+import LoadingQuips from '../components/LoadingQuips';
+import { ErrorState } from '../components/home/HomeStates';
+
+const PAGE_TITLE = '最近更新 · 软件版本动态 | MIRROR_STATION';
+
+/** 一条动态流的展示模型 */
+interface UpdateFeedItem {
+  software: SoftwareEntry;
+  /** 排序/展示用的时间戳（发行时间优先，缺失时回退同步时间） */
+  timestamp: number;
+  /** 是否为上游提供的「发行时间」（否则为目录同步时间） */
+  isRelease: boolean;
+  /** 展示用日期文本 */
+  dateLabel: string;
+  /** 相对时间文本 */
+  relativeLabel: string;
+}
+
+/** 由目录条目构建动态流展示模型 */
+function buildFeed(list: SoftwareEntry[]): UpdateFeedItem[] {
+  const items: UpdateFeedItem[] = [];
+  for (const software of list) {
+    if (software.hidden) continue;
+    const releaseTs = software.releaseDate ? Date.parse(software.releaseDate) : NaN;
+    const syncTs = software.lastSyncedAt ? Date.parse(software.lastSyncedAt) : NaN;
+    const isRelease = Number.isFinite(releaseTs);
+    const timestamp = isRelease ? releaseTs : Number.isFinite(syncTs) ? syncTs : 0;
+    const dateLabel = isRelease
+      ? formatReleaseDate(software.releaseDate) ?? ''
+      : '';
+    items.push({
+      software,
+      timestamp,
+      isRelease,
+      dateLabel,
+      relativeLabel: timestamp > 0 ? formatRelativeTime(timestamp) : '',
+    });
+  }
+  // 发行时间优先：有发行时间的排在前面（按时间倒序）；其余按同步时间倒序，最后按名称稳定排序。
+  return items.sort((a, b) => {
+    if (a.isRelease !== b.isRelease) return a.isRelease ? -1 : 1;
+    if (b.timestamp !== a.timestamp) return b.timestamp - a.timestamp;
+    return a.software.name.localeCompare(b.software.name, 'zh-Hans-CN');
+  });
+}
+
+/**
+ * 最近更新 — 全站软件版本动态流
+ *
+ * 按「上游发行时间」倒序展示全站软件的版本更新：优先使用同步器从上游发布
+ * 接口抓取的 releaseDate；未提供发布时间的软件回退到目录同步时间排序，
+ * 并在条目上标注时间来源，避免把同步时间误当成发行时间。
+ *
+ * 数据完全来自前端目录（sessionStorage 缓存 + /api/catalog），不产生任何后端写入。
+ */
+export default function UpdatesPage() {
+  const [items, setItems] = useState<SoftwareEntry[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState('');
+  /** 是否已有可展示数据（用于区分「首次加载失败」与「后台刷新失败」） */
+  const hasDataRef = useRef(false);
+
+  const fetchCatalog = () => {
+    // 已有缓存数据时不显示整屏加载，后台静默刷新
+    setLoading(!hasDataRef.current);
+    setError(null);
+    getCatalog()
+      .then((data) => {
+        hasDataRef.current = data.length > 0;
+        setItems(data);
+        writeCachedCatalog(data);
+      })
+      .catch((e: unknown) => {
+        // 有可用缓存时忽略后台刷新失败，避免缓存命中却弹出错误
+        if (hasDataRef.current) return;
+        if (e instanceof ApiError) setError(e.message);
+        else if (e instanceof Error) setError(e.message);
+        else setError('发生未知错误');
+      })
+      .finally(() => setLoading(false));
+  };
+
+  // 首屏优先使用会话缓存，随后后台刷新
+  useEffect(() => {
+    const cached = readCachedCatalog();
+    if (cached && cached.length > 0) {
+      hasDataRef.current = true;
+      setItems(cached);
+      setLoading(false);
+    }
+    fetchCatalog();
+  }, []);
+
+  useEffect(() => {
+    const prevTitle = document.title;
+    document.title = PAGE_TITLE;
+    return () => {
+      document.title = prevTitle;
+    };
+  }, []);
+
+  const feed = useMemo(() => buildFeed(items), [items]);
+
+  // 动态流中实际出现的类别（用于筛选条，避免列出空类别）
+  const availableCategories = useMemo(() => {
+    const present = new Set<string>(items.map((s) => s.category));
+    return CATEGORY_META.filter((c) => c.key && present.has(c.key));
+  }, [items]);
+
+  const visibleFeed = useMemo(
+    () => (category ? feed.filter((f) => f.software.category === category) : feed),
+    [feed, category],
+  );
+
+  // 有明确发行时间的条目数（用于顶部说明）
+  const datedCount = useMemo(() => feed.filter((f) => f.isRelease).length, [feed]);
+
+  return (
+    <>
+      <div className="page-head reveal">
+        <div className="page-eyebrow">RELEASE_FEED</div>
+        <h1 className="page-title">
+          最近更新<span className="accent">版本动态</span>
+        </h1>
+        <p className="page-sub">
+          按上游发行时间倒序汇总全站软件的版本动态；未提供发布时间的软件回退到镜像同步时间，并单独标注。
+        </p>
+      </div>
+
+      {!loading && !error && (
+        <div className="updates-toolbar reveal" style={{ animationDelay: '60ms' }}>
+          <div className="updates-count">
+            共 <b>{visibleFeed.length}</b> 条动态
+            {datedCount > 0 && <span className="updates-count-note">其中 {datedCount} 条含官方发行时间</span>}
+          </div>
+          <div className="updates-filters" role="tablist" aria-label="按类别筛选">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={category === ''}
+              className={`updates-filter${category === '' ? ' active' : ''}`}
+              onClick={() => setCategory('')}
+            >
+              全部
+            </button>
+            {availableCategories.map((c) => (
+              <button
+                key={c.key}
+                type="button"
+                role="tab"
+                aria-selected={category === c.key}
+                className={`updates-filter${category === c.key ? ' active' : ''}`}
+                onClick={() => setCategory(c.key)}
+              >
+                {c.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {loading ? (
+        <div className="state">
+          <LoadingQuips />
+        </div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={fetchCatalog} />
+      ) : visibleFeed.length === 0 ? (
+        <div className="state">
+          <div className="empty-mark">[EMPTY]</div>
+          <h3>暂无更新动态</h3>
+          <p>当前筛选条件下没有可展示的软件。</p>
+        </div>
+      ) : (
+        <ol className="updates-feed">
+          {visibleFeed.map((entry, i) => {
+            const theme = categoryTheme(entry.software.category);
+            return (
+              <li
+                key={entry.software.id}
+                className="updates-item reveal"
+                style={{
+                  animationDelay: `${Math.min(i * 30, 480)}ms`,
+                  ['--cat-color' as string]: theme.color,
+                  ['--cat-glow' as string]: theme.glow,
+                }}
+              >
+                <span className="updates-dot" aria-hidden="true" />
+                <Link
+                  className="updates-item-body"
+                  to={`/software/${encodeURIComponent(entry.software.id)}`}
+                >
+                  <div className="updates-item-head">
+                    <span className="updates-name">{entry.software.name}</span>
+                    <span className="updates-version">v{entry.software.version}</span>
+                    <span className="tag updates-cat">
+                      {CATEGORY_LABELS[entry.software.category] ?? entry.software.category}
+                    </span>
+                  </div>
+                  <div className="updates-item-meta">
+                    <span className="updates-desc">{entry.software.description}</span>
+                  </div>
+                  <div className="updates-item-foot">
+                    {entry.isRelease ? (
+                      <span className="updates-date">
+                        <span className="updates-date-badge updates-date-release">发行</span>
+                        <time dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
+                        {entry.relativeLabel && <span className="updates-relative">· {entry.relativeLabel}</span>}
+                      </span>
+                    ) : (
+                      <span className="updates-date">
+                        <span className="updates-date-badge updates-date-sync">同步</span>
+                        <span className="updates-relative">{entry.relativeLabel || '时间未知'}</span>
+                      </span>
+                    )}
+                    <span className="updates-size">{formatFileSize(entry.software.size)}</span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      )}
+    </>
+  );
+}

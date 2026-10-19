@@ -11,6 +11,7 @@ const DocsPage = lazy(() => import('./pages/DocsPage'));
 const GithubPage = lazy(() => import('./pages/GithubPage'));
 const MirrorStatusPage = lazy(() => import('./pages/MirrorStatusPage'));
 const QuickStartPage = lazy(() => import('./pages/QuickStartPage'));
+const UpdatesPage = lazy(() => import('./pages/UpdatesPage'));
 
 /** 懒加载回退：紧凑型骨架屏 */
 function PageSkeleton() {
@@ -65,6 +66,14 @@ export default function App() {
           element={
             <Suspense fallback={<PageSkeleton />}>
               <QuickStartPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/updates"
+          element={
+            <Suspense fallback={<PageSkeleton />}>
+              <UpdatesPage />
             </Suspense>
           }
         />

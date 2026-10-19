@@ -8,6 +8,7 @@ import { getSoftwareVersions, reportFailure, testMirrorLatency } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
+import { updateFavoriteVersion } from '../favorites';
 import {
   detectPlatform,
   readPlatformPref,
@@ -508,6 +509,11 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
         platform: selectedPlatform,
         source: sourceName,
       });
+      // 用户下载了「当前最新版本」时，同步刷新收藏夹记录的最新版本号，
+      // 使收藏夹的「有新版本」徽标随之消失；下载历史版本时保持徽标不变。
+      if (displayVersion === software.version) {
+        updateFavoriteVersion(software.id, software.version);
+      }
       setDownloadNotice(
         `已将「${software.name} v${displayVersion}」交给浏览器下载管理器（${sourceName}）。如未开始或速度过慢，可从下方备用源重试；弹窗会保留。`,
       );

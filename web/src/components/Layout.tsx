@@ -273,6 +273,9 @@ export default function Layout() {
             <NavLink to="/" end className="nav-link">
               软件目录
             </NavLink>
+            <NavLink to="/updates" className="nav-link">
+              最近更新
+            </NavLink>
             <NavLink to="/quickstart" className="nav-link">
               快速上手
             </NavLink>

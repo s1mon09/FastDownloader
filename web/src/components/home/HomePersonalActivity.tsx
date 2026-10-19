@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { DownloadRecord } from '../../downloads';
+import { hasNewerVersion } from '../../downloads';
 import type { FavoriteItem } from '../../favorites';
 import { formatRelativeTime, type RecentItem } from '../../recent';
 
@@ -8,6 +9,8 @@ type HomePersonalActivityProps = {
   favorites: FavoriteItem[];
   recentViews: RecentItem[];
   downloads: DownloadRecord[];
+  /** 当前目录中「软件 id → 最新版本号」映射，用于判断收藏是否有新版本 */
+  catalogVersions: Record<string, string>;
   onClearFavorites: () => void;
   onClearRecentViews: () => void;
   onClearDownloads: () => void;
@@ -19,11 +22,23 @@ export default function HomePersonalActivity({
   favorites,
   recentViews,
   downloads,
+  catalogVersions,
   onClearFavorites,
   onClearRecentViews,
   onClearDownloads,
 }: HomePersonalActivityProps) {
   if (!visible) return null;
+
+  // 收藏中「有新版本」的条目：收藏时记录的版本低于当前目录版本
+  const updatedFavorites = favorites
+    .filter((favorite) => {
+      const current = catalogVersions[favorite.id];
+      return Boolean(favorite.version && current && hasNewerVersion(favorite.version, current));
+    })
+    .map((favorite) => ({
+      favorite,
+      current: catalogVersions[favorite.id],
+    }));
 
   return (
     <>
@@ -35,18 +50,41 @@ export default function HomePersonalActivity({
               清空
             </button>
           </div>
+          {updatedFavorites.length > 0 && (
+            <div className="fav-update-banner" role="status">
+              <span className="fav-update-icon" aria-hidden="true">{'\u2191'}</span>
+              <span>
+                收藏中有 <b>{updatedFavorites.length}</b> 个软件发布了新版本，点击带「有新版本」标记的条目即可查看。
+              </span>
+            </div>
+          )}
           <div className="recent-chips">
-            {favorites.slice(0, 12).map((favorite) => (
-              <Link
-                key={favorite.id}
-                to={`/software/${encodeURIComponent(favorite.id)}`}
-                className="recent-chip fav-chip"
-                title={`${favorite.name} · ${formatRelativeTime(favorite.favoritedAt)}`}
-              >
-                <span className="recent-chip-name">{favorite.name}</span>
-                <span className="recent-chip-time">{formatRelativeTime(favorite.favoritedAt)}</span>
-              </Link>
-            ))}
+            {favorites.slice(0, 12).map((favorite) => {
+              const current = catalogVersions[favorite.id];
+              const hasUpdate = Boolean(
+                favorite.version && current && hasNewerVersion(favorite.version, current),
+              );
+              return (
+                <Link
+                  key={favorite.id}
+                  to={`/software/${encodeURIComponent(favorite.id)}`}
+                  className={`recent-chip fav-chip${hasUpdate ? ' fav-chip-update' : ''}`}
+                  title={
+                    hasUpdate
+                      ? `你收藏时是 v${favorite.version}，当前最新为 v${current}`
+                      : `${favorite.name} · ${formatRelativeTime(favorite.favoritedAt)}`
+                  }
+                >
+                  <span className="recent-chip-name">
+                    {favorite.name}
+                    {hasUpdate && <span className="fav-update-badge">有新版本</span>}
+                  </span>
+                  <span className="recent-chip-time">
+                    {hasUpdate ? `v${favorite.version} → v${current}` : formatRelativeTime(favorite.favoritedAt)}
+                  </span>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

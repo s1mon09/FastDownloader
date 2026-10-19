@@ -42,7 +42,7 @@ import { APP_VERSION } from '../components/Layout';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import { getRecentViews, clearRecentViews } from '../recent';
 import type { RecentItem } from '../recent';
-import { getFavorites, clearFavorites } from '../favorites';
+import { getFavorites, clearFavorites, updateFavoriteVersion } from '../favorites';
 import type { FavoriteItem } from '../favorites';
 import { getDownloadHistory, clearDownloadHistory } from '../downloads';
 import type { DownloadRecord } from '../downloads';
@@ -160,6 +160,25 @@ export default function HomePage() {
       window.removeEventListener('focus', refresh);
     };
   }, []);
+
+  // 当前目录「软件 id → 最新版本号」映射，供收藏夹判断是否有新版本
+  const catalogVersions = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const sw of items) {
+      if (sw.version) map[sw.id] = sw.version;
+    }
+    return map;
+  }, [items]);
+
+  // 旧版收藏数据未记录版本号：目录加载后补记一次当前版本作为基线，
+  // 使此后版本升级能被「有新版本」徽标识别（仅写 localStorage，不涉及后端 KV）。
+  useEffect(() => {
+    if (favorites.length === 0 || items.length === 0) return;
+    for (const favorite of favorites) {
+      const current = catalogVersions[favorite.id];
+      if (current && !favorite.version) updateFavoriteVersion(favorite.id, current);
+    }
+  }, [favorites, catalogVersions, items.length]);
 
   // 排序方式（持久化到 localStorage）
   const [sortBy, setSortBy] = useState<SortKey>(readSortPref);
@@ -801,6 +820,7 @@ export default function HomePage() {
         favorites={favorites}
         recentViews={recentViews}
         downloads={downloads}
+        catalogVersions={catalogVersions}
         onClearFavorites={() => {
           clearFavorites();
           setFavorites([]);

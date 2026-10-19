@@ -328,6 +328,13 @@ const STATIC_ROUTES = [
     topics: ['GitHub Releases 资产直链加速', '缓解直连超时与缓慢', '支持 releases/latest 与指定 tag'],
   },
   {
+    path: '/updates/',
+    title: '最近更新 · 全站软件版本动态流 | MIRROR_STATION',
+    description: '按上游发行时间倒序汇总全站软件的版本更新动态，实时掌握各软件最新版本与发布时间，一键直达下载。',
+    heading: '最近更新',
+    topics: ['按发行时间倒序的版本动态流', '标注官方发行时间与同步时间', '按类别筛选最新版本', '一键直达软件下载页'],
+  },
+  {
     path: '/status/',
     title: '镜像站状态监控 · 实时可用性 | MIRROR_STATION',
     description: '各国内镜像站的实时可用性与速度监控，帮助选择最快的下载源。',

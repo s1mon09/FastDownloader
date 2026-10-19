@@ -102,6 +102,7 @@ function SoftwareCardInner({
       id: software.id,
       name: software.name,
       category: software.category,
+      version: software.version,
     });
     setFavorited(next);
   };
