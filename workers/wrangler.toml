@@ -2,7 +2,10 @@ name = "mirror-download-platform"
 main = "src/index.ts"
 # 启用 Workers Cache 需要较新的兼容日期（该特性 2026-07 上线，文档建议设为当天日期）
 compatibility_date = "2026-10-03"
-workers_dev = true
+# 关闭 workers.dev 子域与预览 URL：Worker 只通过自定义域名 api.kodao.site 暴露，
+# 避免 .workers.dev 域名被搜索引擎收录或绕过自定义域名的安全策略。
+workers_dev = false
+preview_urls = false
 
 # Workers Cache：让命中缓存的响应由 Cloudflare 边缘直接返回，Worker 不执行、不读 KV、不耗 CPU。
 # 是否入库完全由响应头 Cache-Control 决定：
