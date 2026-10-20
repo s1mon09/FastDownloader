@@ -2802,10 +2802,10 @@
     "name": "Tor Browser",
     "description": "匿名浏览器，内置 Tor 网络，可隐藏真实 IP 与浏览痕迹。",
     "category": "security",
-    "version": "15.0.24",
-    "originalUrl": "https://dist.torproject.org/torbrowser/15.0.24/tor-browser-windows-x86_64-portable-15.0.24.exe",
+    "version": "15.0.25",
+    "originalUrl": "https://dist.torproject.org/torbrowser/15.0.25/tor-browser-windows-x86_64-portable-15.0.25.exe",
     "mirrorUrl": "/download/tor-browser",
-    "size": 105000000,
+    "size": 113637768,
     "sha256": "",
     "platforms": [
       "windows",
@@ -2820,7 +2820,10 @@
       "linux": "https://dist.torproject.org/torbrowser/{version}/tor-browser-linux-x86_64-{version}.tar.xz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://dist.torproject.org/torbrowser/",
+      "regex": "href=\"(\\d+\\.\\d+\\.\\d+)/\"",
+      "highest": true
     }
   },
   {
