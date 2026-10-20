@@ -8567,11 +8567,15 @@ mark.hl {
 /* 窄屏折叠：侧栏转为横向可滚动 chip 行，主区单列 */
 @media (max-width: 1024px) {
   .home-layout {
-    grid-template-columns: 1fr;
+    /* minmax(0, 1fr)：1fr 的自动最小尺寸会取内容 min-content，
+       分类 chip 横排后会把栅格撑到 1000px+，导致整页横向滚动 */
+    grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
   .home-sidebar {
     position: static;
+    min-width: 0;
+    max-width: 100%;
     max-height: none;
     overflow: visible;
     padding-right: 0;
