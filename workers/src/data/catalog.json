@@ -1488,7 +1488,7 @@
     "description": "Windsurf AI 驱动的代码编辑器，提供智能编程助手与代码补全功能。",
     "category": "editor",
     "version": "1.0.0",
-    "originalUrl": "https://windsurf.com/editor/windsurf-windows-x64.exe",
+    "originalUrl": "https://windsurf.com/api/windsurf/download-redirect?build=win32-x64-user&isNext=false",
     "mirrorUrl": "/download/windsurf-1.0.0",
     "size": 100000000,
     "sha256": "",
@@ -1500,9 +1500,9 @@
     "vendor": "Codeium",
     "homepage": "https://windsurf.com/",
     "platformUrls": {
-      "windows": "https://windsurf.com/editor/windsurf-windows-x64.exe",
-      "macos": "https://windsurf.com/editor/windsurf-macos.dmg",
-      "linux": "https://windsurf.com/editor/windsurf-linux-x64.tar.gz"
+      "windows": "https://windsurf.com/api/windsurf/download-redirect?build=win32-x64-user&isNext=false",
+      "macos": "https://windsurf.com/api/windsurf/download-redirect?build=darwin-arm64&isNext=false",
+      "linux": "https://windsurf.com/api/windsurf/download-redirect?build=linux-x64&isNext=false"
     },
     "versionSync": {
       "type": "static"
@@ -2067,18 +2067,13 @@
     "vendor": "Cloud Native Computing Foundation (CNCF)",
     "homepage": "https://helm.sh/",
     "platformUrls": {
-      "windows": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-windows-amd64.zip",
-      "macos": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-darwin-amd64.tar.gz",
-      "linux": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-linux-amd64.tar.gz"
+      "windows": "https://get.helm.sh/helm-v{version_no_v}-windows-amd64.zip",
+      "macos": "https://get.helm.sh/helm-v{version_no_v}-darwin-amd64.tar.gz",
+      "linux": "https://get.helm.sh/helm-v{version_no_v}-linux-amd64.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "helm/helm",
-      "assetMatch": {
-        "windows": "^helm-v[\\d.]+-windows-amd64\\.zip$",
-        "macos": "^helm-v[\\d.]+-darwin-amd64\\.tar\\.gz$",
-        "linux": "^helm-v[\\d.]+-linux-amd64\\.tar\\.gz$"
-      }
+      "repo": "helm/helm"
     }
   },
   {
@@ -2099,9 +2094,9 @@
     "vendor": "HashiCorp",
     "homepage": "https://www.terraform.io/",
     "platformUrls": {
-      "windows": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_windows_amd64.zip",
-      "macos": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip",
-      "linux": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_linux_amd64.zip"
+      "windows": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_windows_amd64.zip",
+      "macos": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip",
+      "linux": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_linux_amd64.zip"
     },
     "versionSync": {
       "type": "github-releases",
@@ -2577,7 +2572,7 @@
     "vendor": "fatedier",
     "homepage": "https://github.com/fatedier/frp",
     "platformUrls": {
-      "windows": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.tar.gz",
+      "windows": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.zip",
       "macos": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_darwin_amd64.tar.gz",
       "linux": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_linux_amd64.tar.gz"
     },
@@ -2585,7 +2580,7 @@
       "type": "github-releases",
       "repo": "fatedier/frp",
       "assetMatch": {
-        "windows": "^frp_[\\d.]+_windows_amd64\\.tar\\.gz$",
+        "windows": "^frp_[\\d.]+_windows_amd64\\.zip$",
         "macos": "^frp_[\\d.]+_darwin_amd64\\.tar\\.gz$",
         "linux": "^frp_[\\d.]+_linux_amd64\\.tar\\.gz$"
       }
@@ -4110,21 +4105,17 @@
     "description": "经典开源 FTP/SFTP 传输客户端，注意避开带有捆绑推广的衍生安装包。",
     "category": "network",
     "version": "3.71.1",
-    "originalUrl": "https://download.filezilla-project.org/client/FileZilla_3.71.1_win64-setup.exe",
+    "originalUrl": "https://download.filezilla-project.org/client/FileZilla_3.71.1_win64_sponsored2-setup.exe",
     "mirrorUrl": "/download/filezilla",
     "size": 11000000,
     "sha256": "",
     "platforms": [
-      "windows",
-      "macos",
-      "linux"
+      "windows"
     ],
     "vendor": "FileZilla Project",
     "homepage": "https://filezilla-project.org/",
     "platformUrls": {
-      "windows": "https://download.filezilla-project.org/client/FileZilla_{version}_win64-setup.exe",
-      "macos": "https://download.filezilla-project.org/client/FileZilla_{version}_macos-x86.app.tar.bz2",
-      "linux": "https://download.filezilla-project.org/client/FileZilla_{version}_x86_64-linux-gnu.tar.bz2"
+      "windows": "https://download.filezilla-project.org/client/FileZilla_{version}_win64_sponsored2-setup.exe"
     },
     "versionSync": {
       "type": "static"

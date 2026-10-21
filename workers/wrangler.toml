@@ -15,11 +15,13 @@ preview_urls = false
 [cache]
 enabled = true
 
-# Smart Placement：自动把 Worker 调度到「实测请求耗时最短」的位置（通常更靠近上游镜像/官方源）。
-# 官方会基于真实请求耗时评估候选位置，并在发现移动后更慢时自动回退（UNSUPPORTED_APPLICATION），
-# 因此属于安全的自适应优化：仅在本项目「Worker 出口拉取上游」确有收益时才会生效。
-[placement]
-mode = "smart"
+# Smart Placement：曾启用（mode = "smart"），但实测会让 Worker 被调度到
+# 对某些上游不友好的机房：同一 URL（fastdl.mongodb.com）在未启用 placement 的
+# Worker 上返回 application/zip，启用后返回 text/html，导致下载全源失败。
+# 为保证下载可靠性，这里关闭 placement（保持默认 edge 执行）。
+# [placement]
+# mode = "smart"
+
 
 # 自定义域名：Workers 后端 API
 # 部署后可通过 https://api.kodao.site 访问
