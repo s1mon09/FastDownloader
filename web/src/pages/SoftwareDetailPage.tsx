@@ -622,6 +622,12 @@ export default function SoftwareDetailPage() {
     Boolean(software.version) &&
     hasNewerVersion(downloadedVersion, software.version);
 
+  /**
+   * 上游未提供可直连安装包（目录静态标记，而非用户失效上报）。
+   * 此类条目的下载代理会直接返回 410，因此把主按钮换成官网入口。
+   */
+  const officiallyUnavailable = Boolean(software.unavailable && !software.reportCount);
+
   const availableTabs = tabs.filter((t) => t.available);
 
   // 校验和列表：优先按平台展示 checksums，回退到旧字段 sha256（视为 windows）
@@ -870,7 +876,9 @@ export default function SoftwareDetailPage() {
               <div className="detail-unavailable-body">
                 <span className="detail-unavailable-title">该软件暂不可用</span>
                 <span className="detail-unavailable-text">
-                  已收到 {software.reportCount ?? 0} 次下载失效反馈，镜像可能已失效或版本已迁移。
+                  {software.reportCount
+                    ? `已收到 ${software.reportCount} 次下载失效反馈，镜像可能已失效或版本已迁移。`
+                    : '上游已停止提供可直连的安装包（下载地址会跳转到官网门户页）。'}
                   可尝试其他镜像源，或前往
                   <a href={software.homepage} target="_blank" rel="noopener noreferrer">官方网站</a>
                   下载。
@@ -906,13 +914,24 @@ export default function SoftwareDetailPage() {
               </button>
             </Explainer>
           )}
-          <button
-            className="dl-main-btn"
-            type="button"
-            onClick={() => setDlDialogOpen(true)}
-          >
-            下载 <span className="arrow">{'\u2193'}</span>
-          </button>
+          {officiallyUnavailable ? (
+            <a
+              className="dl-main-btn"
+              href={software.homepage}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              前往官方网站下载 <span className="arrow">{'\u2197'}</span>
+            </a>
+          ) : (
+            <button
+              className="dl-main-btn"
+              type="button"
+              onClick={() => setDlDialogOpen(true)}
+            >
+              下载 <span className="arrow">{'\u2193'}</span>
+            </button>
+          )}
           <div className="detail-meta-grid">
             <div className="detail-meta-item">
               <span className="k">文件大小</span>

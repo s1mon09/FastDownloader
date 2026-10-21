@@ -1143,6 +1143,7 @@
     ],
     "vendor": "MongoDB, Inc.",
     "homepage": "https://www.mongodb.com/",
+    "unavailable": true,
     "platformUrls": {
       "windows": "https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-{version}.zip",
       "macos": "https://fastdl.mongodb.com/osx/mongodb-macos-x86_64-{version}.tgz",
@@ -3441,6 +3442,7 @@
     ],
     "vendor": "Martin Prikryl",
     "homepage": "https://winscp.net/",
+    "unavailable": true,
     "platformUrls": {
       "windows": "https://winscp.net/download/WinSCP-{version}-Setup.exe/download"
     },

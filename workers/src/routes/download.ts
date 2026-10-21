@@ -469,6 +469,20 @@ download.get('/:softwareId', async (c) => {
     return c.json({ error: 'not_found', message: 'Software not found' }, 404);
   }
 
+  // 静态标记为不可用（目录 `unavailable: true`）：上游已不再提供可直连的安装包，
+  // 直接返回 410 并引导到官网，避免每次下载都发起多源竞争后返回 502。
+  // 注意：由用户失效上报推导的 unavailable 只在目录接口注入，不会出现在这里。
+  if (software.unavailable) {
+    return c.json(
+      {
+        error: 'unavailable',
+        message: '该软件暂不可用：上游未提供可直连的安装包，请前往官方网站下载。',
+        homepage: software.homepage,
+      },
+      410,
+    );
+  }
+
   // 2. 根据平台参数解析下载 URL；带 ?version= 时按指定历史版本重建
   //    规范化平台：downloadUrl 与候选源生成须按同一平台处理，
   //    否则按平台分目录的镜像规则（如阿里云 python-release/windows）会不一致。

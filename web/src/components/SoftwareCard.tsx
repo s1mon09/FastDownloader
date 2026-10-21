@@ -192,7 +192,11 @@ function SoftwareCardInner({
           {software.unavailable && (
             <span
               className="card-unavailable-badge"
-              title={`已收到 ${software.reportCount ?? 0} 次下载失效反馈，镜像可能已失效，请谨慎下载`}
+              title={
+                software.reportCount
+                  ? `已收到 ${software.reportCount} 次下载失效反馈，镜像可能已失效，请谨慎下载`
+                  : '上游未提供可直连的安装包，请前往官方网站下载'
+              }
             >
               暂不可用
             </span>
