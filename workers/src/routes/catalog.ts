@@ -115,7 +115,9 @@ async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<Sof
     return {
       ...e,
       reportCount: rec.count,
-      unavailable: rec.count >= threshold,
+      // 目录里的静态标记（上游无直连安装包）必须保留：
+      // 若仅按上报数重算，1~4 条上报就会把已标记的条目「复活」成可用。
+      unavailable: Boolean(e.unavailable) || rec.count >= threshold,
     };
   });
 }

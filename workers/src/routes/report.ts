@@ -128,7 +128,13 @@ report.post('/:id', async (c) => {
 
   // 5) 计数：服务端派生上报者键（IP+UA），与设备指纹共同去重
   const reporterKey = sha256Hex(`rk1|${ip}|${c.req.header('User-Agent') ?? ''}`);
-  const { count, hidden, duplicate } = await recordFailureReport(c.env, software.id, reporterKey, deviceId);
+  const { count, hidden, duplicate } = await recordFailureReport(
+    c.env,
+    software.id,
+    reporterKey,
+    deviceId,
+    software.version ?? '',
+  );
   c.header('Cache-Control', NO_STORE);
   return c.json({ ok: true, id: software.id, count, hidden, duplicate });
 });

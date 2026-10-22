@@ -36,6 +36,8 @@ export interface ReportRecord {
   reporters?: string[];
   /** 已出现过的设备指纹（跨 IP 识别同一设备，降低误报） */
   devices?: string[];
+  /** 记录计数时对应的软件版本：版本变化后旧上报自动清零，避免修复后仍被压住 */
+  version?: string;
 }
 
 /** 上报聚合结构 */
@@ -73,6 +75,10 @@ export interface ReportOutcome {
  * `deviceId` 为客户端指纹（用于跨 IP 识别同一设备）。
  * 二者均已出现过时视为重复上报，不计数、不写 KV。
  *
+ * `version` 为当前软件版本：与记录中的版本不一致时视为「新版本重新评估」，
+ * 清空旧上报者与计数，避免上游修复或发新版后旧上报仍把软件压在不可用状态。
+ * 旧版记录没有 version 字段，首次按旧口径累加并补写版本，不触发清零。
+ *
  * 使用 hasOwnProperty 读取计数，避免 `__proto__` / `constructor` 等
  * 原型链键绕过校验（softwareId 已在路由层按 catalog 校验，此处为纵深防御）。
  */
@@ -81,19 +87,23 @@ export async function recordFailureReport(
   softwareId: string,
   reporterKey: string,
   deviceId: string,
+  version: string,
 ): Promise<ReportOutcome> {
   const reports = await getReports(env);
   const prev = Object.prototype.hasOwnProperty.call(reports.software, softwareId)
     ? reports.software[softwareId]
     : undefined;
 
-  const reporters = Array.isArray(prev?.reporters) ? prev.reporters : [];
-  const devices = Array.isArray(prev?.devices) ? prev.devices : [];
+  // 版本变化即重置（旧记录无 version 时不重置，保持历史计数连续性）
+  const versionChanged = typeof prev?.version === 'string' && prev.version !== version;
+  const reporters = !versionChanged && Array.isArray(prev?.reporters) ? prev.reporters : [];
+  const devices = !versionChanged && Array.isArray(prev?.devices) ? prev.devices : [];
   // 旧版记录的原始计数作为下限，避免口径切换后计数回退
-  const legacyCount = Number.isFinite(prev?.count) ? (prev?.count as number) : 0;
+  const legacyCount =
+    !versionChanged && Number.isFinite(prev?.count) ? (prev?.count as number) : 0;
   const threshold = reportHideThreshold(env);
 
-  const duplicate = reporters.includes(reporterKey) || devices.includes(deviceId);
+  const duplicate = !versionChanged && (reporters.includes(reporterKey) || devices.includes(deviceId));
   if (duplicate || reporters.length >= MAX_IDENTITIES || devices.length >= MAX_IDENTITIES) {
     const count = Math.max(legacyCount, reporters.length);
     return { count, hidden: count >= threshold, duplicate: true };
@@ -105,6 +115,7 @@ export async function recordFailureReport(
     lastReported: new Date().toISOString(),
     reporters: nextReporters,
     devices: [...devices, deviceId],
+    version,
   };
   reports.software[softwareId] = next;
   try {

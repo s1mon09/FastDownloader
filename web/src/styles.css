@@ -4403,6 +4403,12 @@ mark.hl {
   cursor: default;
   opacity: 0.6;
 }
+/* 反馈失败原因（区分限流 / 校验失败 / 网络异常） */
+.dl-report-error {
+  font-size: var(--fs-xs);
+  color: #c0392b;
+  margin-right: 8px;
+}
 .dl-report-done {
   font-family: var(--font-sans);
   font-size: var(--fs-xs);

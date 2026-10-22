@@ -4,7 +4,7 @@ import type { MouseEvent } from 'react';
 import type { SoftwareEntry, Platform, Architecture } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
-import { getSoftwareVersions, reportFailure, testMirrorLatency } from '../api';
+import { ApiError, getSoftwareVersions, reportFailure, testMirrorLatency } from '../api';
 import type { VersionInfo } from '../api';
 import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
@@ -134,6 +134,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [reportHidden, setReportHidden] = useState(false);
   // 本次反馈是否为重复上报（同一来源已反馈过，未重复计数）
   const [reportDuplicate, setReportDuplicate] = useState(false);
+  // 反馈失败的具体原因（区分限流 / 校验失败 / 网络异常），供按钮旁提示
+  const [reportError, setReportError] = useState('');
   // 下载由浏览器接管；保留弹窗，让用户可查看备用源、复制链接或校验摘要。
   const [downloadNotice, setDownloadNotice] = useState('');
   // 各源测速结果：url → 延迟毫秒（-1 表示探测未返回结果，如超时或被 CDN 拦截）；缺失表示仍在测速
@@ -526,14 +528,25 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const handleReportFailure = useCallback(async () => {
     if (reportState === 'sending' || reportState === 'done') return;
     setReportState('sending');
+    setReportError('');
     try {
       const r = await reportFailure(software.id);
       setReportState('done');
       // 达阈值：该镜像已被标记为「暂不可用」，引导用户改用其他源
       setReportHidden(r.hidden);
       setReportDuplicate(r.duplicate);
-    } catch {
+    } catch (err) {
       setReportState('error');
+      // 按失败原因给出可操作提示，而不是笼统的「提交失败」
+      if (err instanceof ApiError) {
+        if (err.status === 429) setReportError('提交过于频繁，请 1 分钟后重试');
+        else if (err.code === 'pow_failed') setReportError('校验计算失败，请重试');
+        else if (err.status === 403) setReportError('来源校验失败，请刷新页面后重试');
+        else if (!err.status) setReportError('网络异常，请检查网络后重试');
+        else setReportError('服务暂时不可用，请稍后重试');
+      } else {
+        setReportError('网络异常，请检查网络后重试');
+      }
     }
   }, [reportState, software.id]);
 
@@ -887,15 +900,26 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                   : '已反馈，感谢你的反馈'}
             </span>
           ) : (
-            <button
-              type="button"
-              className="dl-report-btn"
-              onClick={handleReportFailure}
-              disabled={reportState === 'sending'}
-              title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
-            >
-              {reportState === 'sending' ? '提交中…' : reportState === 'error' ? '提交失败，重试' : '下载失败？反馈失效'}
-            </button>
+            <>
+              {reportState === 'error' && reportError ? (
+                <span className="dl-report-error" role="alert">
+                  {reportError}
+                </span>
+              ) : null}
+              <button
+                type="button"
+                className="dl-report-btn"
+                onClick={handleReportFailure}
+                disabled={reportState === 'sending'}
+                title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
+              >
+                {reportState === 'sending'
+                  ? '提交中…'
+                  : reportState === 'error'
+                    ? '重试反馈'
+                    : '下载失败？反馈失效'}
+              </button>
+            </>
           )}
         </div>
       </div>
