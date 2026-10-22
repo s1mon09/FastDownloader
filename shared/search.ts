@@ -116,7 +116,8 @@ const INTENT_WORDS_EN = new Set([
  * 同时让「python下载」「python download」「下载 python」都能命中 Python。
  */
 export function parseKeywords(query: string): string[] {
-  const raw = query.trim().toLowerCase();
+  // 全角空格 / 不换行空格按普通空格处理（中文输入法下常见）
+  const raw = query.replace(/[\u3000\u00a0]/g, ' ').trim().toLowerCase();
   if (!raw) return [];
   if (SEARCH_ALIASES[raw]) return [raw];
 

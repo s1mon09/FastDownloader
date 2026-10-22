@@ -395,6 +395,9 @@ describe('搜索权重（shared/search，前后端共用同一套打分）', () 
     expect(parseKeywords('python下载')).toEqual(['python']);
     expect(parseKeywords('下载')).toEqual(['下载']);
     expect(parseKeywords('   ')).toEqual([]);
+    // 全角空格 / 不换行空格与普通空格等价（中文输入法常见）
+    expect(parseKeywords('python\u3000下载')).toEqual(['python']);
+    expect(parseKeywords('python\u00a0download')).toEqual(['python']);
   });
 
   it('GET /api/catalog?q= 按同一权重排序：name 命中全部排在仅他字段命中之前', async () => {

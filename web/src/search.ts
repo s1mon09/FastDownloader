@@ -7,7 +7,8 @@
  */
 
 import type { SoftwareEntry } from './types';
-import { scoreEntry } from '../../shared/search';
+import { parseKeywords, scoreEntry } from '../../shared/search';
+import { SEARCH_ALIASES } from '../../shared/constants';
 
 /** 搜索历史存储 key */
 const HISTORY_KEY = 'mirror_station_search_history';
@@ -49,24 +50,71 @@ export function getSuggestions(
 /**
  * 将文本中匹配 query 的部分用 <mark> 包裹（用于高亮显示）。
  * 返回 HTML 字符串，调用方需通过 dangerouslySetInnerHTML 使用。
+ *
+ * 高亮规则与搜索完全对齐（shared/search.parseKeywords）：
+ * - 先剔除「下载 / 官网 / 中文版」等意图词，再逐个关键词高亮，
+ *   因此「python 下载」会正常高亮 Python，而不是整串匹配失败后什么也不标；
+ * - 关键词有别名时（vscode → visual studio code）别名文本同样高亮；
+ * - 多关键词命中的区间会合并，避免嵌套 <mark>。
  */
 export function highlight(text: string, query: string): string {
-  if (!query.trim()) return escapeHtml(text);
+  const keywords = parseKeywords(query);
+  if (keywords.length === 0) return escapeHtml(text);
 
-  const q = query.trim();
-  const lowerText = text.toLowerCase();
-  const lowerQ = q.toLowerCase();
-
-  // 尝试精确子串高亮
-  const idx = lowerText.indexOf(lowerQ);
-  if (idx >= 0) {
-    const before = escapeHtml(text.slice(0, idx));
-    const match = escapeHtml(text.slice(idx, idx + q.length));
-    const after = escapeHtml(text.slice(idx + q.length));
-    return `${before}<mark class="hl">${match}</mark>${after}`;
+  // 关键词 + 其别名（与 keywordScore 的匹配口径一致）
+  const terms = new Set<string>();
+  for (const k of keywords) {
+    terms.add(k);
+    const alias = SEARCH_ALIASES[k];
+    if (alias) terms.add(alias);
   }
 
-  // 子序列高亮：逐字符匹配并包裹
+  const lowerText = text.toLowerCase();
+  const ranges: Array<[number, number]> = [];
+  for (const term of terms) {
+    if (!term) continue;
+    let from = 0;
+    while (from <= lowerText.length - term.length) {
+      const idx = lowerText.indexOf(term, from);
+      if (idx < 0) break;
+      ranges.push([idx, idx + term.length]);
+      from = idx + term.length;
+    }
+  }
+
+  // 子串未命中时回退到子序列高亮（与客户端模糊匹配的行为保持一致）
+  if (ranges.length === 0) {
+    return subsequenceHighlight(text, keywords.join(''));
+  }
+
+  // 合并重叠/相邻区间，保证输出结构简单
+  ranges.sort((a, b) => a[0] - b[0]);
+  const merged: Array<[number, number]> = [];
+  for (const [start, end] of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && start <= last[1]) {
+      last[1] = Math.max(last[1], end);
+    } else {
+      merged.push([start, end]);
+    }
+  }
+
+  let result = '';
+  let pos = 0;
+  for (const [start, end] of merged) {
+    result += escapeHtml(text.slice(pos, start));
+    result += `<mark class="hl">${escapeHtml(text.slice(start, end))}</mark>`;
+    pos = end;
+  }
+  result += escapeHtml(text.slice(pos));
+  return result;
+}
+
+/** 子序列高亮：逐字符匹配并包裹（用于子串未命中的模糊匹配） */
+function subsequenceHighlight(text: string, query: string): string {
+  const q = query.trim();
+  if (!q) return escapeHtml(text);
+
   let result = '';
   let qi = 0;
   let currentMatch = '';
