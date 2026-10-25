@@ -70,6 +70,12 @@ export interface SoftwareEntry {
   homepage: string;
   /** 各平台下载 URL（由后端同步器填充，优先于 originalUrl） */
   platformUrls?: PlatformUrls;
+  /**
+   * 同步器留存的原始 URL 模板（含 {version} 占位符）。
+   * platformUrls 会被同步结果覆盖为具体版本地址；历史版本重建优先使用该模板，
+   * 避免「链接与版本号暂时不一致」时无法生成历史版本链接。
+   */
+  urlTemplates?: PlatformUrls;
   /** 按系统与 CPU 架构区分的官方下载 URL 模板 */
   architectureUrls?: ArchitectureUrls;
   /** 是否提供历史版本选择，默认 true（false 表示 URL 无法按版本安全重建） */

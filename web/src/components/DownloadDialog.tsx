@@ -956,7 +956,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             <span className="dl-version-empty-hint">
               {software.historicalVersions === false
                 ? '该软件的下载链接不支持选择历史版本，仅提供最新版'
-                : '官方未公开历史版本列表，仅提供最新版'}
+                : versions.length > 0
+                  ? '已获取历史版本列表，但当前平台暂不支持按版本下载'
+                  : '官方未公开历史版本列表，仅提供最新版'}
             </span>
           </div>
         )}

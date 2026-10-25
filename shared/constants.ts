@@ -163,6 +163,12 @@ export interface PlatformUrlEntry {
   version: string;
   originalUrl: string;
   platformUrls?: Partial<Record<UrlPlatform, string>>;
+  /**
+   * 原始 URL 模板（含 {version} 等占位符），由同步器留存。
+   * platformUrls 可能已被覆盖为具体版本的成品地址；重建历史版本时优先用该模板，
+   * 这样即使链接与版本号短暂不同步，也能按任意版本正确拼接。
+   */
+  urlTemplates?: Partial<Record<UrlPlatform, string>>;
   architectureUrls?: Partial<
     Record<UrlPlatform, Partial<Record<UrlArchitecture, string>>>
   >;
@@ -251,6 +257,16 @@ export function resolveVersionedPlatformUrl(
   platform: UrlPlatform,
   requestedVersion: string,
 ): string | null {
+  // 优先用同步器留存的原始模板：直接替换占位符即可得到任意版本的正确地址，
+  // 不依赖「当前成品链接里必须出现当前版本号」，避免链接短暂陈旧时历史版本功能失效。
+  const template = entry.urlTemplates?.[platform];
+  if (template && template.includes('{version')) {
+    if (!requestedVersion || requestedVersion === entry.version) {
+      return replaceVars(template, entry.version);
+    }
+    if (!/\d/.test(requestedVersion.replace(/^[a-zA-Z]+/, ''))) return null;
+    return replaceVars(template, requestedVersion);
+  }
   const base = resolvePlatformUrl(entry, platform);
   if (!requestedVersion || requestedVersion === entry.version) return base;
   // 提取当前版本的字母前缀（如 "go" / "v"），并剥离请求版本可能自带的前缀
@@ -279,6 +295,8 @@ export function resolveVersionedArchitectureUrl(
     ...entry,
     originalUrl: template,
     platformUrls: { ...entry.platformUrls, [platform]: template },
+    // 架构资产模板同样带版本占位符，需覆盖平台级模板，否则会优先按平台模板拼错架构包
+    urlTemplates: { ...entry.urlTemplates, [platform]: template },
   };
   return resolveVersionedPlatformUrl(architectureEntry, platform, requestedVersion);
 }
