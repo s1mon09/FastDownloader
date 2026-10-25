@@ -1077,10 +1077,14 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     //   - 仅当链接变化时才探测可达性，确认 404 时回退到「用旧版本号解析出的旧链接」；
     //   - 探测无法判定（unknown，如 CDN 拒绝 HEAD/超时）时按原样写入新链接，绝不阻断同步。
     const oldUrls: PlatformUrls = {};
+    // 优先使用同步器留存/本地目录提供的原始模板；历史快照只有具体地址时退化为旧地址。
+    const templates: PlatformUrls = { ...(entry.urlTemplates ?? {}) };
     for (const plat of ['windows', 'macos', 'linux'] as const) {
-      const tpl = entry.platformUrls?.[plat];
+      const tpl = templates[plat] ?? entry.platformUrls?.[plat];
+      if (!tpl) continue;
+      if (tpl.includes('{') && !templates[plat]) templates[plat] = tpl;
       // 旧链接用「旧版本号」解析，保证回退到的是曾经可用的具体地址（而非含 {version} 的模板）
-      if (tpl) oldUrls[plat] = replaceVars(tpl, oldVersion);
+      oldUrls[plat] = replaceVars(tpl, oldVersion);
     }
 
     const resolved: PlatformUrls = { ...(entry.platformUrls ?? {}) };
@@ -1091,7 +1095,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
           resolved[plat] = fromAsset;
           return;
         }
-        const tpl = entry.platformUrls?.[plat];
+        const tpl = templates[plat] ?? entry.platformUrls?.[plat];
         if (!tpl) return;
         const candidate = replaceVars(tpl, newVersion);
         // 链接未变化（版本未变或模板无版本占位符）：无需探测，直接复用
@@ -1103,6 +1107,9 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         resolved[plat] = verdict === 'bad' && oldUrls[plat] ? oldUrls[plat] : candidate;
       }),
     );
+    if (Object.keys(templates).length > 0) {
+      entry.urlTemplates = templates;
+    }
     if (Object.keys(resolved).length > 0) {
       entry.platformUrls = resolved;
       // 向后兼容：originalUrl 同步为 windows 平台 URL
@@ -1160,6 +1167,11 @@ export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]):
     const s = syncedById.get(entry.id);
     if (!s) return entry;
     const merged: SoftwareEntry = { ...entry };
+    // 本地目录仍保有含 {version} 的原始模板，快照里则是已解析成具体版本的地址。
+    // 保留一份模板，供后续同步用新版本号重建链接（否则链接会一直停在首次同步的版本）。
+    if (entry.platformUrls && Object.values(entry.platformUrls).some((v) => v?.includes('{'))) {
+      merged.urlTemplates = { ...entry.platformUrls };
+    }
     const target = merged as unknown as Record<string, unknown>;
     const source = s as unknown as Record<string, unknown>;
     for (const key of SYNCED_FIELDS) {

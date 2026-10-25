@@ -4,6 +4,7 @@ import type { MouseEvent } from 'react';
 import type { SoftwareEntry, Platform, Architecture } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
+import type { MirrorSource } from '../mirrors';
 import { ApiError, getSoftwareVersions, reportFailure, testMirrorLatency, getSourceHealth } from '../api';
 import type { VersionInfo, SourceHealthResponse } from '../api';
 import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
@@ -503,19 +504,28 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [software, selectedPlatform, activeArchitecture, displayVersion, platformChoiceRequired, architectureChoiceRequired],
   );
 
-  // 非主推荐源按「稳定性 + 延迟」重排：可达者按延迟升序，未测出/超时排最后。
+  // 服务端探测结果按源 id 索引：用于把「未同步新版 / 限制抓取」的源沉底
+  const healthById = useMemo(
+    () => new Map(sourceHealth?.sources.map((item) => [item.id, item]) ?? []),
+    [sourceHealth],
+  );
+
+  // 非主推荐源按「稳定性 + 延迟」重排：服务端探测失败的源沉底，其余按延迟升序。
   // 尚未测速时用上次本机最快镜像的 origin 预排序，避免每次都要用户手动比对。
   // platform（推荐）固定为主 CTA，不参与重排。
   const sortedOtherSources = useMemo(() => {
     const rememberedOrigin = fastOrigin?.origin ?? null;
-    const score = (url: string): number => {
-      const l = latencies[url];
+    const score = (item: { source: MirrorSource; url: string }): number => {
+      // 服务端已确认 404/超时：排到最后，避免用户优先点到坏源
+      const health = healthById.get(item.source.id);
+      if (health && !health.ok) return 1_000_000;
+      const l = latencies[item.url];
       if (typeof l === 'number' && l >= 0) return l;
-      if (rememberedOrigin && urlOrigin(url) === rememberedOrigin) return fastOrigin!.latency;
+      if (rememberedOrigin && urlOrigin(item.url) === rememberedOrigin) return fastOrigin!.latency;
       return Number.POSITIVE_INFINITY;
     };
-    return [...otherSources].sort((a, b) => score(a.url) - score(b.url));
-  }, [otherSources, latencies, fastOrigin]);
+    return [...otherSources].sort((a, b) => score(a) - score(b));
+  }, [otherSources, latencies, fastOrigin, healthById]);
 
   // 测速完成后标注最快的备用源，展开列表即可直接选它
   const fastestUrl = useMemo(() => {
@@ -700,6 +710,35 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
       }
     }
   }, [reportState, software.id, selectedPlatform]);
+
+  // 预连接候选下载源，提前完成 DNS 解析与 TLS 握手，
+  // 用户点击下载时可直接复用连接，减少大文件开始前的等待。
+  useEffect(() => {
+    if (!open) return;
+    const origins = new Set<string>();
+    for (const { source, url } of [
+      ...(primarySource ? [primarySource] : []),
+      ...sortedOtherSources,
+    ]) {
+      if (source.kind === 'link' || source.id === 'platform') continue;
+      const origin = urlOrigin(url);
+      if (origin && !origins.has(origin)) origins.add(origin);
+      if (origins.size >= 4) break;
+    }
+    const links: HTMLLinkElement[] = [];
+    for (const origin of origins) {
+      for (const rel of ['preconnect', 'dns-prefetch']) {
+        const link = document.createElement('link');
+        link.rel = rel;
+        link.href = origin;
+        document.head.appendChild(link);
+        links.push(link);
+      }
+    }
+    return () => {
+      for (const link of links) link.remove();
+    };
+  }, [open, primarySource, sortedOtherSources]);
 
   if (!open) return null;
 
@@ -1077,6 +1116,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                   // 官网链接源不是下载文件，不测速、不展示延迟徽章
                   const showLatency = source.kind !== 'link' && /^https?:/i.test(url);
                   const badge = describeLatency(latencies[url]);
+                  const health = healthById.get(source.id);
                   return (
                     <a
                       key={source.id}
@@ -1094,7 +1134,23 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                             <span className="dl-fastest">最快</span>
                           )}
                         </span>
-                        <span className="dl-source-domain">{source.desc}</span>
+                        <span className="dl-source-domain">
+                          {source.desc}
+                          {health && !health.ok && (
+                            <span className="dl-source-health bad">
+                              {source.kind === 'official'
+                                ? '服务端未能访问，可能限制抓取'
+                                : `服务端返回 ${health.status === 0 ? '超时' : health.status}，可能尚未同步新版`}
+                            </span>
+                          )}
+                          {health?.ok && (health.size !== null || health.acceptRanges) && (
+                            <span className="dl-source-health ok">
+                              {health.size !== null ? `文件 ${formatFileSize(health.size)}` : ''}
+                              {health.size !== null && health.acceptRanges ? ' · ' : ''}
+                              {health.acceptRanges ? '支持断点续传' : ''}
+                            </span>
+                          )}
+                        </span>
                       </div>
                       {showLatency && (
                         <span className={`swap-tag ${badge.cls}`} title={badge.hint}>

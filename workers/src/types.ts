@@ -213,6 +213,14 @@ export interface SoftwareEntry {
    * 留空时回退到 originalUrl（仅 Windows）。
    */
   platformUrls?: PlatformUrls;
+  /**
+   * 同步器内部保留的原始 URL 模板（含 {version} 等占位符）。
+   *
+   * platformUrls 会被同步结果覆盖为具体版本地址，若不留存模板，
+   * 下次同步拿到新版本号时只能对「旧的具体地址」做替换，导致版本号更新
+   * 而下载链接永远停在旧版本。该字段由同步器维护，不对外展示。
+   */
+  urlTemplates?: PlatformUrls;
   /** 按系统与 CPU 架构区分的官方下载模板；未配置时继续使用 platformUrls */
   architectureUrls?: ArchitectureUrls;
   /**

@@ -2526,7 +2526,10 @@ describe('下载源健康检测', () => {
       const url = typeof input === 'string' ? input : input.url;
       // 模拟镜像站尚未同步新版本
       if (url.includes('huaweicloud')) return new Response('', { status: 404 });
-      return new Response('', { status: 200 });
+      return new Response('', {
+        status: 200,
+        headers: { 'accept-ranges': 'bytes', 'content-length': '1234' },
+      });
     });
     vi.stubGlobal('fetch', fetchMock);
 
@@ -2547,12 +2550,15 @@ describe('下载源健康检测', () => {
     expect(first.status).toBe(200);
     const body = await readJson<{
       cached: boolean;
-      sources: { id: string; ok: boolean; status: number }[];
+      sources: { id: string; ok: boolean; status: number; size: number | null; acceptRanges: boolean }[];
     }>(first);
     expect(body.cached).toBe(false);
     expect(body.sources.length).toBeGreaterThanOrEqual(2);
     expect(body.sources[0].id).toBe('official');
     expect(body.sources[0].ok).toBe(true);
+    // 文件大小与断点续传能力随探测结果一起返回，供前端辅助选源
+    expect(body.sources[0].size).toBe(1234);
+    expect(body.sources[0].acceptRanges).toBe(true);
     const callsAfterFirst = fetchMock.mock.calls.length;
 
     const second = await request(path, undefined, env);

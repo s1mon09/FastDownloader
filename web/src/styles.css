@@ -4293,6 +4293,25 @@ mark.hl {
   opacity: 0.6;
 }
 
+/* 服务端健康标注：缺新版 / 限制抓取 / 文件大小与断点续传 */
+.dl-source-health {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.dl-source-health.bad {
+  color: var(--neon-pink);
+  border-color: rgba(193, 122, 146, 0.4);
+}
+.dl-source-health.ok {
+  color: var(--neon-green);
+  border-color: rgba(79, 125, 85, 0.35);
+}
+
 /* 下载/访问按钮 */
 .dl-source-action {
   font-family: var(--font-sans);

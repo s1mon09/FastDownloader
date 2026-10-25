@@ -267,6 +267,10 @@ export interface SourceHealthItem {
   status: number;
   /** 响应耗时（毫秒） */
   latency: number;
+  /** 是否支持 Range 断点续传 */
+  acceptRanges: boolean;
+  /** 文件总字节数，未知时为 null */
+  size: number | null;
 }
 
 export interface SourceHealthResponse {

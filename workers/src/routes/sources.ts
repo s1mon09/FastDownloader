@@ -40,8 +40,8 @@ const catalog = catalogData as SoftwareEntry[];
 const CACHE_TTL_SECONDS = 600;
 /** 单源探测超时（毫秒） */
 const PROBE_TIMEOUT_MS = 4500;
-/** 缓存键前缀 */
-const CACHE_PREFIX = 'source-health:v1:';
+/** 缓存键前缀（结构变更时提升版本，避免旧缓存缺少新增字段） */
+const CACHE_PREFIX = 'source-health:v2:';
 
 /** 候选镜像与前端弹窗使用的源 id 保持一致，便于对照展示 */
 const MIRROR_RULES: Array<{ id: string; name: string; rules: PathRule[] }> = [
@@ -64,6 +64,10 @@ interface ProbeResult {
   ok: boolean;
   status: number;
   latency: number;
+  /** 是否支持 Range 断点续传（Accept-Ranges: bytes 或 206 响应） */
+  acceptRanges: boolean;
+  /** 文件总字节数（来自 Content-Length 或 Content-Range），未知时为 null */
+  size: number | null;
 }
 
 /**
@@ -96,9 +100,27 @@ async function probeSource(url: string): Promise<ProbeResult> {
       });
       resp.body?.cancel().catch(() => {});
     }
-    return { ok: resp.ok, status: resp.status, latency: Date.now() - start };
+    const acceptRanges =
+      /bytes/i.test(resp.headers.get('accept-ranges') ?? '') || resp.status === 206;
+    let size: number | null = null;
+    const contentRange = resp.headers.get('content-range');
+    if (contentRange) {
+      const match = /\/(\d+)\s*$/.exec(contentRange);
+      if (match) size = Number(match[1]);
+    }
+    if (size === null) {
+      const length = Number(resp.headers.get('content-length'));
+      if (Number.isFinite(length) && length > 0) size = length;
+    }
+    return {
+      ok: resp.ok,
+      status: resp.status,
+      latency: Date.now() - start,
+      acceptRanges,
+      size,
+    };
   } catch {
-    return { ok: false, status: 0, latency: Date.now() - start };
+    return { ok: false, status: 0, latency: Date.now() - start, acceptRanges: false, size: null };
   } finally {
     clearTimeout(timer);
   }

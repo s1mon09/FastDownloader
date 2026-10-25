@@ -22,7 +22,16 @@ vi.mock('../api', () => ({
     checkedAt: new Date().toISOString(),
     cached: false,
     sources: [
-      { id: 'official', name: '官方源', url: 'https://download.example.test/x', ok: true, status: 200, latency: 88 },
+      {
+        id: 'official',
+        name: '官方源',
+        url: 'https://download.example.test/x',
+        ok: true,
+        status: 200,
+        latency: 88,
+        acceptRanges: true,
+        size: 12345678,
+      },
     ],
   })),
 }));
@@ -105,12 +114,17 @@ describe('DownloadDialog user flows', () => {
     const user = userEvent.setup();
     render(<DownloadDialog software={software} open onClose={() => {}} />);
 
+    // 打开即预连接候选下载源，减少点击后的 DNS/TLS 握手等待
+    expect(document.querySelectorAll('link[rel="preconnect"]').length).toBeGreaterThan(0);
+
     await user.click(await screen.findByRole('button', { name: /下载失败？换个下载源/ }));
     expect(screen.getByRole('link', { name: /官方原版/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /访问官网/ })).toBeTruthy();
     // 展开后展示服务端探测结果（含 HTTP 状态，浏览器侧测速拿不到）
     expect(await screen.findByText('服务端检测')).toBeTruthy();
     expect(screen.getByText('官方源')).toBeTruthy();
+    // 服务端探测到的文件大小与断点续传能力用于辅助选择大文件下载源
+    expect(screen.getByText(/支持断点续传/)).toBeTruthy();
     expect(screen.getByRole('button', { name: /下载失败？换个下载源/ }).getAttribute('aria-expanded')).toBe('true');
   });
 
