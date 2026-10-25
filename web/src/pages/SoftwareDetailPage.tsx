@@ -446,6 +446,12 @@ export default function SoftwareDetailPage() {
                 {PLATFORM_META[p]?.label ?? p}
               </span>
             ))}
+            <span
+              className={`detail-verification-badge ${checksumEntries.length > 0 ? 'verified' : 'unverified'}`}
+              title={checksumEntries.length > 0 ? '当前目录至少提供一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，安装前请到官网核对签名'}
+            >
+              {checksumEntries.length > 0 ? 'SHA256 已提供' : '未验证'}
+            </span>
             {!supportsCurrent && (
               <span
                 className="card-unsupported-badge"

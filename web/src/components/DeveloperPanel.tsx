@@ -26,7 +26,7 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
           开发者接口
         </h2>
         <p className="content-card-sub">
-          用脚本获取本软件的版本、各平台下载地址与校验和，或订阅更新自动发现新版本。
+          用脚本获取本软件的版本、各平台下载地址、下载命令与校验状态，或订阅更新自动发现新版本。
         </p>
       </header>
       <div className="content-card-body">
