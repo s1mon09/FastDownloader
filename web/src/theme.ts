@@ -31,7 +31,10 @@ export function getThemePref(): ThemePref {
 /** 将偏好解析为实际生效的主题 */
 export function resolveTheme(pref: ThemePref): 'light' | 'dark' {
   if (pref === 'system') {
-    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    return typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-color-scheme: dark)').matches
+      ? 'dark'
+      : 'light';
   }
   return pref;
 }
@@ -61,6 +64,7 @@ export function setThemePref(pref: ThemePref): void {
  * 返回取消监听的函数。可选回调用于通知外部（如 React 状态）已解析的主题。
  */
 export function watchSystemTheme(cb?: (theme: 'light' | 'dark') => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined;
   const mq = window.matchMedia('(prefers-color-scheme: dark)');
   const onChange = () => {
     if (getThemePref() !== 'system') return;
@@ -68,6 +72,14 @@ export function watchSystemTheme(cb?: (theme: 'light' | 'dark') => void): () => 
     applyTheme();
     cb?.(resolved);
   };
-  mq.addEventListener('change', onChange);
-  return () => mq.removeEventListener('change', onChange);
+  if (typeof mq.addEventListener === 'function') {
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }
+  const legacyMq = mq as MediaQueryList & {
+    addListener?: (listener: (event: MediaQueryListEvent) => void) => void;
+    removeListener?: (listener: (event: MediaQueryListEvent) => void) => void;
+  };
+  legacyMq.addListener?.(onChange);
+  return () => legacyMq.removeListener?.(onChange);
 }

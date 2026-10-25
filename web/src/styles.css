@@ -191,6 +191,9 @@
 
 html {
   scroll-behavior: smooth;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  overflow-x: hidden;
 }
 
 body {
@@ -203,6 +206,7 @@ body {
   -webkit-font-smoothing: antialiased;
   letter-spacing: 0.005em;
   font-variant-numeric: tabular-nums;
+  overflow-x: hidden;
 }
 
 /* 氛围背景层 — 多色渐变 mesh（固定，非动画），暖色亮底 */
@@ -327,6 +331,7 @@ a:focus:not(:focus-visible) {
 
 .container {
   width: 100%;
+  min-width: 0;
   max-width: var(--maxw);
   margin: 0 auto;
   padding: 0 24px;
@@ -5162,6 +5167,22 @@ mark.hl {
   }
   .nav-link.active {
     background: rgba(217, 119, 87, 0.1);
+  }
+}
+
+/* 触摸设备：保证顶部操作按钮达到舒适的最小点击区域。 */
+@media (pointer: coarse) and (max-width: 1024px) {
+  .nav-toggle,
+  .cmd-trigger,
+  .theme-toggle,
+  .install-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .nav-link {
+    min-height: 44px;
+    display: flex;
+    align-items: center;
   }
 }
 
