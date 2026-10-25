@@ -422,12 +422,51 @@ export const TENCENT_RULES: PathRule[] = [
  *     Workers 出口访问 GitHub 时经常超时（实测 uv 等 GitHub 直链稳定 502），
  *     改走 npmmirror 可稳定命中。npmmirror 版本目录名与 GitHub tag 完全一致
  *     （如 bun-v1.4.2 / v1.39.0 / v2.54.0.windows.1），故为纯前缀替换。
+ *   - Node.js / Python：npmmirror 的 binaries 目录复刻上游版本结构，
+ *     跨 Windows / macOS / Linux 实测均返回 206。
  */
 export const NPMMIRROR_RULES: PathRule[] = [
   { match: 'https://storage.googleapis.com/chrome-for-testing-public', replace: 'https://cdn.npmmirror.com/binaries/chrome-for-testing' },
   { match: 'https://github.com/oven-sh/bun/releases/download', replace: 'https://cdn.npmmirror.com/binaries/bun' },
   { match: 'https://github.com/denoland/deno/releases/download', replace: 'https://cdn.npmmirror.com/binaries/deno' },
   { match: 'https://github.com/git-for-windows/git/releases/download', replace: 'https://cdn.npmmirror.com/binaries/git-for-windows' },
+  { match: 'https://nodejs.org/dist', replace: 'https://cdn.npmmirror.com/binaries/node' },
+  { match: 'https://www.python.org/ftp/python', replace: 'https://cdn.npmmirror.com/binaries/python' },
+];
+
+/**
+ * 北京外国语大学镜像站路径映射规则
+ *
+ * 复刻上游目录结构，国内直连速度好；目前实测 Node.js 与 Python 的所有平台
+ * 安装包均返回 206，作为新版本同步延迟时的补充候选源。
+ */
+export const BFSU_RULES: PathRule[] = [
+  { match: 'https://nodejs.org/dist', replace: 'https://mirrors.bfsu.edu.cn/nodejs-release' },
+  { match: 'https://www.python.org/ftp/python', replace: 'https://mirrors.bfsu.edu.cn/python' },
+];
+
+/**
+ * 上海交通大学镜像站路径映射规则
+ *
+ * 实测 Node.js（nodejs-release）与 rustup（rust-static/rustup）路径可命中，
+ * 覆盖 Windows / macOS / Linux；仅保留已验证可达的路径。
+ */
+export const SJTU_RULES: PathRule[] = [
+  { match: 'https://nodejs.org/dist', replace: 'https://mirror.sjtu.edu.cn/nodejs-release' },
+  { match: 'https://static.rust-lang.org/rustup', replace: 'https://mirror.sjtu.edu.cn/rust-static/rustup' },
+];
+
+/**
+ * 中科大镜像站路径映射规则
+ *
+ * 实测 Firefox、Gradle、Maven、Redis 路径可命中（Windows / macOS / Linux），
+ * 作为华为云在这些软件上的补充候选源。Node / Python / rustup 路径不可用，
+ * 不提供对应规则。
+ */
+export const USTC_RULES: PathRule[] = [
+  { match: 'https://download-installer.cdn.mozilla.net/pub/firefox/releases', replace: 'https://mirrors.ustc.edu.cn/mozilla/firefox/releases' },
+  { match: 'https://services.gradle.org/distributions', replace: 'https://mirrors.ustc.edu.cn/gradle' },
+  { match: 'https://archive.apache.org/dist', replace: 'https://mirrors.ustc.edu.cn/apache' },
 ];
 
 /**

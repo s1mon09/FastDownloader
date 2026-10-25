@@ -8,6 +8,9 @@ import {
   ALIYUN_RULES,
   TENCENT_RULES,
   NPMMIRROR_RULES,
+  BFSU_RULES,
+  SJTU_RULES,
+  USTC_RULES,
   CN_REDIRECT_HOSTS,
   applyRules,
   hostFromUrl,
@@ -54,6 +57,8 @@ const EXTRA_ALLOWED_HOSTS: string[] = [
   'mirrors.aliyun.com',
   'mirrors.cloud.tencent.com',
   'cdn.npmmirror.com',
+  'mirrors.bfsu.edu.cn',
+  'mirror.sjtu.edu.cn',
   // GitHub / CDN 重定向目标
   'objects.githubusercontent.com',
   'codeload.github.com',
@@ -119,12 +124,22 @@ function assertAllowedHost(url: string): void {
  * 全部并发请求、首个返回 2xx/206 者胜出，因此单个源 404（镜像站尚未同步
  * 最新版本）或被上游拒绝都不影响整体可用性，只要有一个源可用即可。
  * 例：Python 3.14.8 尚未同步到华为云、NJU/TUNA 对 CF 出口不可达时，
- * 阿里云可作为兜底，避免 502 空窗。
+ * 阿里云 / USTC / BFSU / SJTU / npmmirror 可作为兜底，避免 502 空窗。
  */
-function getCandidateUrls(originalUrl: string, platform: UrlPlatform): string[] {
+export function getCandidateUrls(originalUrl: string, platform: UrlPlatform): string[] {
   const urls = [originalUrl];
   const seen = new Set([originalUrl]);
-  const ruleSets = [HUAWEI_RULES, NJU_RULES, TUNA_RULES, ALIYUN_RULES, TENCENT_RULES, NPMMIRROR_RULES];
+  const ruleSets = [
+    HUAWEI_RULES,
+    TENCENT_RULES,
+    NPMMIRROR_RULES,
+    BFSU_RULES,
+    SJTU_RULES,
+    NJU_RULES,
+    TUNA_RULES,
+    ALIYUN_RULES,
+    USTC_RULES,
+  ];
   for (const rules of ruleSets) {
     const mirror = applyRules(originalUrl, rules, platform);
     if (mirror && !seen.has(mirror)) {
@@ -253,7 +268,7 @@ const probeCache = new Map<string, { ok: boolean; exp: number }>();
  * 命中 2xx/206 即视为可用，随即取消响应体。用于决定 302 重定向目标，
  * 避免把客户端重定向到尚未同步该版本、返回 404 的镜像站。
  */
-async function probeSource(url: string): Promise<boolean> {
+export async function probeSource(url: string): Promise<boolean> {
   const now = Date.now();
   const cached = probeCache.get(url);
   if (cached && cached.exp > now) return cached.ok;
@@ -351,6 +366,25 @@ async function firstAvailableSource(urls: string[]): Promise<string | null> {
         });
     }
   });
+}
+
+/**
+ * 失效上报的服务端复核：探测该软件在当前平台的全部候选源。
+ *
+ * 只要有一个源返回 2xx/206 即认为「源仍可访问」，用于区分镜像真的挂了
+ * 与用户本地网络/浏览器问题，避免少量误报把可用软件压成「暂不可用」。
+ */
+export async function verifySourceReachability(
+  software: SoftwareEntry,
+  platform: UrlPlatform,
+): Promise<'reachable' | 'unreachable' | 'unknown'> {
+  const originalUrl = resolvePlatformUrl(software, platform);
+  if (!originalUrl) return 'unknown';
+  const urls = getCandidateUrls(originalUrl, platform).slice(0, 6);
+  const results = await Promise.all(
+    urls.map((url) => probeSource(url).catch(() => false)),
+  );
+  return results.some(Boolean) ? 'reachable' : 'unreachable';
 }
 
 /**

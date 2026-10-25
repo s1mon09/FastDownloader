@@ -13,6 +13,10 @@ import {
   NJU_RULES,
   ALIYUN_RULES,
   TENCENT_RULES,
+  NPMMIRROR_RULES,
+  BFSU_RULES,
+  SJTU_RULES,
+  USTC_RULES,
   applyRules,
   resolveArchitectureUrl,
   resolvePlatformUrl,
@@ -45,8 +49,8 @@ export interface MirrorSource {
  * 本平台镜像置顶推荐：它由服务端并发竞争全部候选源
  * （官方 / 华为云 / 南大 / TUNA / 阿里云 / 腾讯云），取首个可用的源，
  * 因此不受「镜像站尚未同步最新版本」影响，始终可用。
- * 华为云 / 南京大学 / 阿里云 / 腾讯云为镜像站直链，镜像站对新版本通常有
- * 1-3 天同步延迟，直链可能暂时 404，故不标记为推荐但仍保留供选择。
+ * 华为云 / 南京大学 / 阿里云 / 腾讯云 / npmmirror / 北外 / 上交 / 中科大为镜像站直链，
+ * 镜像站对新版本通常有 1-3 天同步延迟，直链可能暂时 404，故不标记为推荐但仍保留供选择。
  *
  * 条件显示：镜像站直链仅当下载 URL 命中规则映射时才展示
  * （如南京大学/阿里云/腾讯云目前只覆盖部分软件）。
@@ -57,6 +61,10 @@ export const MIRROR_SOURCES: MirrorSource[] = [
   { id: 'nju',      name: '南京大学', desc: '教育网镜像，校园网内很快；新版本可能晚几天', kind: 'mirror', badge: '镜像' },
   { id: 'aliyun',   name: '阿里云',   desc: '阿里云镜像站直连，商业 CDN，通常最稳', kind: 'mirror', badge: '镜像' },
   { id: 'tencent',  name: '腾讯云',   desc: '腾讯云镜像站直连，国内速度快；新版本可能晚 1-3 天', kind: 'mirror', badge: '镜像' },
+  { id: 'npmmirror', name: 'npmmirror', desc: '淘宝 CDN 镜像，国内节点多；覆盖 Node.js / Python 等', kind: 'mirror', badge: '镜像' },
+  { id: 'bfsu',     name: '北外镜像', desc: '北京外国语大学镜像站，Node.js / Python 直连速度快', kind: 'mirror', badge: '镜像' },
+  { id: 'sjtu',     name: '上交镜像', desc: '上海交大镜像站，覆盖 Node.js 与 rustup', kind: 'mirror', badge: '镜像' },
+  { id: 'ustc',     name: '中科大镜像', desc: '中科大镜像站，覆盖 Firefox / Gradle / Maven / Redis', kind: 'mirror', badge: '镜像' },
   { id: 'official', name: '官方原版', desc: '从软件官方服务器下载，总是最新版，但国内可能很慢', kind: 'official', badge: '官方' },
   { id: 'homepage', name: '访问官网', desc: '前往软件官方主页获取最新版本', kind: 'link', badge: '官网' },
 ];
@@ -149,6 +157,14 @@ export function getMirrorUrl(
       return downloadUrl ? applyRules(downloadUrl, ALIYUN_RULES, platform) : null;
     case 'tencent':
       return downloadUrl ? applyRules(downloadUrl, TENCENT_RULES, platform) : null;
+    case 'npmmirror':
+      return downloadUrl ? applyRules(downloadUrl, NPMMIRROR_RULES, platform) : null;
+    case 'bfsu':
+      return downloadUrl ? applyRules(downloadUrl, BFSU_RULES, platform) : null;
+    case 'sjtu':
+      return downloadUrl ? applyRules(downloadUrl, SJTU_RULES, platform) : null;
+    case 'ustc':
+      return downloadUrl ? applyRules(downloadUrl, USTC_RULES, platform) : null;
     default:
       return null;
   }

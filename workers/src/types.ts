@@ -395,6 +395,16 @@ export interface Env {
    */
   REPORT_POW_DIFFICULTY?: string;
   /**
+   * 失效上报服务端复核开关：默认开启。设为 '0' 或 'false' 时关闭，
+   * 上报不再探测候选源，直接按用户反馈计数。
+   */
+  REPORT_VERIFY?: string;
+  /**
+   * 失效上报的有效期（天）：只有最近这么多天内的上报才参与「暂不可用」判定。
+   * 未配置时回退默认值 14，避免临时故障永久压住软件。
+   */
+  REPORT_ACTIVE_DAYS?: string;
+  /**
    * Analytics Engine 数据集绑定：接收前端 RUM（Core Web Vitals）数据点。
    * 采用结构化类型，避免依赖 Workers 全局类型定义；未绑定时 RUM 路由降级为日志。
    */

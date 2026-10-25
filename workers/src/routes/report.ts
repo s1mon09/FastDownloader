@@ -4,8 +4,9 @@ import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 import { softwareSlug } from '../../../shared/constants';
 import { buildPowInput, sha256Hex, verifyPow, POW_VERSION, DEFAULT_POW_DIFFICULTY } from '../../../shared/pow';
-import { getReports, recordFailureReport, reportHideThreshold } from '../reportStore';
+import { getReports, recordFailureReport, reportHideThreshold, isReportActive } from '../reportStore';
 import { isOriginAllowed, resolveAllowedOrigins } from '../origins';
+import { verifySourceReachability } from './download';
 
 /**
  * 下载失效上报路由
@@ -26,6 +27,10 @@ import { isOriginAllowed, resolveAllowedOrigins } from '../origins';
  * 设计要点：
  * - 上报只计数，不阻断下载：累计达到阈值后仅由目录接口标记 `unavailable`，
  *   由前端置底并加标签，避免误报直接让可用软件消失。
+ * - 服务端复核：收到上报后探测候选源（可用 REPORT_VERIFY=0 关闭），
+ *   只要仍有源可访问就不计入阈值，降低本地网络问题造成的误报。
+ * - 上报有效期：超过 REPORT_ACTIVE_DAYS（默认 14 天）的旧上报不再压住软件，
+ *   临时故障恢复后无需等上游发版即可自动解除 `unavailable`。
  * - 用 URL 中的 id / slug 在 catalog 中校验存在性，未知软件返回 404，
  *   防止垃圾请求写入任意 key（含原型链键）。
  */
@@ -39,6 +44,36 @@ function reportPowDifficulty(env: Env): number {
   const raw = Number.parseInt(env.REPORT_POW_DIFFICULTY ?? '', 10);
   const value = Number.isFinite(raw) ? raw : DEFAULT_POW_DIFFICULTY;
   return Math.min(Math.max(value, 0), 24);
+}
+
+/** 服务端复核总预算：超过后按「未知」处理，不阻塞用户等待 */
+const VERIFY_BUDGET_MS = 2200;
+
+/** 上报复核开关：默认开启，REPORT_VERIFY=0/false 时关闭 */
+function reportVerifyEnabled(env: Env): boolean {
+  const raw = (env.REPORT_VERIFY ?? '').toLowerCase();
+  return raw !== '0' && raw !== 'false';
+}
+
+/** 在预算内等待复核结果，超时返回 unknown */
+function verifyWithinBudget(
+  software: SoftwareEntry,
+  platform: 'windows' | 'macos' | 'linux',
+): Promise<'reachable' | 'unreachable' | 'unknown'> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve('unknown');
+    }, VERIFY_BUDGET_MS);
+    verifySourceReachability(software, platform).then((result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(result);
+    });
+  });
 }
 
 /** 设备指纹格式：16–64 位十六进制 */
@@ -126,7 +161,14 @@ report.post('/:id', async (c) => {
     return c.json({ error: 'pow_invalid', message: 'Proof-of-work verification failed' }, 400);
   }
 
-  // 5) 计数：服务端派生上报者键（IP+UA），与设备指纹共同去重
+  // 5) 服务端复核：有源仍可访问时只记录上报者、不累加计数，避免误报压住可用软件
+  const platformRaw = c.req.query('platform');
+  const platform = platformRaw === 'macos' || platformRaw === 'linux' ? platformRaw : 'windows';
+  const verified = reportVerifyEnabled(c.env)
+    ? await verifyWithinBudget(software, platform)
+    : 'unknown';
+
+  // 6) 计数：服务端派生上报者键（IP+UA），与设备指纹共同去重
   const reporterKey = sha256Hex(`rk1|${ip}|${c.req.header('User-Agent') ?? ''}`);
   const { count, hidden, duplicate } = await recordFailureReport(
     c.env,
@@ -134,9 +176,10 @@ report.post('/:id', async (c) => {
     reporterKey,
     deviceId,
     software.version ?? '',
+    verified !== 'reachable',
   );
   c.header('Cache-Control', NO_STORE);
-  return c.json({ ok: true, id: software.id, count, hidden, duplicate });
+  return c.json({ ok: true, id: software.id, count, hidden, duplicate, verified });
 });
 
 /**
@@ -152,7 +195,7 @@ report.get('/', async (c) => {
       id,
       count: rec.count,
       lastReported: rec.lastReported,
-      unavailable: rec.count >= threshold,
+      unavailable: rec.count >= threshold && isReportActive(c.env, rec),
     }))
     .sort((a, b) => b.count - a.count);
 

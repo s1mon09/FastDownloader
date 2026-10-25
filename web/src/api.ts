@@ -265,6 +265,8 @@ export interface ReportResult {
   hidden: boolean;
   /** 是否为重复上报（同一来源，未计入） */
   duplicate: boolean;
+  /** 服务端复核结果：reachable=源仍可访问，unreachable=全部不可达，unknown=未复核/超时 */
+  verified: 'reachable' | 'unreachable' | 'unknown';
 }
 
 /** 上报 PoW 难度缓存：由服务端下发，避免前后端配置漂移 */
@@ -292,15 +294,25 @@ async function getReportChallenge(): Promise<number> {
  *
  * 服务端按「IP+UA 哈希 + 设备指纹」去重，同一来源重复上报只计一次。
  */
-export async function reportFailure(softwareId: string): Promise<ReportResult> {
+export async function reportFailure(
+  softwareId: string,
+  platform: 'windows' | 'macos' | 'linux' = 'windows',
+): Promise<ReportResult> {
   const deviceId = getDeviceId();
   const difficulty = await getReportChallenge();
   const nonce = solveReportPow(softwareId, deviceId, difficulty);
   if (nonce < 0) {
     throw new ApiError('工作量证明计算失败，请重试', 0, 'pow_failed');
   }
-  return request<{ ok: boolean; id: string; count: number; hidden: boolean; duplicate: boolean }>(
-    `/api/report/${encodeURIComponent(softwareId)}`,
+  return request<{
+    ok: boolean;
+    id: string;
+    count: number;
+    hidden: boolean;
+    duplicate: boolean;
+    verified?: ReportResult['verified'];
+  }>(
+    `/api/report/${encodeURIComponent(softwareId)}?platform=${platform}`,
     {
       method: 'POST',
       headers: {
@@ -309,7 +321,12 @@ export async function reportFailure(softwareId: string): Promise<ReportResult> {
         'X-Pow-Nonce': String(nonce),
       },
     },
-  ).then((r) => ({ count: r.count, hidden: r.hidden, duplicate: r.duplicate ?? false }));
+  ).then((r) => ({
+    count: r.count,
+    hidden: r.hidden,
+    duplicate: r.duplicate ?? false,
+    verified: r.verified ?? 'unknown',
+  }));
 }
 
 /** 导出 API 基础地址，供需要直接拼接路径的场景使用 */

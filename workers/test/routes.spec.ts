@@ -20,6 +20,9 @@ import {
   ALIYUN_RULES,
   TENCENT_RULES,
   NPMMIRROR_RULES,
+  BFSU_RULES,
+  SJTU_RULES,
+  USTC_RULES,
   CN_REDIRECT_HOSTS,
   softwareSlug,
 } from '../../shared/constants';
@@ -59,6 +62,8 @@ function createEnv(overrides: Partial<Record<string, unknown>> = {}): Env {
     UPSTREAM_API: '',
     CATALOG_CACHE: createKvMock(),
     ALLOWED_ORIGINS: '',
+    // 路由测试不发起真实网络探测；复核逻辑由专门的用例单独覆盖
+    REPORT_VERIFY: '0',
     ...overrides,
   } as unknown as Env;
 }
@@ -503,6 +508,79 @@ describe('下载失效上报 /api/report', () => {
     const listRes = await request('/api/catalog', undefined, env);
     const list = await readJson<SoftwareEntry[]>(listRes);
     expect(list.find((e) => e.id === target.id)?.unavailable).toBe(true);
+  });
+
+  it('服务端复核发现源仍可访问时不累加计数并返回 reachable', async () => {
+    const realFetch = globalThis.fetch;
+    const env = createEnv({ REPORT_VERIFY: '1' });
+    const jq = catalog.find((s) => s.id === 'jq-1.8.2')!;
+    try {
+      globalThis.fetch = (async () => new Response(null, { status: 206 })) as typeof fetch;
+      const res = await request(
+        `/api/report/${encodeURIComponent(jq.id)}?platform=windows`,
+        reportInit(jq.id, { ip: '3.3.3.3', deviceId: '3'.repeat(32) }),
+        env,
+      );
+      expect(res.status).toBe(200);
+      const body = await readJson<{ count: number; hidden: boolean; verified: string }>(res);
+      // 源仍可访问 → 视为本地网络波动，不计入阈值
+      expect(body.verified).toBe('reachable');
+      expect(body.count).toBe(0);
+      expect(body.hidden).toBe(false);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('服务端复核确认不可达时正常计数并返回 unreachable', async () => {
+    const realFetch = globalThis.fetch;
+    const env = createEnv({ REPORT_VERIFY: '1', REPORT_HIDE_THRESHOLD: '2' });
+    try {
+      globalThis.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
+      const res = await request(
+        `/api/report/${encodeURIComponent(target.id)}?platform=windows`,
+        reportInit(target.id, { ip: '5.5.5.5', deviceId: '5'.repeat(32) }),
+        env,
+      );
+      const body = await readJson<{ count: number; verified: string }>(res);
+      // 复核不可达 → 正常计入，不同平台各自独立上报
+      expect(body.verified).toBe('unreachable');
+      expect(body.count).toBe(1);
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+
+  it('超过有效期的旧上报不再把软件标记为暂不可用', async () => {
+    const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
+    const kv = env.CATALOG_CACHE as unknown as { store: Map<string, string> };
+    const old = new Date(Date.now() - 30 * 86400000).toISOString();
+    kv.store.set(
+      'reports:v1',
+      JSON.stringify({
+        software: {
+          [target.id]: {
+            count: 2,
+            lastReported: old,
+            reporters: ['r1', 'r2'],
+            devices: ['1'.repeat(32), '2'.repeat(32)],
+            version: target.version,
+          },
+        },
+      }),
+    );
+
+    const detail = await readJson<SoftwareEntry>(
+      await request(`/api/catalog/${encodeURIComponent(target.id)}`, undefined, env),
+    );
+    // 计数仍保留（供运营查看历史），但不再参与可用性判定
+    expect(detail.reportCount).toBe(2);
+    expect(detail.unavailable).toBeFalsy();
+
+    const summary = await readJson<{ data: { id: string; unavailable: boolean }[] }>(
+      await request('/api/report', undefined, env),
+    );
+    expect(summary.data.find((r) => r.id === target.id)?.unavailable).toBe(false);
   });
 
   it('未达阈值时目录条目不标记 unavailable', async () => {
@@ -1656,6 +1734,67 @@ describe('镜像路径规则 applyRules（含按平台规则）', () => {
         'windows',
       ),
     ).toBeNull();
+  });
+
+  it('npmmirror 新增 Node.js / Python 规则（三平台均实测 206）', () => {
+    expect(
+      applyRules('https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi', NPMMIRROR_RULES, 'windows'),
+    ).toBe('https://cdn.npmmirror.com/binaries/node/v24.18.0/node-v24.18.0-x64.msi');
+    expect(
+      applyRules(
+        'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+        NPMMIRROR_RULES,
+        'windows',
+      ),
+    ).toBe('https://cdn.npmmirror.com/binaries/python/3.14.8/python-3.14.8-amd64.exe');
+  });
+
+  it('北外镜像新增 Node.js / Python 规则', () => {
+    expect(
+      applyRules('https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi', BFSU_RULES, 'windows'),
+    ).toBe('https://mirrors.bfsu.edu.cn/nodejs-release/v24.18.0/node-v24.18.0-x64.msi');
+    expect(
+      applyRules(
+        'https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe',
+        BFSU_RULES,
+        'windows',
+      ),
+    ).toBe('https://mirrors.bfsu.edu.cn/python/3.14.8/python-3.14.8-amd64.exe');
+  });
+
+  it('上交镜像新增 Node.js / rustup 规则', () => {
+    expect(
+      applyRules('https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi', SJTU_RULES, 'windows'),
+    ).toBe('https://mirror.sjtu.edu.cn/nodejs-release/v24.18.0/node-v24.18.0-x64.msi');
+    expect(
+      applyRules(
+        'https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe',
+        SJTU_RULES,
+        'windows',
+      ),
+    ).toBe('https://mirror.sjtu.edu.cn/rust-static/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe');
+  });
+
+  it('中科大镜像新增 Firefox / Gradle / Maven 规则', () => {
+    expect(
+      applyRules(
+        'https://download-installer.cdn.mozilla.net/pub/firefox/releases/150.0.3/win64/zh-CN/Firefox%20Setup%20150.0.3.exe',
+        USTC_RULES,
+        'windows',
+      ),
+    ).toBe(
+      'https://mirrors.ustc.edu.cn/mozilla/firefox/releases/150.0.3/win64/zh-CN/Firefox%20Setup%20150.0.3.exe',
+    );
+    expect(
+      applyRules('https://services.gradle.org/distributions/gradle-8.5-bin.zip', USTC_RULES, 'windows'),
+    ).toBe('https://mirrors.ustc.edu.cn/gradle/gradle-8.5-bin.zip');
+    expect(
+      applyRules(
+        'https://archive.apache.org/dist/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.zip',
+        USTC_RULES,
+        'linux',
+      ),
+    ).toBe('https://mirrors.ustc.edu.cn/apache/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.zip');
   });
 
   it('npmmirror 规则把 chrome-for-testing 域名换成 cdn.npmmirror.com（三平台均实测 206）', () => {

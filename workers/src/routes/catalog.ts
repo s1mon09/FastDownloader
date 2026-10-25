@@ -4,7 +4,7 @@ import { softwareSlug } from '../../../shared/constants';
 import { scoreEntry } from '../../../shared/search';
 import localCatalog from '../data/catalog.json';
 import { getSyncedCatalog, normalizeVersion } from '../sync';
-import { getReports, reportHideThreshold } from '../reportStore';
+import { getReports, reportHideThreshold, isReportActive } from '../reportStore';
 
 /**
  * 目录路由
@@ -100,8 +100,9 @@ async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
 /**
  * 为目录条目注入失效上报状态。
  *
- * 读取聚合上报数据（单 key `reports:v1`），对累计达阈值（默认 5）的软件
- * 标记 `unavailable: true`，并附上 `reportCount` 供前端展示上报次数。
+ * 读取聚合上报数据（单 key `reports:v1`），对累计达阈值（默认 5）且仍在
+ * 有效期（默认 14 天）内的软件标记 `unavailable: true`，并附上
+ * `reportCount` 供前端展示上报次数。过期上报不再压住软件，便于自动恢复。
  * 用 hasOwnProperty 读取计数，避免 `__proto__` / `constructor` 等原型链键被误判。
  */
 async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<SoftwareEntry[]> {
@@ -117,7 +118,8 @@ async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<Sof
       reportCount: rec.count,
       // 目录里的静态标记（上游无直连安装包）必须保留：
       // 若仅按上报数重算，1~4 条上报就会把已标记的条目「复活」成可用。
-      unavailable: Boolean(e.unavailable) || rec.count >= threshold,
+      unavailable:
+        Boolean(e.unavailable) || (rec.count >= threshold && isReportActive(env, rec)),
     };
   });
 }

@@ -136,6 +136,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [reportDuplicate, setReportDuplicate] = useState(false);
   // 反馈失败的具体原因（区分限流 / 校验失败 / 网络异常），供按钮旁提示
   const [reportError, setReportError] = useState('');
+  const [reportVerified, setReportVerified] = useState<'reachable' | 'unreachable' | 'unknown'>('unknown');
   // 下载由浏览器接管；保留弹窗，让用户可查看备用源、复制链接或校验摘要。
   const [downloadNotice, setDownloadNotice] = useState('');
   // 各源测速结果：url → 延迟毫秒（-1 表示探测未返回结果，如超时或被 CDN 拦截）；缺失表示仍在测速
@@ -513,6 +514,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setReportState('idle');
     setReportHidden(false);
     setReportDuplicate(false);
+    setReportVerified('unknown');
     setDownloadNotice('');
   }, [open, software.id, supportedPlatforms]);
 
@@ -558,11 +560,14 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setReportState('sending');
     setReportError('');
     try {
-      const r = await reportFailure(software.id);
+      const r = await reportFailure(software.id, selectedPlatform);
       setReportState('done');
       // 达阈值：该镜像已被标记为「暂不可用」，引导用户改用其他源
       setReportHidden(r.hidden);
       setReportDuplicate(r.duplicate);
+      setReportVerified(r.verified);
+      // 服务端复核仍可访问：多为本地网络波动，直接展开备用源供用户切换
+      if (r.verified === 'reachable') setShowAllSources(true);
     } catch (err) {
       setReportState('error');
       // 按失败原因给出可操作提示，而不是笼统的「提交失败」
@@ -576,7 +581,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
         setReportError('网络异常，请检查网络后重试');
       }
     }
-  }, [reportState, software.id]);
+  }, [reportState, software.id, selectedPlatform]);
 
   if (!open) return null;
 
@@ -950,8 +955,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               {reportDuplicate
                 ? '你已反馈过该镜像，无需重复提交'
                 : reportHidden
-                  ? '已反馈，该镜像将被标记为暂不可用'
-                  : '已反馈，感谢你的反馈'}
+                  ? '已确认该镜像暂不可用，已记录，可改用下方其他源'
+                  : reportVerified === 'reachable'
+                    ? '服务端检测到镜像仍可访问，已展开备用源，可能是本地网络波动'
+                    : reportVerified === 'unreachable'
+                      ? '已确认当前镜像不可达，已记录处理'
+                      : '已反馈，感谢你的反馈'}
             </span>
           ) : (
             <>

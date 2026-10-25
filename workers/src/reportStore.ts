@@ -61,6 +61,25 @@ export function reportHideThreshold(env: Env): number {
   return Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_HIDE_THRESHOLD;
 }
 
+/** 上报有效期（天），默认 14 天 */
+const DEFAULT_ACTIVE_DAYS = 14;
+
+/**
+ * 判断上报记录是否仍在有效期内。
+ *
+ * 镜像临时故障通常在数小时内恢复，若旧上报永久参与判定，会把已恢复的软件
+ * 长期压在「暂不可用」状态，直到上游发新版才解除。超过有效期的上报视为过期，
+ * 不再影响目录状态（记录本身仍保留，便于运营查看历史）。
+ */
+export function isReportActive(env: Env, rec: ReportRecord, now = Date.now()): boolean {
+  if (!rec.lastReported) return true; // 旧记录缺少时间字段时保持原行为
+  const raw = Number.parseInt(env.REPORT_ACTIVE_DAYS ?? '', 10);
+  const days = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_ACTIVE_DAYS;
+  const last = Date.parse(rec.lastReported);
+  if (!Number.isFinite(last)) return true;
+  return now - last <= days * 86400000;
+}
+
 /** 上报结果：计数、是否达阈值、是否为重复上报（未计数） */
 export interface ReportOutcome {
   count: number;
@@ -88,6 +107,8 @@ export async function recordFailureReport(
   reporterKey: string,
   deviceId: string,
   version: string,
+  /** 是否计入「不同上报者」计数：服务端复核源仍可访问时传 false */
+  countIt = true,
 ): Promise<ReportOutcome> {
   const reports = await getReports(env);
   const prev = Object.prototype.hasOwnProperty.call(reports.software, softwareId)
@@ -111,7 +132,7 @@ export async function recordFailureReport(
 
   const nextReporters = [...reporters, reporterKey];
   const next: ReportRecord = {
-    count: Math.max(legacyCount, nextReporters.length),
+    count: countIt ? Math.max(legacyCount, nextReporters.length) : legacyCount,
     lastReported: new Date().toISOString(),
     reporters: nextReporters,
     devices: [...devices, deviceId],
