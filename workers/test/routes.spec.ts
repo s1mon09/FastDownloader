@@ -1096,38 +1096,6 @@ describe('版本无关 slug softwareSlug', () => {
   });
 });
 
-describe('换源指南接口 /api/guide(s)', () => {
-  it('GET /api/guides 返回指南列表', async () => {
-    const res = await request('/api/guides');
-    expect(res.status).toBe(200);
-    const body = await readJson(res);
-    expect(Array.isArray(body.data)).toBe(true);
-    expect(body.total).toBe(body.data.length);
-  });
-
-  it('GET /api/guide/pip 返回完整指南', async () => {
-    const res = await request('/api/guide/pip');
-    expect(res.status).toBe(200);
-    const body = await readJson(res);
-    expect(body.manager).toBe('pip');
-    expect(Array.isArray(body.commands)).toBe(true);
-  });
-
-  it('manager 匹配不区分大小写', async () => {
-    const res = await request('/api/guide/PIP');
-    expect(res.status).toBe(200);
-    expect((await readJson(res)).manager).toBe('pip');
-  });
-
-  it('未知 manager 返回 404 并附可用列表', async () => {
-    const res = await request('/api/guide/not-a-manager');
-    expect(res.status).toBe(404);
-    const body = await readJson(res);
-    expect(body.error).toBe('not_found');
-    expect(Array.isArray(body.available)).toBe(true);
-  });
-});
-
 describe('镜像清单接口 /api/mirror-test', () => {
   it('GET /api/mirror-test 返回按包管理器分组的镜像清单', async () => {
     const res = await request('/api/mirror-test');

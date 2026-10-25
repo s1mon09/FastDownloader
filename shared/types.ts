@@ -136,21 +136,6 @@ export interface GuideEntry {
   mirrors?: MirrorOption[];
 }
 
-/** 换源指南列表项（`/api/guides` 返回的精简结构） */
-export interface GuideListItem {
-  manager: string;
-  displayName: string;
-  description: string;
-  /** 镜像源数量 */
-  mirrorsCount?: number;
-}
-
-/** `/api/guides` 接口返回结构 */
-export interface GuidesListResponse {
-  data: GuideListItem[];
-  total: number;
-}
-
 /** 目录查询参数（`GET /api/catalog`） */
 export interface CatalogQuery {
   /** 按类别过滤，例如 "language" */
@@ -167,9 +152,6 @@ export interface ErrorResponse {
 
 /** 软件目录集合 */
 export type SoftwareCatalog = SoftwareEntry[];
-
-/** 换源指南集合 */
-export type GuideCollection = GuideEntry[];
 
 /** 类别标签的中英文映射 */
 export const CATEGORY_LABELS: Record<string, string> = {

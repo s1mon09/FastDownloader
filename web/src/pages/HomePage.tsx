@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { Link } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS } from '../types';
 import { getCatalog, ApiError, getGlobalStats, getTopRanked } from '../api';
@@ -67,7 +66,7 @@ type GlobalStatsData = {
  * 首页默认标题（与 index.html 预渲染的 <title> 保持一致）。
  * 搜索/分类清空后据此恢复，避免标题被上一次的动态值残留。
  */
-const HOME_DEFAULT_TITLE = '镜像下载加速平台 | 国内镜像一键下载 + 安装指南 + 换源命令';
+const HOME_DEFAULT_TITLE = '镜像下载加速平台 | 国内镜像一键加速下载';
 
 /**
  * 读取 URL 上的搜索参数：?q=（来自搜索引擎站内搜索框 / 分享链接）、
@@ -785,7 +784,6 @@ export default function HomePage() {
         <div className="reveal" style={{ animationDelay: '220ms', marginBottom: 16 }}>
           <Explainer variant="info" noMargin>
             <b>怎么用？</b>① 确认设备信息 → ② 搜索软件 → ③ 下载已为你推荐的版本。
-            {' '}<Link to="/guides" className="link-cyan">换源命令</Link> · <Link to="/tools" className="link-cyan">开发者工具箱</Link>
           </Explainer>
         </div>
         <div className="hero-stats reveal" style={{ animationDelay: '270ms' }}>

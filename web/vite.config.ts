@@ -42,7 +42,7 @@ export default defineConfig(({ mode }) => {
       manifest: {
         name: '镜像下载加速平台',
         short_name: 'MIRROR_STATION',
-        description: '汇集主流编程语言、浏览器、编辑器与开发工具的国内加速镜像下载与换源指南',
+        description: '汇集主流编程语言、浏览器、编辑器与开发工具的国内加速镜像下载',
         theme_color: '#f6f4ee',
         background_color: '#f6f4ee',
         display: 'standalone',
@@ -87,17 +87,6 @@ export default defineConfig(({ mode }) => {
               expiration: {
                 maxAgeSeconds: 300, // 5 分钟
                 maxEntries: 10,
-              },
-            },
-          },
-          {
-            urlPattern: /\/api\/guides/,
-            handler: 'StaleWhileRevalidate',
-            options: {
-              cacheName: 'api-guides',
-              expiration: {
-                maxAgeSeconds: 600, // 10 分钟
-                maxEntries: 20,
               },
             },
           },

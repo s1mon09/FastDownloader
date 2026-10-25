@@ -1,6 +1,6 @@
 # mirror-download-platform (Cloudflare Workers)
 
-镜像下载加速平台后端，基于 Cloudflare Workers + Hono，提供软件目录查询、代理下载、换源指南与下载统计四类 API。
+镜像下载加速平台后端，基于 Cloudflare Workers + Hono，提供软件目录查询、代理下载与下载统计三类 API。
 
 ## 目录结构
 
@@ -14,11 +14,10 @@ workers/
 │   ├── statsStore.ts     # 下载统计存储（单 key 聚合，含旧数据自愈迁移）
 │   ├── data/
 │   │   ├── catalog.json  # 内置软件目录（未配置上游时的兜底数据）
-│   │   └── guides.json   # 换源指南数据
+│   │   └── guides.json   # 可测镜像源数据（镜像状态页使用）
 │   └── routes/
 │       ├── catalog.ts    # /api/catalog、/api/catalog/:id、/api/catalog/:id/versions
 │       ├── download.ts   # /download/:softwareId 流式代理下载
-│       ├── guide.ts      # /api/guide(s)
 │       ├── health.ts     # /api/health
 │       ├── stats.ts      # /api/stats
 │       └── sync.ts       # /api/sync
@@ -39,9 +38,6 @@ workers/
 | GET | `/api/catalog` | 获取软件目录，支持 `?category=` 与 `?q=` |
 | GET | `/api/catalog/:id` | 获取指定软件详情 |
 | GET | `/api/catalog/:id/versions` | 历史版本列表（最多 10 个） |
-| GET | `/api/guides` | 换源指南列表 |
-| GET | `/api/guide/:manager` | 获取包管理器换源指南（大小写不敏感） |
-| GET | `/api/guide/:manager/commands` | 仅返回换源命令数组 |
 | GET | `/api/stats` | 全局下载统计 |
 | GET | `/api/stats/:id` | 指定软件下载统计 |
 | GET | `/api/stats/top/ranked` | 下载量排行 Top 10 |

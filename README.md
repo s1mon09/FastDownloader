@@ -1,7 +1,7 @@
 # 镜像下载加速平台
 
 面向国内开发者的镜像下载加速平台。聚合主流编程语言、浏览器、编辑器与开发工具的官方源与国内镜像源，
-通过 Cloudflare Workers 全球边缘网络提供**软件目录查询**、**代理下载加速**与**一键换源指南**，
+通过 Cloudflare Workers 全球边缘网络提供**软件目录查询**与**代理下载加速**，
 帮助开发者绕开访问缓慢的官方源。
 
 提供两种使用形态：**Web 站点**（PWA，可安装）、以及供第三方集成的 **HTTP API**。
@@ -14,7 +14,7 @@
 | --- | --- | --- |
 | [`workers/`](workers/) | 后端 API 与下载代理 | Cloudflare Workers · Hono · TypeScript · KV · RateLimit · Cron |
 | [`web/`](web/) | Web 前端（可安装 PWA） | React 19 · React Router 7 · Vite · TypeScript |
-| [`shared/`](shared/) | 目录与指南的字段结构参考副本，供前后端对齐数据结构 | JSON · TypeScript |
+| [`shared/`](shared/) | 目录与镜像源的字段结构参考副本，供前后端对齐数据结构 | JSON · TypeScript |
 | [`scripts/`](scripts/) | 数据维护脚本（批量补充多平台下载 URL 与版本同步配置） | Node.js |
 
 > 后端运行时实际读取的是 `workers/src/data/catalog.json` 与 `guides.json`；
@@ -63,9 +63,6 @@ npm run dev:web
 | GET | `/api/catalog` | 软件目录，支持 `?category=` 与 `?q=`（多关键词 AND、别名、相关度排序） |
 | GET | `/api/catalog/:id` | 单个软件详情 |
 | GET | `/api/catalog/:id/versions` | 历史版本列表（最多 10 个） |
-| GET | `/api/guides` | 换源指南列表 |
-| GET | `/api/guide/:manager` | 指定包管理器的完整换源配置（大小写不敏感） |
-| GET | `/api/guide/:manager/commands` | 仅返回换源命令数组 |
 | GET | `/api/stats` | 全局下载统计 |
 | GET | `/api/stats/:id` | 指定软件下载统计 |
 | GET | `/api/stats/top/ranked` | 下载量排行 Top 10 |
@@ -103,7 +100,7 @@ npm run build:web           # 前端类型检查 + 构建
 ```
 
 后端测试通过 `worker.fetch(request, env, ctx)` 直接驱动 Hono 应用，KV 等绑定以内存 mock 提供，
-覆盖目录 / 指南 / 统计 / 同步鉴权 / CORS / 安全响应头等路由行为。
+覆盖目录 / 下载 / 统计 / 同步鉴权 / CORS / 安全响应头等路由行为。
 
 ## 环境变量
 

@@ -82,7 +82,7 @@ function latencyText(state: LatencyState): string {
 /**
  * 镜像可用性看板 /status
  *
- * 汇总所有换源指南中的镜像源，并「从你当前网络」逐一测速（HEAD 探测），
+ * 汇总所有可测镜像源，并「从你当前网络」逐一测速（HEAD 探测），
  * 直观展示每个镜像是否可达、响应多快，帮你挑出最快的源。
  *
  * 为什么在浏览器侧测速：延迟取决于「你 ↔ 镜像」之间的网络，后端出口
@@ -316,7 +316,7 @@ export default function MirrorStatusPage() {
           <span className="cursor" aria-hidden="true" />
         </h1>
         <p className="page-sub">
-          汇总所有换源指南中的国内镜像源，从你的网络实时测速，帮你挑出最快的源。
+          汇总所有国内镜像源，从你的网络实时测速，帮你挑出最快的源。
         </p>
       </div>
 

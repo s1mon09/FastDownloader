@@ -276,23 +276,11 @@ export default function Layout() {
             <NavLink to="/updates" className="nav-link">
               最近更新
             </NavLink>
-            <NavLink to="/quickstart" className="nav-link">
-              快速上手
-            </NavLink>
-            <NavLink to="/guides" className="nav-link">
-              换源指南
-            </NavLink>
             <NavLink to="/github" className="nav-link">
               GitHub 加速
             </NavLink>
             <NavLink to="/status" className="nav-link">
               镜像状态
-            </NavLink>
-            <NavLink to="/tools" className="nav-link">
-              工具箱
-            </NavLink>
-            <NavLink to="/docs" className="nav-link">
-              使用文档
             </NavLink>
           </nav>
 
@@ -431,7 +419,7 @@ export default function Layout() {
             <span>MIRROR_STATION // 镜像下载加速平台</span>
           </div>
           <span className="sys">
-            backend: <b>{getBackendHost()}</b> · 提供国内加速镜像与换源指南
+            backend: <b>{getBackendHost()}</b> · 提供国内加速镜像下载
           </span>
         </div>
         <div className="container footer-sign">

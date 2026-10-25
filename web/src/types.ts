@@ -98,61 +98,6 @@ export interface SoftwareEntry {
   lts?: boolean;
 }
 
-/** 单个镜像源选项（多镜像支持） */
-export interface MirrorOption {
-  /** 镜像名称，例如 "清华大学" */
-  name: string;
-  /** 镜像源 URL */
-  url: string;
-  /** 换源命令列表（针对此镜像） */
-  commands: string[];
-  /** 配置文件内容（针对此镜像） */
-  configFile: string;
-  /** 镜像提供方描述 */
-  provider?: string;
-}
-
-/** 包管理器换源指南条目（支持多镜像） */
-export interface GuideEntry {
-  /** 包管理器标识，例如 `pip` */
-  manager: string;
-  /** 显示名称，例如 `pip (Python)` */
-  displayName: string;
-  /** 包管理器说明 */
-  description: string;
-  /** 默认/首选镜像源 URL（向后兼容） */
-  mirror: string;
-  /** 换源命令列表（默认镜像，向后兼容） */
-  commands: string[];
-  /** 配置文件内容（默认镜像，向后兼容） */
-  configFile: string;
-  /** 配置文件路径（按平台区分） */
-  configPath: {
-    windows: string;
-    macos: string;
-    linux: string;
-  };
-  /** 回滚命令 */
-  rollback: string;
-  /** 多镜像源选项列表 */
-  mirrors?: MirrorOption[];
-}
-
-/** 换源指南列表项（/api/guides 返回的精简结构） */
-export interface GuideListItem {
-  manager: string;
-  displayName: string;
-  description: string;
-  /** 镜像源数量 */
-  mirrorsCount?: number;
-}
-
-/** /api/guides 接口返回结构 */
-export interface GuidesListResponse {
-  data: GuideListItem[];
-  total: number;
-}
-
 /** 类别标签的中英文映射 */
 export const CATEGORY_LABELS: Record<string, string> = {
   language: '编程语言',

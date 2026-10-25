@@ -4,11 +4,10 @@
  * 后端运行在 Cloudflare Workers，提供以下接口：
  *   GET /api/catalog            获取软件目录（支持 ?category= / ?q= 过滤）
  *   GET /api/catalog/:id        获取单个软件详情
- *   GET /api/guides             获取换源指南列表
- *   GET /api/guide/:manager     获取指定包管理器的换源指南
+ *   GET /api/mirror-test        获取可测镜像清单
  *   GET /download/:softwareId   流式代理下载（直接用作下载链接）
  */
-import type { SoftwareEntry, GuideEntry, GuidesListResponse } from './types';
+import type { SoftwareEntry } from './types';
 import { DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
 import { getDeviceId, solveReportPow } from './pow';
 
@@ -137,16 +136,6 @@ export async function getSoftwareById(id: string): Promise<SoftwareEntry> {
   return request<SoftwareEntry>(`/api/catalog/${encodeURIComponent(id)}`);
 }
 
-/** 获取指定包管理器的换源指南 */
-export async function getGuide(manager: string): Promise<GuideEntry> {
-  return request<GuideEntry>(`/api/guide/${encodeURIComponent(manager)}`);
-}
-
-/** 获取换源指南列表（所有包管理器概览） */
-export async function getGuidesList(): Promise<GuidesListResponse> {
-  return request<GuidesListResponse>('/api/guides');
-}
-
 /** 构造镜像下载链接，直接用于 <a href> 或 window.open */
 export function getDownloadUrl(softwareId: string): string {
   return `${API_BASE}/download/${encodeURIComponent(softwareId)}`;
@@ -185,7 +174,7 @@ export interface MirrorTarget {
 /**
  * 获取所有可测镜像清单（按包管理器分组）。
  *
- * 由后端从 guides.json 汇总，避免前端逐个请求各包管理器指南。
+ * 由后端从 guides.json 汇总，避免前端逐个请求各包管理器配置。
  */
 export async function getMirrorTargets(): Promise<MirrorTarget[]> {
   return request<{ data: MirrorTarget[] }>('/api/mirror-test').then((r) => r.data);

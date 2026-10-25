@@ -39,7 +39,6 @@ health.get('/', async (c) => {
     visibleCatalogCount: catalog.filter((item) => !item.hidden).length,
     features: [
       'catalog',
-      'guide',
       'download-proxy',
       'range-support',
       'kv-cache',

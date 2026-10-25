@@ -31,10 +31,6 @@ async function main() {
     assert("single catalog item responds", res.status === 200, `got ${res.status}`);
   }
 
-  console.log("\n[guide]");
-  res = await fetch(`${BASE_URL}/api/guide`);
-  assert("guides endpoint responds 200", res.status === 200, `got ${res.status}`);
-
   console.log("\n[stats]");
   res = await fetch(`${BASE_URL}/api/stats`);
   assert("stats GET responds 200", res.status === 200, `got ${res.status}`);

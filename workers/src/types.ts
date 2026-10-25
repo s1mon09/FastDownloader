@@ -1,7 +1,7 @@
 /**
  * 镜像下载加速平台 - 共享类型定义
  *
- * 这些类型同时被路由处理函数与后续任务（目录聚合、下载代理、换源指南）使用。
+ * 这些类型同时被路由处理函数与后续任务（目录聚合、下载代理、镜像测速）使用。
  * 维护时请保持字段与 shared/catalog.json、shared/guides.json 的结构一致。
  */
 
@@ -283,9 +283,9 @@ export interface VersionsResponse {
 }
 
 /**
- * 换源指南条目
+ * 镜像测速条目
  *
- * 对应 `GET /api/guide/:manager` 返回的单个包管理器换源配置。
+ * 对应 `GET /api/mirror-test` 返回的镜像源配置。
  * 字段与 `shared/guides.json`、`shared/types.ts` 保持一致。
  */
 export interface GuideEntry {

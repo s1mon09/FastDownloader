@@ -23,7 +23,7 @@ export interface FamilyVariantPickerProps {
  * 家族版本选择器
  *
  * 用于「多版本合一」的家族条目（如 OpenJDK 多大大版本）：把成员以大版本为粒度
- * 平铺成可点击的选项卡，选择后详情页的下载 / 校验和 / 教程 / 历史版本同步切换。
+ * 平铺成可点击的选项卡，选择后详情页的下载 / 校验和 / 历史版本同步切换。
  * 结构通用，Node.js、Python 等未来聚合的家族可直接复用。
  */
 export default function FamilyVariantPicker({
@@ -44,7 +44,7 @@ export default function FamilyVariantPicker({
       </div>
       <div className="panel-body">
         <p className="family-picker-hint">
-          选择需要的版本，下方<b>下载、SHA256 校验和、教程与历史版本</b>会同步切换。
+          选择需要的版本，下方<b>下载、SHA256 校验和与历史版本</b>会同步切换。
           {current && (
             <>
               {' '}当前选中：

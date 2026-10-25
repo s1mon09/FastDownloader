@@ -290,6 +290,34 @@ async function probeSource(url: string): Promise<boolean> {
 }
 
 /**
+ * 重定向探测等待预算。
+ *
+ * 探测并发进行，但最多等待这么久；超时后不再阻塞客户端，立即进入代理竞争
+ * （探测仍在后台继续，结果写入 isolate 缓存供后续请求直接命中）。
+ * 这样即使所有镜像站都不可达，用户也不会先白等 3s 再开始下载。
+ */
+const REDIRECT_PROBE_BUDGET_MS = 1200;
+
+/** 在预算内取首个可用源；超时返回 null，不取消后台探测 */
+async function firstAvailableSourceWithin(urls: string[], budgetMs: number): Promise<string | null> {
+  if (urls.length === 0) return null;
+  return new Promise((resolve) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      resolve(null);
+    }, budgetMs);
+    firstAvailableSource(urls).then((target) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolve(target);
+    });
+  });
+}
+
+/**
  * 并行探测候选镜像，返回首个可用源。
  *
  * 之前的实现用 Promise.all 等全部探测完成，会被最慢的源拖住
@@ -584,8 +612,8 @@ download.get('/:softwareId', async (c) => {
   // 4. 国内客户端提速：优先 302 重定向到国内快速镜像站，绕开 Worker 中转。
   //    实测国内镜像直连可达 7+ MB/s，而经 Worker 中转仅 ~3 MB/s。
   //    仅探测「Workers 出口可达」的重定向候选源（见 CN_REDIRECT_HOSTS），
-  //    未命中（如该软件无镜像规则，或镜像站尚未同步该版本）则立即回退流式代理，
-  //    不为探测引入额外等待。本地测试 / wrangler dev 无 cf 信息 → 直接走代理，
+  //    最多等待 REDIRECT_PROBE_BUDGET_MS；未命中（如该软件无镜像规则，或镜像站
+  //    尚未同步该版本）则回退流式代理。本地测试 / wrangler dev 无 cf 信息 → 直接走代理，
   //    不影响单测与本地验证。
   const cf = (c.req.raw as unknown as { cf?: { country?: string } }).cf;
   if (cf?.country === 'CN') {
@@ -593,7 +621,7 @@ download.get('/:softwareId', async (c) => {
       CN_REDIRECT_HOSTS.includes(hostFromUrl(u)),
     );
     if (redirectCandidates.length > 0) {
-      const target = await firstAvailableSource(redirectCandidates);
+      const target = await firstAvailableSourceWithin(redirectCandidates, REDIRECT_PROBE_BUDGET_MS);
       if (target) {
         // 重定向同样计入下载统计（客户端最终从镜像站取文件）；用规范 id 记录，避免 slug/旧链接造成统计分裂
         c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch(() => {}));

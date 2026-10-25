@@ -14,7 +14,7 @@ import { getFavorites } from '../favorites';
  *
  * 在任意页面按下 Ctrl/Cmd+K 呼出，一个输入框即可：
  * - 搜索软件并直达详情页
- * - 快速跳转到各功能页（换源指南 / GitHub 加速 / 镜像状态 / 工具箱 / 使用文档）
+ * - 快速跳转到各功能页（GitHub 加速 / 镜像状态 / 最近更新）
  * - 直接回到最近浏览或收藏的软件
  *
  * 键盘操作：↑↓ 选择、Enter 执行、Esc 关闭；输入框为空时展示导航与历史。
@@ -23,11 +23,9 @@ import { getFavorites } from '../favorites';
 /** 页面导航命令 */
 const NAV_COMMANDS = [
   { id: 'nav-home', label: '软件目录', hint: '浏览全部软件', path: '/', icon: '\u25a4', keywords: 'home catalog 首页 软件 目录 全部' },
-  { id: 'nav-guides', label: '换源指南', hint: '包管理器换源命令', path: '/guides', icon: '\u21c4', keywords: 'guides mirror 换源 pip npm cargo apt 镜像' },
   { id: 'nav-github', label: 'GitHub 加速', hint: '代理下载 / 加速链接', path: '/github', icon: '\u26a1', keywords: 'github 加速 proxy release raw 代理' },
   { id: 'nav-status', label: '镜像状态', hint: '镜像可用性与延迟看板', path: '/status', icon: '\u25c9', keywords: 'status mirror 镜像 状态 测速 延迟 可用' },
-  { id: 'nav-tools', label: '工具箱', hint: '开发者在线工具', path: '/tools', icon: '\u2699', keywords: 'tools 工具 json base64 时间戳 编码 转换' },
-  { id: 'nav-docs', label: '使用文档', hint: '平台使用说明', path: '/docs', icon: '\u2261', keywords: 'docs 文档 帮助 说明 教程' },
+  { id: 'nav-updates', label: '最近更新', hint: '全站软件版本动态', path: '/updates', icon: '\u21bb', keywords: 'updates 更新 版本 最新 动态' },
 ];
 
 /** 面板内统一的可执行条目 */

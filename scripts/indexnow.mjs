@@ -42,7 +42,7 @@ const BAIDU_SITE = 'https://kodao.site';
 const BAIDU_DAILY_QUOTA = 10;
 
 /** 下载站固定页面（目录页在 Pages 上以尾斜杠形式提供，避免 308 跳转） */
-const STATION_PATHS = ['/', '/guides/', '/tools/', '/docs/', '/github/', '/status/'];
+const STATION_PATHS = ['/', '/github/', '/status/', '/updates/'];
 
 /** GSC 多语言变体 */
 const GSC_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru'];

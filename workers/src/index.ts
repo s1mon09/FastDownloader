@@ -3,7 +3,6 @@ import { cors } from 'hono/cors';
 import type { Env } from './types';
 import { APP_VERSION } from './version';
 import catalogRoute from './routes/catalog';
-import guide from './routes/guide';
 import download from './routes/download';
 import ghproxy from './routes/ghproxy';
 import health from './routes/health';
@@ -23,8 +22,6 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /api/health            健康检查
  *   GET /api/catalog           获取软件目录（?category= / ?q=）
  *   GET /api/catalog/:id       获取指定软件详情
- *   GET /api/guide/:manager    获取换源指南
- *   GET /api/guides            获取指南列表
  *   GET /api/stats             获取全局下载统计
  *   GET /api/stats/:id         获取指定软件下载统计
  *   GET /api/stats/top/ranked  获取下载量排行
@@ -89,8 +86,6 @@ app.use('*', async (c, next) => {
 
 // 路由挂载
 app.route('/api/catalog', catalogRoute);
-app.route('/api/guide', guide);
-app.route('/api/guides', guide); // 复数别名：返回指南列表
 app.route('/api/stats', stats);
 app.route('/api/report', report);
 app.route('/api/sync', syncRoute);
@@ -110,9 +105,6 @@ app.get('/', (c) => {
       'GET /api/catalog',
       'GET /api/catalog/:id',
       'GET /api/catalog/:id/versions',
-      'GET /api/guides',
-      'GET /api/guide/:manager',
-      'GET /api/guide/:manager/commands',
       'GET /api/stats',
       'GET /api/stats/:id',
       'GET /api/stats/top/ranked',

@@ -421,6 +421,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [availableSources, primarySource],
   );
 
+  // 大文件（≥200MB）：官方直链通常比经代理中转吞吐更高，UI 中优先提示
+  const isLargeFile = software.size >= 200 * 1024 * 1024;
+
   // 官方直链：不经过本站代理。适合大文件或代理速度慢时使用，
   // 下载速度只取决于用户网络到官方服务器的质量。
   const officialUrl = useMemo(
@@ -446,6 +449,20 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
       if (sa === sb) return 0;
       return sa - sb;
     });
+  }, [otherSources, latencies]);
+
+  // 测速完成后标注最快的备用源，展开列表即可直接选它
+  const fastestUrl = useMemo(() => {
+    let best: string | null = null;
+    let bestLatency = Number.POSITIVE_INFINITY;
+    for (const { url } of otherSources) {
+      const latency = latencies[url];
+      if (latency !== undefined && latency >= 0 && latency < bestLatency) {
+        bestLatency = latency;
+        best = url;
+      }
+    }
+    return best;
   }, [otherSources, latencies]);
 
   // 用户展开「换个下载源」后才开始对备用源并发测速。
@@ -801,7 +818,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               <span className="dl-primary-title">立即下载</span>
             </a>
             <p className="dl-primary-note">
-              服务端自动挑选可用的下载源，不用自己挑
+              {isLargeFile
+                ? '文件较大：官方直链通常更快，下方也可切换镜像源'
+                : '服务端自动挑选可用的下载源，不用自己挑'}
               <span className="dl-primary-meta">
                 v{displayVersion} · {PLATFORM_LABELS[selectedPlatform]}
                 {activeArchitecture ? ` · ${architectureLabel(activeArchitecture, selectedPlatform)}` : ''}
@@ -820,7 +839,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             </div>
             {/* 官方直链：代理速度慢或大文件时可绕过本站中转 */}
             {officialUrl && officialUrl !== primarySource.url && (
-              <div className="dl-official">
+              <div className={`dl-official${isLargeFile ? ' dl-official-prominent' : ''}`}>
                 <a
                   className="dl-official-link"
                   href={officialUrl}
@@ -828,10 +847,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                   rel="noopener noreferrer"
                   onClick={() => handleSourceClick('官方直链', false)}
                 >
-                  官方直链下载
+                  {isLargeFile ? '官方直链下载（大文件推荐）' : '官方直链下载'}
                 </a>
                 <span className="dl-official-hint">
-                  不经过本站代理，适合大文件；速度取决于你到官方服务器
+                  {isLargeFile
+                    ? '本站代理适合中小文件；大文件直连官方服务器通常吞吐更高'
+                    : '不经过本站代理，适合大文件；速度取决于你到官方服务器'}
                 </span>
               </div>
             )}
@@ -882,7 +903,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                     >
                       <span className="dl-source-badge">{source.badge}</span>
                       <div className="dl-source-info">
-                        <span className="dl-source-name">{source.name}</span>
+                        <span className="dl-source-name">
+                          {source.name}
+                          {showLatency && url === fastestUrl && (
+                            <span className="dl-fastest">最快</span>
+                          )}
+                        </span>
                         <span className="dl-source-domain">{source.desc}</span>
                       </div>
                       {showLatency && (
@@ -917,7 +943,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
         {/* 底部提示 + 失效反馈 */}
         <div className="dl-footer">
           <span className="dl-footer-hint">
-            下载完成后可在「开发者工具箱 → 文件校验」核对文件是否完整
+            下载后可用上方 SHA-256 校验命令核对文件完整性
           </span>
           {reportState === 'done' ? (
             <span className="dl-report-done" role="status">
