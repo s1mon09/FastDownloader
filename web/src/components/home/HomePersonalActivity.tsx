@@ -1,8 +1,11 @@
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import type { ChangeEvent } from 'react';
 import type { DownloadRecord } from '../../downloads';
 import { hasNewerVersion } from '../../downloads';
 import type { FavoriteItem } from '../../favorites';
 import { formatRelativeTime, type RecentItem } from '../../recent';
+import { exportProfileFile, importProfileText } from '../../profileData';
 
 type HomePersonalActivityProps = {
   visible: boolean;
@@ -14,6 +17,8 @@ type HomePersonalActivityProps = {
   onClearFavorites: () => void;
   onClearRecentViews: () => void;
   onClearDownloads: () => void;
+  /** 导入备份后刷新页面上的本机数据 */
+  onImportComplete: () => void;
 };
 
 /** 本机私有数据区：收藏、最近浏览和下载历史 */
@@ -26,8 +31,42 @@ export default function HomePersonalActivity({
   onClearFavorites,
   onClearRecentViews,
   onClearDownloads,
+  onImportComplete,
 }: HomePersonalActivityProps) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [transferMessage, setTransferMessage] = useState('');
+  const [importing, setImporting] = useState(false);
+
   if (!visible) return null;
+
+  /** 导出收藏、历史与偏好为 JSON 备份 */
+  const handleExport = () => {
+    try {
+      setTransferMessage(`已导出 ${exportProfileFile()}`);
+    } catch {
+      setTransferMessage('导出失败，请检查浏览器是否允许下载文件');
+    }
+  };
+
+  /** 导入备份并刷新本机数据 */
+  const handleImport = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    // 允许重复选择同一文件
+    event.target.value = '';
+    if (!file) return;
+    setImporting(true);
+    try {
+      const result = importProfileText(await file.text());
+      setTransferMessage(
+        `已导入 ${result.imported} 项本机数据${result.skipped > 0 ? `，跳过 ${result.skipped} 项无效数据` : ''}`,
+      );
+      onImportComplete();
+    } catch (err) {
+      setTransferMessage(err instanceof Error ? err.message : '导入失败，请确认文件来自本站');
+    } finally {
+      setImporting(false);
+    }
+  };
 
   // 收藏中「有新版本」的条目：收藏时记录的版本低于当前目录版本
   const updatedFavorites = favorites
@@ -42,6 +81,39 @@ export default function HomePersonalActivity({
 
   return (
     <>
+      <section className="profile-bar reveal" aria-label="本机数据备份与迁移">
+        <div className="profile-bar-text">
+          <span className="profile-bar-title">{'\u21c4'} 本机数据</span>
+          <span className="profile-bar-note">
+            收藏、下载历史与设备偏好只保存在本机；可导出备份，换浏览器时一键导入
+          </span>
+        </div>
+        <div className="profile-bar-actions">
+          <button type="button" className="recent-clear-btn" onClick={handleExport}>
+            导出
+          </button>
+          <button
+            type="button"
+            className="recent-clear-btn"
+            disabled={importing}
+            onClick={() => fileInputRef.current?.click()}
+          >
+            {importing ? '导入中…' : '导入'}
+          </button>
+          <input
+            ref={fileInputRef}
+            className="sr-only"
+            type="file"
+            accept="application/json,.json"
+            onChange={handleImport}
+            aria-label="选择本机数据备份文件"
+          />
+        </div>
+      </section>
+      {transferMessage && (
+        <div className="profile-message" role="status">{transferMessage}</div>
+      )}
+
       {favorites.length > 0 && (
         <section className="recent-section fav-section reveal" aria-label="收藏夹">
           <div className="recent-head">

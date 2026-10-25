@@ -8,6 +8,7 @@ import ghproxy from './routes/ghproxy';
 import health from './routes/health';
 import stats from './routes/stats';
 import report from './routes/report';
+import sourcesRoute from './routes/sources';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
 import rum from './routes/rum';
@@ -26,6 +27,7 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /api/stats/:id         获取指定软件下载统计
  *   GET /api/stats/top/ranked  获取下载量排行
  *   GET /api/mirror-test       获取可测镜像清单（按包管理器分组）
+ *   GET /api/sources/:id       获取指定软件各下载源的服务端探测结果（缓存 10 分钟）
  *   POST /api/rum              前端 RUM 指标上报（Core Web Vitals）
  *   GET /api/sync              获取同步状态
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
@@ -90,6 +92,7 @@ app.route('/api/stats', stats);
 app.route('/api/report', report);
 app.route('/api/sync', syncRoute);
 app.route('/api/mirror-test', mirrorTest);
+app.route('/api/sources', sourcesRoute);
 app.route('/api/rum', rum);
 app.route('/download', download);
 app.route('/api/gh', ghproxy);

@@ -625,11 +625,94 @@ async function fetchLatestTagFromAtom(repo: string, env: Env): Promise<VersionMe
 }
 
 /**
+ * 转义正则元字符，用于按资产文件名精确构造校验和匹配规则。
+ */
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/** 与安装包同名的校验和文件后缀（.sha256 / .sha256.txt / .sha256sum / .checksum） */
+const SAME_NAME_CHECKSUM_SUFFIX = '\\.(sha256|sha256sum|checksum|hash)(\\.txt)?';
+
+/**
+ * 未配置 checksumMatch 时，自动从发布资产中推断校验和文件。
+ *
+ * 只需拿已匹配到的各平台安装包文件名去「同名 + .sha256 后缀」资产里找，
+ * 因此无需按软件逐个配置；找不到则返回 undefined。
+ */
+export function inferChecksumMatch(
+  assets: Array<{ name: string; browser_download_url: string }>,
+  assetUrls?: Record<string, string>,
+): { windows?: string; macos?: string; linux?: string } | undefined {
+  if (!assetUrls) return undefined;
+  const byUrl = new Map(assets.map((a) => [a.browser_download_url, a.name]));
+  const result: { windows?: string; macos?: string; linux?: string } = {};
+  for (const plat of ['windows', 'macos', 'linux'] as const) {
+    const url = assetUrls[plat];
+    const name = url ? byUrl.get(url) : undefined;
+    if (!name) continue;
+    const pattern = `^${escapeRegExp(name)}${SAME_NAME_CHECKSUM_SUFFIX}$`;
+    let re: RegExp;
+    try {
+      re = new RegExp(pattern, 'i');
+    } catch {
+      continue;
+    }
+    if (assets.some((a) => re.test(a.name))) result[plat] = pattern;
+  }
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
+/** 全局校验和清单文件名（SHA256SUMS / checksums.txt / xxx_checksums.txt 等） */
+const GLOBAL_CHECKSUM_NAME = /^(?:(?:[a-z0-9._-]+[._-])?(?:sha256sums?|shasums256|checksums?))(?:\.(?:txt|sha256|sum))?$/i;
+
+/**
+ * 从全局校验和清单中解析各平台 SHA256。
+ *
+ * 发布页常见「SHA256SUMS」「checksums.txt」这类汇总文件，每行「<hash>  <filename>」。
+ * 这里按已匹配到的安装包文件名构造行匹配规则，避免再为每个软件写配置。
+ */
+export async function fetchGlobalChecksums(
+  assets: Array<{ name: string; browser_download_url: string }>,
+  assetUrls: Record<string, string> | undefined,
+  env: Env,
+): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
+  if (!assetUrls) return {};
+  const byUrl = new Map(assets.map((a) => [a.browser_download_url, a.name]));
+  const fileMatch: { windows?: string; macos?: string; linux?: string } = {};
+  for (const plat of ['windows', 'macos', 'linux'] as const) {
+    const url = assetUrls[plat];
+    const name = url ? byUrl.get(url) : undefined;
+    if (name) fileMatch[plat] = `(^|[\\s*])${escapeRegExp(name)}$`;
+  }
+  if (Object.keys(fileMatch).length === 0) return {};
+
+  const lists = assets.filter((a) => GLOBAL_CHECKSUM_NAME.test(a.name));
+  for (const list of lists.slice(0, 2)) {
+    try {
+      const checksums = await fetchChecksumsFromText(
+        list.browser_download_url,
+        fileMatch,
+        '',
+        env,
+      );
+      if (Object.keys(checksums).length > 0) return checksums;
+    } catch {
+      // 单个清单拉取/解析失败时尝试下一个，不阻断版本同步
+    }
+  }
+  return {};
+}
+
+/**
  * GitHub Releases fetcher
  *
  * 调用 GET /repos/{repo}/releases/latest，解析 tag_name 作为版本号。
  * 若配置了 assetMatch，则从 assets 中匹配各平台文件 URL；
  * 否则使用 platformUrls 模板 + {version} 替换。
+ *
+ * 校验和优先级：显式 checksumMatch → 同名 .sha256 资产 → 全局校验和清单。
+ * 后两者为自动推断，让未显式配置的 GitHub 条目也能拿到官方 SHA256。
  *
  * 主请求失败且该条目不依赖 assetMatch 时，回退到官方 Atom 发布流取版本号
  * （应对 GitHub API 被限流）；依赖 assetMatch 的条目无法用 Atom 兜底
@@ -663,7 +746,16 @@ async function fetchGitHubLatest(
   }
   const assets = data.assets ?? [];
   const assetUrls = assetMatch ? matchAssetUrls(assets, assetMatch) : undefined;
-  const checksums = checksumMatch ? await fetchChecksums(assets, checksumMatch, env) : undefined;
+  let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
+  if (checksumMatch) {
+    checksums = await fetchChecksums(assets, checksumMatch, env);
+  } else {
+    // 未显式配置时自动推断：先找同名 .sha256，再找全局校验和清单
+    const inferred = inferChecksumMatch(assets, assetUrls);
+    checksums = inferred
+      ? await fetchChecksums(assets, inferred, env)
+      : await fetchGlobalChecksums(assets, assetUrls, env);
+  }
   return {
     version: data.tag_name,
     releaseDate: normalizeReleaseDate(data.published_at),

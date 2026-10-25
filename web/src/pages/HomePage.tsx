@@ -30,6 +30,7 @@ import DeviceProfilePanel, { type ArchitectureDetectionSource } from '../compone
 import {
   clientSearch,
   getSuggestions,
+  findSimilarSoftware,
   highlight,
   getSearchHistory,
   addSearchHistory,
@@ -606,6 +607,12 @@ export default function HomePage() {
 
   const activeCategory = CATEGORY_META.find((c) => c.key === category);
 
+  // 无搜索结果时推荐拼写相近的软件，避免用户搜错一个字母就直接离开
+  const relatedItems = useMemo(() => {
+    if (loading || error || visibleItems.length > 0 || !debouncedQuery.trim()) return [];
+    return findSimilarSoftware(allItemsRef.current, debouncedQuery, 5);
+  }, [loading, error, visibleItems.length, debouncedQuery, suggestionsVersion]);
+
   // 搜索建议是否展开（combobox aria-expanded）
   const suggestionsExpanded = showSuggestionList || showHistory;
   // 当前激活选项的 id（用于 aria-activedescendant）
@@ -831,6 +838,11 @@ export default function HomePage() {
           clearDownloadHistory();
           setDownloads([]);
         }}
+        onImportComplete={() => {
+          setFavorites(getFavorites());
+          setDownloads(getDownloadHistory());
+          setRecentViews(getRecentViews());
+        }}
       />
 
       {/* 两栏布局：左侧分类侧栏 + 右侧结果区 */}
@@ -906,6 +918,7 @@ export default function HomePage() {
       ) : visibleItems.length === 0 ? (
         <EmptyState
           query={debouncedQuery}
+          related={relatedItems}
           hint={
             onlyMyPlatform && currentPlatformKnown && items.length > 0
               ? `已过滤掉不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitectureKnown ? ` · ${currentArchitecture}` : ''} 的软件，可关闭筛选查看全部。`

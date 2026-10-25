@@ -2514,3 +2514,58 @@ describe('GitHub 加速代理 /api/gh', () => {
     expect(isAllowedGithubHost('evilgithubusercontent.com')).toBe(false);
   });
 });
+
+describe('下载源健康检测', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('并发探测各候选源，10 分钟内复用缓存结果', async () => {
+    const env = createEnv();
+    const fetchMock = vi.fn(async (input: string | Request) => {
+      const url = typeof input === 'string' ? input : input.url;
+      // 模拟镜像站尚未同步新版本
+      if (url.includes('huaweicloud')) return new Response('', { status: 404 });
+      return new Response('', { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    // 找一个能命中镜像规则的软件（官方源 + 至少一个镜像）
+    const target = catalog.find((s) => {
+      const url = resolvePlatformUrl(s, 'windows');
+      return Boolean(
+        url
+        && (applyRules(url, HUAWEI_RULES, 'windows')
+          || applyRules(url, NPMMIRROR_RULES, 'windows')
+          || applyRules(url, NJU_RULES, 'windows')),
+      );
+    })!;
+    expect(target).toBeTruthy();
+
+    const path = `/api/sources/${encodeURIComponent(target.id)}?platform=windows`;
+    const first = await request(path, undefined, env);
+    expect(first.status).toBe(200);
+    const body = await readJson<{
+      cached: boolean;
+      sources: { id: string; ok: boolean; status: number }[];
+    }>(first);
+    expect(body.cached).toBe(false);
+    expect(body.sources.length).toBeGreaterThanOrEqual(2);
+    expect(body.sources[0].id).toBe('official');
+    expect(body.sources[0].ok).toBe(true);
+    const callsAfterFirst = fetchMock.mock.calls.length;
+
+    const second = await request(path, undefined, env);
+    const cachedBody = await readJson<{ cached: boolean }>(second);
+    expect(cachedBody.cached).toBe(true);
+    // 命中缓存时不再发起探测请求（首次请求可能包含 HEAD 失败后的 Range 复核）
+    expect(fetchMock).toHaveBeenCalledTimes(callsAfterFirst);
+  });
+
+  it('平台参数非法或软件不存在时返回对应错误码', async () => {
+    const invalid = await request('/api/sources/whatever?platform=android');
+    expect(invalid.status).toBe(400);
+    const missing = await request('/api/sources/not-a-real-software');
+    expect(missing.status).toBe(404);
+  });
+});

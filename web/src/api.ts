@@ -255,6 +255,50 @@ export async function getSoftwareVersions(id: string): Promise<VersionsResponse>
   return request<VersionsResponse>(`/api/catalog/${encodeURIComponent(id)}/versions`);
 }
 
+// ===== 下载源健康检测 =====
+
+/** 单个源的服务端探测结果 */
+export interface SourceHealthItem {
+  id: string;
+  name: string;
+  url: string;
+  ok: boolean;
+  /** HTTP 状态码；0 表示超时/网络错误 */
+  status: number;
+  /** 响应耗时（毫秒） */
+  latency: number;
+}
+
+export interface SourceHealthResponse {
+  id: string;
+  platform: string;
+  architecture: string | null;
+  version: string;
+  /** 探测时间（ISO） */
+  checkedAt: string;
+  /** 是否为 10 分钟内的缓存结果 */
+  cached: boolean;
+  sources: SourceHealthItem[];
+}
+
+/**
+ * 获取指定软件各下载源的服务端探测结果。
+ *
+ * 服务端用与真实下载相同的候选源规则发 HEAD/Range 请求，能拿到 HTTP 状态码，
+ * 因此可识别「镜像站尚未同步新版本」这类 404，弥补浏览器 no-cors 测速看不到状态的盲区。
+ */
+export async function getSourceHealth(
+  softwareId: string,
+  platform: string,
+  architecture?: string | null,
+): Promise<SourceHealthResponse> {
+  const query = new URLSearchParams({ platform });
+  if (architecture) query.set('arch', architecture);
+  return request<SourceHealthResponse>(
+    `/api/sources/${encodeURIComponent(softwareId)}?${query.toString()}`,
+  );
+}
+
 // ===== 下载失效上报 =====
 
 /** 失效上报结果 */

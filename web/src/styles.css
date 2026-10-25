@@ -4606,6 +4606,58 @@ mark.hl {
   font-size: var(--fs-lg);
 }
 
+/* 服务端源健康检测 */
+.dl-health {
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+}
+.dl-health-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.dl-health-title {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  color: var(--text-main);
+}
+.dl-health-note {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.dl-health-items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.dl-health-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  white-space: nowrap;
+}
+.dl-health-chip b {
+  font-weight: 700;
+}
+.dl-health-chip.ok {
+  border-color: rgba(79, 125, 85, 0.45);
+  color: var(--neon-green);
+}
+.dl-health-chip.bad {
+  border-color: rgba(193, 122, 146, 0.45);
+  color: var(--neon-pink);
+}
+
 /* 下载弹窗中的 SHA256 校验码：数据醒目、可一键复制 */
 .dl-sha {
   display: flex;
@@ -7711,6 +7763,66 @@ mark.hl {
   color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+/* 本机数据备份与迁移 */
+.profile-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  padding: 10px 14px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.02);
+}
+.profile-bar-text {
+  flex: 1;
+  min-width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.profile-bar-title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-main);
+}
+.profile-bar-note {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  line-height: 1.5;
+}
+.profile-bar-actions {
+  display: flex;
+  gap: 8px;
+}
+.profile-bar-actions .recent-clear-btn:disabled {
+  opacity: 0.5;
+  cursor: wait;
+}
+.profile-message {
+  margin-bottom: 12px;
+  font-size: var(--fs-xs);
+  color: var(--neon-cyan);
+}
+
+/* 无结果时的相近软件推荐 */
+.empty-related {
+  margin-top: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.empty-related-title {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.empty-related .recent-chips {
+  justify-content: center;
 }
 
 /* 失效反馈处理进度 */

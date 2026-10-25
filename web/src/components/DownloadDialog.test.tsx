@@ -14,6 +14,17 @@ vi.mock('../api', () => ({
   getDownloadUrl: (id: string) => `https://api.example.test/download/${encodeURIComponent(id)}`,
   reportFailure: vi.fn(async () => ({ count: 1, hidden: false, duplicate: false })),
   testMirrorLatency: vi.fn(async () => 42),
+  getSourceHealth: vi.fn(async () => ({
+    id: 'sample-tool',
+    platform: 'linux',
+    architecture: 'arm64',
+    version: '2.0.0',
+    checkedAt: new Date().toISOString(),
+    cached: false,
+    sources: [
+      { id: 'official', name: '官方源', url: 'https://download.example.test/x', ok: true, status: 200, latency: 88 },
+    ],
+  })),
 }));
 
 vi.mock('../downloads', () => ({ recordDownload: vi.fn() }));
@@ -97,6 +108,9 @@ describe('DownloadDialog user flows', () => {
     await user.click(await screen.findByRole('button', { name: /下载失败？换个下载源/ }));
     expect(screen.getByRole('link', { name: /官方原版/ })).toBeTruthy();
     expect(screen.getByRole('link', { name: /访问官网/ })).toBeTruthy();
+    // 展开后展示服务端探测结果（含 HTTP 状态，浏览器侧测速拿不到）
+    expect(await screen.findByText('服务端检测')).toBeTruthy();
+    expect(screen.getByText('官方源')).toBeTruthy();
     expect(screen.getByRole('button', { name: /下载失败？换个下载源/ }).getAttribute('aria-expanded')).toBe('true');
   });
 

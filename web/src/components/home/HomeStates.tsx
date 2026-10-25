@@ -64,10 +64,13 @@ export function LoadingState() {
 export function EmptyState({
   query,
   hint,
+  related,
   onReset,
 }: {
   query: string;
   hint?: string;
+  /** 无结果时按拼写相似度推荐的软件 */
+  related?: Array<{ id: string; name: string }>;
   /** 存在筛选条件时提供一键清除入口 */
   onReset?: () => void;
 }) {
@@ -82,6 +85,22 @@ export function EmptyState({
             ? `没有与 "${query}" 匹配的结果，请尝试其他关键词或清除筛选条件。`
             : '当前筛选条件下暂无软件，请切换类别查看。'}
       </p>
+      {related && related.length > 0 && (
+        <div className="empty-related">
+          <span className="empty-related-title">你可能在找：</span>
+          <div className="recent-chips">
+            {related.map((sw) => (
+              <Link
+                key={sw.id}
+                to={`/software/${encodeURIComponent(sw.id)}`}
+                className="recent-chip"
+              >
+                <span className="recent-chip-name">{sw.name}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       {onReset && (
         <button className="btn btn-cyan" style={{ marginTop: 18 }} type="button" onClick={onReset}>
           清除全部筛选

@@ -4,8 +4,8 @@ import type { MouseEvent } from 'react';
 import type { SoftwareEntry, Platform, Architecture } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
-import { ApiError, getSoftwareVersions, reportFailure, testMirrorLatency } from '../api';
-import type { VersionInfo } from '../api';
+import { ApiError, getSoftwareVersions, reportFailure, testMirrorLatency, getSourceHealth } from '../api';
+import type { VersionInfo, SourceHealthResponse } from '../api';
 import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
 import { updateFavoriteVersion } from '../favorites';
@@ -206,6 +206,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [fastOrigin, setFastOrigin] = useState<FastOrigin | null>(() => readFastOrigin());
   // 各源测速结果：url → 延迟毫秒（-1 表示探测未返回结果，如超时或被 CDN 拦截）；缺失表示仍在测速
   const [latencies, setLatencies] = useState<Record<string, number>>({});
+  // 服务端探测结果（含 HTTP 状态码），仅在展开备用源时按需加载
+  const [sourceHealth, setSourceHealth] = useState<SourceHealthResponse | null>(null);
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
   useEffect(() => {
@@ -548,6 +550,24 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setFastOrigin(readFastOrigin());
   }, [open, otherSources, latencies]);
 
+  // 展开备用源时才向服务端查询各源真实状态：能识别镜像尚未同步导致的 404，
+  // 这是浏览器 no-cors 测速拿不到的。失败静默，不影响手动选源与下载。
+  useEffect(() => {
+    if (!open || !showAllSources) return;
+    let cancelled = false;
+    setSourceHealth(null);
+    getSourceHealth(software.id, selectedPlatform, activeArchitecture ?? null)
+      .then((data) => {
+        if (!cancelled) setSourceHealth(data);
+      })
+      .catch(() => {
+        /* 健康检测不可用时保持隐藏 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, showAllSources, software.id, selectedPlatform, activeArchitecture]);
+
   // 已尝试源之后的下一候选：主按钮优先，其后按测速/记忆排序，跳过官网等非下载链接
   const nextUntriedSource = useMemo(() => {
     if (triedSourceIds.length === 0) return null;
@@ -610,6 +630,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setDownloadNotice('');
     setTriedSourceIds([]);
     setFastOrigin(readFastOrigin());
+    setSourceHealth(null);
   }, [open, software.id, supportedPlatforms]);
 
   // 下载参数改变后，清除与上一个平台/版本/架构有关的提示。
@@ -1011,6 +1032,44 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               下载失败？换个下载源
               <span className="dl-advanced-count">{otherSources.length}</span>
             </button>
+            {showAllSources && sourceHealth && sourceHealth.sources.length > 0 && (
+              <div className="dl-health" aria-label="服务端下载源状态检测">
+                <div className="dl-health-head">
+                  <span className="dl-health-title">服务端检测</span>
+                  <span className="dl-health-note">
+                    {new Date(sourceHealth.checkedAt).toLocaleTimeString('zh-CN', {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                    })}
+                    {sourceHealth.cached ? ' · 缓存' : ''} · 仅供参考
+                  </span>
+                </div>
+                <div className="dl-health-items">
+                  {sourceHealth.sources.map((item) => (
+                    <span
+                      key={item.id}
+                      className={`dl-health-chip ${item.ok ? 'ok' : 'bad'}`}
+                      title={
+                        item.ok
+                          ? `${item.url}\nHTTP ${item.status} · ${item.latency}ms`
+                          : `${item.url}\n${item.status ? `HTTP ${item.status}` : '探测超时或被上游拒绝'}`
+                      }
+                    >
+                      {item.name}
+                      <b>
+                        {item.ok
+                          ? `${item.latency}ms`
+                          : item.status === 0
+                            ? '超时'
+                            : item.status === 403 || item.status === 429
+                              ? '受限'
+                              : `HTTP ${item.status}`}
+                      </b>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
             {showAllSources && (
               <div className="dl-source-list dl-source-list-advanced">
                 {sortedOtherSources.map(({ source, url }) => {

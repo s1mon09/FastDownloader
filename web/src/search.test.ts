@@ -1,5 +1,32 @@
 import { describe, it, expect } from 'vitest';
-import { highlight } from './search';
+import { highlight, findSimilarSoftware } from './search';
+import type { SoftwareEntry } from './types';
+
+const items = [
+  { id: 'python-3.14.6', name: 'Python' },
+  { id: 'node-v24.18.0', name: 'Node.js' },
+  { id: 'vscode-1.105.0', name: 'Visual Studio Code' },
+  { id: 'git-2.51.0', name: 'Git' },
+] as SoftwareEntry[];
+
+describe('findSimilarSoftware', () => {
+  it('拼写有误时仍能推荐相近软件（pythn → Python）', () => {
+    expect(findSimilarSoftware(items, 'pythn').map((i) => i.name)).toEqual(['Python']);
+  });
+
+  it('多关键词部分命中即可推荐（vs code → Visual Studio Code）', () => {
+    const names = findSimilarSoftware(items, 'vs code').map((i) => i.name);
+    expect(names).toContain('Visual Studio Code');
+  });
+
+  it('完全无关的查询不给出误导性推荐', () => {
+    expect(findSimilarSoftware(items, 'zzzzqqqq')).toEqual([]);
+  });
+
+  it('空查询返回空数组', () => {
+    expect(findSimilarSoftware(items, '   ')).toEqual([]);
+  });
+});
 
 describe('highlight', () => {
   it('剔除意图词后按关键词高亮（python 下载 → Python）', () => {

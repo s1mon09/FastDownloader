@@ -47,6 +47,77 @@ export function getSuggestions(
   return clientSearch(items, query).slice(0, limit);
 }
 
+/** 有界编辑距离：超过 max 直接视为 max+1，避免长名称带来的无意义计算 */
+function boundedEditDistance(a: string, b: string, max = 3): number {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > max) return max + 1;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const curr = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      const value = Math.min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost);
+      curr.push(value);
+      if (value < rowMin) rowMin = value;
+    }
+    // 整行都超过上限时提前结束，结果必然大于 max
+    if (rowMin > max) return max + 1;
+    prev = curr;
+  }
+  return Math.min(prev[b.length], max + 1);
+}
+
+/**
+ * 搜索无结果时的「相近软件」推荐。
+ *
+ * 先按子串/前缀命中，再回退到有界编辑距离（容忍「pythn」「gti」这类
+ * 漏字、错拼查询），只返回距离在阈值内的条目，避免给出完全无关的软件。
+ */
+export function findSimilarSoftware(
+  items: SoftwareEntry[],
+  query: string,
+  limit = 5,
+): SoftwareEntry[] {
+  const tokens = parseKeywords(query);
+  if (tokens.length === 0) return [];
+
+  const scored: Array<{ item: SoftwareEntry; score: number }> = [];
+  const aliasEntries = Object.entries(SEARCH_ALIASES);
+  // 只接受「子串命中 / 前缀命中 / 编辑距离 ≤ 2」的候选，避免推荐完全无关的软件
+  const MAX_DISTANCE = 2;
+  for (const item of items) {
+    const idLower = item.id.toLowerCase();
+    const nameLower = item.name.toLowerCase();
+    // 别名表是「别名 → 正式名称」，这里反向挑出属于该软件的别名，让「jdk」「nodejs」也能被推荐
+    const aliases = aliasEntries
+      .filter(([, canonical]) => canonical === nameLower || canonical === idLower || nameLower.includes(canonical))
+      .map(([alias]) => alias);
+    const names = [nameLower, idLower, ...aliases];
+    let best = Number.POSITIVE_INFINITY;
+    for (const token of tokens) {
+      for (const hay of names) {
+        if (hay.includes(token)) {
+          best = 0;
+          break;
+        }
+        const head = token.slice(0, Math.max(2, Math.ceil(token.length / 2)));
+        if (hay.includes(head)) {
+          best = Math.min(best, 1);
+        }
+        best = Math.min(best, boundedEditDistance(token, hay, MAX_DISTANCE));
+      }
+      if (best === 0) break;
+    }
+    if (best <= MAX_DISTANCE) scored.push({ item, score: best });
+  }
+
+  return scored
+    .sort((a, b) => a.score - b.score || a.item.name.length - b.item.name.length)
+    .slice(0, limit)
+    .map((s) => s.item);
+}
+
 /**
  * 将文本中匹配 query 的部分用 <mark> 包裹（用于高亮显示）。
  * 返回 HTML 字符串，调用方需通过 dangerouslySetInnerHTML 使用。
