@@ -421,6 +421,17 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [availableSources, primarySource],
   );
 
+  // 官方直链：不经过本站代理。适合大文件或代理速度慢时使用，
+  // 下载速度只取决于用户网络到官方服务器的质量。
+  const officialUrl = useMemo(
+    () =>
+      platformChoiceRequired || architectureChoiceRequired
+        ? null
+        : resolveDownloadUrl(software, selectedPlatform, activeArchitecture, displayVersion)
+          ?? resolveDownloadUrl(software, selectedPlatform),
+    [software, selectedPlatform, activeArchitecture, displayVersion, platformChoiceRequired, architectureChoiceRequired],
+  );
+
   // 非主推荐源按「稳定性 + 延迟」重排：可达者按延迟升序，未测出/超时排最后。
   // platform（推荐）固定为主 CTA，不参与重排。
   const sortedOtherSources = useMemo(() => {
@@ -807,6 +818,23 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               />
               <span className="dl-primary-tools-hint">可粘贴到 IDM、迅雷等下载工具</span>
             </div>
+            {/* 官方直链：代理速度慢或大文件时可绕过本站中转 */}
+            {officialUrl && officialUrl !== primarySource.url && (
+              <div className="dl-official">
+                <a
+                  className="dl-official-link"
+                  href={officialUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => handleSourceClick('官方直链', false)}
+                >
+                  官方直链下载
+                </a>
+                <span className="dl-official-hint">
+                  不经过本站代理，适合大文件；速度取决于你到官方服务器
+                </span>
+              </div>
+            )}
             {downloadNotice && (
               <div className="dl-download-status" role="status" aria-live="polite">
                 <span className="dl-download-status-icon" aria-hidden="true">✓</span>

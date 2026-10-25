@@ -8918,3 +8918,104 @@ mark.hl {
 .author-meta li b { font-variant-numeric: tabular-nums; color: var(--text-main); }
 .author-link { font-size: var(--fs-sm); color: var(--accent-strong); text-decoration: none; }
 .author-link:hover { text-decoration: underline; }
+
+/* ==========================================================================
+   视觉精修 v3.1
+   目标：在不改变信息结构的前提下，提升首页层级、滚动可用性与操作反馈。
+   仅做增量覆盖，不改动原有布局骨架。
+   ========================================================================== */
+
+/* Hero 版本标识：从裸文本升级为带状态点的胶囊徽标（版本与在线状态是信息，不是装饰） */
+.hero-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  margin-bottom: 14px;
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  text-transform: none;
+}
+.hero-eyebrow::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--neon-green);
+  box-shadow: 0 0 0 3px rgba(79, 125, 85, 0.14);
+}
+
+/* 标题字重：中文大字号下 400 偏细，500 更稳，同时收紧字距 */
+.hero-title {
+  font-weight: 500;
+  letter-spacing: -0.02em;
+}
+
+/* 首页搜索框：聚焦时阴影更聚焦，未聚焦也有轻微层次，避免白色输入框贴在背景上 */
+.search-hero .search-input {
+  box-shadow: 0 6px 24px rgba(31, 29, 26, 0.06);
+}
+.search-hero .search-input:focus {
+  box-shadow: var(--glow-cyan), 0 14px 40px var(--shadow-ink);
+}
+
+/* 卡片：更大的圆角、顶部类别色描边与更柔和的悬浮阴影 */
+.card {
+  border-radius: var(--radius-lg);
+  background: linear-gradient(180deg, var(--bg-panel) 0%, var(--bg-raised) 100%);
+}
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--cat-color, var(--neon-cyan));
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+  z-index: 2;
+  pointer-events: none;
+}
+.card:hover::before,
+.card:focus-within::before {
+  opacity: 0.9;
+}
+.card:hover {
+  box-shadow: var(--shadow-md);
+}
+
+/* 下载弹窗：官方直链（绕过代理的第二选择，视觉上明确低于主按钮） */
+.dl-official {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+}
+.dl-official-link {
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--line-bright);
+  transition: color var(--dur-fast) var(--ease-out), text-decoration-color var(--dur-fast) var(--ease-out);
+}
+.dl-official-link:hover {
+  color: var(--neon-cyan);
+  text-decoration-color: var(--neon-cyan);
+}
+.dl-official-hint {
+  color: var(--text-faint);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+}
+
+@media (max-width: 640px) {
+  .hero-eyebrow {
+    margin-bottom: 10px;
+  }
+}

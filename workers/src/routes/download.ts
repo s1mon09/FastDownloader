@@ -11,7 +11,6 @@ import {
   CN_REDIRECT_HOSTS,
   applyRules,
   hostFromUrl,
-  pickRedirectTarget,
   resolveArchitectureUrl,
   resolveVersionedPlatformUrl,
   resolveVersionedArchitectureUrl,
@@ -291,6 +290,42 @@ async function probeSource(url: string): Promise<boolean> {
 }
 
 /**
+ * 并行探测候选镜像，返回首个可用源。
+ *
+ * 之前的实现用 Promise.all 等全部探测完成，会被最慢的源拖住
+ * （单源超时 3s，实测国内用户每次下载前要白等 3~4s）。
+ * 这里任一源探测成功即立刻返回，不等待其余探测；全部失败才返回 null。
+ */
+async function firstAvailableSource(urls: string[]): Promise<string | null> {
+  if (urls.length === 0) return null;
+  return new Promise((resolve) => {
+    let remaining = urls.length;
+    let settled = false;
+    for (const url of urls) {
+      probeSource(url)
+        .then((ok) => {
+          remaining--;
+          if (settled) return;
+          if (ok) {
+            settled = true;
+            resolve(url);
+          } else if (remaining === 0) {
+            settled = true;
+            resolve(null);
+          }
+        })
+        .catch(() => {
+          remaining--;
+          if (!settled && remaining === 0) {
+            settled = true;
+            resolve(null);
+          }
+        });
+    }
+  });
+}
+
+/**
  * Workers 出口不可靠、仅作兜底的镜像主机（见 shared/constants.ts 中 CN_REDIRECT_HOSTS 的说明）。
  *
  * 南大 / 清华 TUNA 对国内客户端极快，但从 Cloudflare Workers 出口常不可达/被拒，
@@ -558,13 +593,7 @@ download.get('/:softwareId', async (c) => {
       CN_REDIRECT_HOSTS.includes(hostFromUrl(u)),
     );
     if (redirectCandidates.length > 0) {
-      const probes = await Promise.all(
-        redirectCandidates.map(async (u) => ({ url: u, ok: await probeSource(u) })),
-      );
-      const target = pickRedirectTarget(
-        probes.filter((p) => p.ok).map((p) => p.url),
-        CN_REDIRECT_HOSTS,
-      );
+      const target = await firstAvailableSource(redirectCandidates);
       if (target) {
         // 重定向同样计入下载统计（客户端最终从镜像站取文件）；用规范 id 记录，避免 slug/旧链接造成统计分裂
         c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch(() => {}));
