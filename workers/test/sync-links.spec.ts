@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getSyncedCatalog, syncBatch } from '../src/sync';
+import { describeSizeMismatch, getSyncedCatalog, syncBatch, urlVersionMatches } from '../src/sync';
 import type { Env, SoftwareEntry } from '../src/types';
 
 /**
@@ -139,5 +139,100 @@ describe('同步时用模板重建下载链接', () => {
     const entry = saved.find((e) => e.id === 'tool');
     expect(entry?.platformUrls?.windows).toBe('https://dl.example/tool-2.0.0/tool-win.zip');
     expect(entry?.urlTemplates?.windows).toContain('{version_no_v}');
+  });
+});
+
+describe('GitHub 资产列表被截断时的补齐', () => {
+  it('内联资产匹配不到时，分页拉取完整资产并更新链接', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    const entry: SoftwareEntry = {
+      ...buildEntry('1.0.0'),
+      platformUrls: { windows: 'https://dl.example/tool-1.0.0/tool-win.zip' },
+      versionSync: {
+        type: 'github-releases',
+        repo: 'example/tool',
+        assetMatch: { windows: '^tool-win-.*\\.zip$' },
+      },
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/releases/latest')) {
+          return new Response(
+            JSON.stringify({
+              id: 42,
+              tag_name: 'v2.0.0',
+              published_at: '2026-10-01T00:00:00Z',
+              // 内联列表被截断，只剩无关资产
+              assets: [{ name: 'README.txt', browser_download_url: 'https://dl.example/README.txt' }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (url.includes('/releases/42/assets')) {
+          return new Response(
+            JSON.stringify([
+              { name: 'tool-win-2.0.0.zip', browser_download_url: 'https://dl.example/tool-2.0.0/tool-win.zip' },
+            ]),
+            { status: 200 },
+          );
+        }
+        return new Response('', { status: 200 });
+      }),
+    );
+
+    const page = await syncBatch([entry], env, 10);
+    expect(page.result.success).toBe(1);
+
+    const saved = JSON.parse(kv.store.get(SNAPSHOT_KEY) ?? '[]') as SoftwareEntry[];
+    expect(saved[0].version).toBe('2.0.0');
+    expect(saved[0].platformUrls?.windows).toBe('https://dl.example/tool-2.0.0/tool-win.zip');
+  });
+});
+
+describe('链接版本一致性交叉核对', () => {
+  it('识别链接中的版本号是否与目录版本一致', () => {
+    expect(urlVersionMatches('https://dl.example/tool-2.0.0/tool-win.zip', '2.0.0')).toBe(true);
+    expect(urlVersionMatches('https://dl.example/tool-1.0.0/tool-win.zip', '2.0.0')).toBe(false);
+    // 链接只写主次版本时视为兼容（3.14 与 3.14.8 前缀关系）
+    expect(urlVersionMatches('https://dl.example/python/3.14/tool.exe', '3.14.8')).toBe(true);
+    // 带 v / go 前缀与带构建后缀的版本
+    expect(urlVersionMatches('https://nodejs.org/dist/v24.22.1/node.msi', 'v24.22.1')).toBe(true);
+    expect(urlVersionMatches('https://go.dev/dl/go1.27.3.windows-amd64.msi', 'go1.27.3')).toBe(true);
+    expect(urlVersionMatches('https://dl.example/jdk-25.0.5+8/x.zip', '25.0.5+8')).toBe(true);
+    // 无法判定的情况：链接里没有点分版本号 / 版本不是数值
+    expect(urlVersionMatches('https://dl.example/7z2605-x64.exe', '26.05')).toBe(true);
+    expect(urlVersionMatches('https://dl.example/latest/tool.exe', 'latest')).toBe(true);
+  });
+
+  it('大小偏差超过阈值才判为可疑', () => {
+    expect(describeSizeMismatch(1000, 1050)).toBeNull();
+    expect(describeSizeMismatch(1000, null)).toBeNull();
+    expect(describeSizeMismatch(undefined, 1000)).toBeNull();
+    expect(describeSizeMismatch(1000, 5000)).toContain('相差 400%');
+  });
+
+  it('模板退化为具体旧地址时，版本不一致会记录告警', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    // 该条目没有可用的 {version} 模板，链接无法重建
+    const stale: SoftwareEntry = {
+      ...buildEntry('1.0.0'),
+      platformUrls: { windows: 'https://dl.example/tool-1.0.0/tool-win.zip' },
+    };
+    kv.store.set(SNAPSHOT_KEY, JSON.stringify([stale]));
+
+    stubFetch('2.0.0');
+    const page = await syncBatch([stale], env, 10);
+
+    const result = page.result.results.find((r) => r.id === 'tool');
+    expect(result?.ok).toBe(true);
+    expect(result?.warning).toContain('不一致');
+    const saved = JSON.parse(kv.store.get(SNAPSHOT_KEY) ?? '[]') as SoftwareEntry[];
+    // 无模板可重建时保留已知可用的旧链接，而不是写入坏链
+    expect(saved[0].platformUrls?.windows).toBe('https://dl.example/tool-1.0.0/tool-win.zip');
   });
 });

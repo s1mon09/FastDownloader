@@ -108,6 +108,8 @@ export interface SyncHealth {
   cyclesCompleted: number;
   /** 最近一批失败条目的原因（便于排查；最多保留若干条） */
   lastBatchErrors?: { id: string; error: string }[];
+  /** 最近一批「成功但链接可疑」的条目（版本不一致或大小明显偏离），最多若干条 */
+  lastBatchWarnings?: { id: string; warning: string }[];
 }
 
 /** 单条失败记录（存于 failures map，以条目 id 为键，故自身不含 id） */
@@ -210,6 +212,7 @@ export type ProbeVerdict = 'ok' | 'bad' | 'unknown';
 
 /** GitHub Release API 响应（仅关注用到的字段） */
 interface GitHubRelease {
+  id?: number;
   tag_name: string;
   published_at?: string | null;
   assets?: Array<{ name: string; browser_download_url: string }>;
@@ -233,6 +236,8 @@ export interface SyncResult {
   newVersion?: string;
   /** 错误信息（失败时） */
   error?: string;
+  /** 链接可疑提示（成功但存在版本不一致 / 大小明显偏离等，不影响本次写入） */
+  warning?: string;
 }
 
 /** 批量同步结果 */
@@ -331,11 +336,37 @@ function isProbeSkipped(env: Env): boolean {
   return flag === '1' || flag === 'true';
 }
 
+/** 单次探测结果 */
+export interface ProbeOutcome {
+  verdict: ProbeVerdict;
+  /** 文件总字节数（Content-Length 或 Content-Range 总长）；未知为 null */
+  size: number | null;
+}
+
+/** 从响应头读取文件总大小：Range 响应取 Content-Range 的总长，否则取 Content-Length */
+function readResponseSize(resp: Response): number | null {
+  const range = resp.headers.get('content-range');
+  if (range) {
+    // 形如 "bytes 0-0/33230848"
+    const m = /\/(\d+)\s*$/.exec(range);
+    if (m) {
+      const n = Number(m[1]);
+      if (Number.isFinite(n) && n > 0) return n;
+    }
+  }
+  const length = resp.headers.get('content-length');
+  if (length) {
+    const n = Number(length);
+    if (Number.isFinite(n) && n > 0) return n;
+  }
+  return null;
+}
+
 /**
  * 单次探测：按状态码判读，网络异常/超时一律归为 unknown。
- * 只读状态码，不读取响应体（GET 亦仅取 1 字节），避免浪费流量。
+ * 只读状态码与大小，不读取响应体（GET 亦仅取 1 字节），避免浪费流量。
  */
-async function probeOnce(url: string, method: 'HEAD' | 'GET'): Promise<ProbeVerdict> {
+async function probeOnce(url: string, method: 'HEAD' | 'GET'): Promise<ProbeOutcome> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
@@ -343,18 +374,19 @@ async function probeOnce(url: string, method: 'HEAD' | 'GET'): Promise<ProbeVerd
     // GET 复判时只取首字节，避免拉取完整安装包
     if (method === 'GET') headers['Range'] = 'bytes=0-0';
     const resp = await fetch(url, { method, headers, redirect: 'follow', signal: controller.signal });
+    const size = readResponseSize(resp);
     // 释放响应体，避免占用连接（HEAD 无 body，GET 仅 1 字节）
     try {
       await resp.body?.cancel();
     } catch {
       // ignore
     }
-    if (resp.status === 200 || resp.status === 206) return 'ok';
-    if (resp.status === 404 || resp.status === 410) return 'bad';
-    return 'unknown';
+    if (resp.status === 200 || resp.status === 206) return { verdict: 'ok', size };
+    if (resp.status === 404 || resp.status === 410) return { verdict: 'bad', size };
+    return { verdict: 'unknown', size };
   } catch {
     // 超时 / DNS 失败 / 连接被重置等：无法判定，按 unknown 处理
-    return 'unknown';
+    return { verdict: 'unknown', size: null };
   } finally {
     clearTimeout(timeout);
   }
@@ -374,10 +406,62 @@ async function probeOnce(url: string, method: 'HEAD' | 'GET'): Promise<ProbeVerd
  * 仍无法判定才归为 unknown。任何异常都被吞掉，保证同步流程不中断。
  */
 export async function probeUrlVerdict(url: string, env: Env): Promise<ProbeVerdict> {
-  if (isProbeSkipped(env)) return 'unknown';
+  return (await probeUrlDetails(url, env)).verdict;
+}
+
+/** 探测链接并返回可用性与文件大小（HEAD 被拒时用 Range GET 复核） */
+export async function probeUrlDetails(url: string, env: Env): Promise<ProbeOutcome> {
+  if (isProbeSkipped(env)) return { verdict: 'unknown', size: null };
   const head = await probeOnce(url, 'HEAD');
-  if (head !== 'unknown') return head;
-  return probeOnce(url, 'GET');
+  if (head.verdict !== 'unknown') return head;
+  const get = await probeOnce(url, 'GET');
+  // GET 复核仍无法判定时，优先返回 HEAD 拿到的大小（可能仍可用）
+  return get.verdict !== 'unknown' || get.size != null
+    ? { verdict: get.verdict, size: get.size ?? head.size }
+    : head;
+}
+
+/** URL 中的版本号片段（至少两段数字，允许 v/go 前缀与任意分隔符） */
+const URL_VERSION_TOKEN = /(?:^|[^0-9.])(\d+(?:\.\d+){1,3})(?=$|[^0-9.]|\.(?=[^0-9]))/g;
+
+/** 取版本号的数值核心（去掉 v/go 前缀后的数字部分），非数值版本返回 null */
+function numericVersionCore(version: string): string | null {
+  const m = /(\d+(?:\.\d+){1,3})/.exec(version.replace(/^v/i, '').replace(/^go/i, ''));
+  return m ? m[1] : null;
+}
+
+/**
+ * 交叉核对链接中的版本号是否与目录版本一致。
+ *
+ * 只做「能判定才判」：
+ *   - 版本号不是纯数值（如 latest / 带构建元数据）→ 不判定
+ *   - 链接里根本找不到版本号片段（如去点形式 7z2605）→ 不判定
+ *   - 找到的片段与目录版本存在前缀关系（3.14 与 3.14.8）→ 视为一致
+ * 用于拦截「版本号已更新、链接仍停在旧版本」这类拼接错误。
+ */
+export function urlVersionMatches(url: string, version: string): boolean {
+  const core = numericVersionCore(version);
+  if (!core) return true;
+  const tokens = [...url.matchAll(URL_VERSION_TOKEN)].map((m) => m[1]);
+  if (tokens.length === 0) return true;
+  return tokens.some(
+    (t) => t === core || core.startsWith(`${t}.`) || t.startsWith(`${core}.`),
+  );
+}
+
+/**
+ * 探测到的文件大小与目录 size 偏差超过该比例时视为可疑。
+ * 目录 size 为人工估算值，正常误差可达数个百分点，故阈值放宽到 50%，
+ * 仅用于捕捉「200 但不是同一个文件」这类明显异常，不直接否决链接。
+ */
+const SIZE_MISMATCH_RATIO = 0.5;
+
+/** 大小交叉校验：偏差过大时返回描述文案，无法比较（缺值）时返回 null */
+export function describeSizeMismatch(expected: number | undefined, actual: number | null): string | null {
+  if (!expected || expected <= 0 || actual == null || actual <= 0) return null;
+  const diff = Math.abs(actual - expected) / expected;
+  if (diff <= SIZE_MISMATCH_RATIO) return null;
+  return `文件大小 ${actual} 与目录 ${expected} 相差 ${Math.round(diff * 100)}%`;
 }
 
 /**
@@ -705,8 +789,44 @@ export async function fetchGlobalChecksums(
 }
 
 /**
- * GitHub Releases fetcher
+ * 单个 release 资产分页拉取的页数上限。
  *
+ * GitHub 的 release 内联 `assets` 数组会被截断（多资产仓库只能看到前若干个），
+ * 需要额外的 `/releases/:id/assets` 分页接口补全。单页最多 100 个，
+ * 取 3 页足以覆盖绝大多数仓库，避免对超大 release 无限翻页消耗子请求。
+ */
+const MAX_ASSET_PAGES = 3;
+
+/**
+ * 分页拉取某个 release 的全部资产。
+ *
+ * 已匹配到 assetMatch 配置的全部平台时提前结束，减少无谓请求。
+ * 任何一页失败都会上抛，由调用方决定是否降级为内联资产列表。
+ */
+async function fetchAllReleaseAssets(
+  repo: string,
+  releaseId: number,
+  env: Env,
+  assetMatch?: VersionSync['assetMatch'],
+): Promise<Array<{ name: string; browser_download_url: string }>> {
+  const all: Array<{ name: string; browser_download_url: string }> = [];
+  for (let page = 1; page <= MAX_ASSET_PAGES; page++) {
+    const resp = await fetchWithTimeout(
+      `${GITHUB_API}/repos/${repo}/releases/${releaseId}/assets?per_page=100&page=${page}`,
+      env,
+    );
+    const list = (await resp.json()) as Array<{ name: string; browser_download_url: string }>;
+    if (!Array.isArray(list) || list.length === 0) break;
+    all.push(...list);
+    if (assetMatch && Object.keys(matchAssetUrls(all, assetMatch)).length >= Object.keys(assetMatch).length) {
+      break;
+    }
+    if (list.length < 100) break;
+  }
+  return all;
+}
+
+/**
  * 调用 GET /repos/{repo}/releases/latest，解析 tag_name 作为版本号。
  * 若配置了 assetMatch，则从 assets 中匹配各平台文件 URL；
  * 否则使用 platformUrls 模板 + {version} 替换。
@@ -744,8 +864,27 @@ async function fetchGitHubLatest(
     if (!tag) throw e;
     return tag;
   }
-  const assets = data.assets ?? [];
-  const assetUrls = assetMatch ? matchAssetUrls(assets, assetMatch) : undefined;
+  let assets = data.assets ?? [];
+  let assetUrls = assetMatch ? matchAssetUrls(assets, assetMatch) : undefined;
+  // GitHub 的 release 内联资产列表会被截断（单个 release 资产数上限很低），
+  // 多资产仓库（如 Temurin 有 200+ 个）会匹配不到目标文件，导致版本号更新、
+  // 链接却停在旧版本。这里在缺平台时按 release id 分页拉取完整资产再匹配。
+  const assetMissing = assetMatch
+    ? Object.keys(assetMatch).some((p) => !assetUrls?.[p as keyof typeof assetUrls])
+    : false;
+  if (assetMatch && assetMissing && typeof data.id === 'number') {
+    try {
+      const full = await fetchAllReleaseAssets(repo, data.id, env, assetMatch);
+      const fullUrls = matchAssetUrls(full, assetMatch);
+      // 以「匹配到的平台数」判断是否补齐成功（内联列表可能长度不为 0 却缺少目标文件）
+      if (Object.keys(fullUrls).length > Object.keys(assetUrls ?? {}).length) {
+        assets = full;
+        assetUrls = fullUrls;
+      }
+    } catch {
+      // 完整资产拉取失败：维持内联结果，由同步的版本一致性校验兜底告警
+    }
+  }
   let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
   if (checksumMatch) {
     checksums = await fetchChecksums(assets, checksumMatch, env);
@@ -1088,6 +1227,8 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     }
 
     const resolved: PlatformUrls = { ...(entry.platformUrls ?? {}) };
+    /** 本条目同步中发现的「链接可疑」信息：不阻断同步，随结果写入健康度供排查 */
+    const warnings: string[] = [];
     await Promise.all(
       (['windows', 'macos', 'linux'] as const).map(async (plat) => {
         const fromAsset = assetUrls?.[plat];
@@ -1098,13 +1239,30 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         const tpl = templates[plat] ?? entry.platformUrls?.[plat];
         if (!tpl) return;
         const candidate = replaceVars(tpl, newVersion);
+        // 版本一致性：链接中的版本号与目录版本对不上时，优先回退到上一版链接并记录告警。
+        // 放在「链接未变化」短路之前，才能发现「模板已退化为具体旧地址」导致的静默陈旧链接。
+        if (!urlVersionMatches(candidate, newVersion)) {
+          const fallback = oldUrls[plat];
+          resolved[plat] = fallback ?? candidate;
+          const msg = `${plat}: 链接版本与目录版本 ${newVersion} 不一致${fallback && fallback !== candidate ? '，已回退旧链接' : ''}`;
+          warnings.push(msg);
+          console.warn(`[sync] ${entry.id} ${msg}: ${candidate}`);
+          return;
+        }
         // 链接未变化（版本未变或模板无版本占位符）：无需探测，直接复用
         if (candidate === oldUrls[plat]) {
           resolved[plat] = candidate;
           return;
         }
-        const verdict = await probeUrlVerdict(candidate, env);
-        resolved[plat] = verdict === 'bad' && oldUrls[plat] ? oldUrls[plat] : candidate;
+        const probe = await probeUrlDetails(candidate, env);
+        // 大小交叉校验：目录 size 是人工估算，仅在大幅偏离时标记可疑，不影响采用
+        const sizeIssue = describeSizeMismatch(entry.size, probe.size);
+        if (sizeIssue) {
+          const msg = `${plat}: ${sizeIssue}`;
+          warnings.push(msg);
+          console.warn(`[sync] ${entry.id} ${msg}: ${candidate}`);
+        }
+        resolved[plat] = probe.verdict === 'bad' && oldUrls[plat] ? oldUrls[plat] : candidate;
       }),
     );
     if (Object.keys(templates).length > 0) {
@@ -1134,7 +1292,13 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     entry.sha256 = entry.checksums?.windows ?? '';
 
     entry.lastSyncedAt = new Date().toISOString();
-    return { id: entry.id, ok: true, oldVersion, newVersion };
+    return {
+      id: entry.id,
+      ok: true,
+      oldVersion,
+      newVersion,
+      warning: warnings.length > 0 ? warnings.join('; ').slice(0, 300) : undefined,
+    };
   } catch (e) {
     return {
       id: entry.id,
@@ -1403,6 +1567,11 @@ export async function syncBatch(
           .filter((r) => !r.ok)
           .slice(0, 30)
           .map((r) => ({ id: r.id, error: (r.error ?? 'unknown').slice(0, 200) })),
+        // 成功但链接可疑的条目（版本不一致 / 大小明显偏离），同样截断控制体积
+        lastBatchWarnings: results
+          .filter((r) => r.ok && r.warning)
+          .slice(0, 30)
+          .map((r) => ({ id: r.id, warning: (r.warning ?? '').slice(0, 200) })),
       };
       await env.CATALOG_CACHE.put(SYNC_HEALTH_KEY, JSON.stringify(health), {
         expirationTtl: SYNC_HEALTH_TTL,
