@@ -155,5 +155,10 @@ export function importProfileText(text: string): ProfileImportResult {
       skipped += 1;
     }
   }
+  if (imported > 0 && typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('downloads-change'));
+    window.dispatchEvent(new CustomEvent('favorites-change'));
+    window.dispatchEvent(new CustomEvent('recent-views-change'));
+  }
   return { imported, skipped };
 }
