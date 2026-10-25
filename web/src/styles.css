@@ -3597,6 +3597,9 @@ mark.hl {
   font-size: 12px;
   color: var(--text-faint);
 }
+.updates-count-highlight {
+  color: var(--neon-green);
+}
 .updates-filters {
   display: flex;
   flex-wrap: wrap;
@@ -3622,6 +3625,20 @@ mark.hl {
   color: var(--neon-cyan);
   border-color: var(--neon-cyan);
   background: rgba(106, 155, 204, 0.1);
+}
+.updates-filter-favorites.active,
+.updates-filter-favorites:hover {
+  color: var(--neon-green);
+  border-color: var(--neon-green);
+  background: rgba(79, 125, 85, 0.1);
+}
+.updates-new-badge {
+  padding: 1px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--neon-green);
+  border: 1px solid rgba(79, 125, 85, 0.45);
+  border-radius: var(--radius-xs);
 }
 .updates-feed {
   position: relative;
