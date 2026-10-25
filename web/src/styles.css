@@ -9547,3 +9547,146 @@ mark.hl {
     margin-bottom: 10px;
   }
 }
+
+
+/* ===== 运行状态中心 ===== */
+.home-status-wrap {
+  margin: 0 0 30px;
+}
+
+.status-dashboard {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--translucent-panel);
+  box-shadow: var(--shadow-sm);
+  padding: 20px;
+}
+
+.status-dashboard.has-warning {
+  border-color: rgba(192, 138, 62, 0.34);
+}
+
+.status-dashboard-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.status-dashboard-eyebrow {
+  display: block;
+  color: var(--neon-green);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.12em;
+  margin-bottom: 3px;
+}
+
+.status-dashboard-title {
+  color: var(--text-main);
+  font-size: 20px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.status-dashboard-sub {
+  color: var(--text-faint);
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+.status-dashboard-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 7px 12px;
+  color: var(--text-dim);
+  background: var(--bg-raised);
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.status-dashboard-refresh:hover:not(:disabled) {
+  color: var(--neon-cyan);
+  border-color: var(--neon-cyan);
+}
+
+.status-dashboard-refresh:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.status-dashboard-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.status-dashboard-card {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg-raised);
+  border-top: 3px solid var(--line-bright);
+}
+
+.status-dashboard-card.is-ok { border-top-color: var(--neon-green); }
+.status-dashboard-card.is-warn { border-top-color: var(--neon-yellow); }
+.status-dashboard-card.is-fail { border-top-color: var(--neon-pink); }
+.status-dashboard-card.is-loading { border-top-color: var(--line-bright); }
+
+.status-dashboard-card-label {
+  display: block;
+  color: var(--text-faint);
+  font-size: 12px;
+  margin-bottom: 7px;
+}
+
+.status-dashboard-card strong {
+  display: block;
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: 18px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-dashboard-card small {
+  display: block;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  margin-top: 5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.status-dashboard-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 14px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  .status-dashboard-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 640px) {
+  .status-dashboard { padding: 15px; }
+  .status-dashboard-head { align-items: stretch; flex-direction: column; gap: 12px; }
+  .status-dashboard-refresh { align-self: flex-start; }
+  .status-dashboard-grid { gap: 8px; }
+  .status-dashboard-card { padding: 11px; }
+  .status-dashboard-card strong { font-size: 16px; }
+  .status-dashboard-foot { display: grid; gap: 4px; }
+}

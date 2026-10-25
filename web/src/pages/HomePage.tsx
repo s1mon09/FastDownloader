@@ -38,6 +38,7 @@ import {
 } from '../search';
 import SoftwareCard from '../components/SoftwareCard';
 import Explainer from '../components/Explainer';
+import StatusDashboard from '../components/StatusDashboard';
 import { APP_VERSION } from '../components/Layout';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import { getRecentViews, clearRecentViews } from '../recent';
@@ -832,6 +833,10 @@ export default function HomePage() {
           </div>
         </div>
       </section>
+      </div>
+
+      <div className="home-status-wrap reveal" style={{ animationDelay: '300ms' }}>
+        <StatusDashboard />
       </div>
 
       {/* 热门下载排行（基于服务端统计，无搜索/筛选时展示） */}
