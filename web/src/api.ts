@@ -180,6 +180,37 @@ export async function getMirrorTargets(): Promise<MirrorTarget[]> {
   return request<{ data: MirrorTarget[] }>('/api/mirror-test').then((r) => r.data);
 }
 
+/** 服务端出口视角的镜像 24 小时状态点。 */
+export interface MirrorHealthPoint {
+  t: string;
+  ok: boolean;
+  latency: number;
+  status: number;
+}
+
+export interface MirrorHealthSummary {
+  id: string;
+  name: string;
+  url: string;
+  samples: MirrorHealthPoint[];
+  availability: number | null;
+  averageLatency: number | null;
+  p95Latency: number | null;
+  consecutiveFailures: number;
+  sampleCount: number;
+}
+
+export interface MirrorHealthResponse {
+  updatedAt: string | null;
+  windowHours: 24;
+  data: MirrorHealthSummary[];
+}
+
+/** 获取服务端定时采集的镜像 24 小时历史摘要。 */
+export async function getMirrorHealth(): Promise<MirrorHealthResponse> {
+  return request<MirrorHealthResponse>('/api/mirror-health');
+}
+
 /**
  * 测试镜像延迟：向镜像 URL 发送 HEAD 请求，测量响应时间。
  *

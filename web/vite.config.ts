@@ -39,13 +39,17 @@ export default defineConfig(({ mode }) => {
       registerType: 'autoUpdate',
       injectRegister: false,
       includeAssets: ['favicon.svg'],
-      manifest: {
-        name: '镜像下载加速平台',
-        short_name: 'MIRROR_STATION',
-        description: '汇集主流编程语言、浏览器、编辑器与开发工具的国内加速镜像下载',
+        manifest: {
+          name: '镜像下载加速平台',
+          short_name: 'MIRROR_STATION',
+          id: '/',
+          description: '汇集主流编程语言、浏览器、编辑器与开发工具的国内加速镜像下载',
         theme_color: '#f6f4ee',
         background_color: '#f6f4ee',
-        display: 'standalone',
+          display: 'standalone',
+          display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
+          orientation: 'any',
+          categories: ['development', 'utilities'],
         start_url: '/',
         scope: '/',
         lang: 'zh-CN',
@@ -80,13 +84,26 @@ export default defineConfig(({ mode }) => {
         // 运行时缓存 API 请求
         runtimeCaching: [
           {
-            urlPattern: /\/api\/catalog/,
-            handler: 'StaleWhileRevalidate',
+            urlPattern: /\/api\/(catalog|mirror-test|mirror-health)/,
+            handler: 'NetworkFirst',
             options: {
-              cacheName: 'api-catalog',
+              cacheName: 'offline-data-pack',
+              networkTimeoutSeconds: 4,
               expiration: {
-                maxAgeSeconds: 300, // 5 分钟
-                maxEntries: 10,
+                maxAgeSeconds: 86400, // 24 小时
+                maxEntries: 40,
+              },
+            },
+          },
+          {
+            urlPattern: /\/feed\.(json|xml)$/,
+            handler: 'NetworkFirst',
+            options: {
+              cacheName: 'offline-update-feed',
+              networkTimeoutSeconds: 4,
+              expiration: {
+                maxAgeSeconds: 86400,
+                maxEntries: 4,
               },
             },
           },

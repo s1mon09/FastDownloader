@@ -7,6 +7,9 @@ import { getCatalog, ApiError } from '../api';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import { categoryTheme, formatFileSize, formatReleaseDate } from '../utils';
 import { formatRelativeTime } from '../recent';
+import { getFavorites } from '../favorites';
+import type { FavoriteItem } from '../favorites';
+import { hasNewerVersion } from '../downloads';
 import LoadingQuips from '../components/LoadingQuips';
 import { ErrorState } from '../components/home/HomeStates';
 
@@ -67,6 +70,8 @@ export default function UpdatesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
   /** 是否已有可展示数据（用于区分「首次加载失败」与「后台刷新失败」） */
   const hasDataRef = useRef(false);
 
@@ -111,15 +116,39 @@ export default function UpdatesPage() {
 
   const feed = useMemo(() => buildFeed(items), [items]);
 
+  // 收藏数据只保存在本机；不上传账号信息，也不要求登录。
+  useEffect(() => {
+    const refresh = () => setFavorites(getFavorites());
+    refresh();
+    window.addEventListener('favorites-change', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('favorites-change', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
+
   // 动态流中实际出现的类别（用于筛选条，避免列出空类别）
   const availableCategories = useMemo(() => {
     const present = new Set<string>(items.map((s) => s.category));
     return CATEGORY_META.filter((c) => c.key && present.has(c.key));
   }, [items]);
 
+  const favoriteMap = useMemo(() => new Map(favorites.map((item) => [item.id, item])), [favorites]);
   const visibleFeed = useMemo(
-    () => (category ? feed.filter((f) => f.software.category === category) : feed),
-    [feed, category],
+    () => feed.filter((f) => {
+      if (category && f.software.category !== category) return false;
+      if (favoritesOnly && !favoriteMap.has(f.software.id)) return false;
+      return true;
+    }),
+    [feed, category, favoritesOnly, favoriteMap],
+  );
+  const favoriteUpdateCount = useMemo(
+    () => favorites.filter((favorite) => {
+      const current = items.find((item) => item.id === favorite.id);
+      return Boolean(current && favorite.version && hasNewerVersion(favorite.version, current.version));
+    }).length,
+    [favorites, items],
   );
 
   // 有明确发行时间的条目数（用于顶部说明）
@@ -139,11 +168,14 @@ export default function UpdatesPage() {
 
       {!loading && !error && (
         <div className="updates-toolbar reveal" style={{ animationDelay: '60ms' }}>
-          <div className="updates-count">
-            共 <b>{visibleFeed.length}</b> 条动态
-            {datedCount > 0 && <span className="updates-count-note">其中 {datedCount} 条含官方发行时间</span>}
-          </div>
-          <div className="updates-filters" role="tablist" aria-label="按类别筛选">
+            <div className="updates-count">
+              共 <b>{visibleFeed.length}</b> 条动态
+              {datedCount > 0 && <span className="updates-count-note">其中 {datedCount} 条含官方发行时间</span>}
+              {favoritesOnly && favoriteUpdateCount > 0 && (
+                <span className="updates-count-note updates-count-highlight">{favoriteUpdateCount} 个收藏有新版本</span>
+              )}
+            </div>
+            <div className="updates-filters" role="tablist" aria-label="按类别筛选">
             <button
               type="button"
               role="tab"
@@ -152,6 +184,16 @@ export default function UpdatesPage() {
               onClick={() => setCategory('')}
             >
               全部
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={favoritesOnly}
+              className={`updates-filter updates-filter-favorites${favoritesOnly ? ' active' : ''}`}
+              onClick={() => setFavoritesOnly((value) => !value)}
+              title={favorites.length > 0 ? '只查看本机收藏的软件更新' : '还没有收藏软件'}
+            >
+              我的收藏{favorites.length > 0 ? ` · ${favorites.length}` : ''}
             </button>
             {availableCategories.map((c) => (
               <button
@@ -203,6 +245,10 @@ export default function UpdatesPage() {
                   <div className="updates-item-head">
                     <span className="updates-name">{entry.software.name}</span>
                     <span className="updates-version">v{entry.software.version}</span>
+                    {favoriteMap.get(entry.software.id)?.version
+                      && hasNewerVersion(favoriteMap.get(entry.software.id)!.version!, entry.software.version) && (
+                      <span className="updates-new-badge">收藏有新版本</span>
+                    )}
                     <span className="tag updates-cat">
                       {CATEGORY_LABELS[entry.software.category] ?? entry.software.category}
                     </span>

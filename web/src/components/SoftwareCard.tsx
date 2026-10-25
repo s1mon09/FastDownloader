@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
-import { categoryTheme, formatFileSize } from '../utils';
+import { categoryTheme, formatFileSize, formatReleaseDate } from '../utils';
 import { highlight } from '../search';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getDownloadedVersion, hasNewerVersion } from '../downloads';
@@ -60,6 +60,8 @@ function SoftwareCardInner({
       || (!recommendedArchitecture && (!currentArchitecture || currentArchitecture === 'x64')))
     ? formatFileSize(software.size)
     : '以所选安装包为准';
+  const hasChecksum = Boolean(software.sha256 || Object.values(software.checksums ?? {}).some(Boolean));
+  const syncLabel = formatReleaseDate(software.lastSyncedAt);
 
   // 家族父条目（多版本合一）：无自身下载地址，需进入详情页选择具体版本
   const isFamily = Boolean(software.family && software.members?.length);
@@ -201,6 +203,12 @@ function SoftwareCardInner({
               暂不可用
             </span>
           )}
+          <span
+            className={`card-verification-badge ${hasChecksum ? 'verified' : 'unverified'}`}
+            title={hasChecksum ? '目录提供了至少一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，下载后请到官网核对签名'}
+          >
+            {hasChecksum ? 'SHA256 已提供' : '未验证'}
+          </span>
         </div>
 
         <div className="card-title-row">
@@ -230,6 +238,12 @@ function SoftwareCardInner({
             <span className="k">厂商:</span>
             <span className="v">{software.vendor}</span>
           </span>
+          {syncLabel && (
+            <span title={`目录同步时间：${software.lastSyncedAt}`}>
+              <span className="k">更新:</span>
+              <span className="v">{syncLabel}</span>
+            </span>
+          )}
         </div>
       </div>
 

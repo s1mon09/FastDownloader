@@ -50,8 +50,10 @@ import { CATEGORY_META } from '../../../shared/constants';
 import {
   readPlatformFilterPref,
   readSortPref,
+  readVerifiedFilterPref,
   SORT_OPTIONS,
   writePlatformFilterPref,
+  writeVerifiedFilterPref,
   writeSortPref,
 } from './home/preferences';
 import type { SortKey } from './home/preferences';
@@ -307,6 +309,12 @@ export default function HomePage() {
   useEffect(() => {
     writePlatformFilterPref(onlyMyPlatform);
   }, [onlyMyPlatform]);
+
+  // 可信下载筛选：只展示目录已提供官方 SHA-256 的软件
+  const [onlyVerified, setOnlyVerified] = useState<boolean>(readVerifiedFilterPref);
+  useEffect(() => {
+    writeVerifiedFilterPref(onlyVerified);
+  }, [onlyVerified]);
 
   // 搜索输入防抖
   useEffect(() => {
@@ -583,6 +591,9 @@ export default function HomePage() {
       case 'name':
         arr.sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
         break;
+      case 'updated':
+        arr.sort((a, b) => (Date.parse(b.lastSyncedAt ?? '') || 0) - (Date.parse(a.lastSyncedAt ?? '') || 0));
+        break;
       case 'size-asc':
         arr.sort((a, b) => (a.size || 0) - (b.size || 0));
         break;
@@ -598,12 +609,15 @@ export default function HomePage() {
 
   // 应用「只看支持本机」筛选（在排序之后，保持排序结果稳定）
   const visibleItems = useMemo(() => {
-    if (!onlyMyPlatform || !currentPlatformKnown) return sortedItems;
-    return sortedItems.filter(
-      (s) => getSupportedPlatforms(s).includes(currentPlatform)
-        && supportsDeviceArchitecture(s, currentPlatform, currentArchitectureKnown ? currentArchitecture : null),
-    );
-  }, [sortedItems, onlyMyPlatform, currentPlatformKnown, currentPlatform, currentArchitecture, currentArchitectureKnown]);
+    return sortedItems.filter((s) => {
+      if (onlyMyPlatform && currentPlatformKnown && (
+        !getSupportedPlatforms(s).includes(currentPlatform)
+        || !supportsDeviceArchitecture(s, currentPlatform, currentArchitectureKnown ? currentArchitecture : null)
+      )) return false;
+      if (onlyVerified && !Boolean(s.sha256 || Object.values(s.checksums ?? {}).some(Boolean))) return false;
+      return true;
+    });
+  }, [sortedItems, onlyMyPlatform, onlyVerified, currentPlatformKnown, currentPlatform, currentArchitecture, currentArchitectureKnown]);
 
   const activeCategory = CATEGORY_META.find((c) => c.key === category);
 
@@ -862,6 +876,9 @@ export default function HomePage() {
                     已隐藏 {items.length - visibleItems.length} 个不支持 {PLATFORM_LABELS_FULL[currentPlatform]}{currentArchitectureKnown ? ` · ${architectureLabel(currentArchitecture, currentPlatform)}` : ''} 的软件
                   </span>
                 )}
+                {onlyVerified && (
+                  <span className="results-tag results-tag-verified">仅显示已提供 SHA256</span>
+                )}
                 {activeCategory && activeCategory.key && (
                   <span className="results-tag">{activeCategory.label}</span>
                 )}
@@ -887,7 +904,17 @@ export default function HomePage() {
                     ? platformSource === 'unsupported' ? '检测到移动设备（请选择桌面系统）' : '请先确认操作系统'
                     : currentArchitectureKnown
                       ? `只看适配项（${PLATFORM_LABELS_FULL[currentPlatform]} · ${currentArchitecture}）`
-                      : `只看 ${PLATFORM_LABELS_FULL[currentPlatform]} 可用项（芯片未识别）`}
+                    : `只看 ${PLATFORM_LABELS_FULL[currentPlatform]} 可用项（芯片未识别）`}
+                </button>
+                <button
+                  type="button"
+                  className={`verification-filter-toggle${onlyVerified ? ' active' : ''}`}
+                  aria-pressed={onlyVerified}
+                  onClick={() => setOnlyVerified((v) => !v)}
+                  title="只显示目录中有官方 SHA-256 校验和的软件"
+                >
+                  <span className="vft-dot" aria-hidden="true" />
+                  {onlyVerified ? '已校验优先' : '只看已校验'}
                 </button>
                 {items.length > 1 && (
                   <label className="sort-control">
@@ -925,12 +952,13 @@ export default function HomePage() {
               : undefined
           }
           onReset={
-            query || category || onlyMyPlatform
+            query || category || onlyMyPlatform || onlyVerified
               ? () => {
                   setQuery('');
                   setDebouncedQuery('');
                   setCategory('');
                   setOnlyMyPlatform(false);
+                  setOnlyVerified(false);
                 }
               : undefined
           }

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { getMirrorTargets, getFailureReports, getSyncStatus, testMirrorLatency, ApiError } from '../api';
-import type { MirrorTarget, FailureReportEntry, SyncStatusResponse } from '../api';
+import { getMirrorTargets, getMirrorHealth, getFailureReports, getSyncStatus, testMirrorLatency, ApiError } from '../api';
+import type { MirrorTarget, MirrorHealthSummary, FailureReportEntry, SyncStatusResponse } from '../api';
 import { formatReleaseDate } from '../utils';
 import Explainer from '../components/Explainer';
 import CopyButton from '../components/CopyButton';
@@ -63,6 +63,23 @@ type LatencyState = 'idle' | 'testing' | number;
 /** 测速并发上限，避免一次性发起过多跨域请求被镜像站限流 */
 const PROBE_CONCURRENCY = 6;
 
+/** 将 144 个十分钟采样压缩为最多 48 根柱，保留 24 小时趋势且适合手机屏幕。 */
+function compressSamples(samples: MirrorHealthSummary['samples'], max = 48) {
+  if (samples.length <= max) return samples;
+  const size = Math.ceil(samples.length / max);
+  return Array.from({ length: Math.ceil(samples.length / size) }, (_, index) => {
+    const bucket = samples.slice(index * size, (index + 1) * size);
+    const ok = bucket.every((sample) => sample.ok);
+    const latencies = bucket.filter((sample) => sample.ok && sample.latency > 0).map((sample) => sample.latency);
+    return {
+      ...bucket[bucket.length - 1],
+      ok,
+      latency: latencies.length > 0 ? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length) : 0,
+      t: bucket[0].t,
+    };
+  });
+}
+
 /** 按延迟返回颜色 */
 function latencyColor(state: LatencyState): string {
   if (state === 'idle' || state === 'testing') return 'var(--text-faint)';
@@ -102,6 +119,8 @@ export default function MirrorStatusPage() {
   const [reports, setReports] = useState<FailureReportEntry[]>([]);
   // 同步与链接健康度（数据来自 GET /api/sync），让普通用户也能看到数据新鲜度与可疑链接
   const [syncStatus, setSyncStatus] = useState<SyncStatusResponse | null>(null);
+  const [mirrorHistory, setMirrorHistory] = useState<MirrorHealthSummary[]>([]);
+  const [mirrorHistoryUpdatedAt, setMirrorHistoryUpdatedAt] = useState<string | null>(null);
   const abortRef = useRef(false);
 
   // SEO：动态 title 和 meta description
@@ -144,6 +163,23 @@ export default function MirrorStatusPage() {
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // 服务端历史与浏览器实时测速分开加载：前者反映 Cloudflare 出口，后者反映用户本地网络。
+  useEffect(() => {
+    let cancelled = false;
+    getMirrorHealth()
+      .then((response) => {
+        if (cancelled) return;
+        setMirrorHistory(response.data);
+        setMirrorHistoryUpdatedAt(response.updatedAt);
+      })
+      .catch(() => {
+        // 首次部署尚未产生快照时隐藏历史区，不影响浏览器实时测速。
       });
     return () => {
       cancelled = true;
@@ -435,6 +471,45 @@ export default function MirrorStatusPage() {
             <div className="status-timestamp">
               最后测速：{new Date(lastTestedAt).toLocaleTimeString('zh-CN')}
             </div>
+          )}
+
+          {mirrorHistory.length > 0 && (
+            <section className="mirror-history-panel reveal" aria-label="镜像 24 小时历史状态">
+              <div className="mirror-history-head">
+                <div>
+                  <h2 className="mirror-history-title">24 小时服务端历史</h2>
+                  <p className="mirror-history-sub">
+                    每 10 分钟采样一次，反映服务端出口可达性；最后更新 {mirrorHistoryUpdatedAt ? new Date(mirrorHistoryUpdatedAt).toLocaleString('zh-CN') : '未知'}。
+                  </p>
+                </div>
+                <span className="mirror-history-legend"><i className="history-legend-ok" />可用 <i className="history-legend-fail" />失败</span>
+              </div>
+              <div className="mirror-history-list">
+                {mirrorHistory.map((item) => (
+                  <div className="mirror-history-row" key={item.id}>
+                    <div className="mirror-history-meta">
+                      <span className="mirror-history-name">{item.name}</span>
+                      <span className="mirror-history-stats">
+                        {item.availability == null ? '暂无样本' : `${item.availability}% 可用`}
+                        {item.averageLatency != null ? ` · 平均 ${item.averageLatency}ms` : ''}
+                        {item.p95Latency != null ? ` · P95 ${item.p95Latency}ms` : ''}
+                        {item.consecutiveFailures > 0 ? ` · 连续失败 ${item.consecutiveFailures}` : ''}
+                      </span>
+                    </div>
+                    <div className="mirror-history-bars" aria-label={`${item.name} 最近 24 小时状态`}>
+                      {compressSamples(item.samples).map((sample, index) => (
+                        <span
+                          className={`mirror-history-bar ${sample.ok ? 'ok' : 'fail'}`}
+                          key={`${sample.t}-${index}`}
+                          style={{ height: sample.ok ? `${Math.min(100, Math.max(20, sample.latency / 10))}%` : '24%' }}
+                          title={`${new Date(sample.t).toLocaleString('zh-CN')} · ${sample.ok ? `${sample.latency}ms` : '失败'}`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
           )}
 
           {/* 按包管理器分组展示 */}

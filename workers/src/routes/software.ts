@@ -34,6 +34,28 @@ interface PlatformManifest {
   url: string | null;
   checksum: string | null;
   architectures: Partial<Record<UrlArchitecture, string>>;
+  commands: {
+    curl: string | null;
+    wget: string | null;
+    powershell: string | null;
+    verify: string | null;
+  };
+}
+
+/** 从成品下载地址取一个适合命令行的文件名；不把上游 query 当作文件名。 */
+function filenameFromUrl(raw: string | null): string {
+  if (!raw) return 'download';
+  try {
+    const pathname = new URL(raw).pathname;
+    const segment = pathname.split('/').filter(Boolean).pop();
+    return segment ? decodeURIComponent(segment).replace(/[\\/\r\n"']/g, '_') : 'download';
+  } catch {
+    return 'download';
+  }
+}
+
+function shellQuote(value: string): string {
+  return `'${value.replace(/'/g, "'\\''")}'`;
 }
 
 function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefined {
@@ -47,10 +69,27 @@ function buildPlatform(entry: SoftwareEntry, platform: UrlPlatform): PlatformMan
     const url = resolveArchitectureUrl(entry, platform, architecture);
     if (url) architectures[architecture] = url;
   }
+  const url = resolvePlatformUrl(entry, platform);
+  const checksum = entry.checksums?.[platform] ?? (platform === 'windows' ? entry.sha256 : null);
+  const filename = filenameFromUrl(url);
+  const quotedUrl = url ? shellQuote(url) : null;
+  const quotedFilename = shellQuote(filename);
   return {
-    url: resolvePlatformUrl(entry, platform),
-    checksum: entry.checksums?.[platform] ?? (platform === 'windows' ? entry.sha256 : null),
+    url,
+    checksum,
     architectures,
+    commands: {
+      curl: quotedUrl ? `curl -fL --retry 3 --retry-delay 1 -o ${quotedFilename} ${quotedUrl}` : null,
+      wget: quotedUrl ? `wget --https-only --show-progress -O ${quotedFilename} ${quotedUrl}` : null,
+      powershell: quotedUrl
+        ? `Invoke-WebRequest -Uri ${JSON.stringify(url)} -OutFile ${JSON.stringify(filename)}`
+        : null,
+      verify: checksum
+        ? platform === 'windows'
+          ? `if ((Get-FileHash ${JSON.stringify(filename)} -Algorithm SHA256).Hash -ne '${checksum.toUpperCase()}') { throw 'SHA256 mismatch' }`
+          : `echo '${checksum.toLowerCase()}  ${filename.replace(/'/g, "'\\''")}' | sha256sum -c -`
+        : null,
+    },
   };
 }
 
@@ -111,6 +150,14 @@ software.get('/:id', async (c) => {
       windows: entry.checksums?.windows ?? entry.sha256 ?? null,
       macos: entry.checksums?.macos ?? null,
       linux: entry.checksums?.linux ?? null,
+    },
+    verification: {
+      status: (entry.checksums?.windows ?? entry.checksums?.macos ?? entry.checksums?.linux ?? entry.sha256)
+        ? 'sha256_available'
+        : 'unverified',
+      message: (entry.checksums?.windows ?? entry.checksums?.macos ?? entry.checksums?.linux ?? entry.sha256)
+        ? '官方已提供至少一个平台的 SHA-256，请按目标平台选择对应摘要。'
+        : '官方未提供 SHA-256；下载内容需要通过官网签名或其他官方渠道核对。',
     },
     platforms,
     ...(variants.length > 0 ? { variants } : {}),

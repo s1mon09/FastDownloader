@@ -1,0 +1,149 @@
+import type { Env } from './types';
+import { buildMirrorTargets } from './routes/mirrortest';
+
+const KV_KEY = 'mirror-health:v1';
+const WINDOW_MS = 24 * 60 * 60 * 1000;
+const MAX_SAMPLES = 144;
+const MAX_PROBES = 24;
+const PROBE_TIMEOUT_MS = 5000;
+
+export interface MirrorHealthPoint {
+  t: string;
+  ok: boolean;
+  latency: number;
+  status: number;
+}
+
+interface StoredMirrorSeries {
+  id: string;
+  name: string;
+  url: string;
+  samples: MirrorHealthPoint[];
+}
+
+interface StoredMirrorHealth {
+  updatedAt: string;
+  series: StoredMirrorSeries[];
+}
+
+export interface MirrorHealthSummary extends StoredMirrorSeries {
+  availability: number | null;
+  averageLatency: number | null;
+  p95Latency: number | null;
+  consecutiveFailures: number;
+  sampleCount: number;
+}
+
+function getProbeTargets(): { id: string; name: string; url: string }[] {
+  const seen = new Set<string>();
+  const targets: { id: string; name: string; url: string }[] = [];
+  for (const group of buildMirrorTargets()) {
+    for (const mirror of group.mirrors) {
+      try {
+        const origin = new URL(mirror.url).origin;
+        if (seen.has(origin)) continue;
+        seen.add(origin);
+        targets.push({ id: origin, name: mirror.name, url: origin });
+      } catch {
+        // 忽略目录中的非法镜像 URL，不让单个数据错误阻断整批探测。
+      }
+    }
+  }
+  return targets.slice(0, MAX_PROBES);
+}
+
+async function probe(url: string): Promise<MirrorHealthPoint> {
+  const started = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, {
+      method: 'HEAD',
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: { 'User-Agent': 'FastDownloader-MirrorHealth/1.0' },
+    });
+    const latency = Date.now() - started;
+    return {
+      t: new Date().toISOString(),
+      ok: response.status >= 200 && response.status < 400,
+      latency,
+      status: response.status,
+    };
+  } catch {
+    return { t: new Date().toISOString(), ok: false, latency: Date.now() - started, status: 0 };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function readStored(env: Env): Promise<StoredMirrorHealth> {
+  try {
+    const value = await env.CATALOG_CACHE.get(KV_KEY, 'json');
+    if (!value || typeof value !== 'object') return { updatedAt: '', series: [] };
+    const data = value as Partial<StoredMirrorHealth>;
+    return {
+      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
+      series: Array.isArray(data.series) ? data.series : [],
+    };
+  } catch {
+    return { updatedAt: '', series: [] };
+  }
+}
+
+/** 由定时任务调用：每 10 分钟记录一次服务端出口视角的镜像状态。 */
+export async function recordMirrorHealth(env: Env): Promise<void> {
+  const targets = getProbeTargets();
+  if (targets.length === 0) return;
+  const previous = await readStored(env);
+  const oldById = new Map(previous.series.map((series) => [series.id, series]));
+  const results = await Promise.all(targets.map(async (target) => ({ target, point: await probe(target.url) })));
+  const now = Date.now();
+  const series = results.map(({ target, point }) => {
+    const old = oldById.get(target.id);
+    const samples = [...(old?.samples ?? []), point].filter((sample) => {
+      const time = Date.parse(sample.t);
+      return Number.isFinite(time) && now - time <= WINDOW_MS;
+    }).slice(-MAX_SAMPLES);
+    return { id: target.id, name: target.name, url: target.url, samples };
+  });
+  await env.CATALOG_CACHE.put(KV_KEY, JSON.stringify({ updatedAt: new Date().toISOString(), series }));
+}
+
+function percentile(values: number[], percentileRank: number): number | null {
+  if (values.length === 0) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const index = Math.min(sorted.length - 1, Math.ceil((percentileRank / 100) * sorted.length) - 1);
+  return Math.round(sorted[Math.max(0, index)]);
+}
+
+export function summarizeMirrorSeries(series: StoredMirrorSeries, now = Date.now()): MirrorHealthSummary {
+  const samples = series.samples.filter((sample) => {
+    const time = Date.parse(sample.t);
+    return Number.isFinite(time) && now - time <= WINDOW_MS;
+  });
+  const okCount = samples.filter((sample) => sample.ok).length;
+  const latencies = samples.filter((sample) => sample.ok && sample.latency > 0).map((sample) => sample.latency);
+  let consecutiveFailures = 0;
+  for (let i = samples.length - 1; i >= 0 && !samples[i].ok; i -= 1) consecutiveFailures += 1;
+  return {
+    ...series,
+    samples,
+    availability: samples.length > 0 ? Math.round((okCount / samples.length) * 1000) / 10 : null,
+    averageLatency: latencies.length > 0 ? Math.round(latencies.reduce((sum, value) => sum + value, 0) / latencies.length) : null,
+    p95Latency: percentile(latencies, 95),
+    consecutiveFailures,
+    sampleCount: samples.length,
+  };
+}
+
+export async function getMirrorHealth(env: Env): Promise<{ updatedAt: string | null; windowHours: 24; data: MirrorHealthSummary[] }> {
+  const stored = await readStored(env);
+  return {
+    updatedAt: stored.updatedAt || null,
+    windowHours: 24,
+    data: stored.series.map((series) => summarizeMirrorSeries(series)),
+  };
+}
+
+export { MAX_PROBES, MAX_SAMPLES, WINDOW_MS };

@@ -26,7 +26,12 @@ export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile
     return { platform: null, architecture: null, unsupportedMobile: false };
   }
 
-  const uaData = (navigator as Navigator & { userAgentData?: UserAgentDataHints }).userAgentData;
+  const legacyNavigator = navigator as Navigator & {
+    userAgentData?: UserAgentDataHints;
+    oscpu?: string;
+    cpuClass?: string;
+  };
+  const uaData = legacyNavigator.userAgentData;
   let hints: { platform?: string; architecture?: string; bitness?: string } = {};
   if (uaData?.getHighEntropyValues) {
     try {
@@ -41,8 +46,9 @@ export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile
     mobileHint: uaData?.mobile,
     userAgent: navigator.userAgent ?? '',
     legacyPlatform: navigator.platform ?? '',
-    maxTouchPoints: navigator.maxTouchPoints ?? 0,
+    maxTouchPoints: Number.isFinite(navigator.maxTouchPoints) ? navigator.maxTouchPoints : 0,
     architectureHint: hints.architecture ?? uaData?.architecture,
     bitnessHint: hints.bitness ?? uaData?.bitness,
+    legacyArchitectureHint: legacyNavigator.oscpu ?? legacyNavigator.cpuClass,
   });
 }

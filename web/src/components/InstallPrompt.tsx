@@ -30,8 +30,8 @@ export default function InstallPrompt() {
     <button
       className="install-btn"
       onClick={onInstall}
-      title="安装到桌面，像应用一样使用"
-      aria-label="安装应用到桌面"
+      title="安装离线加速包：断网时继续查看已缓存目录"
+      aria-label="安装离线加速包"
     >
       <svg
         viewBox="0 0 24 24"
