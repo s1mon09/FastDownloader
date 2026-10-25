@@ -16,6 +16,7 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
   const slug = softwareSlug(software.id);
   const metadataUrl = `${API_BASE}/api/software/${slug}`;
   const curlExample = `curl -s ${metadataUrl} | jq '.version, .platforms'`;
+  const commandExample = `curl -s ${metadataUrl} | jq -r '.platforms.linux.commands.curl'`;
 
   return (
     <article className="content-card dev-panel">
@@ -45,6 +46,14 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
           </div>
         </div>
 
+        <div className="oneline-cmd-row">
+          <span className="oneline-cmd-label">下载命令</span>
+          <div className="swap-flat-cmd">
+            <code>{commandExample}</code>
+            <CopyButton text={commandExample} label="复制" copiedLabel="已复制" />
+          </div>
+        </div>
+
         <div className="dev-panel-links">
           <a href={metadataUrl} target="_blank" rel="noopener noreferrer">
             查看 JSON
@@ -58,7 +67,7 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
         </div>
 
         <p className="oneline-hint">
-          元数据包含版本、各平台成品下载地址、按架构拆分链接、SHA256 与相关端点；
+          元数据包含版本、各平台成品下载地址、按架构拆分链接、下载/校验命令、SHA256 与相关端点；
           订阅源按更新时间倒序输出全站最新 50 条版本更新。
         </p>
       </div>

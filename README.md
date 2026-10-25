@@ -72,6 +72,8 @@ npm run dev:web
 | POST | `/api/sync/:id` | 触发单个软件同步（同上鉴权） |
 | GET | `/download/:softwareId` | 流式代理下载，支持 `?platform=windows\|macos\|linux` 与 HTTP Range |
 
+`/api/software/:id` 的每个平台对象包含 `commands.curl`、`commands.wget`、`commands.powershell` 和 `commands.verify`。这些命令已填入成品文件名与下载地址，可用于脚本/CI；`commands.verify` 在目录没有官方 SHA-256 时为 `null`，不要把未验证文件直接纳入自动发布流程。
+
 ## 部署
 
 ### 后端（Cloudflare Workers）

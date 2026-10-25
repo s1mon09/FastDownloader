@@ -62,6 +62,10 @@ describe('开发者元数据 API', () => {
     expect(body.platforms.windows.url).toMatch(/^https?:\/\//);
     // 模板占位符必须已被替换，脚本拿到的应是成品地址
     expect(body.platforms.windows.url).not.toContain('{');
+    expect(body.platforms.windows.commands.curl).toContain('curl -fL');
+    expect(body.platforms.windows.commands.wget).toContain('wget');
+    expect(body.platforms.windows.commands.powershell).toContain('Invoke-WebRequest');
+    expect(body.platforms.windows.commands.verify === null || body.platforms.windows.commands.verify.length > 0).toBe(true);
     expect(['sha256_available', 'unverified']).toContain(body.verification.status);
     expect(body.verification.message).toBeTruthy();
     expect(body.endpoints.metadata).toBe(`https://api.kodao.site/api/software/${slug}`);
