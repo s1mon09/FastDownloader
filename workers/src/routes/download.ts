@@ -549,11 +549,11 @@ download.get('/:softwareId', async (c) => {
     return c.json({ error: 'invalid_architecture', message: 'CPU 架构参数非法' }, 400);
   }
 
-  // 速率限制：每 IP 每分钟最多 60 次下载请求，防止滥用
+  // 速率限制：每 IP 每分钟最多 60 次下载请求，防止滥用。
   // 使用 Cloudflare 原生 RateLimit binding：
   //   - 原子计数，修复 KV get+put 非原子导致的并发绕过
   //   - 零 KV 读写消耗（KV 免费版每日仅 1000 次写入，此前每次下载消耗 1 次）
-  // binding 未配置（如本地 wrangler dev 未声明）时跳过限流
+  // binding 未配置（如本地 wrangler dev 未声明）时跳过限流；生产绑定故障则安全返回 503。
   if (c.env.DOWNLOAD_RATE_LIMIT) {
     const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
     try {
@@ -562,7 +562,11 @@ download.get('/:softwareId', async (c) => {
         return c.json({ error: 'rate_limited', message: 'Too many download requests' }, 429);
       }
     } catch {
-      // 限流服务故障时放行（fail-open），避免可用性受损
+      // 限流服务故障时不要把下载代理退化成无保护的公共中转。
+      // 本地 wrangler dev 未配置 binding 时不会进入此分支；生产环境返回 503，
+      // 让调用方稍后重试，同时避免攻击者趁限流故障消耗 Worker 出口和上游带宽。
+      c.header('Retry-After', '30');
+      return c.json({ error: 'rate_limit_unavailable', message: 'Download protection is temporarily unavailable' }, 503);
     }
   }
 

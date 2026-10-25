@@ -1190,8 +1190,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
           </div>
         )}
 
-        {/* 官方校验码：数据醒目，便于下载后核对文件完整性 */}
-        {checksum && (
+        {/* 官方校验码：有则醒目展示；没有也要明确告知，避免把「可下载」误解为「已验证」 */}
+        {checksum ? (
           <div className="dl-sha">
             <span className="dl-sha-label">SHA256</span>
             <code className="dl-sha-value" title={checksum}>{checksum}</code>
@@ -1200,12 +1200,19 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               <CopyButton text={shaCommand} label="校验命令" copiedLabel="已复制命令" className="dl-sha-copy" />
             </div>
           </div>
+        ) : (
+          <div className="dl-sha dl-sha-unverified" role="note">
+            <span className="dl-sha-label">未验证</span>
+            <span className="dl-sha-unverified-text">
+              官方暂未提供 SHA-256；文件可以下载，但本站无法确认下载内容与官方发布包一致。建议优先打开官网核对签名。
+            </span>
+          </div>
         )}
 
         {/* 底部提示 + 失效反馈 */}
         <div className="dl-footer">
           <span className="dl-footer-hint">
-            下载后可用上方 SHA-256 校验命令核对文件完整性
+            {checksum ? '下载后可用上方 SHA-256 校验命令核对文件完整性' : '当前条目没有官方校验和，请在官网核对签名后再安装'}
           </span>
           {reportState === 'done' ? (
             <span className="dl-report-done" role="status">

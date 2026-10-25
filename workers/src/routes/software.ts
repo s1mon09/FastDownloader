@@ -112,6 +112,14 @@ software.get('/:id', async (c) => {
       macos: entry.checksums?.macos ?? null,
       linux: entry.checksums?.linux ?? null,
     },
+    verification: {
+      status: (entry.checksums?.windows ?? entry.checksums?.macos ?? entry.checksums?.linux ?? entry.sha256)
+        ? 'sha256_available'
+        : 'unverified',
+      message: (entry.checksums?.windows ?? entry.checksums?.macos ?? entry.checksums?.linux ?? entry.sha256)
+        ? '官方已提供至少一个平台的 SHA-256，请按目标平台选择对应摘要。'
+        : '官方未提供 SHA-256；下载内容需要通过官网签名或其他官方渠道核对。',
+    },
     platforms,
     ...(variants.length > 0 ? { variants } : {}),
     endpoints: {

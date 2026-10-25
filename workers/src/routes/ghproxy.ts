@@ -89,7 +89,9 @@ gh.get('/', async (c) => {
         return c.json({ error: 'rate_limited', message: 'Too many requests' }, 429);
       }
     } catch {
-      // 限流服务故障时放行（fail-open），避免可用性受损
+      // GitHub 代理同样不能在限流故障时退化为无保护的公共 CDN。
+      c.header('Retry-After', '30');
+      return c.json({ error: 'rate_limit_unavailable', message: 'Download protection is temporarily unavailable' }, 503);
     }
   }
 

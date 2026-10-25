@@ -235,7 +235,7 @@ export default function SoftwareDetailPage() {
       : `${software.name} ${software.version} 下载 · 国内镜像加速 | MIRROR_STATION`;
     const newDesc = family
       ? `${family.name}（${family.version}）国内加速镜像下载：${family.description} 支持多平台与历史版本。`
-      : `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}，附官方校验。`;
+      : `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}${software.sha256 ? '，附 SHA-256 校验。' : '；下载后请按官网信息核对文件。'}`;
     document.title = newTitle;
     if (descMeta) descMeta.setAttribute('content', newDesc);
     if (ogTitleMeta) ogTitleMeta.setAttribute('content', newTitle);

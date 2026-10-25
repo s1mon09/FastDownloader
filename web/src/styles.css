@@ -4758,6 +4758,20 @@ mark.hl {
   flex-shrink: 0;
   white-space: nowrap;
 }
+.dl-sha-unverified {
+  align-items: center;
+  background: rgba(193, 122, 146, 0.06);
+  border-bottom-color: rgba(193, 122, 146, 0.22);
+}
+.dl-sha-unverified .dl-sha-label {
+  color: var(--neon-pink);
+}
+.dl-sha-unverified-text {
+  color: var(--text-dim);
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  line-height: 1.55;
+}
 
 /* ===== 其他下载源（默认收起） ===== */
 .dl-advanced {

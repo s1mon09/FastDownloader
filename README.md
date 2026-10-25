@@ -63,6 +63,7 @@ npm run dev:web
 | GET | `/api/catalog` | 软件目录，支持 `?category=` 与 `?q=`（多关键词 AND、别名、相关度排序） |
 | GET | `/api/catalog/:id` | 单个软件详情 |
 | GET | `/api/catalog/:id/versions` | 历史版本列表（最多 10 个） |
+| GET | `/api/software/:id` | 面向开发者的稳定元数据（版本、下载地址、校验和、校验状态与端点） |
 | GET | `/api/stats` | 全局下载统计 |
 | GET | `/api/stats/:id` | 指定软件下载统计 |
 | GET | `/api/stats/top/ranked` | 下载量排行 Top 10 |
