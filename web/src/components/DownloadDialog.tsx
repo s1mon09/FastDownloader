@@ -527,6 +527,17 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return [...otherSources].sort((a, b) => score(a) - score(b));
   }, [otherSources, latencies, fastOrigin, healthById]);
 
+  // 按「普通用户 / 开发者」分组展示备用源：普通镜像在前，
+  // GitHub Release 加速等开发者向源单列，避免普通用户误选。
+  const groupedOtherSources = useMemo(() => {
+    const users = sortedOtherSources.filter((item) => item.source.group !== 'dev');
+    const devs = sortedOtherSources.filter((item) => item.source.group === 'dev');
+    return [
+      { key: 'user', label: '普通用户', items: users },
+      { key: 'dev', label: '开发者 / 官方源受限', items: devs },
+    ].filter((group) => group.items.length > 0);
+  }, [sortedOtherSources]);
+
   // 测速完成后标注最快的备用源，展开列表即可直接选它
   const fastestUrl = useMemo(() => {
     let best: string | null = null;
@@ -1114,59 +1125,66 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
             )}
             {showAllSources && (
               <div className="dl-source-list dl-source-list-advanced">
-                {sortedOtherSources.map(({ source, url }) => {
-                  const isHomepage = source.id === 'homepage';
-                  // 官网链接源不是下载文件，不测速、不展示延迟徽章
-                  const showLatency = source.kind !== 'link' && /^https?:/i.test(url);
-                  const badge = describeLatency(latencies[url]);
-                  const health = healthById.get(source.id);
-                  return (
-                    <a
-                      key={source.id}
-                      className={`dl-source-item kind-${source.kind}`}
-                      href={url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={() => handleSourceClick(source.id, source.name, isHomepage)}
-                    >
-                      <span className="dl-source-badge">{source.badge}</span>
-                      <div className="dl-source-info">
-                        <span className="dl-source-name">
-                          {source.name}
-                          {showLatency && url === fastestUrl && (
-                            <span className="dl-fastest">最快</span>
-                          )}
-                        </span>
-                        <span className="dl-source-domain">
-                          {source.desc}
-                          {health && !health.ok && (
-                            <span className="dl-source-health bad">
-                              {source.kind === 'official'
-                                ? '服务端未能访问，可能限制抓取'
-                                : `服务端返回 ${health.status === 0 ? '超时' : health.status}，可能尚未同步新版`}
+                {groupedOtherSources.map((group) => (
+                  <div key={group.key} className="dl-source-group">
+                    {groupedOtherSources.length > 1 && (
+                      <div className="dl-source-group-title">{group.label}</div>
+                    )}
+                    {group.items.map(({ source, url }) => {
+                      const isHomepage = source.id === 'homepage';
+                      // 官网链接源不是下载文件，不测速、不展示延迟徽章
+                      const showLatency = source.kind !== 'link' && /^https?:/i.test(url);
+                      const badge = describeLatency(latencies[url]);
+                      const health = healthById.get(source.id);
+                      return (
+                        <a
+                          key={source.id}
+                          className={`dl-source-item kind-${source.kind}`}
+                          href={url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => handleSourceClick(source.id, source.name, isHomepage)}
+                        >
+                          <span className="dl-source-badge">{source.badge}</span>
+                          <div className="dl-source-info">
+                            <span className="dl-source-name">
+                              {source.name}
+                              {showLatency && url === fastestUrl && (
+                                <span className="dl-fastest">最快</span>
+                              )}
+                            </span>
+                            <span className="dl-source-domain">
+                              {source.desc}
+                              {health && !health.ok && (
+                                <span className="dl-source-health bad">
+                                  {source.kind === 'official'
+                                    ? '服务端未能访问，可能限制抓取'
+                                    : `服务端返回 ${health.status === 0 ? '超时' : health.status}，可能尚未同步新版`}
+                                </span>
+                              )}
+                              {health?.ok && (health.size !== null || health.acceptRanges) && (
+                                <span className="dl-source-health ok">
+                                  {health.size !== null ? `文件 ${formatFileSize(health.size)}` : ''}
+                                  {health.size !== null && health.acceptRanges ? ' · ' : ''}
+                                  {health.acceptRanges ? '支持断点续传' : ''}
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                          {showLatency && (
+                            <span className={`swap-tag ${badge.cls}`} title={badge.hint}>
+                              {badge.text}
                             </span>
                           )}
-                          {health?.ok && (health.size !== null || health.acceptRanges) && (
-                            <span className="dl-source-health ok">
-                              {health.size !== null ? `文件 ${formatFileSize(health.size)}` : ''}
-                              {health.size !== null && health.acceptRanges ? ' · ' : ''}
-                              {health.acceptRanges ? '支持断点续传' : ''}
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      {showLatency && (
-                        <span className={`swap-tag ${badge.cls}`} title={badge.hint}>
-                          {badge.text}
-                        </span>
-                      )}
-                      <span className="dl-source-action">
-                        {isHomepage ? '访问' : '下载'}
-                        <span className="dl-action-arrow" aria-hidden="true">{isHomepage ? '→' : '↓'}</span>
-                      </span>
-                    </a>
-                  );
-                })}
+                          <span className="dl-source-action">
+                            {isHomepage ? '访问' : '下载'}
+                            <span className="dl-action-arrow" aria-hidden="true">{isHomepage ? '→' : '↓'}</span>
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                ))}
               </div>
             )}
           </div>

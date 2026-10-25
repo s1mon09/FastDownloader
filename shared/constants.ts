@@ -475,6 +475,23 @@ export const SJTU_RULES: PathRule[] = [
 ];
 
 /**
+ * GitHub Release 资产加速节点
+ *
+ * GitHub 官方域名在国内经常很慢甚至不可达，但大量软件的官方安装包都托管在
+ * GitHub Releases。以下节点以「前缀转发」方式提供加速，适合开发者与国内用户
+ * 直接下载官方文件（不改变文件内容，仍可用 SHA256 校验）。
+ * 节点稳定性随运营状况波动，服务端探测会把不可用节点自动沉底，不影响主流程。
+ */
+export const GHPROXY_RULES: PathRule[] = [
+  { match: 'https://github.com', replace: 'https://gh-proxy.com/https://github.com' },
+];
+
+/** GitHub Release 加速备用节点（实测可返回完整文件与 Content-Length） */
+export const GHPROXY_NET_RULES: PathRule[] = [
+  { match: 'https://github.com', replace: 'https://ghproxy.net/https://github.com' },
+];
+
+/**
  * 中科大镜像站路径映射规则
  *
  * 实测 Firefox、Gradle、Maven、Redis 路径可命中（Windows / macOS / Linux），

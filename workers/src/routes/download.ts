@@ -11,6 +11,8 @@ import {
   BFSU_RULES,
   SJTU_RULES,
   USTC_RULES,
+  GHPROXY_RULES,
+  GHPROXY_NET_RULES,
   CN_REDIRECT_HOSTS,
   applyRules,
   hostFromUrl,
@@ -70,6 +72,9 @@ const EXTRA_ALLOWED_HOSTS: string[] = [
   'mirrors.edge.kernel.org',
   'registry.npmjs.org',
   'npmjs.com',
+  // GitHub Release 资产加速节点（开发者向源）
+  'gh-proxy.com',
+  'ghproxy.net',
 ];
 
 /** 从 URL 模板中提取 host（占位符只出现在路径/查询中，不影响 authority 段） */
@@ -139,6 +144,8 @@ export function getCandidateUrls(originalUrl: string, platform: UrlPlatform): st
     TUNA_RULES,
     ALIYUN_RULES,
     USTC_RULES,
+    GHPROXY_RULES,
+    GHPROXY_NET_RULES,
   ];
   for (const rules of ruleSets) {
     const mirror = applyRules(originalUrl, rules, platform);

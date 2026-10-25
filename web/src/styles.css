@@ -4770,6 +4770,23 @@ mark.hl {
   padding-bottom: 6px;
 }
 
+/* 备用源分组（普通用户 / 开发者） */
+.dl-source-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.dl-source-group + .dl-source-group {
+  margin-top: 6px;
+}
+.dl-source-group-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+  padding: 4px 2px 0;
+}
+
 /* ===== 复制 Toast 提示 ===== */
 .copy-toast {
   position: fixed;

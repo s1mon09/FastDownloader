@@ -11,12 +11,15 @@ import type { SoftwareEntry, Platform, Architecture } from './types';
 import {
   HUAWEI_RULES,
   NJU_RULES,
+  TUNA_RULES,
   ALIYUN_RULES,
   TENCENT_RULES,
   NPMMIRROR_RULES,
   BFSU_RULES,
   SJTU_RULES,
   USTC_RULES,
+  GHPROXY_RULES,
+  GHPROXY_NET_RULES,
   applyRules,
   resolveArchitectureUrl,
   resolvePlatformUrl,
@@ -28,6 +31,9 @@ import { getDownloadUrl } from './api';
 
 /** 源类型，用于 UI 配色区分 */
 export type SourceKind = 'recommended' | 'mirror' | 'official' | 'link';
+
+/** 源分组：普通用户 / 开发者（GitHub Release 加速等） */
+export type SourceGroup = 'user' | 'dev';
 
 /** 单个镜像渠道的元信息 */
 export interface MirrorSource {
@@ -41,6 +47,8 @@ export interface MirrorSource {
   kind: SourceKind;
   /** 徽章文字 */
   badge: string;
+  /** 分组，缺省为普通用户 */
+  group?: SourceGroup;
 }
 
 /**
@@ -59,12 +67,15 @@ export const MIRROR_SOURCES: MirrorSource[] = [
   { id: 'platform', name: '推荐下载', desc: '自动在官方源与国内镜像间挑选可用源，无需自己选', kind: 'recommended', badge: '推荐' },
   { id: 'huawei',   name: '华为云',   desc: '华为云镜像站直连，速度稳定；新版本可能晚 1-3 天', kind: 'mirror', badge: '镜像' },
   { id: 'nju',      name: '南京大学', desc: '教育网镜像，校园网内很快；新版本可能晚几天', kind: 'mirror', badge: '镜像' },
+  { id: 'tuna',     name: '清华 TUNA', desc: '清华大学镜像站，教育网与北方线路较快', kind: 'mirror', badge: '镜像' },
   { id: 'aliyun',   name: '阿里云',   desc: '阿里云镜像站直连，商业 CDN，通常最稳', kind: 'mirror', badge: '镜像' },
   { id: 'tencent',  name: '腾讯云',   desc: '腾讯云镜像站直连，国内速度快；新版本可能晚 1-3 天', kind: 'mirror', badge: '镜像' },
   { id: 'npmmirror', name: 'npmmirror', desc: '淘宝 CDN 镜像，国内节点多；覆盖 Node.js / Python 等', kind: 'mirror', badge: '镜像' },
   { id: 'bfsu',     name: '北外镜像', desc: '北京外国语大学镜像站，Node.js / Python 直连速度快', kind: 'mirror', badge: '镜像' },
   { id: 'sjtu',     name: '上交镜像', desc: '上海交大镜像站，覆盖 Node.js 与 rustup', kind: 'mirror', badge: '镜像' },
   { id: 'ustc',     name: '中科大镜像', desc: '中科大镜像站，覆盖 Firefox / Gradle / Maven / Redis', kind: 'mirror', badge: '镜像' },
+  { id: 'ghproxy',  name: 'GitHub 加速', desc: 'GitHub Release 资产加速节点，适合开发者与官方源受限的网络', kind: 'mirror', badge: '开发者', group: 'dev' },
+  { id: 'ghproxynet', name: 'GitHub 加速 2', desc: '备用 GitHub Release 加速节点，主加速节点波动时可切换', kind: 'mirror', badge: '开发者', group: 'dev' },
   { id: 'official', name: '官方原版', desc: '从软件官方服务器下载，总是最新版，但国内可能很慢', kind: 'official', badge: '官方' },
   { id: 'homepage', name: '访问官网', desc: '前往软件官方主页获取最新版本', kind: 'link', badge: '官网' },
 ];
@@ -153,6 +164,8 @@ export function getMirrorUrl(
       return downloadUrl ? applyRules(downloadUrl, HUAWEI_RULES, platform) : null;
     case 'nju':
       return downloadUrl ? applyRules(downloadUrl, NJU_RULES, platform) : null;
+    case 'tuna':
+      return downloadUrl ? applyRules(downloadUrl, TUNA_RULES, platform) : null;
     case 'aliyun':
       return downloadUrl ? applyRules(downloadUrl, ALIYUN_RULES, platform) : null;
     case 'tencent':
@@ -165,6 +178,10 @@ export function getMirrorUrl(
       return downloadUrl ? applyRules(downloadUrl, SJTU_RULES, platform) : null;
     case 'ustc':
       return downloadUrl ? applyRules(downloadUrl, USTC_RULES, platform) : null;
+    case 'ghproxy':
+      return downloadUrl ? applyRules(downloadUrl, GHPROXY_RULES, platform) : null;
+    case 'ghproxynet':
+      return downloadUrl ? applyRules(downloadUrl, GHPROXY_NET_RULES, platform) : null;
     default:
       return null;
   }

@@ -25,6 +25,8 @@ import {
   BFSU_RULES,
   SJTU_RULES,
   USTC_RULES,
+  GHPROXY_RULES,
+  GHPROXY_NET_RULES,
   applyRules,
   softwareSlug,
   resolveVersionedPlatformUrl,
@@ -56,6 +58,9 @@ const MIRROR_RULES: Array<{ id: string; name: string; rules: PathRule[] }> = [
   { id: 'bfsu', name: '北外镜像', rules: BFSU_RULES },
   { id: 'sjtu', name: '上交镜像', rules: SJTU_RULES },
   { id: 'ustc', name: '中科大镜像', rules: USTC_RULES },
+  // 开发者向：GitHub Release 资产加速节点，仅对 GitHub 托管的安装包生效
+  { id: 'ghproxy', name: 'GitHub 加速', rules: GHPROXY_RULES },
+  { id: 'ghproxynet', name: 'GitHub 加速 2', rules: GHPROXY_NET_RULES },
 ];
 
 function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefined {
