@@ -1214,25 +1214,27 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
           <span className="dl-footer-hint">
             {checksum ? '下载后可用上方 SHA-256 校验命令核对文件完整性' : '当前条目没有官方校验和，请在官网核对签名后再安装'}
           </span>
-          {reportState === 'done' ? (
-            <span className="dl-report-done" role="status">
-              {reportDuplicate
-                ? '你已反馈过该镜像，无需重复提交'
-                : reportHidden
-                  ? '已确认该镜像暂不可用，已记录，可改用下方其他源'
-                  : reportVerified === 'reachable'
-                    ? '服务端检测到镜像仍可访问，已展开备用源，可能是本地网络波动'
-                    : reportVerified === 'unreachable'
-                      ? '已确认当前镜像不可达，已记录处理'
-                      : '已反馈，感谢你的反馈'}
-            </span>
-          ) : (
-            <>
-              {reportState === 'error' && reportError ? (
-                <span className="dl-report-error" role="alert">
-                  {reportError}
-                </span>
-              ) : null}
+          <div className={`dl-report-panel report-${reportState}`} aria-live="polite">
+            <div className="dl-report-copy">
+              <strong>{reportState === 'done' ? '反馈已收到' : '下载源有问题？'}</strong>
+              <span>
+                {reportState === 'done'
+                  ? reportDuplicate
+                    ? '同一设备已经反馈过，无需重复提交。'
+                    : reportHidden
+                      ? '已达到暂不可用阈值，建议改用下方其他源。'
+                      : reportVerified === 'reachable'
+                        ? '服务端仍可访问，可能是本地网络波动；已展开备用源。'
+                        : reportVerified === 'unreachable'
+                          ? '已确认当前源不可达，感谢你帮助维护目录。'
+                          : '感谢反馈，我们会继续复核这个下载源。'
+                  : '仅在无法下载、文件损坏或链接失效时反馈；提交前可先尝试备用源。'}
+              </span>
+            </div>
+            {reportState === 'error' && reportError ? (
+              <span className="dl-report-error" role="alert">{reportError}</span>
+            ) : null}
+            {reportState !== 'done' ? (
               <button
                 type="button"
                 className="dl-report-btn"
@@ -1241,13 +1243,13 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                 title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
               >
                 {reportState === 'sending'
-                  ? '提交中…'
+                  ? '正在检查并提交…'
                   : reportState === 'error'
-                    ? '重试反馈'
-                    : '下载失败？反馈失效'}
+                    ? '再次提交反馈'
+                    : '反馈下载无效'}
               </button>
-            </>
-          )}
+            ) : null}
+          </div>
         </div>
       </div>
     </div>,
