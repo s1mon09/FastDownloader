@@ -12,6 +12,8 @@ export interface DeviceDetectionInput {
   maxTouchPoints?: number;
   architectureHint?: string;
   bitnessHint?: string;
+  /** Legacy navigator.oscpu / navigator.cpuClass value, available in older browsers. */
+  legacyArchitectureHint?: string;
 }
 
 export interface DeviceDetectionResult {
@@ -82,6 +84,7 @@ export function resolveDeviceProfile(input: DeviceDetectionInput): DeviceDetecti
   const architecture = unsupportedMobile
     ? null
     : normalizeDeviceArchitecture(input.architectureHint, input.bitnessHint)
+      ?? normalizeDeviceArchitecture(input.legacyArchitectureHint, input.bitnessHint)
       ?? normalizeDeviceArchitecture(userAgent);
 
   return { platform, architecture, unsupportedMobile };

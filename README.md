@@ -87,12 +87,16 @@ npx wrangler secret put GITHUB_TOKEN    # 可选：提升 GitHub Releases 抓取
 npm run deploy:worker
 ```
 
-`workers/wrangler.toml` 中的 Cron Trigger 默认每天 03:00 UTC（北京时间 11:00）自动同步所有可同步软件。
+`workers/wrangler.toml` 中的 Cron Trigger 每 10 分钟推进一批软件同步，并同时记录镜像服务端健康快照。镜像历史 API 为 `GET /api/mirror-health`，状态页会展示最近 24 小时可用率、平均延迟、P95 延迟和连续失败次数。
 
 ### 前端（Cloudflare Pages）
 
-构建命令 `npm run build`（工作目录 `web/`），产物目录 `dist/`。
+构建命令 `npm run build`（工作目录 `web/`），产物目录 `dist/`。前端是可安装 PWA，Service Worker 会缓存目录、镜像状态和更新订阅，安装后可在断网时继续查看最近缓存的数据；顶栏安装入口标记为“离线加速包”。
 生产环境的后端地址由 [`web/.env.production`](web/.env.production) 的 `VITE_API_BASE` 指定。
+
+### GitHub Actions 自动部署
+
+`.github/workflows/deploy.yml` 会在 `main` 分支推送后并行发布前端和后端：前端默认发布到 Cloudflare Pages 项目 `kodao-site`，后端使用 `workers/wrangler.toml` 发布到 `api.kodao.site`。在 GitHub 仓库的 Settings → Secrets and variables → Actions 中配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` 两个 Secrets；如果 Pages 项目名称不是 `kodao-site`，再配置仓库变量 `CLOUDFLARE_PAGES_PROJECT` 覆盖默认值。Token 需要 Pages 编辑、Workers 编辑和读取账号权限。
 
 ## 测试与质量检查
 
@@ -116,6 +120,9 @@ npm run build:web           # 前端类型检查 + 构建
 | KV 绑定 | `CATALOG_CACHE` | 目录与统计缓存 |
 | RateLimit 绑定 | `DOWNLOAD_RATE_LIMIT` | 下载接口限流（每 IP 每分钟 60 次） |
 | `web/.env.production` | `VITE_API_BASE` | 前端使用的后端地址 |
+| GitHub Actions Secret | `CLOUDFLARE_API_TOKEN` | 自动部署 Cloudflare Pages 与 Workers |
+| GitHub Actions Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID |
+| GitHub Actions Variable | `CLOUDFLARE_PAGES_PROJECT` | 可选，默认 `kodao-site` |
 
 ## 数据维护
 
