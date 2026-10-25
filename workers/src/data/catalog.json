@@ -4440,5 +4440,128 @@
         "version": "tag_name"
       }
     }
+  },
+  {
+    "id": "minikube-1.39.0",
+    "name": "Minikube",
+    "description": "Minikube 本地 Kubernetes 集群工具，适合开发、测试和学习 Kubernetes。",
+    "category": "devops",
+    "version": "1.39.0",
+    "originalUrl": "https://github.com/kubernetes/minikube/releases/download/v1.39.0/minikube-windows-amd64.exe",
+    "mirrorUrl": "/download/minikube-1.39.0",
+    "size": 45000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kubernetes SIGs",
+    "homepage": "https://minikube.sigs.k8s.io/",
+    "platformUrls": {
+      "windows": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-windows-amd64.exe",
+      "macos": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-darwin-amd64",
+      "linux": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-linux-amd64"
+    },
+    "architectureUrls": {
+      "macos": {
+        "arm64": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-darwin-arm64"
+      },
+      "linux": {
+        "arm64": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-linux-arm64"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "kubernetes/minikube",
+      "assetMatch": {
+        "windows": "^minikube-windows-amd64\\.exe$",
+        "macos": "^minikube-darwin-amd64$",
+        "linux": "^minikube-linux-amd64$"
+      }
+    }
+  },
+  {
+    "id": "kind-0.33.0",
+    "name": "kind",
+    "description": "kind 使用容器节点运行本地 Kubernetes 集群，适合开发环境和 CI 测试。",
+    "category": "devops",
+    "version": "0.33.0",
+    "originalUrl": "https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-windows-amd64",
+    "mirrorUrl": "/download/kind-0.33.0",
+    "size": 12000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kubernetes SIGs",
+    "homepage": "https://kind.sigs.k8s.io/",
+    "platformUrls": {
+      "windows": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-windows-amd64",
+      "macos": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-darwin-amd64",
+      "linux": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-linux-amd64"
+    },
+    "architectureUrls": {
+      "macos": {
+        "arm64": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-darwin-arm64"
+      },
+      "linux": {
+        "arm64": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-linux-arm64"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "kubernetes-sigs/kind",
+      "assetMatch": {
+        "windows": "^kind-windows-amd64$",
+        "macos": "^kind-darwin-amd64$",
+        "linux": "^kind-linux-amd64$"
+      }
+    }
+  },
+  {
+    "id": "kustomize-5.8.3",
+    "name": "Kustomize",
+    "description": "Kustomize Kubernetes 配置定制工具，无需模板即可组合和覆盖 YAML 部署配置。",
+    "category": "devops",
+    "version": "5.8.3",
+    "originalUrl": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_windows_amd64.zip",
+    "mirrorUrl": "/download/kustomize-5.8.3",
+    "size": 6500000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kubernetes SIGs",
+    "homepage": "https://kubectl.docs.kubernetes.io/references/kustomize/",
+    "platformUrls": {
+      "windows": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_windows_amd64.zip",
+      "macos": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_darwin_amd64.tar.gz",
+      "linux": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_linux_amd64.tar.gz"
+    },
+    "architectureUrls": {
+      "windows": {
+        "arm64": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_windows_arm64.zip"
+      },
+      "macos": {
+        "arm64": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_darwin_arm64.tar.gz"
+      },
+      "linux": {
+        "arm64": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_linux_arm64.tar.gz"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "kubernetes-sigs/kustomize",
+      "assetMatch": {
+        "windows": "^kustomize_v[\\d.]+_windows_amd64\\.zip$",
+        "macos": "^kustomize_v[\\d.]+_darwin_amd64\\.tar\\.gz$",
+        "linux": "^kustomize_v[\\d.]+_linux_amd64\\.tar\\.gz$"
+      }
+    }
   }
 ]
