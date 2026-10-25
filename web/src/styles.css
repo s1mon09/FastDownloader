@@ -9761,3 +9761,144 @@ mark.hl {
     min-height: 42px;
   }
 }
+
+
+/* ===== 历史下载页面 ===== */
+.download-history-head { margin-bottom: 20px; }
+.download-history-page { min-width: 0; }
+
+.history-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  background: var(--translucent-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+
+.history-summary {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-shrink: 0;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+.history-summary strong { color: var(--text-main); font-size: 22px; line-height: 1; }
+
+.history-search {
+  min-width: 180px;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  color: var(--text-muted);
+  background: var(--bg-input);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.history-search:focus-within { border-color: var(--neon-cyan); box-shadow: var(--glow-cyan); }
+.history-search input {
+  min-width: 0;
+  flex: 1;
+  height: 38px;
+  color: var(--text-main);
+  background: transparent;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  font-size: var(--fs-sm);
+}
+.history-search input::placeholder { color: var(--text-muted); }
+.history-search button {
+  color: var(--text-faint);
+  background: transparent;
+  border: 0;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.history-clear-btn,
+.history-open-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  padding: 7px 12px;
+  color: var(--text-dim);
+  background: var(--bg-raised);
+  border: 1px solid var(--line-bright);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.history-clear-btn { cursor: pointer; }
+.history-clear-btn:hover,
+.history-open-btn:hover { color: var(--neon-cyan); border-color: var(--neon-cyan); }
+.history-clear-btn.is-confirming { color: #b4372b; border-color: rgba(180, 55, 43, 0.55); }
+
+.history-list { display: grid; gap: 10px; }
+.history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+  padding: 16px 18px;
+  background: var(--translucent-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  transition: border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.history-item:hover { border-color: var(--line-bright); box-shadow: var(--shadow-sm); }
+.history-item-main { min-width: 0; }
+.history-item-title-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.history-item-title-row h2 {
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: 17px;
+  font-weight: 750;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history-version {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  color: var(--neon-green);
+  background: rgba(79, 125, 85, 0.1);
+  border: 1px solid rgba(79, 125, 85, 0.24);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.history-item-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 14px;
+  margin-top: 6px;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+.history-item-meta span + span::before,
+.history-item-meta time::before { content: '·'; margin-right: 14px; color: var(--text-muted); }
+.history-open-btn { flex-shrink: 0; color: var(--accent-strong); text-decoration: none; }
+
+.history-empty { padding: 70px 20px; }
+.history-empty .btn { display: inline-flex; margin-top: 16px; }
+
+@media (max-width: 640px) {
+  .history-toolbar { align-items: stretch; flex-wrap: wrap; }
+  .history-summary { width: 100%; }
+  .history-search { order: 2; width: 100%; }
+  .history-clear-btn { order: 3; width: 100%; }
+  .history-item { align-items: stretch; flex-direction: column; gap: 12px; padding: 14px; }
+  .history-open-btn { width: 100%; }
+  .history-item-meta { gap: 4px 9px; }
+  .history-item-meta span + span::before,
+  .history-item-meta time::before { margin-right: 9px; }
+}

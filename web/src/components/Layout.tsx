@@ -276,6 +276,9 @@ export default function Layout() {
             <NavLink to="/updates" className="nav-link">
               最近更新
             </NavLink>
+            <NavLink to="/downloads" className="nav-link">
+              历史下载
+            </NavLink>
             <NavLink to="/github" className="nav-link">
               GitHub 加速
             </NavLink>

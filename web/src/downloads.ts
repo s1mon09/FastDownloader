@@ -8,6 +8,7 @@
 
 const STORAGE_KEY = 'ms_download_history';
 const MAX_ITEMS = 20;
+let historyCache: DownloadRecord[] | null = null;
 
 export interface DownloadRecord {
   /** 软件 ID */
@@ -28,12 +29,14 @@ export interface DownloadRecord {
 
 /** 从 localStorage 读取下载历史 */
 export function getDownloadHistory(): DownloadRecord[] {
+  if (historyCache) return historyCache.slice();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
     const data = JSON.parse(raw);
     if (!Array.isArray(data)) return [];
-    return data as DownloadRecord[];
+    historyCache = data as DownloadRecord[];
+    return historyCache.slice();
   } catch {
     return [];
   }
@@ -109,6 +112,7 @@ export function recordDownload(item: Omit<DownloadRecord, 'downloadedAt'>): void
     const filtered = list.filter((it) => !(it.id === item.id && it.platform === item.platform));
     const entry: DownloadRecord = { ...item, downloadedAt: Date.now() };
     const updated = [entry, ...filtered].slice(0, MAX_ITEMS);
+    historyCache = updated;
     localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
     window.dispatchEvent(new CustomEvent('downloads-change'));
   } catch {
@@ -119,9 +123,19 @@ export function recordDownload(item: Omit<DownloadRecord, 'downloadedAt'>): void
 /** 清空所有下载历史 */
 export function clearDownloadHistory(): void {
   try {
+    historyCache = [];
     localStorage.removeItem(STORAGE_KEY);
     window.dispatchEvent(new CustomEvent('downloads-change'));
   } catch {
     /* ignore */
   }
+}
+
+// 其他标签页或备份导入修改本机数据时，避免复用旧缓存。
+if (typeof window !== 'undefined') {
+  const invalidate = () => { historyCache = null; };
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) invalidate();
+  });
+  window.addEventListener('downloads-change', invalidate);
 }
