@@ -11,7 +11,6 @@ on:
 permissions:
   contents: read
   actions: read
-  security-events: write
 
 jobs:
   scan:
@@ -21,6 +20,8 @@ jobs:
       # 先上传完整结果，不因当前仓库已有历史漏洞阻断开发；
       # 后续清理完 high/critical 后再改为 true。
       fail-on-vuln: false
-      upload-sarif: true
+      # 当前仓库尚未启用 GitHub Code Scanning；先保留扫描结果在 Actions 日志，
+      # 避免因 SARIF 上传权限/功能未启用而把安全检查标记为失败。
+      upload-sarif: false
       scan-args: |-
         --recursive ./
