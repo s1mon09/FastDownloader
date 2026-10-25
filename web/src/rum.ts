@@ -88,7 +88,17 @@ export function initRum(): void {
         ?.effectiveType,
     };
     try {
-      navigator.sendBeacon(`${API_BASE}/api/rum`, JSON.stringify(payload));
+      const body = JSON.stringify(payload);
+      const beaconSent = typeof navigator.sendBeacon === 'function'
+        && navigator.sendBeacon(`${API_BASE}/api/rum`, body);
+      if (!beaconSent && typeof fetch === 'function') {
+        void fetch(`${API_BASE}/api/rum`, {
+          method: 'POST',
+          body,
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+        }).catch(() => undefined);
+      }
     } catch {
       /* 上报失败不影响页面 */
     }
