@@ -5,6 +5,7 @@ import {
   INSTALL_PLATFORM_ORDER,
   INSTALL_PLATFORM_LABELS,
 } from '../installCommands';
+import type { InstallCommand } from '../installCommands';
 import { getSupportedPlatforms, resolveInitialPlatform } from '../platform';
 import CopyButton from './CopyButton';
 
@@ -30,14 +31,33 @@ export default function OneLineInstall({ software }: { software: SoftwareEntry }
     return supportedOnly.length > 0 ? supportedOnly : list;
   }, [commands, software]);
 
-  // 默认选中：本机系统若在可用平台中，否则选首个
+  // 默认选中：本机系统若在可用平台中，否则选首个提供命令的平台
   const [activePlatform, setActivePlatform] = useState<Platform>(() => {
     const detected = resolveInitialPlatform(getSupportedPlatforms(software));
     const withCommands = new Set(commands.map((c) => c.platform));
-    return withCommands.has(detected) ? detected : commands[0]?.platform ?? 'windows';
+    if (withCommands.has(detected)) return detected;
+    return INSTALL_PLATFORM_ORDER.find((p) => withCommands.has(p)) ?? 'windows';
   });
 
-  if (commands.length === 0 || platforms.length === 0) return null;
+  // 跨平台命令：npm / pipx / cargo / go / Docker，与当前操作系统无关
+  const crossPlatformCommands = useMemo(
+    () => commands.filter((cmd) => cmd.platform === 'any'),
+    [commands],
+  );
+
+  const renderCommandRow = (cmd: InstallCommand) => (
+    <div className="oneline-cmd-row" key={cmd.manager}>
+      <span className="oneline-cmd-label">{cmd.label}</span>
+      <div className="swap-flat-cmd">
+        <code>{cmd.command}</code>
+        <CopyButton text={cmd.command} label="复制" copiedLabel="已复制" />
+      </div>
+    </div>
+  );
+
+  if (commands.length === 0 || (platforms.length === 0 && crossPlatformCommands.length === 0)) {
+    return null;
+  }
 
   const platformCommands = commands.filter((c) => c.platform === activePlatform);
 
@@ -71,25 +91,34 @@ export default function OneLineInstall({ software }: { software: SoftwareEntry }
           </div>
         )}
 
-        <div className="oneline-cmd-list">
-          {platformCommands.map((cmd) => (
-            <div className="oneline-cmd-row" key={cmd.manager}>
-              <span className="oneline-cmd-label">{cmd.label}</span>
-              <div className="swap-flat-cmd">
-                <code>{cmd.command}</code>
-                <CopyButton text={cmd.command} label="复制" copiedLabel="已复制" />
-              </div>
-            </div>
-          ))}
-        </div>
+        {platformCommands.length > 0 && (
+          <div className="oneline-cmd-list">
+            {platformCommands.map(renderCommandRow)}
+          </div>
+        )}
 
-        <p className="oneline-hint">
-          {activePlatform === 'windows'
-            ? 'winget 为 Windows 10/11 内置；scoop 与 choco 需先安装对应包管理器。'
-            : activePlatform === 'macos'
-              ? 'Homebrew 需先按 brew.sh 指引安装，再执行上面的命令。'
-              : 'apt 适用于 Debian / Ubuntu 系；snap 需系统已启用 snapd。'}
-        </p>
+        {crossPlatformCommands.length > 0 && (
+          <div className="oneline-any">
+            <p className="oneline-any-title">跨平台安装（任何系统可用）</p>
+            <div className="oneline-cmd-list">
+              {crossPlatformCommands.map(renderCommandRow)}
+            </div>
+            <p className="oneline-hint">
+              npm / pipx / cargo / go / Docker 命令与操作系统无关，需先安装对应工具链；
+              适合开发者用统一方式管理版本。
+            </p>
+          </div>
+        )}
+
+        {platformCommands.length > 0 && (
+          <p className="oneline-hint">
+            {activePlatform === 'windows'
+              ? 'winget 为 Windows 10/11 内置；scoop 与 choco 需先安装对应包管理器。'
+              : activePlatform === 'macos'
+                ? 'Homebrew 需先按 brew.sh 指引安装，再执行上面的命令。'
+                : 'apt 适用于 Debian / Ubuntu 系；snap 需系统已启用 snapd。'}
+          </p>
+        )}
       </div>
     </article>
   );

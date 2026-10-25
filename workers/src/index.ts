@@ -9,6 +9,8 @@ import health from './routes/health';
 import stats from './routes/stats';
 import report from './routes/report';
 import sourcesRoute from './routes/sources';
+import softwareRoute from './routes/software';
+import feedRoute from './routes/feed';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
 import rum from './routes/rum';
@@ -28,6 +30,9 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /api/stats/top/ranked  获取下载量排行
  *   GET /api/mirror-test       获取可测镜像清单（按包管理器分组）
  *   GET /api/sources/:id       获取指定软件各下载源的服务端探测结果（缓存 10 分钟）
+ *   GET /api/software/:id      获取面向开发者的机器可读元数据（版本/地址/校验和/端点）
+ *   GET /feed.xml              软件更新订阅（RSS 2.0）
+ *   GET /feed.json             软件更新订阅（JSON Feed 1.1）
  *   POST /api/rum              前端 RUM 指标上报（Core Web Vitals）
  *   GET /api/sync              获取同步状态
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
@@ -93,6 +98,8 @@ app.route('/api/report', report);
 app.route('/api/sync', syncRoute);
 app.route('/api/mirror-test', mirrorTest);
 app.route('/api/sources', sourcesRoute);
+app.route('/api/software', softwareRoute);
+app.route('/', feedRoute);
 app.route('/api/rum', rum);
 app.route('/download', download);
 app.route('/api/gh', ghproxy);
@@ -108,6 +115,9 @@ app.get('/', (c) => {
       'GET /api/catalog',
       'GET /api/catalog/:id',
       'GET /api/catalog/:id/versions',
+      'GET /api/software/:id',
+      'GET /feed.xml',
+      'GET /feed.json',
       'GET /api/stats',
       'GET /api/stats/:id',
       'GET /api/stats/top/ranked',

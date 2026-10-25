@@ -19,6 +19,7 @@ import DownloadDialog from '../components/DownloadDialog';
 import FamilyVariantPicker from '../components/FamilyVariantPicker';
 import VersionHistory from '../components/VersionHistory';
 import OneLineInstall from '../components/OneLineInstall';
+import DeveloperPanel from '../components/DeveloperPanel';
 
 /** 站点规范域名（与 robots.txt / sitemap / 预渲染页保持一致） */
 const SITE_ORIGIN = 'https://kodao.site';
@@ -658,6 +659,11 @@ export default function SoftwareDetailPage() {
       {/* 一条命令安装 — 已识别系统对应包管理器的一行安装命令 */}
       <section className="reveal" style={{ animationDelay: '135ms' }}>
         <OneLineInstall software={software} />
+      </section>
+
+      {/* 开发者接口 — 元数据 API 与更新订阅，服务脚本 / CI 自动化 */}
+      <section className="reveal" style={{ animationDelay: '142ms' }}>
+        <DeveloperPanel software={software} />
       </section>
 
       {/* 内容深度：镜像机制说明，既服务搜索引擎（可见正文），也帮助首次来访者理解下载方式 */}

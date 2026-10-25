@@ -21,8 +21,8 @@ export interface InstallCommand {
   label: string;
   /** 一行安装命令 */
   command: string;
-  /** 适用平台 */
-  platform: Platform;
+  /** 适用平台；'any' 表示跨平台（语言包管理器 / 容器），与操作系统无关 */
+  platform: Platform | 'any';
 }
 
 /** 按包管理器生成命令的简写工厂 */
@@ -31,6 +31,12 @@ const s = (command: string): InstallCommand => ({ manager: 'scoop', label: 'scoo
 const c = (command: string): InstallCommand => ({ manager: 'choco', label: 'choco', command, platform: 'windows' });
 const b = (command: string): InstallCommand => ({ manager: 'brew', label: 'Homebrew', command, platform: 'macos' });
 const a = (command: string): InstallCommand => ({ manager: 'apt', label: 'apt', command, platform: 'linux' });
+/** 语言生态包管理器与容器命令：与操作系统无关，任何平台都可执行 */
+const n = (command: string): InstallCommand => ({ manager: 'npm', label: 'npm', command, platform: 'any' });
+const px = (command: string): InstallCommand => ({ manager: 'pipx', label: 'pipx', command, platform: 'any' });
+const cargo = (command: string): InstallCommand => ({ manager: 'cargo', label: 'cargo', command, platform: 'any' });
+const go = (command: string): InstallCommand => ({ manager: 'go', label: 'go install', command, platform: 'any' });
+const docker = (command: string): InstallCommand => ({ manager: 'docker', label: 'Docker', command, platform: 'any' });
 
 /**
  * 软件名（小写）→ 安装命令列表。
@@ -70,6 +76,7 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     s('scoop install bun'),
     b('brew install oven-sh/bun/bun'),
     a('curl -fsSL https://bun.sh/install | bash'),
+    n('npm install -g bun'),
   ],
   'deno': [
     w('winget install --id DenoLand.Deno -e'),
@@ -264,6 +271,7 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     w('winget install --id derailed.k9s -e'),
     s('scoop install k9s'),
     b('brew install k9s'),
+    go('go install github.com/derailed/k9s@latest'),
   ],
   'github cli': [
     w('winget install --id GitHub.cli -e'),
@@ -278,23 +286,27 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     c('choco install postgresql -y'),
     b('brew install postgresql@17'),
     a('sudo apt install postgresql -y'),
+    docker('docker run -d --name postgres -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:17'),
   ],
   'mysql': [
     w('winget install --id Oracle.MySQL -e'),
     c('choco install mysql -y'),
     b('brew install mysql'),
     a('sudo apt install mysql-server -y'),
+    docker('docker run -d --name mysql -e MYSQL_ROOT_PASSWORD=root -p 3306:3306 mysql:8'),
   ],
   'mongodb': [
     w('winget install --id MongoDB.Server -e'),
     c('choco install mongodb -y'),
     b('brew install mongodb-community'),
+    docker('docker run -d --name mongodb -p 27017:27017 mongo:7'),
   ],
   'redis': [
     s('scoop install redis'),
     c('choco install redis-64 -y'),
     b('brew install redis'),
     a('sudo apt install redis-server -y'),
+    docker('docker run -d --name redis -p 6379:6379 redis:7'),
   ],
   'dbeaver': [
     w('winget install --id dbeaver.DBeaver -e'),
@@ -355,6 +367,7 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     s('scoop install ollama'),
     b('brew install ollama'),
     a('curl -fsSL https://ollama.com/install.sh | sh'),
+    docker('docker run -d -v ollama:/root/.ollama -p 11434:11434 --name ollama ollama/ollama'),
   ],
   'lm studio': [
     w('winget install --id ElementLabs.LMStudio -e'),
@@ -370,6 +383,7 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     s('scoop install uv'),
     b('brew install uv'),
     a('curl -LsSf https://astral.sh/uv/install.sh | sh'),
+    px('pipx install uv'),
   ],
   'ripgrep': [
     w('winget install --id BurntSushi.ripgrep.MSVC -e'),
@@ -377,6 +391,7 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     c('choco install ripgrep -y'),
     b('brew install ripgrep'),
     a('sudo apt install ripgrep -y'),
+    cargo('cargo install ripgrep'),
   ],
   'fd': [
     w('winget install --id sharkdp.fd -e'),
@@ -384,6 +399,7 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     c('choco install fd -y'),
     b('brew install fd'),
     a('sudo apt install fd-find -y'),
+    cargo('cargo install fd-find'),
   ],
   'bat': [
     w('winget install --id sharkdp.bat -e'),
@@ -391,6 +407,7 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     c('choco install bat -y'),
     b('brew install bat'),
     a('sudo apt install bat -y'),
+    cargo('cargo install bat'),
   ],
   'fzf': [
     w('winget install --id junegunn.fzf -e'),
@@ -398,6 +415,27 @@ const INSTALL_COMMANDS: Record<string, InstallCommand[]> = {
     c('choco install fzf -y'),
     b('brew install fzf'),
     a('sudo apt install fzf -y'),
+    go('go install github.com/junegunn/fzf@latest'),
+  ],
+  'lazygit': [
+    w('winget install --id JesseDuffield.lazygit -e'),
+    s('scoop install lazygit'),
+    c('choco install lazygit -y'),
+    b('brew install lazygit'),
+    go('go install github.com/jesseduffield/lazygit@latest'),
+  ],
+  'delta': [
+    w('winget install --id dandavison.delta -e'),
+    s('scoop install delta'),
+    b('brew install git-delta'),
+    cargo('cargo install git-delta'),
+  ],
+  'yt-dlp': [
+    w('winget install --id yt-dlp.yt-dlp -e'),
+    s('scoop install yt-dlp'),
+    c('choco install yt-dlp -y'),
+    b('brew install yt-dlp'),
+    px('pipx install yt-dlp'),
   ],
   'jq': [
     w('winget install --id jqlang.jq -e'),

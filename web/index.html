@@ -17,6 +17,9 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="MIRROR_STATION" />
     <link rel="canonical" href="https://kodao.site/" />
+    <!-- 开发者订阅：RSS / JSON Feed 由 Worker 提供，按更新时间倒序输出全站版本变化 -->
+    <link rel="alternate" type="application/rss+xml" title="MIRROR_STATION 软件更新" href="https://api.kodao.site/feed.xml" />
+    <link rel="alternate" type="application/feed+json" title="MIRROR_STATION 软件更新" href="https://api.kodao.site/feed.json" />
 
     <!-- 预连接后端 API：首页挂载即请求 /api/catalog，提前完成 DNS 解析与 TLS 握手，
          缩短首个接口请求的往返延迟（connect-src 已包含该源，preconnect 不会被 CSP 拦截）。 -->

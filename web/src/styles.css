@@ -3708,6 +3708,42 @@ mark.hl {
   color: var(--text-faint);
 }
 
+/* 跨平台安装命令（npm / pipx / cargo / go / Docker） */
+.oneline-any {
+  margin: 4px 0 12px;
+  padding-top: 12px;
+  border-top: 1px dashed var(--border);
+}
+.oneline-any-title {
+  margin: 0 0 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dim);
+  letter-spacing: 0.02em;
+}
+
+/* 详情页开发者接口板块 */
+.dev-panel .content-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.dev-panel-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.dev-panel-links a {
+  color: var(--accent);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+}
+.dev-panel-links a:hover {
+  border-bottom-color: currentColor;
+}
+
 /* ===== 无障碍：跳到主内容链接 ===== */
 .skip-link {
   position: absolute;

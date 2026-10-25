@@ -1,0 +1,132 @@
+/**
+ * 开发者元数据 API
+ *
+ * 挂载于 `/api/software`：
+ *   GET /api/software/:id        返回稳定、可直接被脚本消费的软件清单
+ *
+ * 与 `/api/catalog/:id` 的区别：
+ * - 目录接口返回内部同步配置（versionSync / urlTemplates 等），字段会随同步器演进；
+ * - 这里只暴露对外承诺的字段（版本、各平台地址、校验和、相关端点），
+ *   并解析出成品下载 URL，脚本无需了解模板占位符与镜像规则。
+ *
+ * `:id` 同时接受版本化 id 与版本无关 slug（如 `python-3.14.6` / `python`）。
+ */
+import { Hono } from 'hono';
+import type { Env, SoftwareEntry } from '../types';
+import type { UrlPlatform, UrlArchitecture } from '../../../shared/constants';
+import {
+  softwareSlug,
+  resolvePlatformUrl,
+  resolveArchitectureUrl,
+} from '../../../shared/constants';
+import localCatalog from '../data/catalog.json';
+import { getSyncedCatalog } from '../sync';
+
+const software = new Hono<{ Bindings: Env }>();
+
+const PLATFORMS: UrlPlatform[] = ['windows', 'macos', 'linux'];
+const ARCHITECTURES: UrlArchitecture[] = ['x64', 'arm64', 'x86', 'universal'];
+
+/** 边缘缓存 5 分钟，与目录接口保持一致 */
+const CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=600';
+
+interface PlatformManifest {
+  url: string | null;
+  checksum: string | null;
+  architectures: Partial<Record<UrlArchitecture, string>>;
+}
+
+function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefined {
+  return list.find((s) => s.id === id) ?? list.find((s) => softwareSlug(s.id) === id);
+}
+
+/** 汇总某平台的可下载信息：主链接、校验和与按架构拆分的链接 */
+function buildPlatform(entry: SoftwareEntry, platform: UrlPlatform): PlatformManifest {
+  const architectures: Partial<Record<UrlArchitecture, string>> = {};
+  for (const architecture of ARCHITECTURES) {
+    const url = resolveArchitectureUrl(entry, platform, architecture);
+    if (url) architectures[architecture] = url;
+  }
+  return {
+    url: resolvePlatformUrl(entry, platform),
+    checksum: entry.checksums?.[platform] ?? (platform === 'windows' ? entry.sha256 : null),
+    architectures,
+  };
+}
+
+software.get('/:id', async (c) => {
+  const rawId = c.req.param('id').replace(/\.json$/i, '');
+  const entries = await getSyncedCatalog(c.env, localCatalog as SoftwareEntry[]);
+  const entry = findSoftware(entries, rawId);
+  if (!entry) {
+    return c.json({ error: 'not_found', message: `软件不存在: ${rawId}` }, 404);
+  }
+
+  const origin = new URL(c.req.url).origin;
+  const slug = softwareSlug(entry.id);
+
+  const platforms: Partial<Record<UrlPlatform, PlatformManifest>> = {};
+  for (const platform of PLATFORMS) {
+    const manifest = buildPlatform(entry, platform);
+    if (manifest.url || Object.keys(manifest.architectures).length > 0) {
+      platforms[platform] = manifest;
+    }
+  }
+
+  // 家族父条目：给出成员版本清单，便于脚本枚举各变体
+  const variants = (entry.memberEntries ?? [])
+    .map((member) => ({
+      id: member.id,
+      slug: softwareSlug(member.id),
+      name: member.name,
+      version: member.version,
+      lts: member.lts ?? false,
+      size: member.size,
+      sha256: member.sha256 || null,
+      platforms: Object.fromEntries(
+        PLATFORMS.map((platform) => [platform, resolvePlatformUrl(member, platform)]).filter(
+          ([, url]) => Boolean(url),
+        ),
+      ),
+    }));
+
+  const body = {
+    apiVersion: 1,
+    id: entry.id,
+    slug,
+    name: entry.name,
+    category: entry.category,
+    version: entry.version,
+    releaseDate: entry.releaseDate ?? null,
+    vendor: entry.vendor,
+    homepage: entry.homepage,
+    description: entry.description,
+    lts: entry.lts ?? false,
+    installerType: entry.installerType ?? 'offline',
+    historicalVersions: entry.historicalVersions !== false,
+    updatedAt: entry.lastSyncedAt ?? null,
+    size: entry.size,
+    sha256: entry.checksums?.windows ?? entry.sha256 ?? null,
+    checksums: {
+      windows: entry.checksums?.windows ?? entry.sha256 ?? null,
+      macos: entry.checksums?.macos ?? null,
+      linux: entry.checksums?.linux ?? null,
+    },
+    platforms,
+    ...(variants.length > 0 ? { variants } : {}),
+    endpoints: {
+      download: `${origin}/download/${slug}`,
+      metadata: `${origin}/api/software/${slug}`,
+      versions: `${origin}/api/catalog/${encodeURIComponent(entry.id)}/versions`,
+      sources: `${origin}/api/sources/${slug}`,
+      catalog: `${origin}/api/catalog`,
+      feed: `${origin}/feed.xml`,
+    },
+    generatedAt: new Date().toISOString(),
+  };
+
+  c.header('Cache-Control', CACHE_CONTROL);
+  return c.json(body);
+});
+
+export default software;
