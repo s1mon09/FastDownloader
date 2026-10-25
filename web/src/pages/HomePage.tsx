@@ -202,6 +202,7 @@ export default function HomePage() {
     () => readArchitecturePref() ? 'manual' : 'unknown',
   );
   const [deviceDetectionRunning, setDeviceDetectionRunning] = useState(false);
+  const [browserSummary, setBrowserSummary] = useState('兼容浏览器 · 等待识别');
   const deviceDetectionRunRef = useRef(0);
   const currentPlatformKnown = platformSource === 'detected' || platformSource === 'manual';
   const currentArchitectureKnown = architectureSource !== 'unknown';
@@ -210,6 +211,7 @@ export default function HomePage() {
     const runId = ++deviceDetectionRunRef.current;
     detectBrowserDeviceProfile().then((profile) => {
       if (cancelled || runId !== deviceDetectionRunRef.current) return;
+      setBrowserSummary(`${profile.browserName} · ${profile.detectionMode === 'client-hints' ? '高精度提示' : '兼容模式'}`);
       if (!readPlatformPref()) {
         const fallback = detectPlatform();
         setCurrentPlatform(profile.platform ?? fallback.platform);
@@ -282,6 +284,7 @@ export default function HomePage() {
     try {
       const profile = await detectBrowserDeviceProfile();
       if (runId !== deviceDetectionRunRef.current) return;
+      setBrowserSummary(`${profile.browserName} · ${profile.detectionMode === 'client-hints' ? '高精度提示' : '兼容模式'}`);
       const fallback = detectPlatform();
       setCurrentPlatform(profile.platform ?? fallback.platform);
       setPlatformSource(
@@ -797,6 +800,7 @@ export default function HomePage() {
             platformSource={platformSource}
             source={architectureSource}
             detecting={deviceDetectionRunning}
+            browserSummary={browserSummary}
             onPlatformChange={handlePlatformChange}
             onArchitectureChange={handleArchitectureChange}
             onRedetect={handleRedetectDevice}

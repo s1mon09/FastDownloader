@@ -12,6 +12,7 @@ interface DeviceProfilePanelProps {
   platformSource: PlatformDetectionSource;
   source: ArchitectureDetectionSource;
   detecting: boolean;
+  browserSummary?: string;
   onPlatformChange: (platform: Platform) => void;
   onArchitectureChange: (architecture: DeviceArchitecture) => void;
   onRedetect: () => void;
@@ -36,6 +37,7 @@ export default function DeviceProfilePanel({
   platformSource,
   source,
   detecting,
+  browserSummary = '兼容浏览器 · 未获取浏览器提示',
   onPlatformChange,
   onArchitectureChange,
   onRedetect,
@@ -122,8 +124,19 @@ export default function DeviceProfilePanel({
           {detecting ? '识别中…' : '重新识别'}
         </button>
       </div>
+      <div className="device-profile-browser">
+        <span className="device-profile-browser-label">检测来源</span>
+        <span>{browserSummary}</span>
+        <span className="device-profile-browser-note">
+          {platformSource === 'manual' || source === 'manual'
+            ? '已使用你的手动选择'
+            : platformSource === 'unsupported'
+              ? '移动设备请切换到桌面系统后下载'
+              : '识别结果仅用于推荐安装包'}
+        </span>
+      </div>
       <p className="device-profile-help">
-        识别仅在本机读取浏览器公开的系统/芯片提示，不读取序列号等硬件标识，也不会上传；手动设置只保存在本机。
+        识别仅在本机读取浏览器公开的系统/芯片提示，不读取序列号等硬件标识，也不会上传；不确定时可直接手动选择，手动设置只保存在本机。
       </p>
     </section>
   );

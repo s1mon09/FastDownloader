@@ -15,7 +15,19 @@ interface UserAgentDataHints {
   }>;
 }
 
-export type BrowserDeviceProfile = DeviceDetectionResult;
+export interface BrowserDeviceProfile extends DeviceDetectionResult {
+  browserName: string;
+  detectionMode: 'client-hints' | 'legacy-ua';
+}
+
+function detectBrowserName(userAgent: string): string {
+  if (/edg\//i.test(userAgent)) return 'Microsoft Edge';
+  if (/opr\//i.test(userAgent)) return 'Opera';
+  if (/firefox\//i.test(userAgent)) return 'Firefox';
+  if (/chrome\//i.test(userAgent) || /chromium\//i.test(userAgent)) return 'Chrome/Chromium';
+  if (/safari\//i.test(userAgent) && !/chrome\//i.test(userAgent)) return 'Safari';
+  return '兼容浏览器';
+}
 
 /**
  * Use browser-visible UA/Client Hints locally. High-entropy queries may fail or be unavailable;
@@ -23,7 +35,7 @@ export type BrowserDeviceProfile = DeviceDetectionResult;
  */
 export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile> {
   if (typeof navigator === 'undefined') {
-    return { platform: null, architecture: null, unsupportedMobile: false };
+    return { platform: null, architecture: null, unsupportedMobile: false, browserName: '未知浏览器', detectionMode: 'legacy-ua' };
   }
 
   const legacyNavigator = navigator as Navigator & {
@@ -41,7 +53,8 @@ export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile
     }
   }
 
-  return resolveDeviceProfile({
+  return {
+    ...resolveDeviceProfile({
     platformHint: hints.platform ?? uaData?.platform,
     mobileHint: uaData?.mobile,
     userAgent: navigator.userAgent ?? '',
@@ -50,5 +63,8 @@ export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile
     architectureHint: hints.architecture ?? uaData?.architecture,
     bitnessHint: hints.bitness ?? uaData?.bitness,
     legacyArchitectureHint: legacyNavigator.oscpu ?? legacyNavigator.cpuClass,
-  });
+    }),
+    browserName: detectBrowserName(navigator.userAgent ?? ''),
+    detectionMode: hints.platform || hints.architecture || hints.bitness ? 'client-hints' : 'legacy-ua',
+  };
 }

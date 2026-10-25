@@ -9116,7 +9116,7 @@ mark.hl {
   padding: 17px 18px;
   display: grid;
   grid-template-columns: minmax(220px, 1fr) auto;
-  grid-template-areas: 'lead controls' 'status help';
+  grid-template-areas: 'lead controls' 'status help' 'browser browser';
   align-items: center;
   gap: 11px 18px;
   text-align: left;
@@ -9212,6 +9212,23 @@ mark.hl {
 .device-profile-redetect:focus-visible { outline: 2px solid var(--accent-strong); outline-offset: 2px; }
 .device-profile-redetect:disabled { opacity: 0.58; cursor: wait; }
 .device-profile-help { grid-area: help; margin: 0; color: var(--text-muted); font-size: 11px; line-height: 1.45; text-align: right; }
+.device-profile-browser {
+  grid-area: browser;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px 8px;
+  margin-top: 8px;
+  color: var(--text-faint);
+  font-size: 11px;
+}
+.device-profile-browser-label {
+  color: var(--text-muted);
+  font-weight: 700;
+}
+.device-profile-browser-note {
+  color: var(--accent-strong);
+}
 
 .card-architecture-badge {
   display: inline-flex;
@@ -9303,7 +9320,7 @@ mark.hl {
 @media (max-width: 640px) {
   .device-profile {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: 'lead' 'controls' 'status' 'help';
+    grid-template-areas: 'lead' 'controls' 'status' 'browser' 'help';
     gap: 10px;
     padding: 14px;
   }
