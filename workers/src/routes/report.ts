@@ -190,13 +190,21 @@ report.post('/:id', async (c) => {
 report.get('/', async (c) => {
   const reports = await getReports(c.env);
   const threshold = reportHideThreshold(c.env);
+  const synced = await getSyncedCatalog(c.env, catalog);
+  const nameById = new Map(synced.map((s) => [s.id, s.name]));
   const data = Object.entries(reports.software)
-    .map(([id, rec]) => ({
-      id,
-      count: rec.count,
-      lastReported: rec.lastReported,
-      unavailable: rec.count >= threshold && isReportActive(c.env, rec),
-    }))
+    .map(([id, rec]) => {
+      // active=false 表示上报已超有效期：镜像恢复后无需等上游发版即可解除不可用
+      const active = isReportActive(c.env, rec);
+      return {
+        id,
+        name: nameById.get(id) ?? id,
+        count: rec.count,
+        lastReported: rec.lastReported,
+        active,
+        unavailable: rec.count >= threshold && active,
+      };
+    })
     .sort((a, b) => b.count - a.count);
 
   c.header('Cache-Control', NO_STORE);

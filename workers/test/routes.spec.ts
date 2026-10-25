@@ -681,13 +681,46 @@ describe('下载失效上报 /api/report', () => {
     const res = await request('/api/report', undefined, env);
     expect(res.status).toBe(200);
     const body = await readJson<{
-      data: { id: string; count: number; unavailable: boolean }[];
+      data: { id: string; name: string; count: number; active: boolean; unavailable: boolean }[];
       threshold: number;
     }>(res);
     expect(body.threshold).toBe(2);
     expect(body.data[0].id).toBe(target.id);
+    // 状态页需要可读名称，后端直接回填目录名称，避免前端再拉一次目录
+    expect(body.data[0].name).toBe(target.name);
     expect(body.data[0].count).toBe(2);
+    expect(body.data[0].active).toBe(true);
     expect(body.data[0].unavailable).toBe(true);
+  });
+
+  it('超过有效期的上报不再标记为暂不可用（公示为已恢复）', async () => {
+    const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
+    const kv = env.CATALOG_CACHE as unknown as { put: (key: string, value: string) => Promise<void> };
+    const stale = new Date(Date.now() - 40 * 86400000).toISOString();
+    await kv.put(
+      'reports:v1',
+      JSON.stringify({
+        software: {
+          [target.id]: {
+            count: 9,
+            lastReported: stale,
+            reporters: ['a'.repeat(64), 'b'.repeat(64)],
+            devices: ['c'.repeat(32)],
+            version: target.version,
+          },
+        },
+      }),
+    );
+
+    const res = await request('/api/report', undefined, env);
+    const body = await readJson<{
+      data: { id: string; count: number; active: boolean; unavailable: boolean }[];
+    }>(res);
+    const entry = body.data.find((e) => e.id === target.id)!;
+    expect(entry.count).toBe(9);
+    expect(entry.active).toBe(false);
+    // 过期上报不参与判定：镜像恢复后无需等上游发版即可解除不可用
+    expect(entry.unavailable).toBe(false);
   });
 });
 

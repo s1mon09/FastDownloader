@@ -1,6 +1,8 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
-import { getMirrorTargets, testMirrorLatency, ApiError } from '../api';
-import type { MirrorTarget } from '../api';
+import { Link } from 'react-router-dom';
+import { getMirrorTargets, getFailureReports, testMirrorLatency, ApiError } from '../api';
+import type { MirrorTarget, FailureReportEntry } from '../api';
+import { formatReleaseDate } from '../utils';
 import Explainer from '../components/Explainer';
 import CopyButton from '../components/CopyButton';
 
@@ -96,6 +98,8 @@ export default function MirrorStatusPage() {
   const [testingAll, setTestingAll] = useState(false);
   const [autoTest, setAutoTest] = useState(readAutoTestPref);
   const [lastTestedAt, setLastTestedAt] = useState<number | null>(null);
+  // 用户提交的下载失效反馈及处理进度（数据来自 GET /api/report）
+  const [reports, setReports] = useState<FailureReportEntry[]>([]);
   const abortRef = useRef(false);
 
   // SEO：动态 title 和 meta description
@@ -143,6 +147,33 @@ export default function MirrorStatusPage() {
       cancelled = true;
     };
   }, []);
+
+  // 加载失效反馈处理进度：失败静默，不影响测速主功能
+  useEffect(() => {
+    let cancelled = false;
+    getFailureReports()
+      .then((r) => {
+        if (!cancelled) setReports(Array.isArray(r.data) ? r.data : []);
+      })
+      .catch(() => {
+        /* 状态页测速不依赖该数据，忽略加载失败 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** 最近反馈记录（按时间倒序，最多展示 8 条）与处理状态计数 */
+  const reportSummary = useMemo(() => {
+    const sorted = [...reports].sort(
+      (a, b) => (Date.parse(b.lastReported) || 0) - (Date.parse(a.lastReported) || 0),
+    );
+    return {
+      recent: sorted.slice(0, 8),
+      recovered: sorted.filter((r) => !r.active).length,
+      pending: sorted.filter((r) => r.active && r.unavailable).length,
+    };
+  }, [reports]);
 
   /** 全部去重后的镜像 URL */
   const allUrls = useMemo(() => {
@@ -445,6 +476,47 @@ export default function MirrorStatusPage() {
               );
             })}
           </div>
+
+          {/* 失效反馈处理进度：公示已确认不可用、观察中与已恢复的条目 */}
+          {reportSummary.recent.length > 0 && (
+            <section className="status-reports reveal" style={{ animationDelay: '120ms' }}>
+              <div className="status-group-head">
+                <span className="status-group-name">失效反馈处理进度</span>
+                <span className="status-group-count">
+                  已恢复 {reportSummary.recovered} · 待处理 {reportSummary.pending}
+                </span>
+              </div>
+              <div className="status-rows">
+                {reportSummary.recent.map((r) => {
+                  const state = !r.active ? 'recovered' : r.unavailable ? 'down' : 'watch';
+                  return (
+                    <Link
+                      key={r.id}
+                      to={`/software/${encodeURIComponent(r.id)}`}
+                      className="status-report-row"
+                    >
+                      <span className={`status-report-dot ${state}`} aria-hidden="true" />
+                      <span className="status-report-main">
+                        <span className="status-report-name">{r.name}</span>
+                        <span className="status-report-meta">
+                          {r.count} 人反馈
+                          {r.lastReported
+                            ? ` · 最近 ${formatReleaseDate(r.lastReported, true) ?? r.lastReported}`
+                            : ''}
+                        </span>
+                      </span>
+                      <span className={`status-report-state ${state}`}>
+                        {state === 'recovered' ? '已恢复' : state === 'down' ? '已确认不可用' : '观察中'}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+              <div className="status-reports-note">
+                上报仅在有效期内参与判定；镜像恢复后会自动解除「暂不可用」，无需等待软件发新版。
+              </div>
+            </section>
+          )}
         </>
       )}
     </>

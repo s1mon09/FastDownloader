@@ -99,4 +99,16 @@ describe('DownloadDialog user flows', () => {
     expect(screen.getByRole('link', { name: /访问官网/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /下载失败？换个下载源/ }).getAttribute('aria-expanded')).toBe('true');
   });
+
+  it('offers the next untried source after a download is started', async () => {
+    setLinuxArm64Profile();
+    const user = userEvent.setup();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    // 首选源已尝试后，弹窗保留并直接给出下一个未尝试的源（官方原版）
+    await user.click(await screen.findByRole('link', { name: /立即下载/ }));
+    const next = await screen.findByRole('link', { name: /换下一个源/ });
+    expect(next.getAttribute('href')).toContain('download.example.test');
+    expect(screen.getByRole('status').textContent).toContain('交给浏览器下载管理器');
+  });
 });

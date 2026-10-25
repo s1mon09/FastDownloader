@@ -80,6 +80,67 @@ function writeLatencyCache(url: string, latency: number): void {
   latencyCache.set(url, { latency, at: Date.now() });
 }
 
+// ===== 记住用户网络下最快的镜像 =====
+
+/**
+ * 测速结果与用户所处网络强相关，而各镜像站没有规则可让服务端代判。
+ * 这里把「本机测出来最快的镜像主机」记到 localStorage，下次打开弹窗时
+ * 在尚未测速前用它预排序，用户不用每次都重新展开、比对再选源。
+ * 7 天后过期，避免换网络/换城市后一直推荐旧结果。
+ */
+const FAST_ORIGIN_KEY = 'ms_fast_mirror_origin';
+const FAST_ORIGIN_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+interface FastOrigin {
+  origin: string;
+  latency: number;
+  at: number;
+}
+
+/** 取 URL 的 origin，非法 URL 返回 null */
+function urlOrigin(url: string): string | null {
+  try {
+    return new URL(url).origin;
+  } catch {
+    return null;
+  }
+}
+
+function readFastOrigin(): FastOrigin | null {
+  try {
+    const raw = localStorage.getItem(FAST_ORIGIN_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<FastOrigin>;
+    if (
+      typeof parsed.origin !== 'string'
+      || typeof parsed.latency !== 'number'
+      || typeof parsed.at !== 'number'
+    ) {
+      return null;
+    }
+    if (Date.now() - parsed.at > FAST_ORIGIN_TTL_MS) {
+      localStorage.removeItem(FAST_ORIGIN_KEY);
+      return null;
+    }
+    return { origin: parsed.origin, latency: parsed.latency, at: parsed.at };
+  } catch {
+    return null;
+  }
+}
+
+function rememberFastOrigin(url: string, latency: number): void {
+  const origin = urlOrigin(url);
+  if (!origin || latency < 0) return;
+  try {
+    localStorage.setItem(
+      FAST_ORIGIN_KEY,
+      JSON.stringify({ origin, latency, at: Date.now() } satisfies FastOrigin),
+    );
+  } catch {
+    /* localStorage 不可用时仅放弃记忆，不影响下载 */
+  }
+}
+
 /**
  * 生成测速徽章文案与配色类。
  * 复用项目已有的 swap-tag 配色类：快=绿、一般=青、较慢=黄、未测出/测速中=暗。
@@ -139,6 +200,10 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const [reportVerified, setReportVerified] = useState<'reachable' | 'unreachable' | 'unknown'>('unknown');
   // 下载由浏览器接管；保留弹窗，让用户可查看备用源、复制链接或校验摘要。
   const [downloadNotice, setDownloadNotice] = useState('');
+  // 本次打开后已尝试过的源 id：用于「换下一个源」按测速顺序自动推进
+  const [triedSourceIds, setTriedSourceIds] = useState<string[]>([]);
+  // 上次在本机测出的最快镜像主机，用于测速完成前预排序
+  const [fastOrigin, setFastOrigin] = useState<FastOrigin | null>(() => readFastOrigin());
   // 各源测速结果：url → 延迟毫秒（-1 表示探测未返回结果，如超时或被 CDN 拦截）；缺失表示仍在测速
   const [latencies, setLatencies] = useState<Record<string, number>>({});
 
@@ -437,20 +502,18 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   );
 
   // 非主推荐源按「稳定性 + 延迟」重排：可达者按延迟升序，未测出/超时排最后。
+  // 尚未测速时用上次本机最快镜像的 origin 预排序，避免每次都要用户手动比对。
   // platform（推荐）固定为主 CTA，不参与重排。
   const sortedOtherSources = useMemo(() => {
+    const rememberedOrigin = fastOrigin?.origin ?? null;
     const score = (url: string): number => {
       const l = latencies[url];
-      if (l === undefined || l === -1) return Number.POSITIVE_INFINITY;
-      return l;
+      if (typeof l === 'number' && l >= 0) return l;
+      if (rememberedOrigin && urlOrigin(url) === rememberedOrigin) return fastOrigin!.latency;
+      return Number.POSITIVE_INFINITY;
     };
-    return [...otherSources].sort((a, b) => {
-      const sa = score(a.url);
-      const sb = score(b.url);
-      if (sa === sb) return 0;
-      return sa - sb;
-    });
-  }, [otherSources, latencies]);
+    return [...otherSources].sort((a, b) => score(a.url) - score(b.url));
+  }, [otherSources, latencies, fastOrigin]);
 
   // 测速完成后标注最快的备用源，展开列表即可直接选它
   const fastestUrl = useMemo(() => {
@@ -465,6 +528,35 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     }
     return best;
   }, [otherSources, latencies]);
+
+  // 测速出结果后，把本机最快镜像主机写入 localStorage（旧记录更快则保留），
+  // 下次打开弹窗即可优先展示同一镜像。
+  useEffect(() => {
+    if (!open) return;
+    let best: { url: string; latency: number } | null = null;
+    for (const { source, url } of otherSources) {
+      if (source.kind !== 'mirror') continue;
+      const latency = latencies[url];
+      if (typeof latency === 'number' && latency >= 0 && (!best || latency < best.latency)) {
+        best = { url, latency };
+      }
+    }
+    if (!best) return;
+    const prev = readFastOrigin();
+    if (prev && prev.latency <= best.latency) return;
+    rememberFastOrigin(best.url, best.latency);
+    setFastOrigin(readFastOrigin());
+  }, [open, otherSources, latencies]);
+
+  // 已尝试源之后的下一候选：主按钮优先，其后按测速/记忆排序，跳过官网等非下载链接
+  const nextUntriedSource = useMemo(() => {
+    if (triedSourceIds.length === 0) return null;
+    const ordered = [
+      ...(primarySource ? [primarySource] : []),
+      ...sortedOtherSources,
+    ].filter((item) => item.source.kind !== 'link');
+    return ordered.find((item) => !triedSourceIds.includes(item.source.id)) ?? null;
+  }, [triedSourceIds, primarySource, sortedOtherSources]);
 
   // 用户展开「换个下载源」后才开始对备用源并发测速。
   // 备用源默认收起，展开前测速结果无人可见；提前探测只会白白向各镜像发跨域请求并污染控制台。
@@ -516,18 +608,21 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setReportDuplicate(false);
     setReportVerified('unknown');
     setDownloadNotice('');
+    setTriedSourceIds([]);
+    setFastOrigin(readFastOrigin());
   }, [open, software.id, supportedPlatforms]);
 
   // 下载参数改变后，清除与上一个平台/版本/架构有关的提示。
   useEffect(() => {
     setDownloadNotice('');
+    setTriedSourceIds([]);
   }, [selectedPlatform, activeArchitecture, activeVersion]);
 
   // 处理源点击：记录发起记录，保留弹窗供用户重试；官网访问则正常关闭。
   // 下载统计由 Worker 在 GET /download/:softwareId 路由内通过 waitUntil 自动记录，
   // 此处无需再显式 POST，否则会造成同一下载被计数两次。
   const handleSourceClick = useCallback(
-    (sourceName: string, isHomepage: boolean) => {
+    (sourceId: string, sourceName: string, isHomepage: boolean) => {
       if (isHomepage) {
         onClose();
         return;
@@ -546,6 +641,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
       if (displayVersion === software.version) {
         updateFavoriteVersion(software.id, software.version);
       }
+      // 记录已尝试的源：弹窗内继续显示「换下一个源」，按测速顺序推进，避免重复点同一个源
+      setTriedSourceIds((prev) => (prev.includes(sourceId) ? prev : [...prev, sourceId]));
       setDownloadNotice(
         `已将「${software.name} v${displayVersion}」交给浏览器下载管理器（${sourceName}）。如未开始或速度过慢，可从下方备用源重试；弹窗会保留。`,
       );
@@ -817,7 +914,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               href={primarySource.url}
               target="_blank"
               rel="noopener noreferrer"
-              onClick={() => handleSourceClick(primarySource.source.name, false)}
+              onClick={() => handleSourceClick(primarySource.source.id, primarySource.source.name, false)}
             >
               <span className="dl-primary-icon" aria-hidden="true">{'\u2193'}</span>
               <span className="dl-primary-title">立即下载</span>
@@ -850,7 +947,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                   href={officialUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  onClick={() => handleSourceClick('官方直链', false)}
+                  onClick={() => handleSourceClick('official', '官方直链', false)}
                 >
                   {isLargeFile ? '官方直链下载（大文件推荐）' : '官方直链下载'}
                 </a>
@@ -866,6 +963,30 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                 <span className="dl-download-status-icon" aria-hidden="true">✓</span>
                 <span>{downloadNotice}</span>
               </div>
+            )}
+            {/* 浏览器不会告知下载是否成功，这里提供一键推进到下一个未尝试的源 */}
+            {nextUntriedSource && (
+              <a
+                className="dl-switch-btn"
+                href={nextUntriedSource.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  handleSourceClick(nextUntriedSource.source.id, nextUntriedSource.source.name, false)
+                }
+              >
+                <span className="dl-switch-text">
+                  <span className="dl-switch-title">没有开始下载？换下一个源</span>
+                  <span className="dl-switch-meta">
+                    {nextUntriedSource.source.name}
+                    {typeof latencies[nextUntriedSource.url] === 'number'
+                      && latencies[nextUntriedSource.url] >= 0
+                      ? ` · 本机测速 ${latencies[nextUntriedSource.url]}ms`
+                      : ' · 按可用性顺序推荐'}
+                  </span>
+                </span>
+                <span className="dl-switch-arrow" aria-hidden="true">{'\u2193'}</span>
+              </a>
             )}
           </div>
         )}
@@ -904,7 +1025,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      onClick={() => handleSourceClick(source.name, isHomepage)}
+                      onClick={() => handleSourceClick(source.id, source.name, isHomepage)}
                     >
                       <span className="dl-source-badge">{source.badge}</span>
                       <div className="dl-source-info">

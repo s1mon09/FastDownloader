@@ -4565,6 +4565,47 @@ mark.hl {
   font-weight: 700;
 }
 
+/* 下载失败后一键推进到下一个未尝试的源 */
+.dl-switch-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 1px solid rgba(106, 155, 204, 0.35);
+  border-radius: var(--radius-sm);
+  background: rgba(106, 155, 204, 0.08);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+.dl-switch-btn:hover {
+  border-color: var(--neon-cyan);
+  background: rgba(106, 155, 204, 0.14);
+}
+.dl-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.dl-switch-title {
+  font-family: var(--font-sans);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-main);
+}
+.dl-switch-meta {
+  font-family: var(--font-sans);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.dl-switch-arrow {
+  flex-shrink: 0;
+  color: var(--neon-cyan);
+  font-size: var(--fs-lg);
+}
+
 /* 下载弹窗中的 SHA256 校验码：数据醒目、可一键复制 */
 .dl-sha {
   display: flex;
@@ -7670,6 +7711,76 @@ mark.hl {
   color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.04em;
+}
+
+/* 失效反馈处理进度 */
+.status-reports {
+  margin-top: var(--sp-4);
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.status-report-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.status-report-row:last-child { border-bottom: none; }
+.status-report-row:hover { background: var(--bg-raised); }
+.status-report-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--text-faint);
+}
+.status-report-dot.recovered {
+  background: var(--neon-green);
+  box-shadow: 0 0 8px rgba(79, 125, 85, 0.6);
+}
+.status-report-dot.down {
+  background: var(--neon-pink);
+  box-shadow: 0 0 8px rgba(193, 122, 146, 0.5);
+}
+.status-report-dot.watch { background: var(--neon-yellow); }
+.status-report-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.status-report-name {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-main);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.status-report-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.status-report-state {
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.status-report-state.recovered { color: var(--neon-green); }
+.status-report-state.down { color: var(--neon-pink); }
+.status-report-state.watch { color: var(--neon-yellow); }
+.status-reports-note {
+  padding: 10px 16px;
+  border-top: 1px solid var(--line);
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  line-height: 1.55;
 }
 
 @media (max-width: 640px) {

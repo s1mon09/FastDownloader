@@ -329,6 +329,29 @@ export async function reportFailure(
   }));
 }
 
+/** 失效上报汇总条目（GET /api/report） */
+export interface FailureReportEntry {
+  id: string;
+  /** 软件名称；后端无法匹配目录时回落为 id */
+  name: string;
+  /** 不同上报者数量 */
+  count: number;
+  /** 最近一次上报时间（ISO） */
+  lastReported: string;
+  /** 上报是否仍在有效期内；false 表示已过期，不再影响可用性 */
+  active: boolean;
+  /** 是否因上报达到阈值被标记为「暂不可用」 */
+  unavailable: boolean;
+}
+
+/**
+ * 获取失效上报汇总，用于状态页公示处理进度。
+ * 返回按上报人数降序的列表与当前生效阈值。
+ */
+export async function getFailureReports(): Promise<{ data: FailureReportEntry[]; threshold: number }> {
+  return request<{ data: FailureReportEntry[]; threshold: number }>('/api/report');
+}
+
 /** 导出 API 基础地址，供需要直接拼接路径的场景使用 */
 export { API_BASE };
 
