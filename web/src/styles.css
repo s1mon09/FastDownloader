@@ -7817,6 +7817,88 @@ mark.hl {
   font-variant-numeric: tabular-nums;
 }
 
+.mirror-history-panel {
+  margin-bottom: var(--sp-4);
+  padding: var(--sp-4);
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.mirror-history-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-3);
+}
+.mirror-history-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  color: var(--text-main);
+}
+.mirror-history-sub {
+  margin: 4px 0 0;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.mirror-history-legend {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+}
+.mirror-history-legend i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+.history-legend-ok { background: var(--neon-green); }
+.history-legend-fail { margin-left: 5px; background: var(--neon-pink); }
+.mirror-history-list { display: grid; gap: 10px; }
+.mirror-history-row {
+  display: grid;
+  grid-template-columns: minmax(190px, 0.85fr) minmax(180px, 1.8fr);
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.mirror-history-meta { min-width: 0; }
+.mirror-history-name {
+  display: block;
+  overflow: hidden;
+  color: var(--text-main);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mirror-history-stats {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+.mirror-history-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 34px;
+  min-width: 0;
+}
+.mirror-history-bar {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 7px;
+  border-radius: 2px 2px 0 0;
+  opacity: 0.9;
+}
+.mirror-history-bar.ok { background: var(--neon-green); }
+.mirror-history-bar.fail { background: var(--neon-pink); }
+
 .status-groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
@@ -8056,6 +8138,9 @@ mark.hl {
 @media (max-width: 640px) {
   .status-groups { grid-template-columns: minmax(0, 1fr); }
   .status-toolbar { flex-direction: column; align-items: stretch; }
+  .mirror-history-head { flex-direction: column; }
+  .mirror-history-row { grid-template-columns: 1fr; gap: 8px; }
+  .mirror-history-bars { height: 28px; }
 }
 
 /* ============================================================
