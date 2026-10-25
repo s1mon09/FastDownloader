@@ -27,6 +27,8 @@ import {
   USTC_RULES,
   applyRules,
   softwareSlug,
+  resolveVersionedPlatformUrl,
+  resolveVersionedArchitectureUrl,
 } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
@@ -142,7 +144,11 @@ sources.get('/:softwareId', async (c) => {
   }
 
   const version = software.version;
-  const cacheKey = `${CACHE_PREFIX}${software.id}:${platform}:${architecture ?? 'auto'}:${version}`;
+  // 历史版本探测：前端选中旧版本时按模板重建该版本的候选链接，而不是只测当前版本
+  const requestedVersion = (c.req.query('version') ?? '').trim();
+  const historical = /^[\w.+-]{1,40}$/.test(requestedVersion) && requestedVersion !== version;
+  const probeVersion = historical ? requestedVersion : version;
+  const cacheKey = `${CACHE_PREFIX}${software.id}:${platform}:${architecture ?? 'auto'}:${probeVersion}`;
 
   let cachedBody: unknown = null;
   try {
@@ -154,13 +160,16 @@ sources.get('/:softwareId', async (c) => {
     return c.json({ ...(cachedBody as Record<string, unknown>), cached: true });
   }
 
-  const downloadUrl = resolveDownloadUrl(software, platform, architecture);
+  const downloadUrl = historical
+    ? (architecture ? resolveVersionedArchitectureUrl(software, platform, architecture, requestedVersion) : null)
+      ?? resolveVersionedPlatformUrl(software, platform, requestedVersion)
+    : resolveDownloadUrl(software, platform, architecture);
   if (!downloadUrl) {
     return c.json({
       id: software.id,
       platform,
       architecture,
-      version,
+      version: probeVersion,
       checkedAt: new Date().toISOString(),
       cached: false,
       sources: [],
@@ -190,7 +199,7 @@ sources.get('/:softwareId', async (c) => {
     id: software.id,
     platform,
     architecture,
-    version,
+    version: probeVersion,
     checkedAt: new Date().toISOString(),
     sources: results,
   };

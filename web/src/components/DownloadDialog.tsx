@@ -562,11 +562,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
 
   // 展开备用源时才向服务端查询各源真实状态：能识别镜像尚未同步导致的 404，
   // 这是浏览器 no-cors 测速拿不到的。失败静默，不影响手动选源与下载。
+  // 切换历史版本时按该版本重新探测，避免用当前版本的结论误导旧版本选源。
   useEffect(() => {
     if (!open || !showAllSources) return;
     let cancelled = false;
     setSourceHealth(null);
-    getSourceHealth(software.id, selectedPlatform, activeArchitecture ?? null)
+    getSourceHealth(software.id, selectedPlatform, activeArchitecture ?? null, activeVersion || null)
       .then((data) => {
         if (!cancelled) setSourceHealth(data);
       })
@@ -576,7 +577,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return () => {
       cancelled = true;
     };
-  }, [open, showAllSources, software.id, selectedPlatform, activeArchitecture]);
+  }, [open, showAllSources, software.id, selectedPlatform, activeArchitecture, activeVersion]);
 
   // 已尝试源之后的下一候选：主按钮优先，其后按测速/记忆排序，跳过官网等非下载链接
   const nextUntriedSource = useMemo(() => {

@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { getMirrorTargets, getFailureReports, testMirrorLatency, ApiError } from '../api';
-import type { MirrorTarget, FailureReportEntry } from '../api';
+import { getMirrorTargets, getFailureReports, getSyncStatus, testMirrorLatency, ApiError } from '../api';
+import type { MirrorTarget, FailureReportEntry, SyncStatusResponse } from '../api';
 import { formatReleaseDate } from '../utils';
 import Explainer from '../components/Explainer';
 import CopyButton from '../components/CopyButton';
@@ -100,6 +100,8 @@ export default function MirrorStatusPage() {
   const [lastTestedAt, setLastTestedAt] = useState<number | null>(null);
   // 用户提交的下载失效反馈及处理进度（数据来自 GET /api/report）
   const [reports, setReports] = useState<FailureReportEntry[]>([]);
+  // 同步与链接健康度（数据来自 GET /api/sync），让普通用户也能看到数据新鲜度与可疑链接
+  const [syncStatus, setSyncStatus] = useState<SyncStatusResponse | null>(null);
   const abortRef = useRef(false);
 
   // SEO：动态 title 和 meta description
@@ -162,6 +164,36 @@ export default function MirrorStatusPage() {
       cancelled = true;
     };
   }, []);
+
+  // 加载同步与链接健康度：失败静默，仅隐藏该区块
+  useEffect(() => {
+    let cancelled = false;
+    getSyncStatus()
+      .then((s) => {
+        if (!cancelled) setSyncStatus(s);
+      })
+      .catch(() => {
+        /* 同步健康度不可用时隐藏区块，不影响测速 */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  /** id → 软件名称，用于把同步异常条目翻译成可读名称 */
+  const syncNameById = useMemo(
+    () => new Map((syncStatus?.items ?? []).map((i) => [i.id, i.name])),
+    [syncStatus],
+  );
+
+  /** 持续失效条目与最近一批可疑链接 */
+  const syncIssues = useMemo(
+    () => ({
+      failures: syncStatus?.persistentFailures ?? [],
+      warnings: syncStatus?.health?.lastBatchWarnings ?? [],
+    }),
+    [syncStatus],
+  );
 
   /** 最近反馈记录（按时间倒序，最多展示 8 条）与处理状态计数 */
   const reportSummary = useMemo(() => {
@@ -514,6 +546,71 @@ export default function MirrorStatusPage() {
               </div>
               <div className="status-reports-note">
                 上报仅在有效期内参与判定；镜像恢复后会自动解除「暂不可用」，无需等待软件发新版。
+              </div>
+            </section>
+          )}
+
+          {/* 同步与链接健康：向用户公开数据新鲜度、可疑链接与持续失效条目 */}
+          {syncStatus && (
+            <section className="status-reports reveal" style={{ animationDelay: '180ms' }}>
+              <div className="status-group-head">
+                <span className="status-group-name">同步与链接健康</span>
+                <span className="status-group-count">
+                  {syncStatus.stale
+                    ? '定时同步可能停滞'
+                    : syncStatus.health
+                      ? `最近同步 ${formatReleaseDate(syncStatus.health.lastBatchAt, true) ?? syncStatus.health.lastBatchAt}`
+                      : '尚无同步记录'}
+                </span>
+              </div>
+              {syncStatus.health && (
+                <div className="status-reports-note">
+                  最近一批成功 {syncStatus.health.lastBatchSuccess} · 失败 {syncStatus.health.lastBatchFailed}
+                  {` · 已同步 ${syncStatus.synced}/${syncStatus.autoSyncable}`}
+                  {syncStatus.health.lastCycleCompletedAt
+                    ? ` · 上一整轮完成于 ${formatReleaseDate(syncStatus.health.lastCycleCompletedAt, true) ?? syncStatus.health.lastCycleCompletedAt}`
+                    : ''}
+                </div>
+              )}
+              {syncIssues.failures.length === 0 && syncIssues.warnings.length === 0 ? (
+                <div className="status-reports-note">当前没有持续失效或可疑链接。</div>
+              ) : (
+                <div className="status-rows">
+                  {syncIssues.failures.slice(0, 8).map((f) => (
+                    <Link
+                      key={`sync-fail-${f.id}`}
+                      to={`/software/${encodeURIComponent(f.id)}`}
+                      className="status-report-row"
+                    >
+                      <span className="status-report-dot down" aria-hidden="true" />
+                      <span className="status-report-main">
+                        <span className="status-report-name">{syncNameById.get(f.id) ?? f.id}</span>
+                        <span className="status-report-meta">
+                          连续失败 {f.count} 次 · {f.error}
+                        </span>
+                      </span>
+                      <span className="status-report-state down">同步失败</span>
+                    </Link>
+                  ))}
+                  {syncIssues.warnings.slice(0, 8).map((w) => (
+                    <Link
+                      key={`sync-warn-${w.id}`}
+                      to={`/software/${encodeURIComponent(w.id)}`}
+                      className="status-report-row"
+                    >
+                      <span className="status-report-dot watch" aria-hidden="true" />
+                      <span className="status-report-main">
+                        <span className="status-report-name">{syncNameById.get(w.id) ?? w.id}</span>
+                        <span className="status-report-meta">{w.warning}</span>
+                      </span>
+                      <span className="status-report-state watch">链接可疑</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+              <div className="status-reports-note">
+                「链接可疑」表示链接中的版本号或文件大小与目录记录不一致，系统已优先保留上一版可用链接；
+                「同步失败」表示该条目连续多轮同步失败，可能是上游接口变更。
               </div>
             </section>
           )}

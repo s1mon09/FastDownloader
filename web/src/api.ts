@@ -295,9 +295,11 @@ export async function getSourceHealth(
   softwareId: string,
   platform: string,
   architecture?: string | null,
+  version?: string | null,
 ): Promise<SourceHealthResponse> {
   const query = new URLSearchParams({ platform });
   if (architecture) query.set('arch', architecture);
+  if (version) query.set('version', version);
   return request<SourceHealthResponse>(
     `/api/sources/${encodeURIComponent(softwareId)}?${query.toString()}`,
   );
@@ -398,6 +400,61 @@ export interface FailureReportEntry {
  */
 export async function getFailureReports(): Promise<{ data: FailureReportEntry[]; threshold: number }> {
   return request<{ data: FailureReportEntry[]; threshold: number }>('/api/report');
+}
+
+// ===== 同步与链接健康（公开） =====
+
+/** 单批同步健康度 */
+export interface SyncHealthInfo {
+  /** 最近一批同步时间（ISO） */
+  lastBatchAt: string;
+  lastBatchSuccess: number;
+  lastBatchFailed: number;
+  /** 最近一次完成整轮覆盖的时间（从未完成为 null） */
+  lastCycleCompletedAt: string | null;
+  cyclesCompleted: number;
+  lastBatchErrors?: { id: string; error: string }[];
+  /** 成功但链接可疑的条目（版本不一致 / 大小明显偏离） */
+  lastBatchWarnings?: { id: string; warning: string }[];
+}
+
+/** 连续失败达到阈值的条目 */
+export interface SyncPersistentFailure {
+  id: string;
+  count: number;
+  error: string;
+  lastFailAt: string;
+}
+
+/** 同步状态（GET /api/sync） */
+export interface SyncStatusResponse {
+  total: number;
+  synced: number;
+  autoSyncable: number;
+  cursor: number;
+  pending: number;
+  health: SyncHealthInfo | null;
+  persistentFailures: SyncPersistentFailure[];
+  /** 定时同步是否可能已停滞 */
+  stale: boolean;
+  items: {
+    id: string;
+    name: string;
+    version: string;
+    lastSyncedAt: string | null;
+    syncType: string;
+    platforms: string[];
+  }[];
+}
+
+/**
+ * 获取同步状态与链接健康度。
+ *
+ * 用于状态页向普通用户公示：最近一次同步结果、可疑链接、持续失效条目，
+ * 让「数据是否新鲜、链接是否可信」不再只能靠调接口自查。
+ */
+export async function getSyncStatus(): Promise<SyncStatusResponse> {
+  return request<SyncStatusResponse>('/api/sync');
 }
 
 /** 导出 API 基础地址，供需要直接拼接路径的场景使用 */
