@@ -410,11 +410,18 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   const needsUnverifiedArchitectureNotice = platformKnown && !selectedArchitectureAssets && !deviceArchitectureKnown;
 
   // 版本选择：仅有历史版本、且当前平台与所选架构支持按版本重建 URL 时才提供
+  // 官方只给了 Release 标签页（该版本没有可下载资产）的版本直接剔除，避免选中后 502
+  const downloadableVersions = versions.filter((v) => !v.url || !/\/releases\/tag\//.test(v.url));
   const canSelectVersion =
     !platformChoiceRequired &&
     !architectureChoiceRequired &&
-    versions.length > 0 &&
-    supportsVersionedDownload(software, selectedPlatform, versions[0].version, activeArchitecture);
+    downloadableVersions.length > 0 &&
+    supportsVersionedDownload(
+      software,
+      selectedPlatform,
+      downloadableVersions[0].version,
+      activeArchitecture,
+    );
   const activeVersion = canSelectVersion ? selectedVersion : '';
   const isHistorical = activeVersion !== '' && activeVersion !== software.version;
   // 当前实际下载的版本号（用于头部展示与源链接生成）
@@ -950,7 +957,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               <option value="">
                 最新版 v{software.version}{latestReleaseDateLabel ? ` · ${latestReleaseDateLabel}` : ''}
               </option>
-              {versions.map((v) => (
+              {downloadableVersions.map((v) => (
                 <option key={v.version} value={v.version}>
                   v{v.version}
                   {v.date ? ` · ${v.date.slice(0, 10)}` : ''}

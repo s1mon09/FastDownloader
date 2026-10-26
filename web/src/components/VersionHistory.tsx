@@ -106,7 +106,10 @@ export default function VersionHistory({ software }: { software: SoftwareEntry }
           const nju = v.mirrorUrls?.nju;
           const official = v.url;
           // 本平台镜像：走服务端多源竞争代理，最稳定（需该软件支持按版本重建 URL）
-          const platformSupported = supportsVersionedDownload(software, 'windows', v.version);
+          // 官方只提供了 Release 标签页（该版本无可下载资产）时不用代理，避免点开即 502
+          const officialIsPage = !official || /\/releases\/tag\//.test(official);
+          const platformSupported =
+            !officialIsPage && supportsVersionedDownload(software, 'windows', v.version);
           const platformUrl = platformSupported
             ? `${getDownloadUrl(softwareSlug(software.id))}?platform=windows&version=${encodeURIComponent(v.version)}`
             : null;

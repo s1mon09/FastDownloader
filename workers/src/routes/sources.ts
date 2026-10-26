@@ -34,6 +34,7 @@ import {
 } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
+import { resolveHistoricalVersionUrl } from '../versionAssets';
 import { resolveDownloadUrl } from './download';
 
 const sources = new Hono<{ Bindings: Env }>();
@@ -165,10 +166,14 @@ sources.get('/:softwareId', async (c) => {
     return c.json({ ...(cachedBody as Record<string, unknown>), cached: true });
   }
 
-  const downloadUrl = historical
+  const resolvedUrl = historical
     ? (architecture ? resolveVersionedArchitectureUrl(software, platform, architecture, requestedVersion) : null)
       ?? resolveVersionedPlatformUrl(software, platform, requestedVersion)
     : resolveDownloadUrl(software, platform, architecture);
+  // 历史版本优先使用版本接口缓存的权威资产直链（修正重建出的 404 链接）
+  const downloadUrl = historical
+    ? await resolveHistoricalVersionUrl(c.env, software, platform, requestedVersion, resolvedUrl)
+    : resolvedUrl;
   if (!downloadUrl) {
     return c.json({
       id: software.id,
