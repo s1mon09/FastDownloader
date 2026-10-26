@@ -5,16 +5,20 @@ on:
     branches: [main]
   workflow_dispatch:
 
+# 生产部署不取消进行中的任务，避免 Worker 已发布而 Pages 被中途取消
 concurrency:
   group: deploy-production
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
+env:
+  NODE_VERSION: '22'
+
 jobs:
-  deploy-web:
-    name: Deploy web to kodao.site
+  verify:
+    name: Verify · typecheck, catalog & tests
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -23,7 +27,66 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            workers/package-lock.json
+            web/package-lock.json
+
+      - name: Install worker dependencies
+        run: npm ci --prefix workers
+
+      - name: Install web dependencies
+        run: npm ci --prefix web
+
+      - name: Validate software catalog
+        run: npm run validate:catalog --prefix workers
+
+      - name: Typecheck worker
+        run: npm run typecheck --prefix workers
+
+      - name: Worker unit tests
+        run: npm test --prefix workers
+
+      - name: Web unit & interaction tests
+        run: npm test --prefix web
+
+  deploy-worker:
+    name: Deploy API Worker to api.kodao.site
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: workers/package-lock.json
+
+      - name: Install worker dependencies
+        run: npm ci --prefix workers
+
+      - name: Deploy Worker
+        run: npm run deploy --prefix workers
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+
+  deploy-web:
+    name: Deploy web to kodao.site
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -36,14 +99,18 @@ jobs:
           VITE_API_BASE: https://api.kodao.site
 
       - name: Publish Pages site
-        run: npx --yes wrangler@4.152.0 pages deploy web/dist --project-name "${CLOUDFLARE_PAGES_PROJECT:-kodao-site}" --branch main
+        run: |
+          npx --yes wrangler@4.152.0 pages deploy web/dist \
+            --project-name "${CLOUDFLARE_PAGES_PROJECT:-mirror-download-station}" \
+            --branch main
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT }}
 
-  deploy-worker:
-    name: Deploy API Worker to api.kodao.site
+  smoke:
+    name: Smoke · verify deployed API & site
+    needs: [deploy-worker, deploy-web]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -52,18 +119,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '22'
-          cache: npm
-          cache-dependency-path: workers/package-lock.json
+          node-version: ${{ env.NODE_VERSION }}
 
-      - name: Install worker dependencies
-        run: npm ci --prefix workers
-
-      - name: Typecheck worker
-        run: npm run typecheck --prefix workers
-
-      - name: Deploy Worker
-        run: npm run deploy --prefix workers
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      - name: Run post-deploy smoke checks
+        run: node scripts/smoke-deploy.mjs
