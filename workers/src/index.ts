@@ -42,6 +42,7 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /openapi.json          OpenAPI 3.1 规范（供 SDK / 代码生成消费）
  *   POST /api/rum              前端 RUM 指标上报（Core Web Vitals）
  *   GET /api/sync              获取同步状态
+ *   GET /api/sync/:id          获取单个软件的重试状态
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
  *   POST /api/sync/:id         触发单个软件同步（需 SYNC_TOKEN）
  *   GET /download/:softwareId  流式代理下载（?platform=windows|macos|linux）
@@ -139,6 +140,7 @@ app.get('/', (c) => {
       'GET /api/status-summary',
       'POST /api/rum',
       'GET /api/sync',
+      'GET /api/sync/:id',
       'POST /api/sync',
       'POST /api/sync/:id',
       'GET /download/:softwareId?platform=windows|macos|linux',

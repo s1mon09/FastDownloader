@@ -673,26 +673,31 @@ export default function MirrorStatusPage() {
                 </div>
               )}
               {syncStatus.retries.length > 0 && (
-                <div className="status-reports-note status-retry-note">
-                  {syncStatus.retries.length} 个条目已进入自动重试队列；最近一次失败不会立即判定为永久失效。
-                </div>
+                <details className="status-retry-details">
+                  <summary className="status-reports-note status-retry-note">
+                    {syncStatus.retries.length} 个条目已进入自动重试队列；最近一次失败不会立即判定为永久失效。
+                    <span className="status-retry-toggle" aria-hidden="true" />
+                  </summary>
+                  <div className="status-retry-list">
+                    {syncStatus.retries.slice(0, 8).map((retry) => (
+                      <Link
+                        key={`sync-retry-${retry.id}`}
+                        to={`/software/${encodeURIComponent(retry.id)}`}
+                        className="status-report-row"
+                      >
+                        <span className="status-report-dot pending" aria-hidden="true" />
+                        <span className="status-report-main">
+                          <span className="status-report-name">{retry.name}</span>
+                          <span className="status-report-meta">
+                            第 {retry.attempt} 次尝试 · 下次 {formatReleaseDate(retry.nextRetryAt, true) ?? retry.nextRetryAt} · {retry.lastError}
+                          </span>
+                        </span>
+                        <span className="status-report-state pending">自动重试</span>
+                      </Link>
+                    ))}
+                  </div>
+                </details>
               )}
-              {syncStatus.retries.slice(0, 5).map((retry) => (
-                <Link
-                  key={`sync-retry-${retry.id}`}
-                  to={`/software/${encodeURIComponent(retry.id)}`}
-                  className="status-report-row"
-                >
-                  <span className="status-report-dot pending" aria-hidden="true" />
-                  <span className="status-report-main">
-                    <span className="status-report-name">{retry.name}</span>
-                    <span className="status-report-meta">
-                      第 {retry.attempt} 次尝试 · 下次 {formatReleaseDate(retry.nextRetryAt, true) ?? retry.nextRetryAt} · {retry.lastError}
-                    </span>
-                  </span>
-                  <span className="status-report-state pending">自动重试</span>
-                </Link>
-              ))}
               {syncIssues.failures.length === 0 && syncIssues.warnings.length === 0 ? (
                 <div className="status-reports-note">当前没有持续失效或可疑链接。</div>
               ) : (

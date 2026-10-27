@@ -11,6 +11,7 @@ import {
 } from '../sync';
 import { getMirrorHealth } from '../mirrorHealth';
 import { getReports, isReportActive, reportHideThreshold } from '../reportStore';
+import { createWeakEtag, matchesEtag } from '../httpCache';
 
 const statusSummary = new Hono<{ Bindings: Env }>();
 const STALE_MS = 25 * 60 * 1000;
@@ -160,6 +161,18 @@ statusSummary.get('/', async (c) => {
 
   const sampleCount = usableMirrors.reduce((total, item) => total + item.sampleCount, 0);
   const mirrorReliability = reliability(sampleCount, usableMirrors.length, mirror24.updatedAt);
+  const etag = createWeakEtag([
+    mirror24.updatedAt,
+    mirror7.updatedAt,
+    syncHealth?.lastBatchAt ?? null,
+    syncHealth?.lastCycleCompletedAt ?? null,
+    synced,
+    persistentFailures,
+    retries,
+    confirmedReports.length,
+  ]);
+  c.header('ETag', etag);
+  if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
   c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
   return c.json({
     generatedAt: new Date().toISOString(),

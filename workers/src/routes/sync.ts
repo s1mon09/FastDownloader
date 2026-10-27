@@ -4,6 +4,7 @@ import localCatalog from '../data/catalog.json';
 import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
 import { submitChangedSoftware } from '../indexnow';
 import type { SoftwareEntry } from '../types';
+import { createWeakEtag, matchesEtag } from '../httpCache';
 
 /**
  * 同步路由
@@ -45,7 +46,7 @@ function constantTimeEqual(a: string, b: string): boolean {
 /** 鉴权中间件：校验 Bearer token（常量时间比较防时序攻击） */
 sync.use('*', async (c, next) => {
   // GET / 不需要鉴权（只读状态）
-  if (c.req.method === 'GET' && c.req.path === '/api/sync') {
+  if (c.req.method === 'GET' && c.req.path.startsWith('/api/sync')) {
     return next();
   }
   // 未配置 SYNC_TOKEN 时拒绝所有写请求，避免无鉴权状态
@@ -100,6 +101,10 @@ sync.get('/', async (c) => {
     }))
     .sort((a, b) => Date.parse(a.nextRetryAt) - Date.parse(b.nextRetryAt));
 
+  const etag = createWeakEtag([cursor, health?.lastBatchAt ?? null, syncedCount, persistentFailures, retries]);
+  c.header('ETag', etag);
+  if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
+
   return c.json({
     total: items.length,
     synced: syncedCount,
@@ -113,6 +118,30 @@ sync.get('/', async (c) => {
     stale,
     items,
   });
+});
+
+/** GET /:id：查询单个软件的同步/重试状态，不触发上游请求。 */
+sync.get('/:id', async (c) => {
+  const id = c.req.param('id');
+  const local = localCatalog as SoftwareEntry[];
+  const item = local.find((entry) => entry.id === id);
+  if (!item) return c.json({ error: 'not_found', message: `Software not found: ${id}` }, 404);
+
+  const [retryQueue, failureMap] = await Promise.all([
+    getSyncRetries(c.env),
+    getSyncFailures(c.env),
+  ]);
+  const payload = {
+    id: item.id,
+    name: item.name,
+    syncType: item.versionSync?.type ?? 'static',
+    retry: retryQueue[id] ?? null,
+    persistentFailure: failureMap[id] ?? null,
+  };
+  const etag = createWeakEtag([payload]);
+  c.header('ETag', etag);
+  if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
+  return c.json(payload);
 });
 
 /**

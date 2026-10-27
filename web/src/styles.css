@@ -8416,9 +8416,25 @@ mark.hl {
   color: var(--text-faint);
   line-height: 1.55;
 }
+.status-retry-details > summary {
+  cursor: pointer;
+  list-style: none;
+}
+.status-retry-details > summary::-webkit-details-marker { display: none; }
+.status-retry-toggle {
+  float: right;
+  color: var(--neon-cyan);
+  font-weight: 700;
+}
+.status-retry-details[open] .status-retry-toggle::after { content: '收起'; }
+.status-retry-details:not([open]) .status-retry-toggle::after { content: '展开明细'; }
+.status-retry-list { border-top: 1px solid var(--line); }
 
 @media (max-width: 640px) {
   .status-groups { grid-template-columns: minmax(0, 1fr); }
+  .status-retry-toggle { display: block; float: none; margin-top: 4px; }
+  .status-retry-list .status-report-row { align-items: flex-start; padding: 10px 12px; }
+  .status-retry-list .status-report-state { margin-top: 2px; }
   .status-toolbar { flex-direction: column; align-items: stretch; }
   .mirror-history-head { flex-direction: column; }
   .mirror-history-row { grid-template-columns: 1fr; gap: 8px; }

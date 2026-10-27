@@ -545,6 +545,17 @@ export async function getSyncStatus(): Promise<SyncStatusResponse> {
   return request<SyncStatusResponse>('/api/sync');
 }
 
+/** 查询单个软件的自动重试与持续失败状态，不触发同步。 */
+export async function getSyncRetryStatus(id: string): Promise<{
+  id: string;
+  name: string;
+  syncType: string;
+  retry: Omit<SyncRetryStatus, 'id' | 'name'> | null;
+  persistentFailure: SyncPersistentFailure | null;
+}> {
+  return request(`/api/sync/${encodeURIComponent(id)}`);
+}
+
 /** 导出 API 基础地址，供需要直接拼接路径的场景使用 */
 export { API_BASE };
 
