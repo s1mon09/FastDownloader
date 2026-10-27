@@ -61,6 +61,8 @@ const SYNC_HEALTH_KEY = 'catalog:sync:health';
  * 条目一旦同步成功即从记录中移除（连续计数清零）。
  */
 const SYNC_FAILURES_KEY = 'catalog:sync:failures';
+/** 单软件重试队列：失败条目不必等待完整游标轮转即可再次尝试。 */
+const SYNC_RETRIES_KEY = 'catalog:sync:retries';
 /** 连续失败达到该次数即视为「持续失效」，会在健康度中单列以便排查 */
 export const SYNC_FAILURE_THRESHOLD = 3;
 /** 健康度记录 TTL：7 天（留足时间，长时间停机后仍能查到「上次同步」时间以判定停滞） */
@@ -136,6 +138,14 @@ export interface SyncFailureDetail extends SyncFailureRecord {
 /** 条目连续失败记录：id → 详情 */
 export type SyncFailureMap = Record<string, SyncFailureRecord>;
 
+export interface SyncRetryRecord {
+  attempt: number;
+  nextRetryAt: string;
+  lastError: string;
+}
+
+export type SyncRetryMap = Record<string, SyncRetryRecord>;
+
 /**
  * 这类错误描述的是单次 Worker 调用的资源预算，而不是软件上游永久失效。
  * 批次大小调整后，旧 KV 中遗留的记录也不应继续触发健康监控告警。
@@ -170,6 +180,51 @@ export async function getSyncFailures(env: Env): Promise<SyncFailureMap> {
   } catch {
     return {};
   }
+}
+
+/** 读取单软件重试队列；无记录或旧格式按空队列处理。 */
+export async function getSyncRetries(env: Env): Promise<SyncRetryMap> {
+  try {
+    const raw = await env.CATALOG_CACHE.get(SYNC_RETRIES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as SyncRetryMap;
+    if (!parsed || typeof parsed !== 'object') return {};
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, value]) =>
+        value && Number.isFinite(value.attempt) && typeof value.nextRetryAt === 'string',
+      ),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function retryDelayMs(error: string, attempt: number): number {
+  if (/HTTP 4\d\d/i.test(error)) return 6 * 3600 * 1000;
+  return Math.min(6 * 3600 * 1000, 10 * 60 * 1000 * 2 ** Math.max(0, attempt - 1));
+}
+
+async function updateSyncRetries(env: Env, results: SyncResult[], at: string): Promise<void> {
+  const previous = await getSyncRetries(env);
+  const next: SyncRetryMap = { ...previous };
+  const now = Date.parse(at) || Date.now();
+  for (const result of results) {
+    if (result.ok) {
+      delete next[result.id];
+      continue;
+    }
+    const attempt = (previous[result.id]?.attempt ?? 0) + 1;
+    const error = (result.error ?? 'unknown').slice(0, 200);
+    next[result.id] = {
+      attempt,
+      nextRetryAt: new Date(now + retryDelayMs(error, attempt)).toISOString(),
+      lastError: error,
+    };
+  }
+  if (JSON.stringify(next) === JSON.stringify(previous)) return;
+  await env.CATALOG_CACHE.put(SYNC_RETRIES_KEY, JSON.stringify(next), {
+    expirationTtl: SYNC_HEALTH_TTL,
+  });
 }
 
 /**
@@ -1563,14 +1618,29 @@ export async function syncBatch(
   }
   const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(baseCatalog));
 
-  // 本批要处理的下标：从游标处顺序取一段；取到末尾即停止，下一批从头开始。
-  // 这样全量覆盖只需 ceil(total/batch) 轮（如 114 条 / 每批 10 → 12 轮），
-  // 且每批子请求数稳定；末批可能不足一批，不会越界。
-  const count = total > 0 ? Math.min(batchSize, total - cursor) : 0;
-  const picks: number[] = [];
-  for (let k = 0; k < count; k++) {
-    picks.push(autoIndices[cursor + k]);
+  // 已到期的失败条目优先重试，不再被迫等待完整游标轮转；剩余名额继续按游标推进。
+  const retries = await getSyncRetries(env);
+  const indexById = new Map(autoIndices.map((index) => [localCatalog[index].id, index]));
+  const now = Date.now();
+  const retryPicks = Object.entries(retries)
+    .filter(([, retry]) => Date.parse(retry.nextRetryAt) <= now)
+    .sort((a, b) => Date.parse(a[1].nextRetryAt) - Date.parse(b[1].nextRetryAt))
+    .map(([id]) => indexById.get(id))
+    .filter((index): index is number => index !== undefined)
+    .slice(0, batchSize);
+  const picked = new Set(retryPicks);
+  const picks: number[] = [...retryPicks];
+  let cursorScanned = 0;
+  const remaining = Math.max(0, total - cursor);
+  for (let k = 0; picks.length < batchSize && k < remaining; k++) {
+    const index = autoIndices[cursor + k];
+    cursorScanned++;
+    if (!picked.has(index)) {
+      picked.add(index);
+      picks.push(index);
+    }
   }
+  const count = cursorScanned;
 
   const results: SyncResult[] = [];
   // 批内仍用小并发度的工作池，缩短单批耗时（总子请求数由批大小而非并发度决定）
@@ -1623,6 +1693,7 @@ export async function syncBatch(
     // 更新条目连续失败记录，并写入批次健康度（持续失效条目由接口实时派生，不在此缓存）
     try {
       await recordFailures(env, results, batchResult.syncedAt);
+      await updateSyncRetries(env, results, batchResult.syncedAt);
       const prev = await getSyncHealth(env);
       const health: SyncHealth = {
         lastBatchAt: batchResult.syncedAt,
