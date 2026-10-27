@@ -217,6 +217,7 @@ export interface StatusSummaryResponse {
   generatedAt: string;
   overall: StatusLevel;
   impact: string;
+  impactAreas: { api: StatusLevel; mirrors: StatusLevel; sync: StatusLevel; reports: StatusLevel };
   freshness: { mirrors: string | null; sync: string | null; reports: string | null };
   health: { ok: boolean; version: string; catalogCount: number };
   sync: {

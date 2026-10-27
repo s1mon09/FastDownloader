@@ -94,12 +94,29 @@ statusSummary.get('/', async (c) => {
   );
   const mirrorsFresh = freshness(mirror24.updatedAt, MIRROR_STALE_MS) === 'operational';
   const hasEnoughData = Boolean(mirror24.updatedAt && usableMirrors.length > 0);
+  const mirrorDegraded = degradedMirrors.length > 0 || failedMirrors.length > 0;
+  const syncDegraded = syncStale || persistentFailures.length > 0;
+  const reportDegraded = confirmedReports.length > 0;
 
   let overall: StatusLevel = 'operational';
   if (!mirrorsFresh && !syncHealth?.lastBatchAt) overall = 'unknown';
   else if (failedMirrors.length > 0 && failedMirrors.length === usableMirrors.length) overall = 'outage';
-  else if (syncStale || degradedMirrors.length > 0 || confirmedReports.length > 0) overall = 'degraded';
+  else if (syncDegraded || mirrorDegraded || reportDegraded) overall = 'degraded';
   if (!hasEnoughData && syncStale) overall = 'unknown';
+
+  const impact = overall === 'operational'
+    ? '当前下载服务正常'
+    : overall === 'degraded'
+      ? mirrorDegraded && !syncDegraded && !reportDegraded
+        ? `目录与 API 正常，${failedMirrors.length + degradedMirrors.length} 个镜像源可用率下降；可在状态页选择其他镜像`
+        : syncDegraded && !mirrorDegraded && !reportDegraded
+          ? '下载仍可用，但目录同步数据可能不是最新版本'
+          : reportDegraded && !mirrorDegraded && !syncDegraded
+            ? '下载仍可用，部分软件收到用户失效反馈，正在复核'
+            : '当前仍可下载，但镜像、同步或用户反馈中存在局部异常'
+      : overall === 'outage'
+        ? '当前部分或全部下载服务不可用，请稍后重试'
+        : '状态数据暂未更新，暂时无法确认最新情况';
 
   const events = [
     ...mirror24.data
@@ -136,13 +153,13 @@ statusSummary.get('/', async (c) => {
   return c.json({
     generatedAt: new Date().toISOString(),
     overall,
-    impact: overall === 'operational'
-      ? '当前下载服务正常'
-      : overall === 'degraded'
-        ? '当前仍可下载，但部分镜像或数据同步存在异常'
-        : overall === 'outage'
-          ? '当前部分或全部下载服务不可用，请稍后重试'
-          : '状态数据暂未更新，暂时无法确认最新情况',
+    impact,
+    impactAreas: {
+      api: 'operational',
+      mirrors: mirrorsFresh ? (mirrorDegraded ? 'degraded' : 'operational') : 'unknown',
+      sync: syncDegraded ? 'degraded' : 'operational',
+      reports: reportDegraded ? 'degraded' : 'operational',
+    },
     freshness: {
       mirrors: mirror24.updatedAt,
       sync: syncHealth?.lastBatchAt ?? null,

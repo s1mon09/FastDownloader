@@ -306,6 +306,8 @@ async function fetchWithTimeout(
   env: Env,
   timeoutMs = FETCHER_TIMEOUT_MS,
   retries = 1,
+  extraHeaders: Record<string, string> = {},
+  allowNotModified = false,
 ): Promise<Response> {
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
@@ -316,12 +318,14 @@ async function fetchWithTimeout(
       const headers: Record<string, string> = {
         'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
         'Accept': isGitHub ? 'application/vnd.github+json' : '*/*',
+        ...extraHeaders,
       };
       // 注入 GitHub Token 提升速率限制（匿名 60/h → 授权 5000/h）
       if (isGitHub && env.GITHUB_TOKEN) {
         headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
       }
       const resp = await fetch(url, { signal: controller.signal, headers });
+      if (allowNotModified && resp.status === 304) return resp;
       if (resp.ok) return resp;
       if (!isRetryableStatus(resp.status)) {
         throw new DeterministicFetchError(`HTTP ${resp.status} for ${url}`);
@@ -346,6 +350,51 @@ async function fetchWithTimeout(
     }
   }
   throw lastError instanceof Error ? lastError : new Error(String(lastError));
+}
+
+interface GitHubJsonCache<T> {
+  etag: string;
+  data: T;
+  cachedAt: string;
+}
+
+/**
+ * GitHub API 的条件 GET：保留最近一次 JSON 和 ETag，未变化时用 304 复用正文。
+ * KV 只作为读多写少的缓存，不作为同步游标或并发锁，因此最终一致性不会影响正确性。
+ */
+async function fetchGitHubJson<T>(url: string, env: Env): Promise<T> {
+  const cacheKey = `sync:github:etag:${encodeURIComponent(url)}`;
+  let cached: GitHubJsonCache<T> | null = null;
+  try {
+    cached = await env.CATALOG_CACHE.get<GitHubJsonCache<T>>(cacheKey, 'json');
+  } catch {
+    // KV 暂时不可用时继续直连 GitHub，不阻断本轮同步。
+  }
+
+  const resp = await fetchWithTimeout(
+    url,
+    env,
+    FETCHER_TIMEOUT_MS,
+    1,
+    cached?.etag ? { 'If-None-Match': cached.etag } : {},
+    true,
+  );
+  if (resp.status === 304 && cached) return cached.data;
+
+  const data = (await resp.json()) as T;
+  const etag = resp.headers.get('etag');
+  if (etag) {
+    try {
+      await env.CATALOG_CACHE.put(
+        cacheKey,
+        JSON.stringify({ etag, data, cachedAt: new Date().toISOString() } satisfies GitHubJsonCache<T>),
+        { expirationTtl: 7 * 24 * 60 * 60 },
+      );
+    } catch {
+      // ETag 缓存失败不应让已成功取得的 GitHub 数据同步失败。
+    }
+  }
+  return data;
 }
 
 /**
@@ -834,11 +883,10 @@ async function fetchAllReleaseAssets(
 ): Promise<Array<{ name: string; browser_download_url: string }>> {
   const all: Array<{ name: string; browser_download_url: string }> = [];
   for (let page = 1; page <= MAX_ASSET_PAGES; page++) {
-    const resp = await fetchWithTimeout(
+    const list = await fetchGitHubJson<Array<{ name: string; browser_download_url: string }>>(
       `${GITHUB_API}/repos/${repo}/releases/${releaseId}/assets?per_page=100&page=${page}`,
       env,
     );
-    const list = (await resp.json()) as Array<{ name: string; browser_download_url: string }>;
     if (!Array.isArray(list) || list.length === 0) break;
     all.push(...list);
     if (assetMatch && Object.keys(matchAssetUrls(all, assetMatch)).length >= Object.keys(assetMatch).length) {
@@ -874,8 +922,7 @@ async function fetchGitHubLatest(
 }> {
   let data: GitHubRelease;
   try {
-    const resp = await fetchWithTimeout(`${GITHUB_API}/repos/${repo}/releases/latest`, env);
-    data = (await resp.json()) as GitHubRelease;
+    data = await fetchGitHubJson<GitHubRelease>(`${GITHUB_API}/repos/${repo}/releases/latest`, env);
     if (!data.tag_name) {
       throw new Error('GitHub release missing tag_name');
     }

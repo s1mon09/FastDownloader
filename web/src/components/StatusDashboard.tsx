@@ -16,6 +16,16 @@ function levelLabel(level: StatusLevel): string {
   return level === 'operational' ? '正常' : level === 'degraded' ? '降级' : level === 'outage' ? '故障' : '未知';
 }
 
+function summaryLabel(summary: StatusSummaryResponse | null): string {
+  if (!summary) return '未知';
+  if (summary.overall !== 'degraded') return levelLabel(summary.overall);
+  const areas = summary.impactAreas;
+  if (areas.mirrors === 'degraded' && areas.sync === 'operational' && areas.reports === 'operational') return '镜像部分降级';
+  if (areas.sync === 'degraded' && areas.mirrors === 'operational' && areas.reports === 'operational') return '同步部分降级';
+  if (areas.reports === 'degraded' && areas.mirrors === 'operational' && areas.sync === 'operational') return '反馈复核中';
+  return '部分降级';
+}
+
 function mirrorLevel(availability: number | null, consecutiveFailures: number, sampleCount: number): StatusLevel {
   if (availability === null || sampleCount < 3) return 'unknown';
   if (availability < 50 || consecutiveFailures >= 3) return 'outage';
@@ -77,7 +87,7 @@ export default function StatusDashboard() {
         </div>
         <div className="status-dashboard-head-actions">
           <span className={`status-level-badge status-level-${status}`}>
-            <span className="status-level-dot" aria-hidden="true" />{levelLabel(status)}
+            <span className="status-level-dot" aria-hidden="true" />{summaryLabel(summary)}
           </span>
           <button
             type="button"
