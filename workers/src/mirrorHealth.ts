@@ -6,7 +6,7 @@ const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_WINDOW_HOURS = 24;
 const MAX_SAMPLES = 1008;
 const MAX_PROBES = 24;
-const PROBE_TIMEOUT_MS = 5000;
+const PROBE_TIMEOUT_MS = 8000;
 
 export interface MirrorHealthPoint {
   t: string;
@@ -36,21 +36,20 @@ export interface MirrorHealthSummary extends StoredMirrorSeries {
 }
 
 function getProbeTargets(): { id: string; name: string; url: string }[] {
-  const seen = new Set<string>();
-  const targets: { id: string; name: string; url: string }[] = [];
+  const byOrigin = new Map<string, { id: string; name: string; url: string }>();
   for (const group of buildMirrorTargets()) {
     for (const mirror of group.mirrors) {
       try {
         const origin = new URL(mirror.url).origin;
-        if (seen.has(origin)) continue;
-        seen.add(origin);
-        targets.push({ id: origin, name: mirror.name, url: origin });
+        // 使用指南里真正用于包管理器的路径，而不是强行退回根路径；
+        // 根路径经常返回 403/404，不能代表实际 Maven/npm/Go 服务不可用。
+        if (!byOrigin.has(origin)) byOrigin.set(origin, { id: origin, name: mirror.name, url: mirror.url });
       } catch {
         // 忽略目录中的非法镜像 URL，不让单个数据错误阻断整批探测。
       }
     }
   }
-  return targets.slice(0, MAX_PROBES);
+  return [...byOrigin.values()].slice(0, MAX_PROBES);
 }
 
 async function probe(url: string): Promise<MirrorHealthPoint> {
