@@ -17,16 +17,27 @@ interface UserAgentDataHints {
 
 export interface BrowserDeviceProfile extends DeviceDetectionResult {
   browserName: string;
+  browserVersion: string | null;
   detectionMode: 'client-hints' | 'legacy-ua';
+  confidence: 'high' | 'medium' | 'low';
 }
 
-function detectBrowserName(userAgent: string): string {
-  if (/edg\//i.test(userAgent)) return 'Microsoft Edge';
-  if (/opr\//i.test(userAgent)) return 'Opera';
-  if (/firefox\//i.test(userAgent)) return 'Firefox';
-  if (/chrome\//i.test(userAgent) || /chromium\//i.test(userAgent)) return 'Chrome/Chromium';
-  if (/safari\//i.test(userAgent) && !/chrome\//i.test(userAgent)) return 'Safari';
-  return '兼容浏览器';
+function detectBrowser(userAgent: string): { name: string; version: string | null } {
+  const patterns: Array<[RegExp, string]> = [
+    [/edg\/([\d.]+)/i, 'Microsoft Edge'],
+    [/opr\/([\d.]+)/i, 'Opera'],
+    [/samsungbrowser\/([\d.]+)/i, 'Samsung Internet'],
+    [/firefox\/([\d.]+)/i, 'Firefox'],
+    [/fxios\/([\d.]+)/i, 'Firefox iOS'],
+    [/crios\/([\d.]+)/i, 'Chrome iOS'],
+    [/(?:chrome|chromium)\/([\d.]+)/i, 'Chrome/Chromium'],
+    [/version\/([\d.]+).*safari\//i, 'Safari'],
+  ];
+  for (const [pattern, name] of patterns) {
+    const match = userAgent.match(pattern);
+    if (match) return { name, version: match[1] ?? null };
+  }
+  return { name: '兼容浏览器', version: null };
 }
 
 /**
@@ -35,7 +46,15 @@ function detectBrowserName(userAgent: string): string {
  */
 export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile> {
   if (typeof navigator === 'undefined') {
-    return { platform: null, architecture: null, unsupportedMobile: false, browserName: '未知浏览器', detectionMode: 'legacy-ua' };
+    return {
+      platform: null,
+      architecture: null,
+      unsupportedMobile: false,
+      browserName: '未知浏览器',
+      browserVersion: null,
+      detectionMode: 'legacy-ua',
+      confidence: 'low',
+    };
   }
 
   const legacyNavigator = navigator as Navigator & {
@@ -53,6 +72,8 @@ export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile
     }
   }
 
+  const browser = detectBrowser(navigator.userAgent ?? '');
+  const detectionMode = hints.platform || hints.architecture || hints.bitness ? 'client-hints' : 'legacy-ua';
   return {
     ...resolveDeviceProfile({
     platformHint: hints.platform ?? uaData?.platform,
@@ -64,7 +85,11 @@ export async function detectBrowserDeviceProfile(): Promise<BrowserDeviceProfile
     bitnessHint: hints.bitness ?? uaData?.bitness,
     legacyArchitectureHint: legacyNavigator.oscpu ?? legacyNavigator.cpuClass,
     }),
-    browserName: detectBrowserName(navigator.userAgent ?? ''),
-    detectionMode: hints.platform || hints.architecture || hints.bitness ? 'client-hints' : 'legacy-ua',
+    browserName: browser.name,
+    browserVersion: browser.version,
+    detectionMode,
+    confidence: detectionMode === 'client-hints'
+      ? 'high'
+      : browser.name === '兼容浏览器' ? 'low' : 'medium',
   };
 }

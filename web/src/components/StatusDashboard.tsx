@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { checkHealth, getMirrorHealth, getSyncStatus } from '../api';
-import type { MirrorHealthResponse, SyncStatusResponse } from '../api';
+import { Link } from 'react-router-dom';
+import { checkHealth, getFailureReports, getMirrorHealth, getSyncStatus } from '../api';
+import type { FailureReportEntry, MirrorHealthResponse, SyncStatusResponse } from '../api';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
@@ -8,6 +9,7 @@ interface StatusDashboardState {
   health: Awaited<ReturnType<typeof checkHealth>> | null;
   sync: SyncStatusResponse | null;
   mirrors: MirrorHealthResponse | null;
+  reports: { data: FailureReportEntry[]; threshold: number } | null;
   loadState: LoadState;
   refreshedAt: number | null;
 }
@@ -43,6 +45,7 @@ export default function StatusDashboard() {
     health: null,
     sync: null,
     mirrors: null,
+    reports: null,
     loadState: 'loading',
     refreshedAt: null,
   });
@@ -51,19 +54,22 @@ export default function StatusDashboard() {
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
-    const [healthResult, syncResult, mirrorsResult] = await Promise.allSettled([
+    const [healthResult, syncResult, mirrorsResult, reportsResult] = await Promise.allSettled([
       checkHealth(),
       getSyncStatus(),
       getMirrorHealth(),
+      getFailureReports(),
     ]);
     const health = healthResult.status === 'fulfilled' ? healthResult.value : null;
     const sync = syncResult.status === 'fulfilled' ? syncResult.value : null;
     const mirrors = mirrorsResult.status === 'fulfilled' ? mirrorsResult.value : null;
+    const reports = reportsResult.status === 'fulfilled' ? reportsResult.value : null;
     setState({
       health,
       sync,
       mirrors,
-      loadState: health || sync || mirrors ? 'ready' : 'error',
+      reports,
+      loadState: health || sync || mirrors || reports ? 'ready' : 'error',
       refreshedAt: Date.now(),
     });
     setRefreshing(false);
@@ -88,6 +94,22 @@ export default function StatusDashboard() {
       : '等待同步数据';
   const apiOnline = state.health?.ok === true;
   const hasProblem = state.loadState === 'error' || state.sync?.stale === true;
+  const reliability = useMemo(() => {
+    const entries = state.reports?.data ?? [];
+    const active = entries.filter((item) => item.active);
+    return {
+      activeCount: active.length,
+      confirmedCount: active.filter((item) => item.unavailable).length,
+      observingCount: active.filter((item) => !item.unavailable).length,
+      recoveredCount: entries.filter((item) => !item.active).length,
+      reporterCount: active.reduce((total, item) => total + item.count, 0),
+      latest: entries
+        .map((item) => item.lastReported)
+        .filter(Boolean)
+        .sort()
+        .at(-1) ?? null,
+    };
+  }, [state.reports]);
 
   return (
     <section className={`status-dashboard ${hasProblem ? 'has-warning' : ''}`} aria-label="运行状态中心">
@@ -136,6 +158,27 @@ export default function StatusDashboard() {
         <span>最近检查：{formatTime(state.refreshedAt)}</span>
         <span>同步时间：{formatTime(state.sync?.health?.lastBatchAt)}</span>
       </div>
+
+      {state.reports && (
+        <div className="status-dashboard-reliability" aria-label="下载可靠性公示">
+          <div className="status-reliability-head">
+            <div>
+              <span className="status-dashboard-card-label">下载可靠性公示</span>
+              <strong>用户反馈正在被服务端复核</strong>
+            </div>
+            <Link to="/status" className="status-reliability-link">查看完整明细 →</Link>
+          </div>
+          <div className="status-reliability-metrics">
+            <span><b>{reliability.reporterCount}</b> 个有效反馈</span>
+            <span><b>{reliability.confirmedCount}</b> 个已确认不可用</span>
+            <span><b>{reliability.observingCount}</b> 个观察中</span>
+            <span><b>{reliability.recoveredCount}</b> 个已恢复</span>
+          </div>
+          <p className="status-reliability-note">
+            判定公式：有效期内不同来源反馈数 ≥ {state.reports.threshold} 才标记为“暂不可用”；反馈过期或复核恢复后自动解除。数据更新时间：{formatTime(reliability.latest)}。
+          </p>
+        </div>
+      )}
     </section>
   );
 }
