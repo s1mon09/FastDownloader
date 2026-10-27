@@ -1,0 +1,181 @@
+import { Hono } from 'hono';
+import type { Env, SoftwareEntry } from '../types';
+import localCatalog from '../data/catalog.json';
+import { APP_VERSION } from '../version';
+import {
+  derivePersistentFailures,
+  getSyncedCatalog,
+  getSyncFailures,
+  getSyncHealth,
+} from '../sync';
+import { getMirrorHealth } from '../mirrorHealth';
+import { getReports, isReportActive, reportHideThreshold } from '../reportStore';
+
+const statusSummary = new Hono<{ Bindings: Env }>();
+const STALE_MS = 25 * 60 * 1000;
+const MIRROR_STALE_MS = 35 * 60 * 1000;
+
+type StatusLevel = 'operational' | 'degraded' | 'outage' | 'unknown';
+
+function freshness(iso: string | null, maxAgeMs: number): StatusLevel {
+  if (!iso) return 'unknown';
+  const age = Date.now() - Date.parse(iso);
+  if (!Number.isFinite(age) || age < 0 || age > maxAgeMs) return 'unknown';
+  return 'operational';
+}
+
+function reliability(sampleCount: number, mirrorCount: number, updatedAt: string | null): 'high' | 'medium' | 'low' | 'unknown' {
+  if (!updatedAt) return 'unknown';
+  const age = Date.now() - Date.parse(updatedAt);
+  if (!Number.isFinite(age) || age > MIRROR_STALE_MS) return 'unknown';
+  if (sampleCount >= 100 && mirrorCount >= 1) return 'high';
+  if (sampleCount >= 20 && mirrorCount >= 1) return 'medium';
+  return 'low';
+}
+
+function dailyTrend(data: Awaited<ReturnType<typeof getMirrorHealth>>['data']) {
+  const now = Date.now();
+  return data.map((mirror) => {
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const start = new Date(now - (6 - index) * 86400000);
+      start.setUTCHours(0, 0, 0, 0);
+      const end = start.getTime() + 86400000;
+      const samples = mirror.samples.filter((sample) => {
+        const time = Date.parse(sample.t);
+        return time >= start.getTime() && time < end;
+      });
+      const ok = samples.filter((sample) => sample.ok).length;
+      return {
+        date: start.toISOString().slice(0, 10),
+        availability: samples.length ? Math.round((ok / samples.length) * 1000) / 10 : null,
+        samples: samples.length,
+      };
+    });
+    return { id: mirror.id, name: mirror.name, trend: days };
+  });
+}
+
+statusSummary.get('/', async (c) => {
+  const catalog = localCatalog as SoftwareEntry[];
+  const now = Date.now();
+  const [syncedCatalog, syncHealth, syncFailures, mirror24, mirror7, reports] = await Promise.all([
+    getSyncedCatalog(c.env, catalog),
+    getSyncHealth(c.env),
+    getSyncFailures(c.env),
+    getMirrorHealth(c.env, 24),
+    getMirrorHealth(c.env, 168),
+    getReports(c.env),
+  ]);
+
+  const persistentFailures = derivePersistentFailures(syncFailures);
+  const synced = syncedCatalog.filter((item) => item.lastSyncedAt).length;
+  const autoSyncable = syncedCatalog.filter((item) => item.versionSync?.type !== 'static').length;
+  const syncStale = !syncHealth?.lastBatchAt
+    || now - Date.parse(syncHealth.lastBatchAt) > STALE_MS;
+  const activeReports = Object.entries(reports.software)
+    .filter(([, record]) => isReportActive(c.env, record, now))
+    .map(([id, record]) => ({
+      id,
+      name: catalog.find((item) => item.id === id)?.name ?? id,
+      count: record.count,
+      lastReported: record.lastReported,
+      unavailable: record.count >= reportHideThreshold(c.env),
+    }))
+    .sort((a, b) => b.count - a.count);
+  const confirmedReports = activeReports.filter((item) => item.unavailable);
+
+  const usableMirrors = mirror24.data.filter((item) => item.availability !== null);
+  const failedMirrors = usableMirrors.filter((item) => item.availability !== null && item.availability < 50);
+  const degradedMirrors = usableMirrors.filter((item) => item.availability !== null && item.availability < 95);
+  const mirrorsFresh = freshness(mirror24.updatedAt, MIRROR_STALE_MS) === 'operational';
+  const hasEnoughData = Boolean(mirror24.updatedAt && usableMirrors.length > 0);
+
+  let overall: StatusLevel = 'operational';
+  if (!mirrorsFresh && !syncHealth?.lastBatchAt) overall = 'unknown';
+  else if (failedMirrors.length > 0 && failedMirrors.length === usableMirrors.length) overall = 'outage';
+  else if (syncStale || degradedMirrors.length > 0 || confirmedReports.length > 0) overall = 'degraded';
+  if (!hasEnoughData && syncStale) overall = 'unknown';
+
+  const events = [
+    ...mirror24.data
+      .filter((item) => item.consecutiveFailures > 0)
+      .map((item) => ({
+        at: item.samples.at(-1)?.t ?? mirror24.updatedAt,
+        type: 'mirror',
+        level: item.consecutiveFailures >= 3 ? 'degraded' : 'unknown',
+        title: `${item.name} 镜像连续失败 ${item.consecutiveFailures} 次`,
+        detail: item.p95Latency ? `P95 延迟 ${item.p95Latency}ms` : '暂无成功延迟样本',
+      })),
+    ...persistentFailures.slice(0, 8).map((item) => ({
+      at: item.lastFailAt,
+      type: 'sync',
+      level: 'degraded',
+      title: `目录同步失败：${item.id}`,
+      detail: `连续失败 ${item.count} 次 · ${item.error}`,
+    })),
+    ...confirmedReports.slice(0, 8).map((item) => ({
+      at: item.lastReported,
+      type: 'report',
+      level: 'degraded',
+      title: `用户反馈达到复核阈值：${item.name}`,
+      detail: `${item.count} 个不同来源反馈`,
+    })),
+  ]
+    .filter((event) => event.at)
+    .sort((a, b) => Date.parse(b.at as string) - Date.parse(a.at as string))
+    .slice(0, 20);
+
+  const sampleCount = usableMirrors.reduce((total, item) => total + item.sampleCount, 0);
+  const mirrorReliability = reliability(sampleCount, usableMirrors.length, mirror24.updatedAt);
+  c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  return c.json({
+    generatedAt: new Date().toISOString(),
+    overall,
+    impact: overall === 'operational'
+      ? '当前下载服务正常'
+      : overall === 'degraded'
+        ? '当前仍可下载，但部分镜像或数据同步存在异常'
+        : overall === 'outage'
+          ? '当前部分或全部下载服务不可用，请稍后重试'
+          : '状态数据暂未更新，暂时无法确认最新情况',
+    freshness: {
+      mirrors: mirror24.updatedAt,
+      sync: syncHealth?.lastBatchAt ?? null,
+      reports: activeReports[0]?.lastReported ?? null,
+    },
+    health: {
+      ok: true,
+      version: APP_VERSION,
+      catalogCount: catalog.length,
+    },
+    sync: {
+      total: syncedCatalog.length,
+      synced,
+      autoSyncable,
+      pending: Math.max(0, autoSyncable - synced),
+      stale: syncStale,
+      health: syncHealth,
+      persistentFailures,
+    },
+    mirrors: {
+      updatedAt: mirror24.updatedAt,
+      windowHours: 24,
+      reliability: mirrorReliability,
+      sampleCount,
+      normal: usableMirrors.filter((item) => item.availability !== null && item.availability >= 95).length,
+      degraded: degradedMirrors.length,
+      outage: failedMirrors.length,
+      data: mirror24.data,
+    },
+    trend7d: dailyTrend(mirror7.data),
+    reports: {
+      threshold: reportHideThreshold(c.env),
+      active: activeReports,
+      confirmed: confirmedReports.length,
+      observing: activeReports.filter((item) => !item.unavailable).length,
+    },
+    events,
+  });
+});
+
+export default statusSummary;

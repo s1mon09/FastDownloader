@@ -202,13 +202,59 @@ export interface MirrorHealthSummary {
 
 export interface MirrorHealthResponse {
   updatedAt: string | null;
-  windowHours: 24;
+  windowHours: 24 | 168;
   data: MirrorHealthSummary[];
 }
 
-/** 获取服务端定时采集的镜像 24 小时历史摘要。 */
-export async function getMirrorHealth(): Promise<MirrorHealthResponse> {
-  return request<MirrorHealthResponse>('/api/mirror-health');
+/** 获取服务端定时采集的镜像历史摘要（默认 24 小时，可选 7 天）。 */
+export async function getMirrorHealth(windowHours: 24 | 168 = 24): Promise<MirrorHealthResponse> {
+  return request<MirrorHealthResponse>(windowHours === 168 ? '/api/mirror-health?hours=168' : '/api/mirror-health');
+}
+
+export type StatusLevel = 'operational' | 'degraded' | 'outage' | 'unknown';
+
+export interface StatusSummaryResponse {
+  generatedAt: string;
+  overall: StatusLevel;
+  impact: string;
+  freshness: { mirrors: string | null; sync: string | null; reports: string | null };
+  health: { ok: boolean; version: string; catalogCount: number };
+  sync: {
+    total: number;
+    synced: number;
+    autoSyncable: number;
+    pending: number;
+    stale: boolean;
+    health: SyncHealthInfo | null;
+    persistentFailures: SyncPersistentFailure[];
+  };
+  mirrors: {
+    updatedAt: string | null;
+    windowHours: 24;
+    reliability: 'high' | 'medium' | 'low' | 'unknown';
+    sampleCount: number;
+    normal: number;
+    degraded: number;
+    outage: number;
+    data: MirrorHealthSummary[];
+  };
+  trend7d: {
+    id: string;
+    name: string;
+    trend: { date: string; availability: number | null; samples: number }[];
+  }[];
+  reports: {
+    threshold: number;
+    active: { id: string; name: string; count: number; lastReported: string; unavailable: boolean }[];
+    confirmed: number;
+    observing: number;
+  };
+  events: { at: string; type: string; level: StatusLevel; title: string; detail: string }[];
+}
+
+/** 首页与状态页统一使用的状态快照，避免多个组件分别请求 health/sync/mirror/report。 */
+export async function getStatusSummary(): Promise<StatusSummaryResponse> {
+  return request<StatusSummaryResponse>('/api/status-summary');
 }
 
 /**
