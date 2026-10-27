@@ -6,6 +6,7 @@ import {
   derivePersistentFailures,
   getSyncedCatalog,
   getSyncFailures,
+  getSyncRetries,
   getSyncHealth,
 } from '../sync';
 import { getMirrorHealth } from '../mirrorHealth';
@@ -58,10 +59,11 @@ function dailyTrend(data: Awaited<ReturnType<typeof getMirrorHealth>>['data']) {
 statusSummary.get('/', async (c) => {
   const catalog = localCatalog as SoftwareEntry[];
   const now = Date.now();
-  const [syncedCatalog, syncHealth, syncFailures, mirror24, mirror7, reports] = await Promise.all([
+  const [syncedCatalog, syncHealth, syncFailures, retryQueue, mirror24, mirror7, reports] = await Promise.all([
     getSyncedCatalog(c.env, catalog),
     getSyncHealth(c.env),
     getSyncFailures(c.env),
+    getSyncRetries(c.env),
     getMirrorHealth(c.env, 24),
     getMirrorHealth(c.env, 168),
     getReports(c.env),
@@ -97,6 +99,15 @@ statusSummary.get('/', async (c) => {
   const mirrorDegraded = degradedMirrors.length > 0 || failedMirrors.length > 0;
   const syncDegraded = syncStale || persistentFailures.length > 0;
   const reportDegraded = confirmedReports.length > 0;
+  const retries = Object.entries(retryQueue)
+    .map(([id, retry]) => ({
+      id,
+      name: catalog.find((item) => item.id === id)?.name ?? id,
+      attempt: retry.attempt,
+      nextRetryAt: retry.nextRetryAt,
+      lastError: retry.lastError,
+    }))
+    .sort((a, b) => Date.parse(a.nextRetryAt) - Date.parse(b.nextRetryAt));
 
   let overall: StatusLevel = 'operational';
   if (!mirrorsFresh && !syncHealth?.lastBatchAt) overall = 'unknown';
@@ -178,6 +189,7 @@ statusSummary.get('/', async (c) => {
       stale: syncStale,
       health: syncHealth,
       persistentFailures,
+      retries,
     },
     mirrors: {
       updatedAt: mirror24.updatedAt,

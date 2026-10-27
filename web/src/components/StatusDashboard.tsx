@@ -110,7 +110,15 @@ export default function StatusDashboard() {
         <div className={`status-dashboard-card status-card-${summary ? summary.sync.stale ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">目录同步</span>
           <strong>{summary ? `${summary.sync.synced}/${summary.sync.total}` : '检查中…'}</strong>
-          <small>{summary ? summary.sync.stale ? '定时同步可能停滞' : summary.sync.health ? '条目已同步' : '尚无同步记录' : '等待状态摘要'}</small>
+          <small>{summary
+            ? summary.sync.retries.length > 0
+              ? `${summary.sync.retries.length} 个条目将在后台自动重试`
+              : summary.sync.stale
+                ? '定时同步可能停滞'
+                : summary.sync.health
+                  ? '条目已同步'
+                  : '尚无同步记录'
+            : '等待状态摘要'}</small>
         </div>
         <div className={`status-dashboard-card status-card-${summary ? summary.mirrors.data.length === 0 ? 'unknown' : summary.mirrors.outage > 0 ? 'outage' : summary.mirrors.degraded > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">自动探测镜像</span>

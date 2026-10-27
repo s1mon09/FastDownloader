@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -1071,6 +1071,9 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     for (let i = 0; i < 3; i++) {
       await syncBatch(catalog, env, 1);
     }
+    const queued = await getSyncRetries(env);
+    expect(queued['bad-app']?.attempt).toBe(3);
+    expect(Date.parse(queued['bad-app']?.nextRetryAt ?? '')).toBeGreaterThan(Date.now());
     const flagged = derivePersistentFailures(await getSyncFailures(env));
     expect(flagged.map((f) => f.id)).toContain('bad-app');
     expect(flagged[0].count).toBe(3);
@@ -1082,6 +1085,7 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
       { status: 200, headers: { 'content-type': 'application/json' } },
     )) as typeof fetch;
     await syncBatch(catalog, env, 1);
+    expect((await getSyncRetries(env))['bad-app']).toBeUndefined();
     const recovered = derivePersistentFailures(await getSyncFailures(env));
     expect(recovered.some((f) => f.id === 'bad-app')).toBe(false);
   });

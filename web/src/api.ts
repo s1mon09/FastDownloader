@@ -228,6 +228,7 @@ export interface StatusSummaryResponse {
     stale: boolean;
     health: SyncHealthInfo | null;
     persistentFailures: SyncPersistentFailure[];
+    retries: SyncRetryStatus[];
   };
   mirrors: {
     updatedAt: string | null;
@@ -504,6 +505,14 @@ export interface SyncPersistentFailure {
   lastFailAt: string;
 }
 
+export interface SyncRetryStatus {
+  id: string;
+  name: string;
+  attempt: number;
+  nextRetryAt: string;
+  lastError: string;
+}
+
 /** 同步状态（GET /api/sync） */
 export interface SyncStatusResponse {
   total: number;
@@ -513,6 +522,7 @@ export interface SyncStatusResponse {
   pending: number;
   health: SyncHealthInfo | null;
   persistentFailures: SyncPersistentFailure[];
+  retries: SyncRetryStatus[];
   /** 定时同步是否可能已停滞 */
   stale: boolean;
   items: {

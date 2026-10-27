@@ -8380,6 +8380,7 @@ mark.hl {
   box-shadow: 0 0 8px rgba(193, 122, 146, 0.5);
 }
 .status-report-dot.watch { background: var(--neon-yellow); }
+.status-report-dot.pending { background: var(--neon-cyan); }
 .status-report-main {
   flex: 1;
   min-width: 0;
@@ -8407,6 +8408,7 @@ mark.hl {
 .status-report-state.recovered { color: var(--neon-green); }
 .status-report-state.down { color: var(--neon-pink); }
 .status-report-state.watch { color: var(--neon-yellow); }
+.status-report-state.pending { color: var(--neon-cyan); }
 .status-reports-note {
   padding: 10px 16px;
   border-top: 1px solid var(--line);

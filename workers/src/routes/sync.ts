@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import localCatalog from '../data/catalog.json';
-import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, getSyncFailures, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
+import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
 import { submitChangedSoftware } from '../indexnow';
 import type { SoftwareEntry } from '../types';
 
@@ -89,6 +89,16 @@ sync.get('/', async (c) => {
     !health?.lastBatchAt || Date.now() - new Date(health.lastBatchAt).getTime() > STALE_MS;
   // 持续失效条目从连续失败记录实时派生（手动单条修复后立即反映）
   const persistentFailures = derivePersistentFailures(await getSyncFailures(c.env));
+  const retryQueue = await getSyncRetries(c.env);
+  const retries = Object.entries(retryQueue)
+    .map(([id, retry]) => ({
+      id,
+      name: items.find((item) => item.id === id)?.name ?? id,
+      attempt: retry.attempt,
+      nextRetryAt: retry.nextRetryAt,
+      lastError: retry.lastError,
+    }))
+    .sort((a, b) => Date.parse(a.nextRetryAt) - Date.parse(b.nextRetryAt));
 
   return c.json({
     total: items.length,
@@ -99,6 +109,7 @@ sync.get('/', async (c) => {
     pending: Math.max(0, autoCount - syncedCount),
     health,
     persistentFailures,
+    retries,
     stale,
     items,
   });
