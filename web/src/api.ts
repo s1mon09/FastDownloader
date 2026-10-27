@@ -549,6 +549,12 @@ export interface HealthResult {
   catalogCount?: number;
 }
 
+// Layout 可能同时收到初始挂载、visibilitychange 和 online 事件；短 TTL
+// 既能保持顶栏状态足够新鲜，也避免这些事件在同一瞬间重复请求 health。
+const HEALTH_CACHE_TTL_MS = 5_000;
+let healthCache: { at: number; result: HealthResult } | null = null;
+let healthInFlight: Promise<HealthResult> | null = null;
+
 /**
  * 探测后端健康状态（GET /api/health）。
  *
@@ -556,6 +562,23 @@ export interface HealthResult {
  * 使用独立短超时（默认 4s），任何异常都收敛为 { ok: false }，不抛出。
  */
 export async function checkHealth(timeoutMs = 4000): Promise<HealthResult> {
+  const now = Date.now();
+  if (healthCache && now - healthCache.at < HEALTH_CACHE_TTL_MS) {
+    return healthCache.result;
+  }
+  if (healthInFlight) return healthInFlight;
+
+  healthInFlight = checkHealthUncached(timeoutMs);
+  try {
+    const result = await healthInFlight;
+    healthCache = { at: Date.now(), result };
+    return result;
+  } finally {
+    healthInFlight = null;
+  }
+}
+
+async function checkHealthUncached(timeoutMs: number): Promise<HealthResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
