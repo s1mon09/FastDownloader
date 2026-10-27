@@ -85,6 +85,18 @@ function readHomeParams(): { q: string; category: string } {
   return { q, category };
 }
 
+function formatBrowserSummary(profile: {
+  browserName: string;
+  browserVersion: string | null;
+  detectionMode: 'client-hints' | 'legacy-ua';
+  confidence: 'high' | 'medium' | 'low';
+}): string {
+  const confidence = profile.confidence === 'high' ? '高可信' : profile.confidence === 'medium' ? '标准识别' : '兼容模式';
+  const version = profile.browserVersion ? ` v${profile.browserVersion.split('.').slice(0, 2).join('.')}` : '';
+  const mode = profile.detectionMode === 'client-hints' ? '系统提示' : 'UA 兼容';
+  return `${profile.browserName}${version} · ${confidence} · ${mode}`;
+}
+
 /**
  * 首页：专栏式布局
  *
@@ -212,7 +224,7 @@ export default function HomePage() {
     const runId = ++deviceDetectionRunRef.current;
     detectBrowserDeviceProfile().then((profile) => {
       if (cancelled || runId !== deviceDetectionRunRef.current) return;
-      setBrowserSummary(`${profile.browserName} · ${profile.detectionMode === 'client-hints' ? '高精度提示' : '兼容模式'}`);
+      setBrowserSummary(formatBrowserSummary(profile));
       if (!readPlatformPref()) {
         const fallback = detectPlatform();
         setCurrentPlatform(profile.platform ?? fallback.platform);
@@ -285,7 +297,7 @@ export default function HomePage() {
     try {
       const profile = await detectBrowserDeviceProfile();
       if (runId !== deviceDetectionRunRef.current) return;
-      setBrowserSummary(`${profile.browserName} · ${profile.detectionMode === 'client-hints' ? '高精度提示' : '兼容模式'}`);
+      setBrowserSummary(formatBrowserSummary(profile));
       const fallback = detectPlatform();
       setCurrentPlatform(profile.platform ?? fallback.platform);
       setPlatformSource(

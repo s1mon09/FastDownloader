@@ -9902,3 +9902,140 @@ mark.hl {
   .history-item-meta span + span::before,
   .history-item-meta time::before { margin-right: 9px; }
 }
+
+
+/* ===== 首页开发者工作台侧栏 ===== */
+.home-sidebar-heading {
+  display: block;
+  padding: 0 10px 8px;
+  color: var(--text-faint);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.home-category-heading { margin-top: 18px; }
+.home-quick-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px;
+  background: var(--translucent-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+}
+.home-quick-nav-item {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 7px 9px;
+  color: var(--text-dim);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  text-decoration: none;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+}
+.home-quick-nav-item span:first-child {
+  width: 18px;
+  color: var(--neon-cyan);
+  font-family: var(--font-mono);
+  text-align: center;
+}
+.home-quick-nav-item:hover {
+  color: var(--text-main);
+  background: var(--bg-raised);
+}
+.home-quick-nav-item:focus-visible,
+.history-open-btn:focus-visible,
+.history-clear-btn:focus-visible {
+  outline: 2px solid var(--neon-cyan);
+  outline-offset: 2px;
+}
+
+/* ===== 浏览器检测摘要 ===== */
+.device-profile-browser > span:nth-child(2) {
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.device-profile-browser-note { line-height: 1.45; }
+
+@media (max-width: 1024px) {
+  .home-quick-nav {
+    flex-direction: row;
+    align-items: center;
+    gap: 5px;
+    overflow-x: auto;
+    padding: 7px;
+    scrollbar-width: thin;
+  }
+  .home-quick-nav .home-sidebar-heading {
+    flex: 0 0 auto;
+    padding: 0 4px;
+    writing-mode: vertical-rl;
+    letter-spacing: 0.08em;
+  }
+  .home-quick-nav-item {
+    flex: 0 0 auto;
+    min-height: 34px;
+    padding: 6px 10px;
+    background: var(--bg-panel);
+    border: 1px solid var(--line);
+    white-space: nowrap;
+  }
+  .home-category-heading { margin-top: 12px; }
+}
+
+
+/* ===== 下载可靠性公示 ===== */
+.status-dashboard-reliability {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--bg-raised);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.status-reliability-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.status-reliability-head strong {
+  display: block;
+  color: var(--text-main);
+  font-size: 14px;
+}
+.status-reliability-link {
+  flex-shrink: 0;
+  color: var(--accent-strong);
+  font-size: var(--fs-xs);
+  text-decoration: none;
+}
+.status-reliability-link:hover { text-decoration: underline; }
+.status-reliability-metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin-top: 12px;
+  color: var(--text-faint);
+  font-size: var(--fs-xs);
+}
+.status-reliability-metrics b {
+  margin-right: 4px;
+  color: var(--text-main);
+  font-family: var(--font-mono);
+  font-size: 15px;
+}
+.status-reliability-note {
+  margin: 10px 0 0;
+  color: var(--text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+@media (max-width: 640px) {
+  .status-reliability-head { align-items: flex-start; flex-direction: column; }
+  .status-reliability-metrics { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+}
