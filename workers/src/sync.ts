@@ -136,6 +136,14 @@ export interface SyncFailureDetail extends SyncFailureRecord {
 /** 条目连续失败记录：id → 详情 */
 export type SyncFailureMap = Record<string, SyncFailureRecord>;
 
+/**
+ * 这类错误描述的是单次 Worker 调用的资源预算，而不是软件上游永久失效。
+ * 批次大小调整后，旧 KV 中遗留的记录也不应继续触发健康监控告警。
+ */
+function isTransientInfrastructureFailure(error: string): boolean {
+  return /Too many subrequests by single Worker invocation/i.test(error);
+}
+
 /** 读取同步健康度（无记录或解析失败返回 null） */
 export async function getSyncHealth(env: Env): Promise<SyncHealth | null> {
   try {
@@ -152,7 +160,13 @@ export async function getSyncFailures(env: Env): Promise<SyncFailureMap> {
     const raw = await env.CATALOG_CACHE.get(SYNC_FAILURES_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as SyncFailureMap;
-    return parsed && typeof parsed === 'object' ? parsed : {};
+    if (!parsed || typeof parsed !== 'object') return {};
+    // 兼容清理批次修复前写入的旧记录；不需要额外 KV 写入即可立即停止误报。
+    return Object.fromEntries(
+      Object.entries(parsed).filter(([, value]) =>
+        value && !isTransientInfrastructureFailure(String(value.error ?? '')),
+      ),
+    );
   } catch {
     return {};
   }
@@ -182,6 +196,9 @@ async function recordFailures(env: Env, results: SyncResult[], at: string): Prom
   const failures: SyncFailureMap = { ...prev };
   for (const r of results) {
     if (r.ok) {
+      delete failures[r.id];
+    } else if (isTransientInfrastructureFailure(r.error ?? '')) {
+      // 子请求预算是本次调用级别的瞬时问题，不累计为软件级持续失败。
       delete failures[r.id];
     } else {
       failures[r.id] = {
