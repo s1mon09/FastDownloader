@@ -14,6 +14,7 @@ import feedRoute from './routes/feed';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
 import mirrorHealth from './routes/mirrorhealth';
+import statusSummary from './routes/statusSummary';
 import rum from './routes/rum';
 import { syncBatch } from './sync';
 import { submitChangedSoftware } from './indexnow';
@@ -32,6 +33,7 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /api/stats/top/ranked  获取下载量排行
  *   GET /api/mirror-test       获取可测镜像清单（按包管理器分组）
  *   GET /api/mirror-health      获取镜像 24 小时可用率与历史状态
+ *   GET /api/status-summary      获取统一服务状态摘要、趋势与事件
  *   GET /api/sources/:id       获取指定软件各下载源的服务端探测结果（缓存 10 分钟）
  *   GET /api/software/:id      获取面向开发者的机器可读元数据（版本/地址/校验和/端点）
  *   GET /feed.xml              软件更新订阅（RSS 2.0）
@@ -101,6 +103,7 @@ app.route('/api/report', report);
 app.route('/api/sync', syncRoute);
 app.route('/api/mirror-test', mirrorTest);
 app.route('/api/mirror-health', mirrorHealth);
+app.route('/api/status-summary', statusSummary);
 app.route('/api/sources', sourcesRoute);
 app.route('/api/software', softwareRoute);
 app.route('/', feedRoute);
@@ -129,6 +132,7 @@ app.get('/', (c) => {
       'GET /api/report',
       'GET /api/mirror-test',
       'GET /api/mirror-health',
+      'GET /api/status-summary',
       'POST /api/rum',
       'GET /api/sync',
       'POST /api/sync',

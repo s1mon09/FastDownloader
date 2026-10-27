@@ -2,8 +2,9 @@ import type { Env } from './types';
 import { buildMirrorTargets } from './routes/mirrortest';
 
 const KV_KEY = 'mirror-health:v1';
-const WINDOW_MS = 24 * 60 * 60 * 1000;
-const MAX_SAMPLES = 144;
+const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+const DEFAULT_WINDOW_HOURS = 24;
+const MAX_SAMPLES = 1008;
 const MAX_PROBES = 24;
 const PROBE_TIMEOUT_MS = 5000;
 
@@ -117,10 +118,14 @@ function percentile(values: number[], percentileRank: number): number | null {
   return Math.round(sorted[Math.max(0, index)]);
 }
 
-export function summarizeMirrorSeries(series: StoredMirrorSeries, now = Date.now()): MirrorHealthSummary {
+export function summarizeMirrorSeries(
+  series: StoredMirrorSeries,
+  now = Date.now(),
+  windowMs = DEFAULT_WINDOW_HOURS * 60 * 60 * 1000,
+): MirrorHealthSummary {
   const samples = series.samples.filter((sample) => {
     const time = Date.parse(sample.t);
-    return Number.isFinite(time) && now - time <= WINDOW_MS;
+    return Number.isFinite(time) && now - time <= windowMs;
   });
   const okCount = samples.filter((sample) => sample.ok).length;
   const latencies = samples.filter((sample) => sample.ok && sample.latency > 0).map((sample) => sample.latency);
@@ -137,13 +142,16 @@ export function summarizeMirrorSeries(series: StoredMirrorSeries, now = Date.now
   };
 }
 
-export async function getMirrorHealth(env: Env): Promise<{ updatedAt: string | null; windowHours: 24; data: MirrorHealthSummary[] }> {
+export async function getMirrorHealth(
+  env: Env,
+  windowHours: 24 | 168 = DEFAULT_WINDOW_HOURS,
+): Promise<{ updatedAt: string | null; windowHours: 24 | 168; data: MirrorHealthSummary[] }> {
   const stored = await readStored(env);
   return {
     updatedAt: stored.updatedAt || null,
-    windowHours: 24,
-    data: stored.series.map((series) => summarizeMirrorSeries(series)),
+    windowHours,
+    data: stored.series.map((series) => summarizeMirrorSeries(series, Date.now(), windowHours * 60 * 60 * 1000)),
   };
 }
 
-export { MAX_PROBES, MAX_SAMPLES, WINDOW_MS };
+export { DEFAULT_WINDOW_HOURS, MAX_PROBES, MAX_SAMPLES, WINDOW_MS };
