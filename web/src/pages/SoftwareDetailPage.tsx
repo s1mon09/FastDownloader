@@ -103,6 +103,11 @@ const PLATFORM_META: Record<string, { label: string; tagClass: string }> = {
 export default function SoftwareDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  // 深链 ?version=：打开页面即预选该历史版本并直接弹出下载框，便于分享某个版本
+  const initialVersion = useMemo(
+    () => new URLSearchParams(window.location.search).get('version')?.trim() ?? '',
+    [id],
+  );
   // 预渲染首屏数据：仅在硬加载且 id 匹配时可用（客户端路由切换后自动失效）
   // 同时兼容版本无关 slug 别名页（/software/<slug> → 缓存条目 id 为版本化 id）
   const prerenderEntry = useMemo(() => {
@@ -156,6 +161,10 @@ export default function SoftwareDetailPage() {
           setSoftware(data);
           setFavorited(isFavorite(data.id));
           addRecentView({ id: data.id, name: data.name, category: data.category });
+        }
+        // 带 ?version= 的深链：数据就绪后自动打开下载弹窗，由弹窗预选该版本
+        if (new URLSearchParams(window.location.search).get('version')) {
+          setDlDialogOpen(true);
         }
       })
       .catch((e: unknown) => {
@@ -747,6 +756,7 @@ export default function SoftwareDetailPage() {
         software={software}
         open={dlDialogOpen}
         onClose={() => setDlDialogOpen(false)}
+        initialVersion={initialVersion}
       />
     </>
   );

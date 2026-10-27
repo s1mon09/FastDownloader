@@ -10,6 +10,7 @@ import type { VersionInfo, SourceHealthResponse } from '../api';
 import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
 import { updateFavoriteVersion } from '../favorites';
+import { clearMirrorPref, readMirrorPref, rememberMirrorPref } from '../mirrorPref';
 import {
   detectPlatform,
   readPlatformPref,
@@ -47,6 +48,8 @@ export interface DownloadDialogProps {
   open: boolean;
   /** 关闭回调 */
   onClose: () => void;
+  /** 打开时要预选的历史版本号（来自详情页 ?version= 深链） */
+  initialVersion?: string;
 }
 
 /** 获取元素的所有可聚焦后代 */
@@ -164,7 +167,7 @@ function describeLatency(latency: number | undefined): { text: string; cls: stri
   return { text: `较慢 · ${latency}ms`, cls: 'tag-yellow', hint: '基于你当前网络的测速结果' };
 }
 
-export default function DownloadDialog({ software, open, onClose }: DownloadDialogProps) {
+export default function DownloadDialog({ software, open, onClose, initialVersion }: DownloadDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   // 保存打开弹窗前的焦点元素，关闭后恢复
   const prevFocusRef = useRef<HTMLElement | null>(null);
@@ -186,6 +189,8 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
   // 历史版本列表（仅部分软件提供）与当前选中的版本（空串表示最新版）
   const [versions, setVersions] = useState<VersionInfo[]>([]);
   const [selectedVersion, setSelectedVersion] = useState('');
+  // 记住的下载源偏好（用户上次手动选择的源 id），打开弹窗时优先使用
+  const [preferredSourceId, setPreferredSourceId] = useState<string | null>(() => readMirrorPref());
   // 历史版本是否已加载完成（用于在无历史版本时给出明确说明，而非一直空白）
   const [versionsLoaded, setVersionsLoaded] = useState(false);
   // 其他下载源是否展开（默认收起，让普通用户只需面对一个下载按钮）
@@ -219,7 +224,14 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setVersionsLoaded(false);
     getSoftwareVersions(software.id)
       .then((data) => {
-        if (!cancelled) setVersions(data.versions ?? []);
+        if (cancelled) return;
+        const list = data.versions ?? [];
+        setVersions(list);
+        // 深链 ?version= 指定了历史版本时，加载完成后直接预选该版本
+        const wanted = initialVersion?.trim();
+        if (wanted && wanted !== software.version && list.some((v) => v.version === wanted)) {
+          setSelectedVersion(wanted);
+        }
       })
       .catch(() => {
         if (!cancelled) setVersions([]);
@@ -230,7 +242,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     return () => {
       cancelled = true;
     };
-  }, [open, software.id]);
+  }, [open, software.id, software.version, initialVersion]);
 
   // 直达详情页时也尝试识别系统与芯片；系统未知/移动设备时不生成默认桌面下载链接。
   useEffect(() => {
@@ -485,17 +497,40 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     [software],
   );
 
-  // 主操作源（推荐）与其余源分开：普通用户只需点主按钮，其余源收进折叠区
+  // 主操作源（推荐）：优先使用用户上次手动选择的源，其余源收进折叠区
+  const preferredSourceName = useMemo(
+    () => (preferredSourceId
+      ? MIRROR_SOURCES.find((s) => s.id === preferredSourceId)?.name ?? preferredSourceId
+      : ''),
+    [preferredSourceId],
+  );
   const primarySource = useMemo(
-    () => platformChoiceRequired || architectureChoiceRequired
-      ? null
-      : availableSources.find((item) => item.source.kind === 'recommended') ?? availableSources[0] ?? null,
-    [availableSources, platformChoiceRequired, architectureChoiceRequired],
+    () => {
+      if (platformChoiceRequired || architectureChoiceRequired) return null;
+      const preferred = preferredSourceId
+        ? availableSources.find((item) => item.source.id === preferredSourceId) ?? null
+        : null;
+      return preferred
+        ?? availableSources.find((item) => item.source.kind === 'recommended')
+        ?? availableSources[0]
+        ?? null;
+    },
+    [availableSources, platformChoiceRequired, architectureChoiceRequired, preferredSourceId],
   );
   const otherSources = useMemo(
     () => availableSources.filter((item) => item !== primarySource),
     [availableSources, primarySource],
   );
+
+  // 「复制此版本链接」：指向详情页并带上 ?version=，打开后会预选该版本
+  const versionShareUrl = useMemo(() => {
+    if (typeof window === 'undefined') return '';
+    const url = new URL(
+      `${window.location.origin}/software/${encodeURIComponent(software.id)}`,
+    );
+    url.searchParams.set('version', displayVersion);
+    return url.toString();
+  }, [software.id, displayVersion]);
 
   // 大文件（≥200MB）：官方直链通常比经代理中转吞吐更高，UI 中优先提示
   const isLargeFile = software.size >= 200 * 1024 * 1024;
@@ -659,6 +694,7 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     setDownloadNotice('');
     setTriedSourceIds([]);
     setFastOrigin(readFastOrigin());
+    setPreferredSourceId(readMirrorPref());
     setSourceHealth(null);
   }, [open, software.id, supportedPlatforms]);
 
@@ -686,6 +722,9 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
         platform: selectedPlatform,
         source: sourceName,
       });
+      // 记住本次手动选择的源，下次打开任意软件的下载弹窗都优先使用
+      rememberMirrorPref(sourceId);
+      setPreferredSourceId(sourceId);
       // 用户下载了「当前最新版本」时，同步刷新收藏夹记录的最新版本号，
       // 使收藏夹的「有新版本」徽标随之消失；下载历史版本时保持徽标不变。
       if (displayVersion === software.version) {
@@ -700,6 +739,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
     },
     [onClose, software, displayVersion, selectedPlatform],
   );
+
+  // 清除下载源偏好，恢复「服务端自动推荐」
+  const handleClearMirrorPref = useCallback(() => {
+    clearMirrorPref();
+    setPreferredSourceId(null);
+  }, []);
 
   // 提交「下载失效」反馈：同一弹窗生命周期内只提交一次
   const handleReportFailure = useCallback(async () => {
@@ -964,6 +1009,12 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
                 </option>
               ))}
             </select>
+            <CopyButton
+              text={versionShareUrl}
+              label="复制此版本链接"
+              copiedLabel="已复制链接"
+              className="dl-version-copy"
+            />
             {isHistorical && (
               <span className="dl-version-note">历史版本建议使用「本平台镜像」下载</span>
             )}
@@ -1020,6 +1071,14 @@ export default function DownloadDialog({ software, open, onClose }: DownloadDial
               />
               <span className="dl-primary-tools-hint">可粘贴到 IDM、迅雷等下载工具</span>
             </div>
+            {preferredSourceId && preferredSourceId !== 'platform' && (
+              <p className="dl-pref-note">
+                已记住上次选择的下载源「{preferredSourceName}」。
+                <button type="button" className="dl-pref-reset" onClick={handleClearMirrorPref}>
+                  恢复自动推荐
+                </button>
+              </p>
+            )}
             {/* 官方直链：代理速度慢或大文件时可绕过本站中转 */}
             {officialUrl && officialUrl !== primarySource.url && (
               <div className={`dl-official${isLargeFile ? ' dl-official-prominent' : ''}`}>

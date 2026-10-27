@@ -34,6 +34,9 @@ function SoftwareCardInner({
   highlightQuery,
   currentPlatform,
   currentArchitecture,
+  selectable,
+  selected,
+  onToggleSelect,
 }: {
   software: SoftwareEntry;
   highlightQuery?: string;
@@ -41,6 +44,12 @@ function SoftwareCardInner({
   currentPlatform?: Platform;
   /** 当前设备芯片：仅对明确声明架构支持的软件进行提示与筛选 */
   currentArchitecture?: DeviceArchitecture;
+  /** 批量选择模式：标题栏显示勾选框 */
+  selectable?: boolean;
+  /** 当前卡片是否已勾选 */
+  selected?: boolean;
+  /** 切换勾选状态 */
+  onToggleSelect?: (id: string) => void;
 }) {
   const theme = categoryTheme(software.category);
   const catStyle = {
@@ -121,6 +130,16 @@ function SoftwareCardInner({
         <span className="tl" />
         <span className="tl" />
         <span className="tl" />
+        {selectable && (
+          <input
+            type="checkbox"
+            className="card-select-input"
+            checked={Boolean(selected)}
+            onChange={() => onToggleSelect?.(software.id)}
+            aria-label={`选择 ${software.name}`}
+            title={selected ? '取消选择' : '加入批量下载'}
+          />
+        )}
         <span className="fname" title={software.id}>
           {software.id}
         </span>

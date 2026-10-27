@@ -139,4 +139,44 @@ describe('DownloadDialog user flows', () => {
     expect(next.getAttribute('href')).toContain('download.example.test');
     expect(screen.getByRole('status').textContent).toContain('交给浏览器下载管理器');
   });
+
+  it('preselects a historical version from a ?version= deep link', async () => {
+    setLinuxArm64Profile();
+    render(
+      <DownloadDialog software={software} open onClose={() => {}} initialVersion="1.9.0" />,
+    );
+
+    const versionSelect = await screen.findByRole('combobox', { name: '选择要下载的版本' });
+    await waitFor(() => expect((versionSelect as HTMLSelectElement).value).toBe('1.9.0'));
+    expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('version=1.9.0');
+    // 历史版本可一键复制带版本的分享链接
+    expect(screen.getByRole('button', { name: /复制此版本链接/ })).toBeTruthy();
+  });
+
+  it('remembers the last manually chosen source and can clear it', async () => {
+    setLinuxArm64Profile();
+    const user = userEvent.setup();
+    const { unmount } = render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    await user.click(await screen.findByRole('button', { name: /下载失败？换个下载源/ }));
+    await user.click(screen.getByRole('link', { name: /官方原版/ }));
+
+    expect(localStorage.getItem('ms_mirror_pref')).toBe('official');
+    expect(screen.getByText(/已记住上次选择的下载源/)).toBeTruthy();
+    // 主按钮已切换为用户选择的源
+    expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain(
+      'download.example.test',
+    );
+
+    unmount();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain(
+        'download.example.test',
+      ),
+    );
+
+    await user.click(screen.getByRole('button', { name: /恢复自动推荐/ }));
+    expect(localStorage.getItem('ms_mirror_pref')).toBeNull();
+  });
 });

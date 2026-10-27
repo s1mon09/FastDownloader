@@ -11,6 +11,7 @@ import report from './routes/report';
 import sourcesRoute from './routes/sources';
 import softwareRoute from './routes/software';
 import feedRoute from './routes/feed';
+import openapiRoute from './routes/openapi';
 import syncRoute from './routes/sync';
 import mirrorTest from './routes/mirrortest';
 import mirrorHealth from './routes/mirrorhealth';
@@ -38,6 +39,7 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /api/software/:id      获取面向开发者的机器可读元数据（版本/地址/校验和/端点）
  *   GET /feed.xml              软件更新订阅（RSS 2.0）
  *   GET /feed.json             软件更新订阅（JSON Feed 1.1）
+ *   GET /openapi.json          OpenAPI 3.1 规范（供 SDK / 代码生成消费）
  *   POST /api/rum              前端 RUM 指标上报（Core Web Vitals）
  *   GET /api/sync              获取同步状态
  *   POST /api/sync             触发全量同步（需 SYNC_TOKEN）
@@ -107,6 +109,7 @@ app.route('/api/status-summary', statusSummary);
 app.route('/api/sources', sourcesRoute);
 app.route('/api/software', softwareRoute);
 app.route('/', feedRoute);
+app.route('/', openapiRoute);
 app.route('/api/rum', rum);
 app.route('/download', download);
 app.route('/api/gh', ghproxy);
@@ -125,6 +128,7 @@ app.get('/', (c) => {
       'GET /api/software/:id',
       'GET /feed.xml',
       'GET /feed.json',
+      'GET /openapi.json',
       'GET /api/stats',
       'GET /api/stats/:id',
       'GET /api/stats/top/ranked',

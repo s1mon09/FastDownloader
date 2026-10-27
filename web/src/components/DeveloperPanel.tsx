@@ -64,11 +64,14 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
           <a href={`${API_BASE}/feed.json`} target="_blank" rel="noopener noreferrer">
             JSON Feed
           </a>
+          <a href={`${API_BASE}/openapi.json`} target="_blank" rel="noopener noreferrer">
+            OpenAPI 规范
+          </a>
         </div>
 
         <p className="oneline-hint">
           元数据包含版本、各平台成品下载地址、按架构拆分链接、下载/校验命令、SHA256 与相关端点；
-          订阅源按更新时间倒序输出全站最新 50 条版本更新。
+          订阅源按更新时间倒序输出全站最新 50 条版本更新；OpenAPI 规范可直接用于生成 SDK 或导入接口工具。
         </p>
       </div>
     </article>

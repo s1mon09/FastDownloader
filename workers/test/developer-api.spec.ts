@@ -124,12 +124,47 @@ describe('软件更新订阅', () => {
   });
 });
 
+describe('OpenAPI 规范', () => {
+  it('GET /openapi.json 返回 3.1 规范并覆盖主要端点', async () => {
+    const res = await request('/openapi.json');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('max-age=3600');
+
+    const spec: any = await res.json();
+    expect(spec.openapi).toBe('3.1.0');
+    expect(spec.info.title).toBeTruthy();
+    expect(spec.servers[0].url).toBe('https://api.kodao.site');
+    for (const path of [
+      '/api/catalog',
+      '/api/catalog/{id}',
+      '/api/catalog/{id}/versions',
+      '/api/software/{id}',
+      '/api/sources/{softwareId}',
+      '/api/stats',
+      '/api/health',
+      '/api/status-summary',
+      '/feed.xml',
+      '/feed.json',
+      '/download/{softwareId}',
+    ]) {
+      expect(Object.keys(spec.paths)).toContain(path);
+      expect(spec.paths[path].get).toBeTruthy();
+    }
+    // 下载端点必须声明平台、架构与版本参数，方便代码生成器直接构造调用
+    const downloadParams = spec.paths['/download/{softwareId}'].get.parameters
+      .map((p: any) => p.name);
+    expect(downloadParams).toEqual(expect.arrayContaining(['softwareId', 'platform', 'arch', 'version']));
+    expect(spec.components.schemas.SoftwareMetadata).toBeTruthy();
+  });
+});
+
 describe('根路由端点清单', () => {
-  it('包含新增的元数据与订阅端点', async () => {
+  it('包含新增的元数据、订阅与规范端点', async () => {
     const res = await request('/');
     const body: any = await res.json();
     expect(body.endpoints).toContain('GET /api/software/:id');
     expect(body.endpoints).toContain('GET /feed.xml');
     expect(body.endpoints).toContain('GET /feed.json');
+    expect(body.endpoints).toContain('GET /openapi.json');
   });
 });

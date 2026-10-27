@@ -37,6 +37,7 @@ import {
   clearSearchHistory,
 } from '../search';
 import SoftwareCard from '../components/SoftwareCard';
+import BatchDownloadQueue from '../components/BatchDownloadQueue';
 import Explainer from '../components/Explainer';
 import StatusDashboard from '../components/StatusDashboard';
 import { APP_VERSION } from '../components/Layout';
@@ -200,6 +201,22 @@ export default function HomePage() {
   useEffect(() => {
     writeSortPref(sortBy);
   }, [sortBy]);
+
+  // 批量下载：选择模式、已勾选软件 id、提交后的队列快照
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchItems, setBatchItems] = useState<SoftwareEntry[]>([]);
+  const [batchOpen, setBatchOpen] = useState(false);
+
+  const handleToggleSelect = useCallback((id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }, []);
+
+  // 退出批量选择时清空已选，避免下次进入残留旧勾选
+  const handleToggleSelectMode = () => {
+    if (selectMode) setSelectedIds([]);
+    setSelectMode(!selectMode);
+  };
 
   // 当前设备档案。未知值仅作内部占位，不会被 UI 当作已确认的 Windows/x64。
   const [currentPlatform, setCurrentPlatform] = useState<Platform>(() => resolveInitialPlatform());
@@ -637,6 +654,18 @@ export default function HomePage() {
 
   const activeCategory = CATEGORY_META.find((c) => c.key === category);
 
+  // 开始批量下载：按用户勾选顺序取软件快照，打开队列面板
+  const handleStartBatch = () => {
+    const chosen = selectedIds
+      .map((id) => allItemsRef.current.find((s) => s.id === id) ?? items.find((s) => s.id === id))
+      .filter((s): s is SoftwareEntry => Boolean(s));
+    if (chosen.length === 0) return;
+    setBatchItems(chosen);
+    setBatchOpen(true);
+    setSelectMode(false);
+    setSelectedIds([]);
+  };
+
   // 无搜索结果时推荐拼写相近的软件，避免用户搜错一个字母就直接离开
   const relatedItems = useMemo(() => {
     if (loading || error || visibleItems.length > 0 || !debouncedQuery.trim()) return [];
@@ -908,6 +937,18 @@ export default function HomePage() {
                 )}
               </div>
               <div className="results-controls">
+                {visibleItems.length > 0 && (
+                  <button
+                    type="button"
+                    className={`batch-toggle${selectMode ? ' active' : ''}`}
+                    aria-pressed={selectMode}
+                    onClick={handleToggleSelectMode}
+                    title="勾选多个软件，按顺序逐个发起下载"
+                  >
+                    <span className="batch-toggle-dot" aria-hidden="true" />
+                    {selectMode ? '退出批量选择' : '批量下载'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className={`platform-filter-toggle${onlyMyPlatform && currentPlatformKnown ? ' active' : ''}`}
@@ -997,6 +1038,9 @@ export default function HomePage() {
                 highlightQuery={debouncedQuery}
                 currentPlatform={currentPlatformKnown ? currentPlatform : undefined}
                 currentArchitecture={currentArchitectureKnown ? currentArchitecture : undefined}
+                selectable={selectMode}
+                selected={selectedIds.includes(sw.id)}
+                onToggleSelect={handleToggleSelect}
               />
             </div>
           ))}
@@ -1004,6 +1048,27 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      {/* 批量下载：已选提示条 + 逐个发起的下载队列 */}
+      {selectMode && selectedIds.length > 0 && (
+        <div className="batch-bar" role="region" aria-label="批量下载操作">
+          <span className="batch-bar-count">
+            已选 <b>{selectedIds.length}</b> 个
+          </span>
+          <button type="button" className="btn btn-primary batch-bar-start" onClick={handleStartBatch}>
+            开始下载
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setSelectedIds([])}>
+            清空
+          </button>
+        </div>
+      )}
+      <BatchDownloadQueue
+        items={batchItems}
+        open={batchOpen}
+        onClose={() => setBatchOpen(false)}
+        platform={currentPlatform}
+      />
 
       {/* 全局统计栏 */}
       {globalStats && (
