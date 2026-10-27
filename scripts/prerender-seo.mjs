@@ -87,7 +87,7 @@ const ITEMLIST_SCRIPT_RE =
  * 基于首页模板渲染一份带专属 head 的页面。
  * 首页模板的 head 结构固定，替换失败时会静默保留原值（不写坏 HTML）。
  */
-function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml }) {
+function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml, noindex = false }) {
   let html = template;
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
   html = html.replace(
@@ -120,6 +120,18 @@ function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml }
   );
   // 详情页不应携带首页的 ItemList，替换为本页的结构化数据
   html = html.replace(ITEMLIST_SCRIPT_RE, '');
+  if (noindex) {
+    // 个人数据页（下载记录）无检索价值，也不应进入索引；
+    // 模板自带 index,follow，必须替换而不是追加，避免出现两个冲突的 robots 声明
+    if (/<meta name="robots" content="[^"]*" \/>/.test(html)) {
+      html = html.replace(
+        /<meta name="robots" content="[^"]*" \/>/,
+        '<meta name="robots" content="noindex,follow" />',
+      );
+    } else {
+      html = html.replace('</head>', '  <meta name="robots" content="noindex,follow" />\n</head>');
+    }
+  }
   html = html.replace(
     '</head>',
     `  <script type="application/ld+json" data-prerendered-seo="${seoType}">\n${JSON.stringify(jsonLd, null, 2)}\n    </script>\n  </head>`,
@@ -281,6 +293,15 @@ const STATIC_ROUTES = [
     heading: '镜像站状态监控',
     topics: ['各国内镜像站实时可用性', '下载速度监控', '帮助选择最快的下载源'],
   },
+  {
+    // 个人下载记录（数据存于浏览器本地），需要预渲染入口页，否则会被自定义 404 拦截
+    path: '/downloads/',
+    title: '下载记录 · 本机下载历史 | MIRROR_STATION',
+    description: '查看本机通过本站发起的下载记录，快速重新下载或发现新版本。',
+    heading: '下载记录',
+    topics: ['记录本机下载的软件与版本', '快速重新下载', '发现已下载软件的新版本'],
+    noindex: true,
+  },
 ];
 
 for (const route of STATIC_ROUTES) {
@@ -323,7 +344,11 @@ writeFileSync(templatePath, homepage, 'utf-8');
 
 const urlEntries = [
   { loc: `${SITE}/`, changefreq: 'daily', priority: '1.0' },
-  ...STATIC_ROUTES.map((r) => ({ loc: `${SITE}${r.path}`, changefreq: 'weekly', priority: '0.7' })),
+  ...STATIC_ROUTES.filter((r) => !r.noindex).map((r) => ({
+    loc: `${SITE}${r.path}`,
+    changefreq: 'weekly',
+    priority: '0.7',
+  })),
   ...catalog.map((entry) => ({
     loc: `${SITE}/software/${entry.id}/`,
     changefreq: 'weekly',

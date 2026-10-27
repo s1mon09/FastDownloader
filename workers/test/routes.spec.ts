@@ -35,6 +35,7 @@ import {
 } from '../../shared/device-detection';
 import { scoreEntry, parseKeywords } from '../../shared/search';
 import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
+import { resolveHistoricalVersionUrl } from '../src/versionAssets';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
@@ -1644,19 +1645,81 @@ describe('按历史版本重建平台 URL resolveVersionedPlatformUrl', () => {
     );
   });
 
-  it('模板不含版本占位符（如 OpenJDK 资产直链）时返回 null', () => {
+  it('GitHub 资产直链（如 OpenJDK）按 URL 内版本重建，而非直接返回 null', () => {
     const jdk = {
-      version: '25.0.4.1+1',
-      originalUrl: 'https://github.com/adoptium/x/releases/download/jdk-25.0.4.1/x.zip',
+      version: '21.0.13+9',
+      originalUrl:
+        'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_windows_hotspot_21.0.12.1_1.zip',
       platformUrls: {
-        windows: 'https://github.com/adoptium/x/releases/download/jdk-25.0.4.1/x.zip',
+        windows:
+          'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.12.1%2B1/OpenJDK21U-jdk_x64_windows_hotspot_21.0.12.1_1.zip',
       },
     };
-    expect(resolveVersionedPlatformUrl(jdk, 'windows', '25.0.3')).toBeNull();
+    expect(resolveVersionedPlatformUrl(jdk, 'windows', '21.0.9+10')).toBe(
+      'https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.9%2B10/OpenJDK21U-jdk_x64_windows_hotspot_21.0.9_10.zip',
+    );
+  });
+
+  it('不含版本号的静态链接仍返回 null', () => {
+    const fixed = {
+      version: '1.0.0',
+      originalUrl: 'https://example.com/latest/tool.exe',
+      platformUrls: { windows: 'https://example.com/latest/tool.exe' },
+    };
+    expect(resolveVersionedPlatformUrl(fixed, 'windows', '0.9.0')).toBeNull();
   });
 
   it('请求版本不含数字（如 latest）时返回 null', () => {
     expect(resolveVersionedPlatformUrl(python, 'windows', 'latest')).toBeNull();
+  });
+});
+
+describe('历史版本权威资产直链 resolveHistoricalVersionUrl', () => {
+  const jdkEntry = {
+    id: 'openjdk17',
+    versionSync: { type: 'github-releases', repo: 'adoptium/temurin17-binaries' },
+  } as unknown as SoftwareEntry;
+
+  function envWith(versions: Array<{ version: string; url: string }>): Env {
+    return {
+      CATALOG_CACHE: {
+        get: async () => ({ versions }),
+        put: async () => undefined,
+      },
+    } as unknown as Env;
+  }
+
+  it('缓存命中真实资产直链时以它为准（资产名与 tag 不成机械对应）', async () => {
+    const authoritative =
+      'https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.9%2B9.1/OpenJDK17U-jdk_x64_windows_hotspot_17.0.9_9.zip';
+    const url = await resolveHistoricalVersionUrl(
+      envWith([{ version: '17.0.9+9.1', url: authoritative }]),
+      jdkEntry,
+      'windows',
+      '17.0.9+9.1',
+      'https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.9%2B9.1/OpenJDK17U-jdk_x64_windows_hotspot_17.0.9_9.1.zip',
+    );
+    expect(url).toBe(authoritative);
+  });
+
+  it('缓存里是 Release 标签页等非资产链接时回退到重建结果', async () => {
+    const fallback = 'https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.9%2B9/x.zip';
+    const url = await resolveHistoricalVersionUrl(
+      envWith([{ version: '17.0.9+9', url: 'https://github.com/adoptium/temurin17-binaries/releases/tag/jdk-17.0.9%2B9' }]),
+      jdkEntry,
+      'windows',
+      '17.0.9+9',
+      fallback,
+    );
+    expect(url).toBe(fallback);
+  });
+
+  it('非 GitHub Releases 条目或非 Windows 平台不读取该缓存', async () => {
+    const env = envWith([{ version: '1.0.0', url: 'https://github.com/a/b/releases/download/1.0.0/x.zip' }]);
+    expect(
+      await resolveHistoricalVersionUrl(env, { id: 'x', versionSync: undefined } as SoftwareEntry, 'windows', '1.0.0', 'fb'),
+    ).toBe('fb');
+    expect(await resolveHistoricalVersionUrl(env, jdkEntry, 'linux', '1.0.0', 'fb')).toBe('fb');
   });
 });
 

@@ -274,10 +274,55 @@ export function resolveVersionedPlatformUrl(
   const numeric = requestedVersion.replace(/^[a-zA-Z]+/, '');
   // 请求版本必须含数字，否则无法构成有效版本号（如 "latest"）
   if (!/\d/.test(numeric)) return null;
-  // 当前版本串必须真实出现在 URL 中，否则无法安全重建（如资产直链 / 不含版本号的静态链接）
+  // GitHub Release 资产：版本在 tag 与文件名里写法不同（+ → %2B/_、去连字符），
+  // 且目录版本可能与链接版本短暂不同步，统一交给专用重建逻辑。
+  if (/^https:\/\/github\.com\/[^/]+\/[^/]+\/releases\/download\//.test(base)) {
+    return rebuildGitHubAssetUrl(base, requestedVersion);
+  }
+  // 当前版本串必须真实出现在 URL 中，否则无法安全重建（如不含版本号的静态链接）
   if (!base.includes(entry.version)) return null;
   const rebuilt = base.replaceAll(entry.version, prefix + numeric);
   return rebuilt === base ? null : rebuilt;
+}
+
+/** GitHub Release 资产 URL 的版本重建（目录版本与链接版本不一致时的兜底） */
+function rebuildGitHubAssetUrl(base: string, requestedVersion: string): string | null {
+  // 只在 `/releases/download/` 之后（tag 段与资产文件名）做替换，
+  // 避免误改仓库名里的数字（如 tool10 → tool20）
+  const headMatch = /^(https:\/\/github\.com\/[^/]+\/[^/]+)\/releases\/download\//.exec(base);
+  if (!headMatch) return null;
+  const head = headMatch[0];
+  const tail = base.slice(head.length);
+  // Release tag 段：jdk-21.0.12.1%2B1 / jdk8u504-b01
+  const tagMatch = /^([^/]+)\//.exec(tail);
+  if (!tagMatch) return null;
+  let current: string;
+  try {
+    current = decodeURIComponent(tagMatch[1]);
+  } catch {
+    return null;
+  }
+  const target = requestedVersion.replace(/^[a-zA-Z]+/, '');
+  if (!/\d/.test(current) || !/\d/.test(target)) return null;
+  // Release tag 保留原有前缀（jdk- / jdk / v），只替换其中的版本部分
+  const tagPrefix = /^[^0-9]*/.exec(tagMatch[1])?.[0] ?? '';
+  const currentCore = current.slice(tagPrefix.length);
+  const targetCore = target.replace(/^jdk-?/i, '');
+
+  // 同一版本在 URL 中的多种写法：
+  //   - 路径里的 tag 段：保留前缀，版本部分 URL 编码（+ → %2B）
+  //   - 文件名里的版本：+ → _（21.0.12.1_1）、去掉连字符（8u504b01）
+  const pairs: Array<[string, string]> = [
+    [tagMatch[1], tagPrefix + encodeURIComponent(targetCore)],
+    [currentCore.replace(/\+/g, '_'), targetCore.replace(/\+/g, '_')],
+    [currentCore.replace(/[-.]/g, ''), targetCore.replace(/[-.]/g, '')],
+    [currentCore, targetCore],
+  ];
+  let rebuiltTail = tail;
+  for (const [from, to] of pairs) {
+    if (from && from !== to) rebuiltTail = rebuiltTail.replaceAll(from, to);
+  }
+  return rebuiltTail === tail ? null : head + rebuiltTail;
 }
 
 /** 按架构重建历史版本下载 URL；只接受目录中明确维护的资产。 */

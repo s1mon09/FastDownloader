@@ -25,6 +25,7 @@ import {
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 import { recordDownload } from '../statsStore';
+import { resolveHistoricalVersionUrl } from '../versionAssets';
 
 /**
  * 代理下载路由
@@ -622,7 +623,16 @@ download.get('/:softwareId', async (c) => {
         400,
       );
     }
-    downloadUrl = rebuilt;
+    // 上游版本接口已缓存该版本的真实资产直链时以它为准，
+    // 修正资产名与 tag 不成机械对应（如 Temurin 17.0.9+9.1）导致的重建 404
+    downloadUrl =
+      (await resolveHistoricalVersionUrl(
+        c.env,
+        software,
+        normalizedPlatform,
+        requestedVersion,
+        rebuilt,
+      )) ?? rebuilt;
   } else {
     const resolved = resolveDownloadUrl(software, normalizedPlatform, requestedArchitecture);
     if (!resolved) {

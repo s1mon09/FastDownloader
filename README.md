@@ -96,7 +96,7 @@ npm run deploy:worker
 
 ### GitHub Actions 自动部署
 
-`.github/workflows/deploy.yml` 会在 `main` 分支推送后并行发布前端和后端：前端默认发布到 Cloudflare Pages 项目 `kodao-site`，后端使用 `workers/wrangler.toml` 发布到 `api.kodao.site`。在 GitHub 仓库的 Settings → Secrets and variables → Actions 中配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` 两个 Secrets；如果 Pages 项目名称不是 `kodao-site`，再配置仓库变量 `CLOUDFLARE_PAGES_PROJECT` 覆盖默认值。Token 需要 Pages 编辑、Workers 编辑和读取账号权限。
+`.github/workflows/deploy.yml` 在 `main` 分支推送后执行：先跑目录校验、Worker 类型检查与双端测试（`verify`），通过后并行发布前端与后端，最后由 `smoke` 任务检查线上 API 根路由、软件元数据、RSS/JSON Feed 与站点首页，任一项失败会让工作流显式失败。前端默认发布到 Cloudflare Pages 项目 `mirror-download-station`，后端使用 `workers/wrangler.toml` 发布到 `api.kodao.site`。在 GitHub 仓库的 Settings → Secrets and variables → Actions 中配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` 两个 Secrets；如果 Pages 项目名称不是 `mirror-download-station`，再配置仓库变量 `CLOUDFLARE_PAGES_PROJECT` 覆盖默认值。Token 需要 Pages 编辑、Workers 编辑和读取账号权限。
 
 ## 测试与质量检查
 
@@ -122,7 +122,7 @@ npm run build:web           # 前端类型检查 + 构建
 | `web/.env.production` | `VITE_API_BASE` | 前端使用的后端地址 |
 | GitHub Actions Secret | `CLOUDFLARE_API_TOKEN` | 自动部署 Cloudflare Pages 与 Workers |
 | GitHub Actions Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID |
-| GitHub Actions Variable | `CLOUDFLARE_PAGES_PROJECT` | 可选，默认 `kodao-site` |
+| GitHub Actions Variable | `CLOUDFLARE_PAGES_PROJECT` | 可选，默认 `mirror-download-station` |
 
 ## 数据维护
 
