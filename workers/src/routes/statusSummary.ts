@@ -85,8 +85,13 @@ statusSummary.get('/', async (c) => {
   const confirmedReports = activeReports.filter((item) => item.unavailable);
 
   const usableMirrors = mirror24.data.filter((item) => item.availability !== null);
-  const failedMirrors = usableMirrors.filter((item) => item.availability !== null && item.availability < 50);
-  const degradedMirrors = usableMirrors.filter((item) => item.availability !== null && item.availability < 95);
+  const failedMirrors = usableMirrors.filter((item) =>
+    (item.availability !== null && item.availability < 50) || item.consecutiveFailures >= 3,
+  );
+  const degradedMirrors = usableMirrors.filter((item) =>
+    !failedMirrors.includes(item)
+      && ((item.availability !== null && item.availability < 95) || item.consecutiveFailures > 0),
+  );
   const mirrorsFresh = freshness(mirror24.updatedAt, MIRROR_STALE_MS) === 'operational';
   const hasEnoughData = Boolean(mirror24.updatedAt && usableMirrors.length > 0);
 

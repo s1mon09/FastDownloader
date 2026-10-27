@@ -10113,3 +10113,41 @@ mark.hl {
   .status-event-row { grid-template-columns: 10px minmax(0, 1fr); }
   .status-event-row time { grid-column: 2; }
 }
+
+
+/* ===== 状态边界态：无样本、无反馈、无事件 ===== */
+.status-empty-state {
+  padding: 11px 12px;
+  color: var(--text-muted);
+  background: var(--bg-panel);
+  border: 1px dashed var(--line-bright);
+  border-radius: var(--radius-sm);
+  font-size: 11px;
+  line-height: 1.65;
+}
+.status-dashboard.status-level-unknown .status-dashboard-title::after {
+  content: '数据待确认';
+  display: inline-block;
+  margin-left: 8px;
+  padding: 2px 7px;
+  color: var(--text-faint);
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+.status-dashboard.status-level-outage .status-dashboard-sub { color: var(--neon-pink); }
+.status-dashboard.status-level-degraded .status-dashboard-sub { color: var(--neon-yellow); }
+@media (max-width: 640px) {
+  .status-dashboard.status-level-unknown .status-dashboard-title::after {
+    display: block;
+    width: fit-content;
+    margin: 6px 0 0;
+  }
+}
+
+
+.mirror-history-empty { border-style: dashed; }
+.mirror-history-empty .mirror-history-title { color: var(--text-dim); }
+.status-reports-empty { border-style: dashed; }

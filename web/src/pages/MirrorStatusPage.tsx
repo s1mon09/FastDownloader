@@ -512,8 +512,25 @@ export default function MirrorStatusPage() {
             </section>
           )}
 
+          {mirrorHistory.length === 0 && !loading && (
+            <section className="mirror-history-panel mirror-history-empty reveal" aria-label="镜像历史状态">
+              <div className="mirror-history-head">
+                <div>
+                  <h2 className="mirror-history-title">服务端历史暂不可用</h2>
+                  <p className="mirror-history-sub">当前还没有足够的定时采样，下面的实时测速仍然可以正常使用；历史曲线会在服务端探测积累后出现。</p>
+                </div>
+              </div>
+            </section>
+          )}
+
           {/* 按包管理器分组展示 */}
-          <div className="status-groups">
+          {targets.length === 0 ? (
+            <div className="state reveal">
+              <div className="empty-mark">[ ]</div>
+              <h3>暂无可测镜像</h3>
+              <p>镜像清单为空或暂时没有可用的包管理器来源，请稍后刷新重试。</p>
+            </div>
+          ) : <div className="status-groups">
             {targets.map((group) => {
               let groupOk = 0;
               let groupBest: { name: string; latency: number } | null = null;
@@ -582,10 +599,10 @@ export default function MirrorStatusPage() {
                 </div>
               );
             })}
-          </div>
+          </div>}
 
           {/* 失效反馈处理进度：公示已确认不可用、观察中与已恢复的条目 */}
-          {reportSummary.recent.length > 0 && (
+          {reportSummary.recent.length > 0 ? (
             <section className="status-reports reveal" style={{ animationDelay: '120ms' }}>
               <div className="status-group-head">
                 <span className="status-group-name">失效反馈处理进度</span>
@@ -622,6 +639,14 @@ export default function MirrorStatusPage() {
               <div className="status-reports-note">
                 上报仅在有效期内参与判定；镜像恢复后会自动解除「暂不可用」，无需等待软件发新版。
               </div>
+            </section>
+          ) : (
+            <section className="status-reports status-reports-empty reveal" style={{ animationDelay: '120ms' }}>
+              <div className="status-group-head">
+                <span className="status-group-name">失效反馈处理进度</span>
+                <span className="status-group-count">暂无有效反馈</span>
+              </div>
+              <div className="status-reports-note">当前没有处于有效期内的用户失效反馈；这不代表所有下载链接都经过人工验证。</div>
             </section>
           )}
 
