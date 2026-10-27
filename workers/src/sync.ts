@@ -73,6 +73,12 @@ const SYNC_HEALTH_TTL = 7 * 24 * 3600;
  * 稳定在个位数到几十之间，安全低于 Cloudflare 单次调用的子请求上限。
  */
 export const DEFAULT_SYNC_BATCH = 10;
+
+/**
+ * Cron 专用批次。单次 Worker 调用还会承担 IndexNow、KV 和部分条目的
+ * 多次上游探测，因此比手动 API 的默认批次更保守。
+ */
+export const CRON_SYNC_BATCH = 3;
 /**
  * 单次调用可安全同步的条目数硬上限。
  *

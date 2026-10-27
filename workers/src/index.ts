@@ -17,7 +17,7 @@ import mirrorTest from './routes/mirrortest';
 import mirrorHealth from './routes/mirrorhealth';
 import statusSummary from './routes/statusSummary';
 import rum from './routes/rum';
-import { syncBatch } from './sync';
+import { syncBatch, CRON_SYNC_BATCH } from './sync';
 import { submitChangedSoftware } from './indexnow';
 import { recordMirrorHealth } from './mirrorHealth';
 import localCatalog from './data/catalog.json';
@@ -161,7 +161,9 @@ app.onError((err, c) => {
 /**
  * Cloudflare Workers Scheduled 事件（Cron Trigger）
  *
- * 高频小批同步：每次只同步一小批「可自动同步」软件（见 syncBatch），
+ * 高频小批同步：每次只同步一小批「可自动同步」软件（见 syncBatch）。
+ * Cron 使用更保守的 3 条批次：GitHub 资产分页、校验和抓取和下载链接
+ * 探测会让单条软件产生多个子请求，不能只按条目数估算 Worker 限额。
  * 用 KV 游标轮转，多轮即可覆盖全部条目。相比一次同步全部条目，
  * 单次调用的子请求数会稳定保持在较低水平，避免超过 Cloudflare 单次调用的
  * 子请求上限导致后半段条目全部失败。
@@ -177,7 +179,7 @@ export default {
     ctx.waitUntil(
       (async () => {
         try {
-          const { result, cursor, total, cycleCompleted } = await syncBatch(local, env);
+          const { result, cursor, total, cycleCompleted } = await syncBatch(local, env, CRON_SYNC_BATCH);
           console.log(
             `[cron] sync batch: success=${result.success} failed=${result.failed} cursor=${cursor}/${total}`,
           );
