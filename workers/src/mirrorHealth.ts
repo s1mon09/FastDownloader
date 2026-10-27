@@ -59,15 +59,23 @@ async function probe(url: string): Promise<MirrorHealthPoint> {
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
     const response = await fetch(url, {
-      method: 'HEAD',
+      // 很多镜像/CDN 不支持 HEAD，或会对根路径返回 403/404；Range GET 更接近真实下载链路，
+      // 同时只请求极小响应体，避免把“探测方法不兼容”误判为镜像不可用。
+      method: 'GET',
       redirect: 'manual',
       signal: controller.signal,
-      headers: { 'User-Agent': 'FastDownloader-MirrorHealth/1.0' },
+      headers: {
+        'User-Agent': 'FastDownloader-MirrorHealth/1.1',
+        Range: 'bytes=0-0',
+      },
     });
     const latency = Date.now() - started;
+    // 4xx 表示服务端已响应，只是根路径/探测请求受限；真正的可达性故障是 5xx 或超时。
+    // 下载页仍会展示原始 status，方便开发者识别权限、路径或地区限制。
+    await response.body?.cancel();
     return {
       t: new Date().toISOString(),
-      ok: response.status >= 200 && response.status < 400,
+      ok: response.status >= 200 && response.status < 500,
       latency,
       status: response.status,
     };
