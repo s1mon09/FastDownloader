@@ -36,6 +36,7 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /api/mirror-health      获取镜像 24 小时可用率与历史状态
  *   GET /api/status-summary      获取统一服务状态摘要、趋势与事件
  *   GET /api/sources/:id       获取指定软件各下载源的服务端探测结果（缓存 10 分钟）
+ *   GET /api/software          枚举全部软件的精简清单（slug/版本/平台/端点）
  *   GET /api/software/:id      获取面向开发者的机器可读元数据（版本/地址/校验和/端点）
  *   GET /feed.xml              软件更新订阅（RSS 2.0）
  *   GET /feed.json             软件更新订阅（JSON Feed 1.1）
@@ -126,6 +127,7 @@ app.get('/', (c) => {
       'GET /api/catalog',
       'GET /api/catalog/:id',
       'GET /api/catalog/:id/versions',
+      'GET /api/software',
       'GET /api/software/:id',
       'GET /feed.xml',
       'GET /feed.json',

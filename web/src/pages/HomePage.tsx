@@ -654,6 +654,17 @@ export default function HomePage() {
 
   const activeCategory = CATEGORY_META.find((c) => c.key === category);
 
+  // 全选当前筛选结果：保留已勾选但不在此次结果中的项，避免切换筛选后丢失选择
+  const handleSelectAllVisible = useCallback(() => {
+    setSelectedIds((prev) => {
+      const merged = [...prev];
+      for (const sw of visibleItems) {
+        if (!merged.includes(sw.id)) merged.push(sw.id);
+      }
+      return merged;
+    });
+  }, [visibleItems]);
+
   // 开始批量下载：按用户勾选顺序取软件快照，打开队列面板
   const handleStartBatch = () => {
     const chosen = selectedIds
@@ -1055,6 +1066,9 @@ export default function HomePage() {
           <span className="batch-bar-count">
             已选 <b>{selectedIds.length}</b> 个
           </span>
+          <button type="button" className="btn btn-ghost" onClick={handleSelectAllVisible}>
+            全选当前结果
+          </button>
           <button type="button" className="btn btn-primary batch-bar-start" onClick={handleStartBatch}>
             开始下载
           </button>

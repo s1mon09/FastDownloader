@@ -2,6 +2,7 @@
  * 开发者元数据 API
  *
  * 挂载于 `/api/software`：
+ *   GET /api/software            返回精简软件清单（供 SDK / 脚本枚举全部软件）
  *   GET /api/software/:id        返回稳定、可直接被脚本消费的软件清单
  *
  * 与 `/api/catalog/:id` 的区别：
@@ -92,6 +93,48 @@ function buildPlatform(entry: SoftwareEntry, platform: UrlPlatform): PlatformMan
     },
   };
 }
+
+/**
+ * GET /api/software
+ *
+ * 精简清单：只给「枚举 + 跳转」所需字段，不含各平台命令与架构明细，
+ * 体积远小于逐个请求 /api/software/:id，适合 SDK 首次拉取或脚本遍历。
+ * 家族成员（hidden）与目录列表一致不返回。
+ */
+software.get('/', async (c) => {
+  const entries = await getSyncedCatalog(c.env, localCatalog as SoftwareEntry[]);
+  const origin = new URL(c.req.url).origin;
+  const items = entries
+    .filter((entry) => !entry.hidden)
+    .map((entry) => {
+      const slug = softwareSlug(entry.id);
+      const platforms = PLATFORMS.filter((platform) => Boolean(resolvePlatformUrl(entry, platform)));
+      return {
+        id: entry.id,
+        slug,
+        name: entry.name,
+        category: entry.category,
+        version: entry.version,
+        releaseDate: entry.releaseDate ?? null,
+        size: entry.size,
+        lts: entry.lts ?? false,
+        platforms,
+        sha256: entry.checksums?.windows ?? entry.sha256 ?? null,
+        endpoints: {
+          download: `${origin}/download/${slug}`,
+          metadata: `${origin}/api/software/${slug}`,
+        },
+      };
+    });
+
+  c.header('Cache-Control', CACHE_CONTROL);
+  return c.json({
+    apiVersion: 1,
+    count: items.length,
+    generatedAt: new Date().toISOString(),
+    items,
+  });
+});
 
 software.get('/:id', async (c) => {
   const rawId = c.req.param('id').replace(/\.json$/i, '');

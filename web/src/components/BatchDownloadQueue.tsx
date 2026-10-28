@@ -5,6 +5,7 @@ import { MIRROR_SOURCES, getMirrorUrl } from '../mirrors';
 import { getSupportedPlatforms } from '../platform';
 import { formatFileSize } from '../utils';
 import { recordDownload } from '../downloads';
+import CopyButton from './CopyButton';
 
 /**
  * 批量下载队列
@@ -57,6 +58,8 @@ export default function BatchDownloadQueue({
 
   const total = rows.length;
   const done = Math.min(startedCount, total);
+  // 一次复制全部链接（换行分隔），便于外部下载器 / 脚本批量拉取
+  const allLinks = rows.map((row) => row.url).join('\n');
 
   const handleStart = (index: number) => {
     const row = rows[index];
@@ -78,9 +81,17 @@ export default function BatchDownloadQueue({
           批量下载
           <span className="batch-panel-progress">{done}/{total} 已发起</span>
         </div>
-        <button type="button" className="batch-panel-close" onClick={onClose} aria-label="关闭批量下载队列">
-          {'\u2715'}
-        </button>
+        <div className="batch-panel-actions">
+          <CopyButton
+            text={allLinks}
+            label="复制全部链接"
+            className="batch-panel-copy"
+            showToast={false}
+          />
+          <button type="button" className="batch-panel-close" onClick={onClose} aria-label="关闭批量下载队列">
+            {'\u2715'}
+          </button>
+        </div>
       </header>
 
       <ol className="batch-list">

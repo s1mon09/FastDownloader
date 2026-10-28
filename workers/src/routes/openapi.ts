@@ -158,6 +158,37 @@ function buildSpec(origin: string) {
           },
         },
       },
+      '/api/software': {
+        get: {
+          tags: ['software'],
+          summary: '枚举全部软件的机器可读清单',
+          description:
+            '仅返回枚举与跳转所需字段（slug、版本、平台、下载与元数据端点），'
+            + '体积远小于逐个请求 /api/software/{id}，适合 SDK 首次拉取或脚本遍历。',
+          responses: {
+            200: {
+              description: '精简软件清单',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      apiVersion: { type: 'integer', const: 1 },
+                      count: { type: 'integer' },
+                      generatedAt: { type: 'string', format: 'date-time' },
+                      items: {
+                        type: 'array',
+                        items: { $ref: '#/components/schemas/SoftwareListItem' },
+                      },
+                    },
+                    required: ['apiVersion', 'count', 'items'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       '/api/software/{id}': {
         get: {
           tags: ['software'],
@@ -442,6 +473,33 @@ function buildSpec(origin: string) {
               },
             },
           },
+        },
+        SoftwareListItem: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            slug: { type: 'string' },
+            name: { type: 'string' },
+            category: { type: 'string' },
+            version: { type: 'string' },
+            releaseDate: { type: ['string', 'null'], format: 'date' },
+            size: { type: 'integer' },
+            lts: { type: 'boolean' },
+            platforms: {
+              type: 'array',
+              items: { type: 'string', enum: ['windows', 'macos', 'linux'] },
+            },
+            sha256: { type: ['string', 'null'] },
+            endpoints: {
+              type: 'object',
+              properties: {
+                download: { type: 'string', format: 'uri' },
+                metadata: { type: 'string', format: 'uri' },
+              },
+              required: ['download', 'metadata'],
+            },
+          },
+          required: ['id', 'slug', 'name', 'version', 'platforms', 'endpoints'],
         },
         SoftwareMetadata: {
           type: 'object',

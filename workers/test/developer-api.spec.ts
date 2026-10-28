@@ -81,6 +81,33 @@ describe('开发者元数据 API', () => {
     expect(body.id).toBe(sample.id);
   });
 
+  it('GET /api/software 返回精简清单且不含隐藏成员', async () => {
+    const res = await request('/api/software');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toContain('max-age=300');
+
+    const body: any = await res.json();
+    expect(body.apiVersion).toBe(1);
+    expect(body.generatedAt).toBeTruthy();
+    expect(Array.isArray(body.items)).toBe(true);
+    expect(body.items.length).toBeGreaterThan(0);
+    expect(body.count).toBe(body.items.length);
+
+    // 清单与目录列表口径一致：不返回 hidden 家族成员
+    const hiddenIds = new Set(catalog.filter((entry) => entry.hidden).map((entry) => entry.id));
+    expect(body.items.some((item: any) => hiddenIds.has(item.id))).toBe(false);
+
+    const first = body.items[0];
+    expect(first.slug).toBe(softwareSlug(first.id));
+    expect(Array.isArray(first.platforms)).toBe(true);
+    expect(first.endpoints.download).toBe(`https://api.kodao.site/download/${first.slug}`);
+    expect(first.endpoints.metadata).toBe(`https://api.kodao.site/api/software/${first.slug}`);
+
+    // 清单里每个 slug 都能直接命中单条元数据端点
+    const detail = await request(`/api/software/${body.items[0].slug}`);
+    expect(detail.status).toBe(200);
+  });
+
   it('未知软件返回 404', async () => {
     const res = await request('/api/software/definitely-not-a-software');
     expect(res.status).toBe(404);
@@ -138,6 +165,7 @@ describe('OpenAPI 规范', () => {
       '/api/catalog',
       '/api/catalog/{id}',
       '/api/catalog/{id}/versions',
+      '/api/software',
       '/api/software/{id}',
       '/api/sources/{softwareId}',
       '/api/stats',
@@ -162,6 +190,7 @@ describe('根路由端点清单', () => {
   it('包含新增的元数据、订阅与规范端点', async () => {
     const res = await request('/');
     const body: any = await res.json();
+    expect(body.endpoints).toContain('GET /api/software');
     expect(body.endpoints).toContain('GET /api/software/:id');
     expect(body.endpoints).toContain('GET /feed.xml');
     expect(body.endpoints).toContain('GET /feed.json');
