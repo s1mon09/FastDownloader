@@ -198,6 +198,58 @@ describe('GitHub 资产列表被截断时的补齐', () => {
     expect(saved[0].version).toBe('2.0.0');
     expect(saved[0].platformUrls?.windows).toBe('https://dl.example/tool-2.0.0/tool-win.zip');
   });
+
+  it('Git for Windows 的平台构建后缀归一化为 Git 核心版本并更新源码链接', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    const windowsAsset = 'https://github.com/git-for-windows/git/releases/download/v2.56.0.windows.4/Git-2.56.0.4-64-bit.exe';
+    const entry: SoftwareEntry = {
+      ...buildEntry('2.54.0'),
+      id: 'git',
+      name: 'Git',
+      platformUrls: {
+        windows: 'https://github.com/git-for-windows/git/releases/download/v{version_no_v}.windows.1/Git-{version_no_v}-64-bit.exe',
+        macos: 'https://www.kernel.org/pub/software/scm/git/git-{version}.tar.gz',
+        linux: 'https://www.kernel.org/pub/software/scm/git/git-{version}.tar.gz',
+      },
+      versionSync: {
+        type: 'github-releases',
+        repo: 'git-for-windows/git',
+        releaseTagExtract: '^v?(\\d+\\.\\d+\\.\\d+)(?:\\.windows\\.\\d+)?$',
+        assetMatch: { windows: '^Git-[\\d.]+-64-bit\\.exe$' },
+      },
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = String(input);
+        if (url.endsWith('/releases/latest')) {
+          return new Response(
+            JSON.stringify({
+              id: 56,
+              tag_name: 'v2.56.0.windows.4',
+              published_at: '2026-10-26T07:05:26Z',
+              assets: [{ name: 'Git-2.56.0.4-64-bit.exe', browser_download_url: windowsAsset }],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(null, { status: 200 });
+      }),
+    );
+
+    const page = await syncBatch([entry], env, 10);
+    const result = page.result.results.find((r) => r.id === 'git');
+    const saved = JSON.parse(kv.store.get(SNAPSHOT_KEY) ?? '[]') as SoftwareEntry[];
+
+    expect(result?.ok).toBe(true);
+    expect(result?.newVersion).toBe('2.56.0');
+    expect(result?.warning).toBeUndefined();
+    expect(saved[0].platformUrls?.windows).toBe(windowsAsset);
+    expect(saved[0].platformUrls?.macos).toBe('https://www.kernel.org/pub/software/scm/git/git-2.56.0.tar.gz');
+    expect(saved[0].platformUrls?.linux).toBe('https://www.kernel.org/pub/software/scm/git/git-2.56.0.tar.gz');
+  });
 });
 
 describe('链接版本一致性交叉核对', () => {

@@ -52,6 +52,8 @@ UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦�
 
 同步接口同时报告过一条真实告警：VS Code `1.144.0` 的 Windows/macOS/Linux 下载分别约为 251/353/373 MB，而目录只有一个通用 `size=95 MB`。三个微软官方更新 URL 都返回 HTTP 200；根因是同步器把同一个非平台特定估算值与每个不同安装包比较，误把正常平台差异记成告警，并未导致版本同步失败。现已改为只有所有平台共用同一下载产物时才比较单一 `size`；独立多平台产物不再做无效比较。新增测试覆盖多平台大小差异不告警、单一产物明显偏差仍告警。历史告警会在后续批次刷新该健康度记录后消失，不会回写已经完成的历史批次。
 
+之后的 Git 同步批次暴露了一项真实版本混用：配置把 Git for Windows tag `v2.56.0.windows.4` 当成全平台版本，导致 macOS/Linux 链接仍停留在 `2.54.0`。Git 官方安装页标示核心版本为 `2.56.0`；Git for Windows 说明 `.windows.N` 是 Windows 发行迭代后缀；kernel.org 上的 `git-2.56.0.tar.gz` 也已验证可下载。[9] [10] [11] 同步器现在支持可选 `releaseTagExtract`，从 Windows tag 提取核心版本 `2.56.0`，保留 GitHub 匹配到的精确 Windows 安装包，同时让 macOS/Linux 源码 URL 随版本更新；新增集成测试覆盖 tag、资产和两个源码链接的一致性。
+
 目录共 143 条，其中 25 条 `syncType=static` 是明确设为人工维护、不参与自动同步的条目，并不是更新失败。它们此前因没有 `lastSyncedAt` 而在最近更新页显示“同步 / 时间未知”，容易造成误解。本轮已让目录 API 返回最小同步类型字段，更新页改为标注“人工维护”；新增 Worker 与 Web 回归测试覆盖这种区分。
 
 ## 验证结果
@@ -59,7 +61,7 @@ UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦�
 以下检查均在最终工作树通过：
 
 - `workers/`: `npm run typecheck` 通过。
-- `workers/`: `npm test` 通过，6 个测试文件、215 个测试；包含多平台大小误报修复、单产物异常告警、目录同步类型、重定向、源健康限流和 CORS 来源回归用例。
+- `workers/`: `npm test` 通过，6 个测试文件、216 个测试；包含 Git Windows tag 归一化、多平台大小误报修复、单产物异常告警、目录同步类型、重定向、源健康限流和 CORS 来源回归用例。
 - `web/`: `npm test` 通过，7 个测试文件、39 个测试，新增更新状态显示用例。
 - `web/`: `npm run build` 通过；生成 PWA、143 个详情页、73 个 slug 别名页和 sitemap。
 - `node --check scripts/indexnow.mjs`、`git diff --check`、不安全百度端点/运行时令牌引用静态检索均通过。
@@ -83,3 +85,6 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 [5]: https://developers.cloudflare.com/queues/ "Cloudflare Queues"
 [7]: https://developers.cloudflare.com/analytics/analytics-engine/limits/ "Cloudflare Analytics Engine 限制"
 [8]: https://docs.github.com/en/actions/reference/security/secure-use "GitHub Actions 安全使用指南"
+[9]: https://git-scm.com/install/ "Git 官方安装页及核心版本"
+[10]: https://gitforwindows.org/versioning.html "Git for Windows 版本规则"
+[11]: https://www.kernel.org/pub/software/scm/git/git-2.56.0.tar.gz "Git 2.56.0 官方源码包"

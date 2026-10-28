@@ -63,6 +63,8 @@ export interface VersionSync {
   type: 'github-releases' | 'json-api' | 'text' | 'static';
   /** GitHub repo（type=github-releases 时使用），例如 "oven-sh/bun" */
   repo?: string;
+  /** GitHub release tag 的可选提取正则（取第 1 个捕获组），用于剥离发行渠道/平台构建后缀 */
+  releaseTagExtract?: string;
   /** 抓取 URL（type=json-api / text 时使用） */
   url?: string;
   /**

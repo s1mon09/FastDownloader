@@ -969,6 +969,7 @@ async function fetchGitHubLatest(
   env: Env,
   assetMatch?: VersionSync['assetMatch'],
   checksumMatch?: VersionSync['checksumMatch'],
+  releaseTagExtract?: VersionSync['releaseTagExtract'],
 ): Promise<{
   version: string;
   releaseDate?: string;
@@ -1020,8 +1021,22 @@ async function fetchGitHubLatest(
       ? await fetchChecksums(assets, inferred, env)
       : await fetchGlobalChecksums(assets, assetUrls, env);
   }
+  let version = data.tag_name;
+  if (releaseTagExtract) {
+    let pattern: RegExp;
+    try {
+      pattern = new RegExp(releaseTagExtract);
+    } catch (e) {
+      throw new Error(`Invalid releaseTagExtract "${releaseTagExtract}": ${e instanceof Error ? e.message : e}`);
+    }
+    const match = pattern.exec(data.tag_name);
+    if (!match?.[1]) {
+      throw new Error(`Release tag "${data.tag_name}" did not match releaseTagExtract "${releaseTagExtract}"`);
+    }
+    version = match[1];
+  }
   return {
-    version: data.tag_name,
+    version,
     releaseDate: normalizeReleaseDate(data.published_at),
     assetUrls,
     checksums,
@@ -1255,7 +1270,13 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
 
     if (sync.type === 'github-releases' && sync.repo) {
-      const result = await fetchGitHubLatest(sync.repo, env, sync.assetMatch, sync.checksumMatch);
+      const result = await fetchGitHubLatest(
+        sync.repo,
+        env,
+        sync.assetMatch,
+        sync.checksumMatch,
+        sync.releaseTagExtract,
+      );
       newVersion = normalizeVersion(result.version);
       releaseDate = result.releaseDate;
       assetUrls = result.assetUrls;

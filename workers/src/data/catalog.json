@@ -936,7 +936,7 @@
   {
     "id": "git-2.54.0",
     "name": "Git",
-    "description": "Git 版本控制系统（Git for Windows），含 Bash 与 GUI 工具。",
+    "description": "Git 版本控制系统；Windows 使用 Git for Windows 安装包，macOS/Linux 提供官方源码包。",
     "category": "tool",
     "version": "2.54.0",
     "originalUrl": "https://github.com/git-for-windows/git/releases/download/v2.54.0.windows.1/Git-2.54.0-64-bit.exe",
@@ -952,12 +952,13 @@
     "homepage": "https://git-scm.com/",
     "platformUrls": {
       "windows": "https://github.com/git-for-windows/git/releases/download/v{version_no_v}.windows.1/Git-{version_no_v}-64-bit.exe",
-      "macos": "https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz",
-      "linux": "https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz"
+      "macos": "https://www.kernel.org/pub/software/scm/git/git-{version}.tar.gz",
+      "linux": "https://www.kernel.org/pub/software/scm/git/git-{version}.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
       "repo": "git-for-windows/git",
+      "releaseTagExtract": "^v?(\\d+\\.\\d+\\.\\d+)(?:\\.windows\\.\\d+)?$",
       "assetMatch": {
         "windows": "^Git-[\\d.]+-64-bit\\.exe$"
       }
