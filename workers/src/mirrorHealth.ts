@@ -5,7 +5,18 @@ const KV_KEY = 'mirror-health:v1';
 const WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
 const DEFAULT_WINDOW_HOURS = 24;
 const MAX_SAMPLES = 1008;
+/** 参与轮转探测的镜像主机总数上限 */
 const MAX_PROBES = 24;
+/**
+ * 单次 cron 实际探测的主机数。
+ *
+ * 同一 Worker 调用还要跑 3 条目录同步（最坏约 39 个子请求）与 IndexNow 提交，
+ * 而免费版单次调用子请求上限为 50。曾经每次探测 24 个主机，叠加同步批次后
+ * 偶发「Too many subrequests」，导致该批 4 个软件同步失败。
+ * 改为按 KV 游标轮转、每次只探测 6 个：24 个主机 4 次 cron（40 分钟）覆盖一轮，
+ * 单次调用最坏 39 + 6 + 1 = 46，留出余量。
+ */
+const PROBES_PER_RUN = 6;
 const PROBE_TIMEOUT_MS = 8000;
 
 export interface MirrorHealthPoint {
@@ -25,6 +36,8 @@ interface StoredMirrorSeries {
 interface StoredMirrorHealth {
   updatedAt: string;
   series: StoredMirrorSeries[];
+  /** 轮转游标：下一次探测从 targets[cursor] 开始 */
+  cursor?: number;
 }
 
 export interface MirrorHealthSummary extends StoredMirrorSeries {
@@ -93,29 +106,44 @@ async function readStored(env: Env): Promise<StoredMirrorHealth> {
     return {
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
       series: Array.isArray(data.series) ? data.series : [],
+      cursor: typeof data.cursor === 'number' && Number.isFinite(data.cursor) ? data.cursor : 0,
     };
   } catch {
     return { updatedAt: '', series: [] };
   }
 }
 
-/** 由定时任务调用：每 10 分钟记录一次服务端出口视角的镜像状态。 */
+/**
+ * 由定时任务调用：每 10 分钟按游标轮转探测一小批镜像，记录服务端出口视角的状态。
+ *
+ * 单次只探测 PROBES_PER_RUN 个主机（而非全部），避免与目录同步的请求叠加后
+ * 超过 Cloudflare 单次调用的子请求上限。未探测到的主机保留历史样本，
+ * 已经不在镜像清单里的主机则从存储中剔除。
+ */
 export async function recordMirrorHealth(env: Env): Promise<void> {
   const targets = getProbeTargets();
   if (targets.length === 0) return;
   const previous = await readStored(env);
   const oldById = new Map(previous.series.map((series) => [series.id, series]));
-  const results = await Promise.all(targets.map(async (target) => ({ target, point: await probe(target.url) })));
+  const start = Math.max(0, previous.cursor ?? 0) % targets.length;
+  const picked = [...targets.slice(start), ...targets.slice(0, start)].slice(0, PROBES_PER_RUN);
+  const results = await Promise.all(picked.map(async (target) => ({ target, point: await probe(target.url) })));
   const now = Date.now();
-  const series = results.map(({ target, point }) => {
+  const probeById = new Map(results.map(({ target, point }) => [target.id, point]));
+  const series = targets.map((target) => {
     const old = oldById.get(target.id);
-    const samples = [...(old?.samples ?? []), point].filter((sample) => {
+    const point = probeById.get(target.id);
+    const samples = [...(old?.samples ?? []), ...(point ? [point] : [])].filter((sample) => {
       const time = Date.parse(sample.t);
       return Number.isFinite(time) && now - time <= WINDOW_MS;
     }).slice(-MAX_SAMPLES);
     return { id: target.id, name: target.name, url: target.url, samples };
   });
-  await env.CATALOG_CACHE.put(KV_KEY, JSON.stringify({ updatedAt: new Date().toISOString(), series }));
+  const cursor = (start + picked.length) % targets.length;
+  await env.CATALOG_CACHE.put(
+    KV_KEY,
+    JSON.stringify({ updatedAt: new Date().toISOString(), series, cursor }),
+  );
 }
 
 function percentile(values: number[], percentileRank: number): number | null {
