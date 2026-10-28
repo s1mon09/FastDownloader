@@ -1,6 +1,6 @@
 # FastDownloader 安全与 UI 审查报告
 
-审查基线：`6922bb75db8000f76b81b57faa90c0d2b42a28b5`。本次在本地工作树完成修复和验证，**未创建提交、未推送、未部署**。
+审查基线：`6922bb75db8000f76b81b57faa90c0d2b42a28b5`。首轮修复已由 `dab0852` 推送并部署；更新状态澄清修复已由 `96b650a` 推送，补充提交的 CI、OSV 扫描、生产部署和部署后 smoke check 均成功。
 
 ## 已实施的安全修复
 
@@ -50,7 +50,7 @@ UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦�
 
 ## 线上同步状态复核
 
-2026-10-29 推送后，GitHub 的 CI、OSV-Scanner、Deploy 和部署后 smoke check 均成功。线上 `/api/health` 显示 `healthy=true`、`stale=false`、最近批次失败数为 0，且没有持久失败项。`/api/sync` 显示 118 个可自动同步条目全部完成，待处理、重试和持久失败均为 0。
+2026-10-29 首轮提交 `dab0852` 与补充提交 `96b650a` 的 GitHub CI、OSV-Scanner、Deploy 和部署后 smoke check 均成功。补充部署后，线上目录 API 也已验证能分别返回 `syncType=static` 与自动同步类型。线上 `/api/health` 显示 `healthy=true`、`stale=false`、最近批次失败数为 0，且没有持久失败项。`/api/sync` 显示 118 个可自动同步条目全部完成，待处理、重试和持久失败均为 0。
 
 目录共 143 条，其中 25 条 `syncType=static` 是明确设为人工维护、不参与自动同步的条目，并不是更新失败。它们此前因没有 `lastSyncedAt` 而在最近更新页显示“同步 / 时间未知”，容易造成误解。本轮已让目录 API 返回最小同步类型字段，更新页改为标注“人工维护”；新增 Worker 与 Web 回归测试覆盖这种区分。
 
