@@ -1354,6 +1354,13 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     const resolved: PlatformUrls = { ...(entry.platformUrls ?? {}) };
     /** 本条目同步中发现的「链接可疑」信息：不阻断同步，随结果写入健康度供排查 */
     const warnings: string[] = [];
+    // catalog.size 是单一通用估算值；仅当所有平台共用同一下载产物时才可与探测值比较。
+    // Windows/macOS/Linux 安装包通常大小不同，用一个值逐个平台比较会制造误报。
+    const comparableExpectedSize = new Set(
+      Object.values(templates).filter((url): url is string => Boolean(url)),
+    ).size <= 1
+      ? entry.size
+      : undefined;
     await Promise.all(
       (['windows', 'macos', 'linux'] as const).map(async (plat) => {
         const fromAsset = assetUrls?.[plat];
@@ -1380,8 +1387,8 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
           return;
         }
         const probe = await probeUrlDetails(candidate, env);
-        // 大小交叉校验：目录 size 是人工估算，仅在大幅偏离时标记可疑，不影响采用
-        const sizeIssue = describeSizeMismatch(entry.size, probe.size);
+        // 多平台独立安装包无逐平台预期大小时不比较；单产物仍保留异常大小告警。
+        const sizeIssue = describeSizeMismatch(comparableExpectedSize, probe.size);
         if (sizeIssue) {
           const msg = `${plat}: ${sizeIssue}`;
           warnings.push(msg);

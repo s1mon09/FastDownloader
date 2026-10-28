@@ -63,14 +63,21 @@ function buildEntry(version: string): SoftwareEntry {
   };
 }
 
-/** 上游版本 API + 下载链接探测的 fetch mock */
-function stubFetch(version: string) {
+/** 上游版本 API + 下载链接探测的 fetch mock，可为不同平台模拟 Content-Length */
+function stubFetch(version: string, sizesByMarker: Record<string, number> = {}) {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       if (url.startsWith('https://api.example/')) {
         return new Response(JSON.stringify({ version }), { status: 200 });
+      }
+      const marker = Object.keys(sizesByMarker).find((key) => url.includes(key));
+      if (marker) {
+        return new Response(null, {
+          status: 200,
+          headers: { 'content-length': String(sizesByMarker[marker]) },
+        });
       }
       return new Response('', { status: 200 });
     }),
@@ -213,6 +220,40 @@ describe('链接版本一致性交叉核对', () => {
     expect(describeSizeMismatch(1000, null)).toBeNull();
     expect(describeSizeMismatch(undefined, 1000)).toBeNull();
     expect(describeSizeMismatch(1000, 5000)).toContain('相差 400%');
+  });
+
+  it('多平台安装包大小不同，不与单一 catalog.size 产生误报', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    const entry = buildEntry('1.0.0');
+    stubFetch('2.0.0', { 'tool-win.zip': 5000, 'tool-linux.tar.gz': 20000 });
+
+    const page = await syncBatch([entry], env, 10);
+    const result = page.result.results.find((r) => r.id === 'tool');
+
+    expect(result?.ok).toBe(true);
+    expect(result?.warning).toBeUndefined();
+    const saved = JSON.parse(kv.store.get(SNAPSHOT_KEY) ?? '[]') as SoftwareEntry[];
+    expect(saved[0].version).toBe('2.0.0');
+  });
+
+  it('单一下载产物仍对明显大小偏差发出告警', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    const entry: SoftwareEntry = {
+      ...buildEntry('1.0.0'),
+      platforms: ['windows'],
+      platformUrls: {
+        windows: 'https://dl.example/tool-{version_no_v}/tool-win.zip',
+      },
+    };
+    stubFetch('2.0.0', { 'tool-win.zip': 5000 });
+
+    const page = await syncBatch([entry], env, 10);
+    const result = page.result.results.find((r) => r.id === 'tool');
+
+    expect(result?.ok).toBe(true);
+    expect(result?.warning).toContain('windows: 文件大小 5000 与目录 100 相差 4900%');
   });
 
   it('模板退化为具体旧地址时，版本不一致会记录告警', async () => {
