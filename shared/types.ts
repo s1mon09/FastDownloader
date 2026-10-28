@@ -41,6 +41,8 @@ export interface SoftwareEntry {
   version: string;
   /** 上游发布该版本的日期/时间（ISO 8601；无法核实则不设置） */
   releaseDate?: string;
+  /** 同步策略类型；static 表示该条目由目录人工维护，不参与自动同步 */
+  syncType?: 'github-releases' | 'json-api' | 'text' | 'static';
   /** 原始下载地址（上游源） */
   originalUrl: string;
   /** 镜像下载相对路径，例如 `/download/python-3.12.0` */

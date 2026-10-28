@@ -22,6 +22,8 @@ interface UpdateFeedItem {
   timestamp: number;
   /** 是否为上游提供的「发行时间」（否则为目录同步时间） */
   isRelease: boolean;
+  /** 静态版本由项目目录人工维护，不参与自动同步 */
+  isManual: boolean;
   /** 展示用日期文本 */
   dateLabel: string;
   /** 相对时间文本 */
@@ -29,7 +31,7 @@ interface UpdateFeedItem {
 }
 
 /** 由目录条目构建动态流展示模型 */
-function buildFeed(list: SoftwareEntry[]): UpdateFeedItem[] {
+export function buildFeed(list: SoftwareEntry[]): UpdateFeedItem[] {
   const items: UpdateFeedItem[] = [];
   for (const software of list) {
     if (software.hidden) continue;
@@ -44,6 +46,7 @@ function buildFeed(list: SoftwareEntry[]): UpdateFeedItem[] {
       software,
       timestamp,
       isRelease,
+      isManual: software.syncType === 'static',
       dateLabel,
       relativeLabel: timestamp > 0 ? formatRelativeTime(timestamp) : '',
     });
@@ -162,7 +165,7 @@ export default function UpdatesPage() {
           最近更新<span className="accent">版本动态</span>
         </h1>
         <p className="page-sub">
-          按上游发行时间倒序汇总全站软件的版本动态；未提供发布时间的软件回退到镜像同步时间，并单独标注。
+          按上游发行时间倒序汇总软件版本；自动同步条目使用同步时间作为回退，人工维护条目会单独标注。
         </p>
       </div>
 
@@ -262,6 +265,12 @@ export default function UpdatesPage() {
                         <span className="updates-date-badge updates-date-release">发行</span>
                         <time dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
                         {entry.relativeLabel && <span className="updates-relative">· {entry.relativeLabel}</span>}
+                        {entry.isManual && <span className="updates-date-badge updates-date-sync">人工维护</span>}
+                      </span>
+                    ) : entry.isManual ? (
+                      <span className="updates-date">
+                        <span className="updates-date-badge updates-date-sync">人工维护</span>
+                        <span className="updates-relative">版本由项目目录维护，不参与自动同步</span>
                       </span>
                     ) : (
                       <span className="updates-date">

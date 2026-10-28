@@ -109,12 +109,14 @@ async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<Sof
   const reports = await getReports(env);
   const threshold = reportHideThreshold(env);
   return entries.map((e) => {
+    const syncType = e.versionSync?.type ?? 'static';
     const rec = Object.prototype.hasOwnProperty.call(reports.software, e.id)
       ? reports.software[e.id]
       : undefined;
-    if (!rec || !rec.count) return e;
+    if (!rec || !rec.count) return { ...e, syncType };
     return {
       ...e,
+      syncType,
       reportCount: rec.count,
       // 目录里的静态标记（上游无直连安装包）必须保留：
       // 若仅按上报数重算，1~4 条上报就会把已标记的条目「复活」成可用。

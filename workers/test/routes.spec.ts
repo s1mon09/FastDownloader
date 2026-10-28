@@ -297,6 +297,18 @@ describe('目录接口 /api/catalog', () => {
     expect((body as SoftwareEntry[]).some((e) => e.hidden)).toBe(false);
   });
 
+  it('目录响应暴露同步类型，以区分自动同步与静态维护项', async () => {
+    const manualEntry = catalog.find((entry) => !entry.versionSync || entry.versionSync.type === 'static');
+    const autoEntry = catalog.find((entry) => entry.versionSync && entry.versionSync.type !== 'static');
+    expect(manualEntry).toBeTruthy();
+    expect(autoEntry).toBeTruthy();
+
+    const res = await request('/api/catalog');
+    const body = await readJson<SoftwareEntry[]>(res);
+    expect(body.find((entry) => entry.id === manualEntry!.id)?.syncType).toBe('static');
+    expect(body.find((entry) => entry.id === autoEntry!.id)?.syncType).toBe(autoEntry!.versionSync!.type);
+  });
+
   it('GET /api/catalog/:id 家族父条目附带已解析成员', async () => {
     const parent = catalog.find((e) => e.family);
     expect(parent).toBeTruthy();

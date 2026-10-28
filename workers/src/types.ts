@@ -245,6 +245,8 @@ export interface SoftwareEntry {
   installerNote?: string;
   /** 最后同步时间（ISO 字符串），由同步器写入 */
   lastSyncedAt?: string;
+  /** 同步策略类型，供前端区分自动同步状态与人工维护条目 */
+  syncType?: VersionSync['type'];
   /**
    * 用户提交的「下载失效」报告数（由后端从 KV 聚合，仅目录/详情接口返回）。
    * 不写入 catalog.json，属于运行时统计字段。

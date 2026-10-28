@@ -44,17 +44,23 @@ Worker 锁文件通过非强制 `npm audit fix` 升级了 Wrangler/Miniflare/und
 
 下载成功统计和失效上报仍采用“请求即读改写共享 KV”的模型。即使已有限流，这与低写入配额并不匹配：应改用 Analytics Engine、队列批处理消费者或 Durable Object 聚合，并为日写入预算和限流绑定故障设置告警。这是当前最重要的架构级风险。
 
-还建议将 CORS 的 `*.kodao.site` 通配来源收缩为明确受控的前端 Origin，避免将任意未来子域纳入写接口的来源信任范围。完整开发依赖树应升级到包含 `undici >= 7.30.1`、`fast-uri >= 3.1.9` 和 `serialize-javascript >= 7.1.3` 的受控版本组合，并将高危开发依赖审计设为 CI 阻断条件。
+CORS 已默认收紧到正式前端 Origin；高危/严重开发依赖审计也已成为 CI 阻断条件。Worker 的 `undici` 高危项与 Web 的 `fast-uri`、`serialize-javascript` 已升级。Web 仍有 `deepmerge` 相关低危传递告警，但 npm 的推荐修复会降级 PWA 插件主版本，因此暂缓破坏性修复。
 
 UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦点恢复，处理首页标题与搜索框的 DOM/视觉顺序差异，并提高浅色主题辅助文字对比度。前端生产构建成功，但仍显示已有的 Node `MODULE_TYPELESS_PACKAGE_JSON` 警告；不要只为消除警告直接在根 `package.json` 加 `type: module`，应先审查现有脚本的 CommonJS 兼容性。
+
+## 线上同步状态复核
+
+2026-10-29 推送后，GitHub 的 CI、OSV-Scanner、Deploy 和部署后 smoke check 均成功。线上 `/api/health` 显示 `healthy=true`、`stale=false`、最近批次失败数为 0，且没有持久失败项。`/api/sync` 显示 118 个可自动同步条目全部完成，待处理、重试和持久失败均为 0。
+
+目录共 143 条，其中 25 条 `syncType=static` 是明确设为人工维护、不参与自动同步的条目，并不是更新失败。它们此前因没有 `lastSyncedAt` 而在最近更新页显示“同步 / 时间未知”，容易造成误解。本轮已让目录 API 返回最小同步类型字段，更新页改为标注“人工维护”；新增 Worker 与 Web 回归测试覆盖这种区分。
 
 ## 验证结果
 
 以下检查均在最终工作树通过：
 
 - `workers/`: `npm run typecheck` 通过。
-- `workers/`: `npm test` 通过，6 个测试文件、212 个测试；包含重定向、源健康限流和 CORS 来源回归用例。
-- `web/`: `npm test` 通过，6 个测试文件、37 个测试。
+- `workers/`: `npm test` 通过，6 个测试文件、213 个测试；包含目录同步类型、重定向、源健康限流和 CORS 来源回归用例。
+- `web/`: `npm test` 通过，7 个测试文件、39 个测试，新增更新状态显示用例。
 - `web/`: `npm run build` 通过；生成 PWA、143 个详情页、73 个 slug 别名页和 sitemap。
 - `node --check scripts/indexnow.mjs`、`git diff --check`、不安全百度端点/运行时令牌引用静态检索均通过。
 - Worker 完整依赖审计为 0 个漏洞；Worker/Web 的高危门槛审计通过；Web 的全部严重度审计仍报告 4 个低危传递依赖问题，故未称其为零漏洞。
