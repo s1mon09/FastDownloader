@@ -775,8 +775,8 @@ export default function HomePage() {
                   className={`suggestion-item ${activeSuggestion === i ? 'active' : ''}`}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    handleSuggestionClick(item.name);
                   }}
+                  onClick={() => handleSuggestionClick(item.name)}
                   onMouseEnter={() => setActiveSuggestion(i)}
                 >
                   <span className="sug-icon" aria-hidden="true">{'\u2192'}</span>
@@ -797,10 +797,11 @@ export default function HomePage() {
                 <span>搜索历史</span>
                 <button
                   className="clear-history-btn"
+                  type="button"
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    handleClearHistory();
                   }}
+                  onClick={handleClearHistory}
                 >
                   清除
                 </button>
@@ -814,8 +815,8 @@ export default function HomePage() {
                   className={`suggestion-item ${activeSuggestion === i ? 'active' : ''}`}
                   onMouseDown={(e) => {
                     e.preventDefault();
-                    handleSuggestionClick(h);
                   }}
+                  onClick={() => handleSuggestionClick(h)}
                   onMouseEnter={() => setActiveSuggestion(i)}
                 >
                   <span className="sug-icon" aria-hidden="true">{'\u29c9'}</span>
@@ -828,9 +829,9 @@ export default function HomePage() {
 
       {/* 搜索结果计数（屏幕阅读器实时播报） */}
       <div className="sr-only" aria-live="polite" role="status">
-        {!loading && !error && items.length > 0
-          ? `扫描到 ${items.length} 个结果`
-          : !loading && !error && items.length === 0
+        {!loading && !error && visibleItems.length > 0
+          ? `扫描到 ${visibleItems.length} 个结果`
+          : !loading && !error && visibleItems.length === 0
             ? '未找到匹配结果'
             : ''}
       </div>

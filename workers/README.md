@@ -69,7 +69,7 @@ npx wrangler kv namespace create CATALOG_CACHE
 在 `wrangler.toml` 的 `[vars]` 中设置 `UPSTREAM_API`，或在 Cloudflare Dashboard 配置生产环境变量。
 未配置时回退到内置目录 `src/data/catalog.json`。
 
-CORS 白名单通过 `[vars]` 中的 `ALLOWED_ORIGINS`（逗号分隔）覆盖，留空时使用代码内置的默认值。
+CORS 白名单通过 `[vars]` 中的 `ALLOWED_ORIGINS`（逗号分隔）覆盖，留空时仅允许正式前端域；需要调用预览环境时，应显式添加完整的预览 Origin。
 
 ### 4. 本地开发
 
@@ -122,7 +122,7 @@ npx wrangler secret put GITHUB_TOKEN    # 可选，提升 GitHub API 速率限�
 - Web 框架：[Hono](https://hono.dev/)
 - 语言：TypeScript（ES2022）
 - 缓存：Cloudflare KV（`CATALOG_CACHE`）
-- 限流：原生 RateLimit binding（`DOWNLOAD_RATE_LIMIT`）
+- 限流：原生 RateLimit binding（`DOWNLOAD_RATE_LIMIT` 与公开源探测专用的 `SOURCE_HEALTH_RATE_LIMIT`）
 - 定时任务：Cron Trigger（默认每天 03:00 UTC 自动同步版本）
 - 测试：Vitest
 - 构建/部署：Wrangler v4

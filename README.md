@@ -114,11 +114,12 @@ npm run build:web           # 前端类型检查 + 构建
 | 位置 | 变量 | 说明 |
 | --- | --- | --- |
 | `workers/wrangler.toml` `[vars]` | `UPSTREAM_API` | 上游目录 API，留空时使用内置 `catalog.json` |
-| `workers/wrangler.toml` `[vars]` | `ALLOWED_ORIGINS` | CORS 白名单（逗号分隔），留空时使用内置默认值 |
+| `workers/wrangler.toml` `[vars]` | `ALLOWED_ORIGINS` | CORS 白名单（逗号分隔），留空时仅允许正式前端域；需要访问 Pages 预览环境时，显式添加对应完整 Origin |
 | Wrangler secret | `SYNC_TOKEN` | 手动触发 `/api/sync` 的 Bearer token |
 | Wrangler secret | `GITHUB_TOKEN` | 可选，GitHub API token，提升抓取速率限制 |
 | KV 绑定 | `CATALOG_CACHE` | 目录与统计缓存 |
 | RateLimit 绑定 | `DOWNLOAD_RATE_LIMIT` | 下载接口限流（每 IP 每分钟 60 次） |
+| RateLimit 绑定 | `SOURCE_HEALTH_RATE_LIMIT` | 下载源健康探测限流（每 IP 每分钟 10 次，绑定异常时拒绝请求） |
 | `web/.env.production` | `VITE_API_BASE` | 前端使用的后端地址 |
 | GitHub Actions Secret | `CLOUDFLARE_API_TOKEN` | 自动部署 Cloudflare Pages 与 Workers |
 | GitHub Actions Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID |

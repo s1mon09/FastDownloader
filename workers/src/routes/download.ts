@@ -108,15 +108,61 @@ for (const entry of catalog) {
  * 抛出 Error 表示不允许的域名，调用方应返回 403。
  */
 function assertAllowedHost(url: string): void {
-  let host: string;
+  let parsed: URL;
   try {
-    host = new URL(url).hostname;
+    parsed = new URL(url);
   } catch {
     throw new Error('invalid_url');
   }
+  // 静态目录中的全部下载源已是 HTTPS。拒绝明文协议、URL 凭据，避免白名单主机
+  // 被用作 `https://allowed.example@evil.example/` 等混淆载体。
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) {
+    throw new Error('unsafe_url');
+  }
+  const host = parsed.hostname;
   if (!ALLOWED_DOWNLOAD_HOSTS.has(host)) {
     throw new Error(`host_not_allowed:${host}`);
   }
+}
+
+/** 最多跟随 4 次受校验的重定向，避免循环和不受控的出站请求链。 */
+const MAX_UPSTREAM_REDIRECTS = 4;
+
+function isRedirectStatus(status: number): boolean {
+  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
+}
+
+/**
+ * 对每一跳都执行 HTTPS 与主机白名单校验的下载请求。
+ *
+ * fetch 默认会自动跟随重定向；若只检查首跳，受信任源被错误配置或被劫持后可以把
+ * Worker 引向未授权主机。这里用 manual 模式读取 Location，再校验后继续请求。
+ */
+export async function fetchAllowedDownloadUrl(url: string, init: RequestInit): Promise<Response> {
+  let currentUrl = url;
+  for (let redirects = 0; redirects <= MAX_UPSTREAM_REDIRECTS; redirects++) {
+    assertAllowedHost(currentUrl);
+    const response = await fetch(currentUrl, { ...init, redirect: 'manual' });
+    if (!isRedirectStatus(response.status)) return response;
+
+    const location = response.headers.get('Location');
+    try {
+      await response.body?.cancel();
+    } catch {
+      /* 释放重定向响应体失败不应掩盖后续安全校验 */
+    }
+    if (!location) throw new Error('redirect_missing_location');
+
+    let nextUrl: string;
+    try {
+      nextUrl = new URL(location, currentUrl).toString();
+    } catch {
+      throw new Error('redirect_invalid_location');
+    }
+    assertAllowedHost(nextUrl);
+    currentUrl = nextUrl;
+  }
+  throw new Error('redirect_limit_exceeded');
 }
 
 /**
@@ -285,7 +331,7 @@ export async function probeSource(url: string): Promise<boolean> {
   const timer = setTimeout(() => controller.abort(), PROBE_HEADER_TIMEOUT_MS);
   let ok = false;
   try {
-    const res = await fetch(url, {
+    const res = await fetchAllowedDownloadUrl(url, {
       method: 'GET',
       headers: {
         'User-Agent': BROWSER_UA,
@@ -457,7 +503,11 @@ async function raceSources(
       };
       if (range) headers['Range'] = range;
       if (ifRange) headers['If-Range'] = ifRange;
-      const res = await fetch(url, { method: 'GET', headers, signal: controllers[i].signal });
+      const res = await fetchAllowedDownloadUrl(url, {
+        method: 'GET',
+        headers,
+        signal: controllers[i].signal,
+      });
       // 部分镜像站对不存在的路径返回状态 200 的 HTML 门户/错误页（而非 404）。
       // 若不过滤，这类响应会与真实安装包一同竞争，可能「胜出」并把 HTML 当二进制下发。
       // 故与 probeSource 判定保持一致：仅 2xx/206 且非 text/html 才视为成功。

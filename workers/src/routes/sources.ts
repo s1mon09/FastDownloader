@@ -35,7 +35,7 @@ import {
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 import { resolveHistoricalVersionUrl } from '../versionAssets';
-import { resolveDownloadUrl } from './download';
+import { fetchAllowedDownloadUrl, resolveDownloadUrl } from './download';
 
 const sources = new Hono<{ Bindings: Env }>();
 
@@ -46,7 +46,13 @@ const CACHE_TTL_SECONDS = 600;
 /** 单源探测超时（毫秒） */
 const PROBE_TIMEOUT_MS = 4500;
 /** 缓存键前缀（结构变更时提升版本，避免旧缓存缺少新增字段） */
-const CACHE_PREFIX = 'source-health:v2:';
+const CACHE_PREFIX = 'source-health:v3:';
+/** 每次请求最多探测 6 个已配置源，避免公开接口放大为大规模并发扫描。 */
+const MAX_CANDIDATES = 6;
+/** 候选源探测的最大并发数。 */
+const PROBE_CONCURRENCY = 3;
+const VALID_ARCHITECTURES: UrlArchitecture[] = ['x64', 'arm64', 'x86', 'universal'];
+const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/;
 
 /** 候选镜像与前端弹窗使用的源 id 保持一致，便于对照展示 */
 const MIRROR_RULES: Array<{ id: string; name: string; rules: PathRule[] }> = [
@@ -89,17 +95,15 @@ async function probeSource(url: string): Promise<ProbeResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
   try {
-    let resp = await fetch(url, {
+    let resp = await fetchAllowedDownloadUrl(url, {
       method: 'HEAD',
-      redirect: 'follow',
       signal: controller.signal,
       headers: { 'User-Agent': 'MirrorStation-Health/1.0' },
     });
     if (!resp.ok) {
       // HEAD 被拒（405/403 等）时再用范围请求确认文件是否真实存在
-      resp = await fetch(url, {
+      resp = await fetchAllowedDownloadUrl(url, {
         method: 'GET',
-        redirect: 'follow',
         signal: controller.signal,
         headers: {
           'User-Agent': 'MirrorStation-Health/1.0',
@@ -134,14 +138,54 @@ async function probeSource(url: string): Promise<ProbeResult> {
   }
 }
 
+/** 有上限的并发映射，避免一次请求同时占满 Worker 的出站子请求配额。 */
+async function mapWithConcurrency<T, R>(
+  items: readonly T[],
+  limit: number,
+  mapper: (item: T) => Promise<R>,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let nextIndex = 0;
+  const worker = async () => {
+    while (nextIndex < items.length) {
+      const index = nextIndex++;
+      results[index] = await mapper(items[index]);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
+}
+
 sources.get('/:softwareId', async (c) => {
+  // 该接口会对多个外部镜像发起探测，必须具有独立、失败关闭的限流保护。
+  const rateLimit = c.env.SOURCE_HEALTH_RATE_LIMIT;
+  if (!rateLimit) {
+    c.header('Retry-After', '30');
+    return c.json({ error: 'rate_limit_unavailable', message: 'Source health protection is temporarily unavailable' }, 503);
+  }
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown';
+  try {
+    const result = await rateLimit.limit({ key: `sources:${ip}` });
+    if (!result.success) {
+      c.header('Retry-After', '60');
+      return c.json({ error: 'rate_limited', message: 'Too many source health checks' }, 429);
+    }
+  } catch {
+    c.header('Retry-After', '30');
+    return c.json({ error: 'rate_limit_unavailable', message: 'Source health protection is temporarily unavailable' }, 503);
+  }
+
   const rawId = c.req.param('softwareId');
   const platformParam = c.req.query('platform') ?? 'windows';
   if (!['windows', 'macos', 'linux'].includes(platformParam)) {
     return c.json({ error: 'invalid_platform', message: '平台参数非法' }, 400);
   }
   const platform = platformParam as UrlPlatform;
-  const architecture = (c.req.query('arch') ?? null) as UrlArchitecture | null;
+  const architectureParam = c.req.query('arch') ?? null;
+  if (architectureParam && !VALID_ARCHITECTURES.includes(architectureParam as UrlArchitecture)) {
+    return c.json({ error: 'invalid_architecture', message: 'CPU 架构参数非法' }, 400);
+  }
+  const architecture = architectureParam as UrlArchitecture | null;
 
   const syncedCatalog = await getSyncedCatalog(c.env, catalog);
   const software = findSoftware(syncedCatalog, rawId);
@@ -150,9 +194,12 @@ sources.get('/:softwareId', async (c) => {
   }
 
   const version = software.version;
-  // 历史版本探测：前端选中旧版本时按模板重建该版本的候选链接，而不是只测当前版本
+  // 历史版本只能使用服务端版本缓存已确认的资产，避免攻击者持续变换任意版本号绕过缓存。
   const requestedVersion = (c.req.query('version') ?? '').trim();
-  const historical = /^[\w.+-]{1,40}$/.test(requestedVersion) && requestedVersion !== version;
+  if (requestedVersion && !VERSION_PATTERN.test(requestedVersion)) {
+    return c.json({ error: 'invalid_version', message: '版本号格式非法' }, 400);
+  }
+  const historical = Boolean(requestedVersion && requestedVersion !== version);
   const probeVersion = historical ? requestedVersion : version;
   const cacheKey = `${CACHE_PREFIX}${software.id}:${platform}:${architecture ?? 'auto'}:${probeVersion}`;
 
@@ -166,14 +213,20 @@ sources.get('/:softwareId', async (c) => {
     return c.json({ ...(cachedBody as Record<string, unknown>), cached: true });
   }
 
-  const resolvedUrl = historical
-    ? (architecture ? resolveVersionedArchitectureUrl(software, platform, architecture, requestedVersion) : null)
-      ?? resolveVersionedPlatformUrl(software, platform, requestedVersion)
-    : resolveDownloadUrl(software, platform, architecture);
-  // 历史版本优先使用版本接口缓存的权威资产直链（修正重建出的 404 链接）
-  const downloadUrl = historical
-    ? await resolveHistoricalVersionUrl(c.env, software, platform, requestedVersion, resolvedUrl)
-    : resolvedUrl;
+  let downloadUrl: string | null;
+  if (historical) {
+    // 当前版本缓存仅保存已由版本接口确认的 GitHub Windows 资产；其他历史请求拒绝探测，
+    // 下载本身仍可由受保护的 /download 路由处理，健康探测只是可选辅助信息。
+    const knownHistoricalUrl = await resolveHistoricalVersionUrl(c.env, software, platform, requestedVersion, null);
+    if (!knownHistoricalUrl) {
+      return c.json({ error: 'unsupported_version', message: '历史版本未在服务端验证，无法探测下载源' }, 400);
+    }
+    downloadUrl = architecture
+      ? resolveVersionedArchitectureUrl(software, platform, architecture, requestedVersion)
+      : knownHistoricalUrl;
+  } else {
+    downloadUrl = resolveDownloadUrl(software, platform, architecture);
+  }
   if (!downloadUrl) {
     return c.json({
       id: software.id,
@@ -196,14 +249,13 @@ sources.get('/:softwareId', async (c) => {
     if (!url || seen.has(url)) continue;
     seen.add(url);
     candidates.push({ id: mirror.id, name: mirror.name, url });
+    if (candidates.length >= MAX_CANDIDATES) break;
   }
 
-  const results = await Promise.all(
-    candidates.map(async (candidate) => {
+  const results = await mapWithConcurrency(candidates, PROBE_CONCURRENCY, async (candidate) => {
       const probe = await probeSource(candidate.url);
       return { ...candidate, ...probe };
-    }),
-  );
+    });
 
   const body = {
     id: software.id,

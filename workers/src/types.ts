@@ -373,8 +373,6 @@ export interface Env {
   GITHUB_TOKEN?: string;
   /** 同步触发密钥（手动调用 /api/sync 时需携带的 Bearer token） */
   SYNC_TOKEN?: string;
-  /** 百度普通收录推送 token（在百度搜索资源平台的「普通收录 → API 提交」获取），未配置时跳过百度推送 */
-  BAIDU_TOKEN?: string;
   /** CORS 允许的 origin 白名单（逗号分隔），未配置时使用内置默认值 */
   ALLOWED_ORIGINS?: string;
   /**
@@ -387,6 +385,11 @@ export interface Env {
    * 防止失效上报被单 IP 爆破。未配置时跳过该层限流。
    */
   REPORT_RATE_LIMIT?: RateLimit;
+  /**
+   * 下载源健康探测专用限流绑定。该接口会同时探测多个上游，生产环境必须配置并在
+   * 绑定异常时拒绝请求，避免作为公开的镜像扫描放大器。
+   */
+  SOURCE_HEALTH_RATE_LIMIT?: RateLimit;
   /**
    * 同步链接探测逃生口：设置为 '1' 或 'true' 时跳过同步前的下载链接可达性探测，
    * 直接写入按模板生成的新链接。当探测因上游风控/限流大面积误判时可临时启用。

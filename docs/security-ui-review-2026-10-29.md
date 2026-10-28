@@ -1,0 +1,79 @@
+# FastDownloader 安全与 UI 审查报告
+
+审查基线：`6922bb75db8000f76b81b57faa90c0d2b42a28b5`。本次在本地工作树完成修复和验证，**未创建提交、未推送、未部署**。
+
+## 已实施的安全修复
+
+### 停止通过 HTTP 传输百度令牌
+
+项目原先会把 `BAIDU_TOKEN` 放入 HTTP URL 查询参数并由 Worker、脚本自动提交。百度搜索资源平台当前官方普通收录示例确实使用 `http://data.zz.baidu.com/urls?site=...&token=...`；这种形式会将令牌暴露给网络路径和 URL 日志，不能用于保密凭据。[1]
+
+已移除 Worker 与本地脚本的实际提交请求，代码不再读取或传递 `BAIDU_TOKEN`，并保留明确的禁用提示。IndexNow 提交仍可正常使用。若该令牌曾在生产环境配置或使用，必须在百度平台轮换/撤销，并从 Cloudflare Secret 中删除。普通收录可先改用 sitemap 或站长平台手动提交。[1]
+
+### 逐跳限制下载重定向
+
+下载代理和 GitHub 代理过去依赖 `fetch` 自动跟随重定向，只有首跳或最终响应才会被校验。现在两个路径都改为 `redirect: 'manual'`：每一跳都要求 HTTPS、域名白名单和最多 4 次跳转。URL 携带用户名/密码或指定非标准端口的形式也会被拒绝。
+
+新增回归测试会模拟白名单源跳转至 `evil.example`，并断言仅会请求第一跳，未授权主机不会收到 Worker 请求。此项降低了允许下载源被错误配置或遭入侵时产生出站代理/SSRF 的风险。
+
+### 收紧公开源健康探测
+
+`GET /api/sources/:softwareId` 现在有独立的 `SOURCE_HEALTH_RATE_LIMIT` 绑定，配置为每 IP 每分钟 10 次；若绑定不存在或调用异常，接口返回 503 而不是无保护运行。请求的架构需为固定枚举，历史版本必须是服务端版本缓存已验证的资产；每次请求最多探测 6 个源，并发最多 3 个。
+
+这会避免通过持续变化的 `arch` 或 `version` 制造缓存未命中，并限制匿名请求把 Worker 变成多目标探测放大器。对非缓存历史版本，源健康信息会返回 `unsupported_version`；下载功能不受此限制，因为健康探测仅为辅助信息。
+
+### 收紧持续集成发布链
+
+部署工作流中的 `actions/checkout` 和 `actions/setup-node` 已固定为完整提交 SHA，并复用仓库 CI 已采用的版本。Pages 发布不再在持有 Cloudflare 凭据的 job 中执行在线 `npx --yes`，而是安装 `workers/package-lock.json` 后使用锁定的 Wrangler `4.154.0`。
+
+Worker 锁文件通过非强制 `npm audit fix` 升级了 Wrangler/Miniflare/undici 传递依赖；Worker 完整依赖审计现在为 **0 个漏洞**。Web 锁文件中的 `fast-uri` 与 `serialize-javascript` 也已安全升级。Web 仍有 4 个低危告警，来自 `vite-plugin-pwa` 的 `deepmerge` 传递依赖；npm 建议的自动修复需要把 PWA 插件降到不兼容的旧主版本，因此本次没有强制处理。CI 已改为阻断 Worker/Web 开发依赖中的高危和严重告警。
+
+### 收紧默认 CORS 来源
+
+默认信任列表现在只包含正式 `kodao.site`、`www.kodao.site` 和正式 Pages 域名；不再自动信任所有 `*.kodao.site` 或带 hash 的 Pages 预览域。测试和 README 说明，确有预览需求时可用 `ALLOWED_ORIGINS` 显式加入准确的预览 Origin。这样可避免未来新增或受控程度较低的子域自动获得浏览器来源信任。
+
+## 已实施的 UI 与可访问性优化
+
+首页搜索建议和搜索历史项现在同时支持鼠标和键盘激活；“清除历史”按钮也补齐了 `onClick`。结果区域的屏幕阅读器 live message 改为播报筛选后的可见结果数。
+
+移动端下载弹窗改为使用 `100dvh` 安全高度和内部纵向滚动，复杂的软件版本、架构和下载源组合不会再裁切底部操作。批量下载固定条在窄屏可以换行，主下载操作获得完整一行空间，同时适配 iPhone 底部安全区。
+
+全局样式新增 `prefers-reduced-motion`，用户启用系统“减少动态效果”后，页面会关闭平滑滚动和长动画。
+
+## 仍需安排的后续修复
+
+下载成功统计和失效上报仍采用“请求即读改写共享 KV”的模型。即使已有限流，这与低写入配额并不匹配：应改用 Analytics Engine、队列批处理消费者或 Durable Object 聚合，并为日写入预算和限流绑定故障设置告警。这是当前最重要的架构级风险。
+
+还建议将 CORS 的 `*.kodao.site` 通配来源收缩为明确受控的前端 Origin，避免将任意未来子域纳入写接口的来源信任范围。完整开发依赖树应升级到包含 `undici >= 7.30.1`、`fast-uri >= 3.1.9` 和 `serialize-javascript >= 7.1.3` 的受控版本组合，并将高危开发依赖审计设为 CI 阻断条件。
+
+UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦点恢复，处理首页标题与搜索框的 DOM/视觉顺序差异，并提高浅色主题辅助文字对比度。前端生产构建成功，但仍显示已有的 Node `MODULE_TYPELESS_PACKAGE_JSON` 警告；不要只为消除警告直接在根 `package.json` 加 `type: module`，应先审查现有脚本的 CommonJS 兼容性。
+
+## 验证结果
+
+以下检查均在最终工作树通过：
+
+- `workers/`: `npm run typecheck` 通过。
+- `workers/`: `npm test` 通过，6 个测试文件、212 个测试；包含重定向、源健康限流和 CORS 来源回归用例。
+- `web/`: `npm test` 通过，6 个测试文件、37 个测试。
+- `web/`: `npm run build` 通过；生成 PWA、143 个详情页、73 个 slug 别名页和 sitemap。
+- `node --check scripts/indexnow.mjs`、`git diff --check`、不安全百度端点/运行时令牌引用静态检索均通过。
+- Worker 完整依赖审计为 0 个漏洞；Worker/Web 的高危门槛审计通过；Web 的全部严重度审计仍报告 4 个低危传递依赖问题，故未称其为零漏洞。
+- GitHub Actions 工作流通过 Prettier YAML 解析与格式检查，并通过固定 SHA、锁定 Wrangler 等关键步骤断言。
+
+## 搜索补充的官方优化依据
+
+Cloudflare 文档建议将 KV 用于配置、路由元数据和低写入数据；同一个 key 限制为每秒 1 次写入，免费计划每天 1,000 次不同 key 写入，超过计划额度后后续操作会失败。[2] [3] [4] 这与项目把每次下载或反馈都变成共享 KV 读改写不匹配。
+
+建议后续把精确聚合计数迁移到 Queues 的缓冲/批处理消费者，或用 Durable Objects 实现有序聚合；Analytics Engine 更适合作为下载趋势、镜像质量等高基数时序分析数据源，不宜未经取舍就替代需要准确累计的业务计数。官方限制包括每次 Worker invocation 最多写 250 个 Analytics Engine data points，数据保留期为 3 个月。[5] [7]
+
+GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lockfile，并在使用前审查 Action 源码。[8] 本次部署和 CI 工作流已采用完整 SHA 固定。
+
+## References
+
+[1]: https://ziyuan.baidu.com/college/courseinfo?id=267&page=2 "百度普通收录官方 API 推送说明"
+[2]: https://developers.cloudflare.com/workers/platform/storage-options/ "Cloudflare Workers 存储产品选择"
+[3]: https://developers.cloudflare.com/workers/platform/pricing/ "Cloudflare Workers 与 KV 定价"
+[4]: https://developers.cloudflare.com/kv/platform/limits/ "Cloudflare Workers KV 限制"
+[5]: https://developers.cloudflare.com/queues/ "Cloudflare Queues"
+[7]: https://developers.cloudflare.com/analytics/analytics-engine/limits/ "Cloudflare Analytics Engine 限制"
+[8]: https://docs.github.com/en/actions/reference/security/secure-use "GitHub Actions 安全使用指南"

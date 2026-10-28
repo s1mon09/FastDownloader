@@ -50,8 +50,42 @@ export function isAllowedGithubUrl(raw: string): boolean {
   } catch {
     return false;
   }
-  if (url.protocol !== 'https:') return false;
+  if (url.protocol !== 'https:' || url.username || url.password || url.port) return false;
   return isAllowedGithubHost(url.hostname);
+}
+
+/** 避免循环或过长跳转链；每一跳都会重新校验协议与 GitHub 域名。 */
+const MAX_GITHUB_REDIRECTS = 4;
+
+function isRedirectStatus(status: number): boolean {
+  return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
+}
+
+async function fetchAllowedGithubUrl(url: string, init: RequestInit): Promise<Response> {
+  let currentUrl = url;
+  for (let redirects = 0; redirects <= MAX_GITHUB_REDIRECTS; redirects++) {
+    if (!isAllowedGithubUrl(currentUrl)) throw new Error('forbidden_redirect');
+    const response = await fetch(currentUrl, { ...init, redirect: 'manual' });
+    if (!isRedirectStatus(response.status)) return response;
+
+    const location = response.headers.get('Location');
+    try {
+      await response.body?.cancel();
+    } catch {
+      /* 释放重定向响应体失败不应跳过下一跳安全校验 */
+    }
+    if (!location) throw new Error('redirect_missing_location');
+
+    let nextUrl: string;
+    try {
+      nextUrl = new URL(location, currentUrl).toString();
+    } catch {
+      throw new Error('forbidden_redirect');
+    }
+    if (!isAllowedGithubUrl(nextUrl)) throw new Error('forbidden_redirect');
+    currentUrl = nextUrl;
+  }
+  throw new Error('redirect_limit_exceeded');
 }
 
 /**
@@ -106,14 +140,15 @@ gh.get('/', async (c) => {
   const timer = setTimeout(() => controller.abort(), UPSTREAM_HEADER_TIMEOUT_MS);
   let upstream: Response;
   try {
-    // redirect: 'follow' —— GitHub 下载地址会 302 到 *.githubusercontent.com
-    upstream = await fetch(target, {
+    upstream = await fetchAllowedGithubUrl(target, {
       method: 'GET',
       headers: upstreamHeaders,
-      redirect: 'follow',
       signal: controller.signal,
     });
-  } catch {
+  } catch (error) {
+    if (error instanceof Error && error.message === 'forbidden_redirect') {
+      return c.json({ error: 'forbidden_host', message: '重定向目标不在允许域名内' }, 403);
+    }
     return c.json({ error: 'upstream_error', message: '上游请求失败或超时' }, 502);
   } finally {
     clearTimeout(timer);
@@ -125,7 +160,7 @@ gh.get('/', async (c) => {
     return c.json({ error: 'upstream_error', message: `上游返回 ${upstream.status}` }, 502);
   }
 
-  // 重定向后可能落到其他域名（GitHub 会跳到 *.githubusercontent.com），需再次校验
+  // manual 重定向已逐跳校验；保留最终 URL 复核，兼容运行时可能填充的响应 URL。
   if (upstream.url && !isAllowedGithubUrl(upstream.url)) {
     await upstream.body?.cancel();
     console.warn(`[gh] redirect host rejected: ${upstream.url}`);

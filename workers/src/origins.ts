@@ -18,12 +18,10 @@ export const DEV_ORIGINS = [
 /** 内置生产来源白名单 */
 export const DEFAULT_PRODUCTION_ORIGINS = [
   'https://mirror-download-station.pages.dev',
-  // Pages 每次部署都会生成独立预览域名（形如 https://<hash>.mirror-download-station.pages.dev），
-  // 用通配符覆盖，避免访问 / 分享预览链接时所有 API 请求被 CORS 拦截
-  'https://*.mirror-download-station.pages.dev',
-  'https://api.kodao.site',
+  // 仅信任正式前端域名；预览部署应通过 ALLOWED_ORIGINS 显式授权，避免任意 Pages 子域
+  // 或未来新建的 kodao.site 子域自动获得写接口的浏览器来源信任。
   'https://kodao.site',
-  'https://*.kodao.site',
+  'https://www.kodao.site',
 ];
 
 /**

@@ -35,6 +35,7 @@ import {
 } from '../../shared/device-detection';
 import { scoreEntry, parseKeywords } from '../../shared/search';
 import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
+import { fetchAllowedDownloadUrl } from '../src/routes/download';
 import { resolveHistoricalVersionUrl } from '../src/versionAssets';
 import catalogData from '../src/data/catalog.json';
 
@@ -63,6 +64,7 @@ function createEnv(overrides: Partial<Record<string, unknown>> = {}): Env {
     UPSTREAM_API: '',
     CATALOG_CACHE: createKvMock(),
     ALLOWED_ORIGINS: '',
+    SOURCE_HEALTH_RATE_LIMIT: { limit: async () => ({ success: true }) },
     // 路由测试不发起真实网络探测；复核逻辑由专门的用例单独覆盖
     REPORT_VERIFY: '0',
     ...overrides,
@@ -180,12 +182,33 @@ describe('安全响应头与错误兜底', () => {
     expect(denied.headers.get('access-control-allow-origin')).toBeNull();
   });
 
-  it('Pages 部署预览域名（含 hash 前缀）也放行', async () => {
+  it('Pages 部署预览域名（含 hash 前缀）默认拒绝，避免将预览环境作为可信来源', async () => {
     const res = await request('/api/health', {
       headers: { Origin: 'https://da1885db.mirror-download-station.pages.dev' },
     });
-    expect(res.headers.get('access-control-allow-origin'))
-      .toBe('https://da1885db.mirror-download-station.pages.dev');
+    expect(res.headers.get('access-control-allow-origin')).toBeNull();
+  });
+
+  it('预览 Origin 可通过 ALLOWED_ORIGINS 显式授权', async () => {
+    const origin = 'https://da1885db.mirror-download-station.pages.dev';
+    const res = await request(
+      '/api/health',
+      { headers: { Origin: origin } },
+      createEnv({ ALLOWED_ORIGINS: origin }),
+    );
+    expect(res.headers.get('access-control-allow-origin')).toBe(origin);
+  });
+
+  it('允许正式 www 前端域，同时拒绝未知 kodao 子域', async () => {
+    const allowed = await request('/api/health', {
+      headers: { Origin: 'https://www.kodao.site' },
+    });
+    expect(allowed.headers.get('access-control-allow-origin')).toBe('https://www.kodao.site');
+
+    const denied = await request('/api/health', {
+      headers: { Origin: 'https://preview.kodao.site' },
+    });
+    expect(denied.headers.get('access-control-allow-origin')).toBeNull();
   });
 
   it('本地开发 host 下放行 Vite preview 端口 4173', async () => {
@@ -2567,6 +2590,8 @@ describe('GitHub 加速代理 /api/gh', () => {
     expect(isAllowedGithubUrl('https://notgithub.com/f.zip')).toBe(false);
     expect(isAllowedGithubUrl('https://example.com/f.zip')).toBe(false);
     expect(isAllowedGithubUrl('http://127.0.0.1/secret')).toBe(false);
+    expect(isAllowedGithubUrl('https://user@github.com/a/b/f.zip')).toBe(false);
+    expect(isAllowedGithubUrl('https://github.com:8443/a/b/f.zip')).toBe(false);
     // 拦截：明文 http（即使域名合法）—— 防止中间人篡改
     expect(isAllowedGithubUrl('http://github.com/a/b/releases/download/v1/f.zip')).toBe(false);
     expect(isAllowedGithubUrl('http://raw.githubusercontent.com/a/b/main/f.txt')).toBe(false);
@@ -2640,5 +2665,66 @@ describe('下载源健康检测', () => {
     expect(invalid.status).toBe(400);
     const missing = await request('/api/sources/not-a-real-software');
     expect(missing.status).toBe(404);
+  });
+
+  it('拒绝非法架构、未验证历史版本和触发限流的探测请求', async () => {
+    const target = catalog.find((s) => resolvePlatformUrl(s, 'windows'))!;
+    const invalidArch = await request(`/api/sources/${encodeURIComponent(target.id)}?arch=../../`);
+    expect(invalidArch.status).toBe(400);
+    expect((await readJson(invalidArch)).error).toBe('invalid_architecture');
+
+    const unknownVersion = await request(`/api/sources/${encodeURIComponent(target.id)}?version=999.999.999`);
+    expect(unknownVersion.status).toBe(400);
+    expect((await readJson(unknownVersion)).error).toBe('unsupported_version');
+
+    const limited = await request(`/api/sources/${encodeURIComponent(target.id)}`, undefined, createEnv({
+      SOURCE_HEALTH_RATE_LIMIT: { limit: async () => ({ success: false }) },
+    }));
+    expect(limited.status).toBe(429);
+    expect((await readJson(limited)).error).toBe('rate_limited');
+  });
+});
+
+
+describe('代理逐跳重定向边界', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('下载代理拒绝白名单源跳转到未授权主机，且不发起第二跳请求', async () => {
+    const calls: Array<{ url: string; redirect?: string }> = [];
+    globalThis.fetch = (async (input, init) => {
+      calls.push({ url: String(input), redirect: init?.redirect });
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://evil.example/installer.exe' },
+      });
+    }) as typeof fetch;
+
+    await expect(fetchAllowedDownloadUrl('https://dl.k8s.io/release/test.bin', { method: 'GET' }))
+      .rejects.toThrow('host_not_allowed:evil.example');
+    expect(calls).toEqual([{ url: 'https://dl.k8s.io/release/test.bin', redirect: 'manual' }]);
+    await expect(fetchAllowedDownloadUrl('https://dl.k8s.io:8443/release/test.bin', { method: 'GET' }))
+      .rejects.toThrow('unsafe_url');
+    expect(calls).toHaveLength(1);
+  });
+
+  it('GitHub 代理拒绝跳转到未授权主机，且不发起第二跳请求', async () => {
+    const calls: Array<{ url: string; redirect?: string }> = [];
+    globalThis.fetch = (async (input, init) => {
+      calls.push({ url: String(input), redirect: init?.redirect });
+      return new Response(null, {
+        status: 302,
+        headers: { Location: 'https://evil.example/payload' },
+      });
+    }) as typeof fetch;
+
+    const target = 'https://github.com/owner/repo/releases/download/v1/app.zip';
+    const res = await request(`/api/gh?url=${encodeURIComponent(target)}`);
+    expect(res.status).toBe(403);
+    expect((await readJson(res)).error).toBe('forbidden_host');
+    expect(calls).toEqual([{ url: target, redirect: 'manual' }]);
   });
 });

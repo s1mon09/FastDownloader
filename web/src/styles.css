@@ -322,6 +322,16 @@ a:focus:not(:focus-visible) {
   animation: fadeUp var(--dur-slow) var(--ease-out) forwards;
 }
 
+/* 尊重系统的减少动态效果偏好，避免入场动画、平滑滚动影响易眩晕或辅助技术用户。 */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
 /* ===== 布局容器 ===== */
 .app-shell {
   display: flex;
@@ -4944,7 +4954,24 @@ mark.hl {
     bottom: 12px;
   }
   .batch-bar {
-    bottom: 12px;
+    right: 12px;
+    bottom: max(12px, env(safe-area-inset-bottom));
+    left: 12px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .batch-bar-count {
+    flex: 1 1 auto;
+  }
+  .batch-bar .btn {
+    min-height: 38px;
+  }
+  .batch-bar-start {
+    order: 3;
+    flex: 1 0 100%;
   }
 }
 .dl-download-status {
@@ -5558,7 +5585,10 @@ mark.hl {
   }
   .dl-dialog {
     max-width: 100%;
-    max-height: 92vh;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
   }
   .dl-dialog-header {
     padding: 22px 20px 16px;
