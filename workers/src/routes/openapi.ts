@@ -418,6 +418,65 @@ function buildSpec(origin: string) {
           },
         },
       },
+      '/api/stream': {
+        get: {
+          tags: ['feed'],
+          summary: '实时版本更新流（SSE）',
+          description:
+            '连接后先收到 `snapshot` 事件（最近 60 条版本变化），之后每 5 秒推送新增的 `update` 事件；'
+            + '单条连接最长 90 秒，结束后客户端会自动重连。`?once=1` 只返回快照后立即结束。',
+          parameters: [
+            {
+              name: 'once',
+              in: 'query',
+              required: false,
+              description: '设为 1 时只推送快照并结束连接，适合脚本一次性拉取',
+              schema: { type: 'string', enum: ['1'] },
+            },
+          ],
+          responses: {
+            200: {
+              description: 'SSE 事件流（snapshot / update / bye）',
+              content: { 'text/event-stream': { schema: { type: 'string' } } },
+            },
+          },
+        },
+      },
+      '/api/indexnow': {
+        get: {
+          tags: ['status'],
+          summary: '搜索引擎提交结果与待重试队列',
+          description: '展示最近一次 IndexNow 提交的结果、累计统计以及等待下次一并重试的 URL。',
+          responses: {
+            200: {
+              description: '提交状态',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      stats: {
+                        type: 'object',
+                        properties: {
+                          lastAt: { type: 'string' },
+                          lastUrls: { type: 'integer' },
+                          lastIndexNowOk: { type: 'boolean' },
+                          totalRuns: { type: 'integer' },
+                          totalUrls: { type: 'integer' },
+                        },
+                        required: ['lastAt', 'lastUrls', 'lastIndexNowOk', 'totalRuns', 'totalUrls'],
+                      },
+                      pendingCount: { type: 'integer' },
+                      pendingSample: { type: 'array', items: { type: 'string', format: 'uri' } },
+                    },
+                    required: ['stats', 'pendingCount', 'pendingSample'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     },
     components: {
       schemas: {

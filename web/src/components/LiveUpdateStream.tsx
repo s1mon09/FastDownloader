@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { API_BASE } from '../api';
+import { formatRelativeTime } from '../recent';
+
+/**
+ * 实时版本更新流
+ *
+ * 订阅后端 `/api/stream`（SSE）：建立连接后先收到快照，之后每次目录同步
+ * 发现版本变化会即时推送一条 `update` 事件。服务端单条连接 90 秒后主动
+ * 断开，EventSource 会自动重连，因此这里只需要展示「连接中 / 实时」状态。
+ *
+ * 浏览器不支持 EventSource 时退化为一行说明，不影响整页内容。
+ */
+
+interface LiveUpdateEvent {
+  id: string;
+  name: string;
+  version: string;
+  previousVersion: string;
+  at: string;
+}
+
+type StreamStatus = 'connecting' | 'live' | 'unsupported';
+
+/** 最多展示的条目数，超出后丢弃最旧的 */
+const MAX_ITEMS = 8;
+
+/** 事件去重键，与后端 updateEventKey 保持一致 */
+function eventKey(event: LiveUpdateEvent): string {
+  return `${event.id}@${event.version}`;
+}
+
+const STATUS_TEXT: Record<StreamStatus, string> = {
+  connecting: '连接中…',
+  live: '实时',
+  unsupported: '浏览器不支持',
+};
+
+export default function LiveUpdateStream() {
+  const [events, setEvents] = useState<LiveUpdateEvent[]>([]);
+  const [status, setStatus] = useState<StreamStatus>('connecting');
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
+      setStatus('unsupported');
+      return;
+    }
+
+    const merge = (incoming: LiveUpdateEvent[]) => {
+      if (incoming.length === 0) return;
+      setEvents((prev) => {
+        const map = new Map(prev.map((event) => [eventKey(event), event]));
+        for (const event of incoming) {
+          if (!event || typeof event.id !== 'string') continue;
+          const key = eventKey(event);
+          if (!map.has(key)) map.set(key, event);
+        }
+        return [...map.values()]
+          .sort((a, b) => Date.parse(b.at) - Date.parse(a.at))
+          .slice(0, MAX_ITEMS);
+      });
+    };
+
+    const parse = (raw: string): LiveUpdateEvent[] => {
+      try {
+        const data = JSON.parse(raw);
+        // snapshot 是 { updatedAt, events }，update 是单条事件
+        if (Array.isArray(data?.events)) return data.events;
+        return data && typeof data.id === 'string' ? [data] : [];
+      } catch {
+        return [];
+      }
+    };
+
+    const source = new EventSource(`${API_BASE}/api/stream`);
+    source.addEventListener('open', () => setStatus('live'));
+    source.addEventListener('snapshot', (event) => {
+      merge(parse((event as MessageEvent).data));
+      setStatus('live');
+    });
+    source.addEventListener('update', (event) => {
+      merge(parse((event as MessageEvent).data));
+    });
+    // 服务端到时主动断开：保持「连接中」，等浏览器自动重连
+    source.addEventListener('bye', () => setStatus('connecting'));
+    source.addEventListener('error', () => setStatus('connecting'));
+
+    return () => source.close();
+  }, []);
+
+  return (
+    <section className="live-stream reveal" aria-label="实时版本更新流">
+      <div className="live-stream-head">
+        <span className={`live-dot live-dot-${status}`} aria-hidden="true" />
+        <span className="live-title">实时更新流</span>
+        <span className="live-status">{STATUS_TEXT[status]}</span>
+      </div>
+      {status === 'unsupported' ? (
+        <p className="live-empty">当前浏览器不支持实时推送，可改用 RSS 订阅。</p>
+      ) : events.length === 0 ? (
+        <p className="live-empty">静候新版本发布，有变化会立即出现在这里。</p>
+      ) : (
+        <ul className="live-list">
+          {events.map((event) => (
+            <li key={eventKey(event)} className="live-item">
+              <Link className="live-name" to={`/software/${encodeURIComponent(event.id)}`}>
+                {event.name}
+              </Link>
+              <span className="live-version">
+                {event.previousVersion ? `v${event.previousVersion} → ` : ''}v{event.version}
+              </span>
+              <time className="live-item-time" dateTime={event.at}>
+                {formatRelativeTime(Date.parse(event.at))}
+              </time>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

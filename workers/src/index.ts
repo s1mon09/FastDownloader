@@ -17,8 +17,11 @@ import mirrorTest from './routes/mirrortest';
 import mirrorHealth from './routes/mirrorhealth';
 import statusSummary from './routes/statusSummary';
 import rum from './routes/rum';
+import streamRoute from './routes/stream';
+import indexnowRoute from './routes/indexnow';
 import { syncBatch, CRON_SYNC_BATCH } from './sync';
 import { submitChangedSoftware } from './indexnow';
+import { recordUpdateStream } from './updateStream';
 import { recordMirrorHealth } from './mirrorHealth';
 import localCatalog from './data/catalog.json';
 import type { SoftwareEntry } from './types';
@@ -38,6 +41,8 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /api/sources/:id       获取指定软件各下载源的服务端探测结果（缓存 10 分钟）
  *   GET /api/software          枚举全部软件的精简清单（slug/版本/平台/端点）
  *   GET /api/software/:id      获取面向开发者的机器可读元数据（版本/地址/校验和/端点）
+ *   GET /api/stream            实时版本更新流（SSE，?once=1 只取快照）
+ *   GET /api/indexnow          搜索引擎提交结果与待重试队列
  *   GET /feed.xml              软件更新订阅（RSS 2.0）
  *   GET /feed.json             软件更新订阅（JSON Feed 1.1）
  *   GET /openapi.json          OpenAPI 3.1 规范（供 SDK / 代码生成消费）
@@ -110,6 +115,8 @@ app.route('/api/mirror-health', mirrorHealth);
 app.route('/api/status-summary', statusSummary);
 app.route('/api/sources', sourcesRoute);
 app.route('/api/software', softwareRoute);
+app.route('/api/stream', streamRoute);
+app.route('/api/indexnow', indexnowRoute);
 app.route('/', feedRoute);
 app.route('/', openapiRoute);
 app.route('/api/rum', rum);
@@ -129,6 +136,8 @@ app.get('/', (c) => {
       'GET /api/catalog/:id/versions',
       'GET /api/software',
       'GET /api/software/:id',
+      'GET /api/stream',
+      'GET /api/indexnow',
       'GET /feed.xml',
       'GET /feed.json',
       'GET /openapi.json',
@@ -187,6 +196,11 @@ export default {
           console.log(
             `[cron] sync batch: success=${result.success} failed=${result.failed} cursor=${cursor}/${total}`,
           );
+          // 版本变化写入实时更新流，供 /api/stream 推送
+          const streamed = await recordUpdateStream(result.results, local, env);
+          if (streamed > 0) {
+            console.log(`[cron] update stream +${streamed}`);
+          }
           // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
           const submitted = await submitChangedSoftware(result.results, env);
           if (submitted > 0) {

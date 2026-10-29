@@ -11,6 +11,7 @@ import { getFavorites } from '../favorites';
 import type { FavoriteItem } from '../favorites';
 import { hasNewerVersion } from '../downloads';
 import LoadingQuips from '../components/LoadingQuips';
+import LiveUpdateStream from '../components/LiveUpdateStream';
 import { ErrorState } from '../components/home/HomeStates';
 
 const PAGE_TITLE = '最近更新 · 软件版本动态 | MIRROR_STATION';
@@ -168,6 +169,8 @@ export default function UpdatesPage() {
           按上游发行时间倒序汇总软件版本；自动同步条目使用同步时间作为回退，人工维护条目会单独标注。
         </p>
       </div>
+
+      <LiveUpdateStream />
 
       {!loading && !error && (
         <div className="updates-toolbar reveal" style={{ animationDelay: '60ms' }}>

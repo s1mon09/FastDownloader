@@ -26,6 +26,73 @@ const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow';
 /** 单次请求 URL 上限（协议上限 10000） */
 const MAX_URLS_PER_REQUEST = 10000;
 
+/** 待重试队列上限：只保留最近一次提交失败的 URL，避免 KV 值膨胀 */
+const MAX_PENDING = 200;
+
+/** 提交统计的 KV 键 */
+const STATS_KEY = 'indexnow:stats:v1';
+/** 待重试 URL 的 KV 键 */
+const PENDING_KEY = 'indexnow:pending:v1';
+
+export interface IndexNowStats {
+  /** 最后一次提交时间（ISO）；从未提交时为空字符串 */
+  lastAt: string;
+  /** 最后一次提交的 URL 数量 */
+  lastUrls: number;
+  /** IndexNow 通道最后一次是否成功 */
+  lastIndexNowOk: boolean;
+  /** 累计提交次数 */
+  totalRuns: number;
+  /** 累计提交 URL 数（含重复提交） */
+  totalUrls: number;
+}
+
+const EMPTY_STATS: IndexNowStats = {
+  lastAt: '',
+  lastUrls: 0,
+  lastIndexNowOk: false,
+  totalRuns: 0,
+  totalUrls: 0,
+};
+
+async function readStats(env: Env): Promise<IndexNowStats> {
+  try {
+    const raw = await env.CATALOG_CACHE.get(STATS_KEY, 'json');
+    if (!raw || typeof raw !== 'object') return { ...EMPTY_STATS };
+    const data = raw as Partial<IndexNowStats>;
+    return {
+      lastAt: typeof data.lastAt === 'string' ? data.lastAt : '',
+      lastUrls: typeof data.lastUrls === 'number' ? data.lastUrls : 0,
+      lastIndexNowOk: Boolean(data.lastIndexNowOk),
+      totalRuns: typeof data.totalRuns === 'number' ? data.totalRuns : 0,
+      totalUrls: typeof data.totalUrls === 'number' ? data.totalUrls : 0,
+    };
+  } catch {
+    return { ...EMPTY_STATS };
+  }
+}
+
+/** 读取上一次提交失败、等待下次一并重试的 URL */
+export async function readPendingUrls(env: Env): Promise<string[]> {
+  try {
+    const raw = await env.CATALOG_CACHE.get(PENDING_KEY, 'json');
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((url): url is string => typeof url === 'string').slice(0, MAX_PENDING);
+  } catch {
+    return [];
+  }
+}
+
+/** 供状态接口使用：提交统计 + 待重试队列概览 */
+export async function readIndexNowStatus(env: Env): Promise<{
+  stats: IndexNowStats;
+  pendingCount: number;
+  pendingSample: string[];
+}> {
+  const [stats, pending] = await Promise.all([readStats(env), readPendingUrls(env)]);
+  return { stats, pendingCount: pending.length, pendingSample: pending.slice(0, 10) };
+}
+
 /** 由软件 id 生成详情页 URL（Pages 会为目录 index.html 补尾斜杠，故此处保持一致） */
 export function softwareUrl(id: string): string {
   return `${SITE_ORIGIN}/software/${encodeURIComponent(id)}/`;
@@ -72,16 +139,44 @@ export async function submitToBaidu(_urls: string[], token?: string): Promise<bo
  * 同步结果中挑出版本真正发生变化的软件，连同首页一起提交到各搜索引擎。
  * 页面 URL 不变但内容已更新，正是主动提交适合的场景。
  *
- * @returns 实际提交的 URL 数量（无变化时为 0）
+ * 上一次提交失败的 URL 会存入 KV，并在本次与新增 URL 合并后重试：
+ * 只发一次请求，重试不会额外增加单次调用的子请求数。
+ * 提交结果写入统计，供 `GET /api/indexnow` 查看。
+ *
+ * @returns 实际提交的 URL 数量（无变化且无待重试项时为 0）
  */
-export async function submitChangedSoftware(results: SyncResult[], _env: Env): Promise<number> {
+export async function submitChangedSoftware(results: SyncResult[], env: Env): Promise<number> {
   const changed = results
     .filter((r) => r.ok && r.newVersion && r.newVersion !== r.oldVersion)
     .map((r) => softwareUrl(r.id));
 
-  if (changed.length === 0) return 0;
+  const pending = await readPendingUrls(env);
+  if (changed.length === 0 && pending.length === 0) return 0;
 
-  const urls = [`${SITE_ORIGIN}/`, ...changed];
-  await submitUrls(urls);
+  // 首页 + 新变化 + 待重试，去重后一次提交
+  const urls = [...new Set([`${SITE_ORIGIN}/`, ...changed, ...pending])].slice(0, MAX_URLS_PER_REQUEST);
+
+  const indexNowOk = await submitUrls(urls);
+
+  // 提交失败就把这批 URL 留到下次一并重试（成功则清空）
+  try {
+    await env.CATALOG_CACHE.put(PENDING_KEY, JSON.stringify(indexNowOk ? [] : urls.slice(0, MAX_PENDING)));
+  } catch {
+    /* 统计与重试队列写入失败不影响同步主流程 */
+  }
+
+  const previous = await readStats(env);
+  const stats: IndexNowStats = {
+    lastAt: new Date().toISOString(),
+    lastUrls: urls.length,
+    lastIndexNowOk: indexNowOk,
+    totalRuns: previous.totalRuns + 1,
+    totalUrls: previous.totalUrls + urls.length,
+  };
+  try {
+    await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(stats));
+  } catch {
+    /* 同上 */
+  }
   return urls.length;
 }

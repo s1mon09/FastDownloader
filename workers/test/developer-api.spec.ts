@@ -167,6 +167,8 @@ describe('OpenAPI 规范', () => {
       '/api/catalog/{id}/versions',
       '/api/software',
       '/api/software/{id}',
+      '/api/stream',
+      '/api/indexnow',
       '/api/sources/{softwareId}',
       '/api/stats',
       '/api/health',

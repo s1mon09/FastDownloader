@@ -3,6 +3,7 @@ import type { Env } from '../types';
 import localCatalog from '../data/catalog.json';
 import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
 import { submitChangedSoftware } from '../indexnow';
+import { recordUpdateStream } from '../updateStream';
 import type { SoftwareEntry } from '../types';
 import { createWeakEtag, matchesEtag } from '../httpCache';
 
@@ -167,6 +168,7 @@ sync.post('/', async (c) => {
       ? Math.min(Math.floor(requested), MAX_SYNC_BATCH)
       : DEFAULT_SYNC_BATCH;
     const page = await syncBatch(local, c.env, size);
+    await recordUpdateStream(page.result.results, local, c.env);
     const indexnowUrls = await submitChangedSoftware(page.result.results, c.env);
     return c.json({
       message: 'Sync batch completed',
@@ -192,6 +194,7 @@ sync.post('/', async (c) => {
   }
 
   const { result, catalog } = await syncAll(local, c.env);
+  await recordUpdateStream(result.results, local, c.env);
   // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
   const indexnowUrls = await submitChangedSoftware(result.results, c.env);
 

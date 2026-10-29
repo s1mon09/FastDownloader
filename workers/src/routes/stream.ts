@@ -1,0 +1,100 @@
+/**
+ * 实时更新流（SSE）
+ *
+ * 挂载于 `/api/stream`：
+ *   连接建立后先推送一条 `snapshot` 事件（最近的版本变化），
+ *   之后每 5 秒轮询 KV 事件流，把新增变化作为 `update` 事件推送，
+ *   期间每 15 秒发一次注释行保活。
+ *
+ * 推送节奏受控：单次连接最长 90 秒，随后发送 `bye` 主动断开，
+ * 由 EventSource 自动重连。这样既接近实时，又不会长期占用 Worker 实例，
+ * 也让每条连接产生的 KV 读请求可控。
+ *
+ * `?once=1` 只推送快照后立即结束，供脚本与测试使用。
+ */
+import { Hono } from 'hono';
+import type { Env } from '../types';
+import { readUpdateStream, updateEventKey } from '../updateStream';
+
+const stream = new Hono<{ Bindings: Env }>();
+
+/** 轮询事件流的间隔 */
+const POLL_INTERVAL_MS = 5000;
+/** 保活注释间隔 */
+const HEARTBEAT_MS = 15000;
+/** 单次连接最长时长，到时主动断开并由客户端重连 */
+const MAX_DURATION_MS = 90000;
+/** 客户端断线后的重连等待 */
+const CLIENT_RETRY_MS = 15000;
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+stream.get('/', async (c) => {
+  const once = c.req.query('once') === '1';
+  const initial = await readUpdateStream(c.env);
+  const encoder = new TextEncoder();
+  const state = { cancelled: false };
+
+  const body = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      const write = (chunk: string): boolean => {
+        if (state.cancelled) return false;
+        try {
+          controller.enqueue(encoder.encode(chunk));
+          return true;
+        } catch {
+          state.cancelled = true;
+          return false;
+        }
+      };
+      const send = (event: string, data: unknown): boolean =>
+        write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+
+      write(`retry: ${CLIENT_RETRY_MS}\n\n`);
+      send('snapshot', initial);
+      if (once) {
+        controller.close();
+        return;
+      }
+
+      const seen = new Set(initial.events.map(updateEventKey));
+      const startedAt = Date.now();
+      let lastBeat = Date.now();
+      while (!state.cancelled && Date.now() - startedAt < MAX_DURATION_MS) {
+        await sleep(POLL_INTERVAL_MS);
+        if (state.cancelled) break;
+        const latest = await readUpdateStream(c.env);
+        for (const event of latest.events) {
+          const key = updateEventKey(event);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          if (!send('update', event)) break;
+        }
+        if (Date.now() - lastBeat >= HEARTBEAT_MS) {
+          write(': ping\n\n');
+          lastBeat = Date.now();
+        }
+      }
+      send('bye', { reason: 'timeout' });
+      try {
+        controller.close();
+      } catch {
+        /* 客户端已断开时 close 会抛错，忽略即可 */
+      }
+    },
+    cancel() {
+      state.cancelled = true;
+    },
+  });
+
+  c.header('Content-Type', 'text/event-stream; charset=utf-8');
+  c.header('Cache-Control', 'no-store');
+  c.header('Connection', 'keep-alive');
+  // 关闭反向代理缓冲，保证事件逐条送达（Nginx 系代理的通用做法）
+  c.header('X-Accel-Buffering', 'no');
+  return c.body(body);
+});
+
+export default stream;

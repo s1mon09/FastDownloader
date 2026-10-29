@@ -1,0 +1,193 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import worker from '../src/index';
+import type { Env, SoftwareEntry } from '../src/types';
+import type { SyncResult } from '../src/sync';
+import { readUpdateStream, recordUpdateStream } from '../src/updateStream';
+import { readPendingUrls, readIndexNowStatus, submitChangedSoftware } from '../src/indexnow';
+import catalogData from '../src/data/catalog.json';
+
+/** 内存版 KV mock */
+function createKvMock() {
+  const store = new Map<string, string>();
+  return {
+    store,
+    get: async (key: string, type?: string) => {
+      const raw = store.get(key);
+      if (raw === undefined) return null;
+      return type === 'json' ? JSON.parse(raw) : raw;
+    },
+    put: async (key: string, value: string) => {
+      store.set(key, value);
+    },
+    delete: async (key: string) => {
+      store.delete(key);
+    },
+  };
+}
+
+type KvMock = ReturnType<typeof createKvMock>;
+
+function createEnv(kv: KvMock = createKvMock()): Env {
+  return {
+    UPSTREAM_API: '',
+    CATALOG_CACHE: kv,
+    ALLOWED_ORIGINS: '',
+    REPORT_VERIFY: '0',
+  } as unknown as Env;
+}
+
+const ctx = {
+  waitUntil: () => {},
+  passThroughOnException: () => {},
+} as unknown as ExecutionContext;
+
+const catalog = catalogData as unknown as SoftwareEntry[];
+
+function syncResult(id: string, oldVersion: string, newVersion: string): SyncResult {
+  return { id, ok: true, oldVersion, newVersion };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('版本更新事件流', () => {
+  it('只记录版本真正变化的条目，并补齐软件名称', async () => {
+    const env = createEnv();
+    const name = catalog[0].name;
+    const added = await recordUpdateStream(
+      [
+        syncResult(catalog[0].id, '1.0.0', '1.1.0'),
+        // 版本未变 / 失败的条目不写入
+        { id: catalog[1].id, ok: true, oldVersion: '2.0.0', newVersion: '2.0.0' },
+        { id: catalog[2].id, ok: false, error: 'boom' },
+      ],
+      catalog,
+      env,
+    );
+    expect(added).toBe(1);
+
+    const snapshot = await readUpdateStream(env);
+    expect(snapshot.events).toHaveLength(1);
+    expect(snapshot.events[0]).toMatchObject({
+      id: catalog[0].id,
+      name,
+      version: '1.1.0',
+      previousVersion: '1.0.0',
+    });
+    expect(snapshot.updatedAt).not.toBe('');
+  });
+
+  it('同一软件同一版本重复写入时去重', async () => {
+    const env = createEnv();
+    await recordUpdateStream([syncResult('demo', '1.0.0', '1.1.0')], catalog, env);
+    const added = await recordUpdateStream([syncResult('demo', '1.1.0', '2.0.0')], catalog, env);
+    expect(added).toBe(1);
+
+    const again = await recordUpdateStream([syncResult('demo', '1.1.0', '2.0.0')], catalog, env);
+    expect(again).toBe(0);
+
+    const snapshot = await readUpdateStream(env);
+    expect(snapshot.events.map((event) => event.version)).toEqual(['2.0.0', '1.1.0']);
+  });
+
+  it('事件流上限为 60 条，超出后丢弃最旧的', async () => {
+    const env = createEnv();
+    for (let i = 0; i < 65; i++) {
+      await recordUpdateStream([syncResult(`sw-${i}`, '1.0.0', '1.0.1')], catalog, env);
+    }
+    const snapshot = await readUpdateStream(env);
+    expect(snapshot.events).toHaveLength(60);
+    // 最新的排在最前
+    expect(snapshot.events[0].id).toBe('sw-64');
+  });
+
+  it('KV 数据损坏时返回空流而不是抛错', async () => {
+    const kv = createKvMock();
+    kv.store.set('update-stream:v1', 'not-json');
+    // get(key,'json') 会抛错，readUpdateStream 需自行兜底
+    const snapshot = await readUpdateStream(createEnv(kv));
+    expect(snapshot).toEqual({ updatedAt: '', events: [] });
+  });
+});
+
+describe('SSE 接口', () => {
+  it('?once=1 返回 snapshot 事件后结束连接', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    await recordUpdateStream([syncResult('demo', '1.0.0', '1.1.0')], catalog, env);
+
+    const res = await worker.fetch(new Request('https://api.kodao.site/api/stream?once=1'), env, ctx);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toContain('text/event-stream');
+    expect(res.headers.get('cache-control')).toContain('no-store');
+
+    const text = await res.text();
+    expect(text).toContain('retry: 15000');
+    expect(text).toContain('event: snapshot');
+    const dataLine = text.split('\n').find((line) => line.startsWith('data: '))!;
+    const payload = JSON.parse(dataLine.slice(6));
+    expect(payload.events[0]).toMatchObject({ id: 'demo', version: '1.1.0' });
+  });
+
+  it('空事件流也返回合法快照', async () => {
+    const res = await worker.fetch(new Request('https://api.kodao.site/api/stream?once=1'), createEnv(), ctx);
+    const text = await res.text();
+    const dataLine = text.split('\n').find((line) => line.startsWith('data: '))!;
+    expect(JSON.parse(dataLine.slice(6))).toEqual({ updatedAt: '', events: [] });
+  });
+});
+
+describe('搜索引擎提交统计', () => {
+  it('提交失败时进入待重试队列，成功后清空并累计统计', async () => {
+    const env = createEnv();
+
+    // 第一次：IndexNow 返回 500，提交失败
+    vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
+    const first = await submitChangedSoftware([syncResult('demo', '1.0.0', '1.1.0')], env);
+    expect(first).toBe(2); // 首页 + 详情页
+    const pending = await readPendingUrls(env);
+    expect(pending).toHaveLength(2);
+    expect(pending).toContain('https://kodao.site/');
+
+    let status = await readIndexNowStatus(env);
+    expect(status.stats.totalRuns).toBe(1);
+    expect(status.stats.lastIndexNowOk).toBe(false);
+    expect(status.pendingCount).toBe(2);
+
+    // 第二次：无新变化，但待重试队列应被重发；成功后清空
+    vi.stubGlobal('fetch', async () => new Response('', { status: 200 }));
+    const second = await submitChangedSoftware([], env);
+    expect(second).toBe(2);
+    expect(await readPendingUrls(env)).toEqual([]);
+
+    status = await readIndexNowStatus(env);
+    expect(status.stats.totalRuns).toBe(2);
+    expect(status.stats.lastIndexNowOk).toBe(true);
+    expect(status.stats.totalUrls).toBe(4);
+    expect(status.pendingCount).toBe(0);
+  });
+
+  it('无变化且无待重试时不发起任何请求', async () => {
+    const env = createEnv();
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    const submitted = await submitChangedSoftware([], env);
+    expect(submitted).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('GET /api/indexnow 返回统计与待重试概览', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+    await submitChangedSoftware([syncResult('demo', '1.0.0', '1.1.0')], env);
+
+    const res = await worker.fetch(new Request('https://api.kodao.site/api/indexnow'), env, ctx);
+    expect(res.status).toBe(200);
+    const body: any = await res.json();
+    expect(body.stats.totalRuns).toBe(1);
+    expect(body.pendingCount).toBe(2);
+    expect(body.pendingSample.length).toBeLessThanOrEqual(10);
+  });
+});
