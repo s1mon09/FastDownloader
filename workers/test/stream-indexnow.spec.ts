@@ -109,6 +109,24 @@ describe('版本更新事件流', () => {
     const snapshot = await readUpdateStream(createEnv(kv));
     expect(snapshot).toEqual({ updatedAt: '', events: [] });
   });
+
+  it('有效 JSON 中只保留字段与时间戳完整的事件', async () => {
+    const kv = createKvMock();
+    kv.store.set('update-stream:v1', JSON.stringify({
+      updatedAt: '2026-10-29T10:00:00.000Z',
+      events: [
+        { id: 'ok', name: '有效条目', version: '2.0.0', previousVersion: '1.0.0', at: '2026-10-29T10:00:00.000Z' },
+        { id: 'bad-name', name: { html: 'x' }, version: '2.0.0', previousVersion: '', at: '2026-10-29T10:00:00.000Z' },
+        { id: 'bad-date', name: '无效时间', version: '2.0.0', previousVersion: '', at: 'not-a-date' },
+        null,
+      ],
+    }));
+
+    const snapshot = await readUpdateStream(createEnv(kv));
+    expect(snapshot.events).toEqual([
+      { id: 'ok', name: '有效条目', version: '2.0.0', previousVersion: '1.0.0', at: '2026-10-29T10:00:00.000Z' },
+    ]);
+  });
 });
 
 describe('SSE 接口', () => {
@@ -175,6 +193,35 @@ describe('搜索引擎提交统计', () => {
     const submitted = await submitChangedSoftware([], env);
     expect(submitted).toBe(0);
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('过滤损坏的待重试 URL 与统计字段', async () => {
+    const kv = createKvMock();
+    kv.store.set('indexnow:pending:v1', JSON.stringify([
+      'https://kodao.site/',
+      'https://kodao.site/software/demo/',
+      'https://evil.example/software/demo/',
+      'http://kodao.site/software/demo/',
+      'https://kodao.site/software/demo/?token=leak',
+      null,
+    ]));
+    kv.store.set('indexnow:stats:v1', JSON.stringify({
+      lastAt: 'not-a-date',
+      lastUrls: 1.5,
+      lastIndexNowOk: 'yes',
+      totalRuns: -1,
+      totalUrls: 'many',
+    }));
+    const env = createEnv(kv);
+
+    expect(await readPendingUrls(env)).toEqual([
+      'https://kodao.site/',
+      'https://kodao.site/software/demo/',
+    ]);
+    expect(await readIndexNowStatus(env)).toMatchObject({
+      stats: { lastAt: '', lastUrls: 0, lastIndexNowOk: false, totalRuns: 0, totalUrls: 0 },
+      pendingCount: 2,
+    });
   });
 
   it('GET /api/indexnow 返回统计与待重试概览', async () => {

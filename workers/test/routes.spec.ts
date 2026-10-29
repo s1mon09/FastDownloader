@@ -297,6 +297,41 @@ describe('目录接口 /api/catalog', () => {
     expect((body as SoftwareEntry[]).some((e) => e.hidden)).toBe(false);
   });
 
+  it('KV 暂不可用时目录、状态摘要和禁用历史版本接口仍以安全降级响应服务', async () => {
+    const env = createEnv({
+      CATALOG_CACHE: {
+        get: async () => { throw new Error('KV unavailable'); },
+        put: async () => { throw new Error('KV unavailable'); },
+        delete: async () => { throw new Error('KV unavailable'); },
+      },
+    });
+
+    const list = await request('/api/catalog', undefined, env);
+    expect(list.status).toBe(200);
+    expect((await readJson<SoftwareEntry[]>(list)).length).toBe(catalog.filter((e) => !e.hidden).length);
+
+    const status = await request('/api/status-summary', undefined, env);
+    expect(status.status).toBe(200);
+    expect((await readJson(status)).health.ok).toBe(true);
+
+    const noHistory = await request('/api/catalog/git-2.54.0/versions', undefined, env);
+    expect(noHistory.status).toBe(200);
+    expect((await readJson(noHistory)).fallback).toBe(false);
+  });
+
+  it('目录 KV 快照包含畸形条目时跳过整份坏快照并服务本地目录', async () => {
+    const env = createEnv({
+      CATALOG_CACHE: {
+        get: async (key: string) => key === 'catalog:synced:v2' ? [null] : null,
+        put: async () => undefined,
+        delete: async () => undefined,
+      },
+    });
+    const res = await request('/api/catalog', undefined, env);
+    expect(res.status).toBe(200);
+    expect((await readJson<SoftwareEntry[]>(res)).length).toBe(catalog.filter((e) => !e.hidden).length);
+  });
+
   it('目录响应暴露同步类型，以区分自动同步与静态维护项', async () => {
     const manualEntry = catalog.find((entry) => !entry.versionSync || entry.versionSync.type === 'static');
     const autoEntry = catalog.find((entry) => entry.versionSync && entry.versionSync.type !== 'static');
@@ -729,6 +764,22 @@ describe('下载失效上报 /api/report', () => {
     expect(body.data[0].unavailable).toBe(true);
   });
 
+  it('畸形报告快照只跳过坏记录，保留其余有效上报', async () => {
+    const env = createEnv({
+      CATALOG_CACHE: {
+        get: async (key: string) => key === 'reports:v1'
+          ? { software: { malformed: null, valid: { count: 3, lastReported: new Date().toISOString() } } }
+          : null,
+        put: async () => undefined,
+        delete: async () => undefined,
+      },
+    });
+    const res = await request('/api/report', undefined, env);
+    expect(res.status).toBe(200);
+    const body = await readJson<{ data: { id: string; count: number }[] }>(res);
+    expect(body.data).toEqual([{ id: 'valid', name: 'valid', count: 3, lastReported: expect.any(String), active: true, unavailable: false }]);
+  });
+
   it('超过有效期的上报不再标记为暂不可用（公示为已恢复）', async () => {
     const env = createEnv({ REPORT_HIDE_THRESHOLD: '2' });
     const kv = env.CATALOG_CACHE as unknown as { put: (key: string, value: string) => Promise<void> };
@@ -787,6 +838,17 @@ describe('同步目录与本地目录合并 getSyncedCatalog', () => {
     const env = createEnv();
     const merged = await getSyncedCatalog(env, catalog);
     expect(merged).toBe(catalog);
+  });
+
+  it('KV 快照读取异常时只读调用回退到本地目录', async () => {
+    const env = createEnv({
+      CATALOG_CACHE: {
+        get: async () => { throw new Error('KV unavailable'); },
+        put: async () => { throw new Error('KV unavailable'); },
+        delete: async () => { throw new Error('KV unavailable'); },
+      },
+    });
+    await expect(getSyncedCatalog(env, catalog)).resolves.toBe(catalog);
   });
 });
 
@@ -1311,6 +1373,23 @@ describe('统计接口 /api/stats', () => {
     expect(body.data.totalDownloads).toBe(0);
     expect(body.data.uniqueSoftware).toBe(0);
     expect(body.data.lastUpdated).toBeNull();
+  });
+
+  it('KV 读取故障时展示型统计降级为零值且接口仍可用', async () => {
+    const env = createEnv({
+      CATALOG_CACHE: {
+        get: async () => { throw new Error('KV unavailable'); },
+        put: async () => { throw new Error('KV unavailable'); },
+        delete: async () => { throw new Error('KV unavailable'); },
+      },
+    });
+    const res = await request('/api/stats', undefined, env);
+    expect(res.status).toBe(200);
+    expect((await readJson(res)).data).toEqual({
+      totalDownloads: 0,
+      uniqueSoftware: 0,
+      lastUpdated: null,
+    });
   });
 
   it('GET /api/stats/top/ranked 返回按下载量降序的 Top 10', async () => {

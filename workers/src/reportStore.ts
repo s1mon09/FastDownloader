@@ -49,10 +49,48 @@ export interface ReportsV1 {
 /** 读取上报聚合；KV 缺失或结构非法时返回空结构 */
 export async function getReports(env: Env): Promise<ReportsV1> {
   const data = await env.CATALOG_CACHE.get<ReportsV1>(REPORTS_KEY, 'json');
-  if (data && typeof data === 'object' && data.software && typeof data.software === 'object') {
-    return data;
+  if (
+    !data
+    || typeof data !== 'object'
+    || !data.software
+    || typeof data.software !== 'object'
+    || Array.isArray(data.software)
+  ) {
+    return { software: {} };
   }
-  return { software: {} };
+
+  // KV 中的 JSON 可能来自旧版本或人工修复；逐项验证，避免 null/异常类型把目录与状态页拖成 500。
+  const software = Object.create(null) as Record<string, ReportRecord>;
+  for (const [id, value] of Object.entries(data.software)) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) continue;
+    const record = value as Partial<ReportRecord>;
+    if (!Number.isSafeInteger(record.count) || (record.count ?? -1) < 0) continue;
+    software[id] = {
+      count: record.count!,
+      lastReported: typeof record.lastReported === 'string' ? record.lastReported : '',
+      ...(Array.isArray(record.reporters)
+        ? { reporters: record.reporters.filter((item): item is string => typeof item === 'string').slice(-MAX_IDENTITIES) }
+        : {}),
+      ...(Array.isArray(record.devices)
+        ? { devices: record.devices.filter((item): item is string => typeof item === 'string').slice(-MAX_IDENTITIES) }
+        : {}),
+      ...(typeof record.version === 'string' ? { version: record.version } : {}),
+    };
+  }
+  return { software };
+}
+
+/** 供只读展示使用：存储暂不可用时不影响目录/状态页，写路径仍调用严格的 getReports。 */
+export async function getReportsForDisplay(env: Env): Promise<ReportsV1> {
+  try {
+    return await getReports(env);
+  } catch (error) {
+    console.warn(
+      '[reports] snapshot unavailable; serving an empty display snapshot',
+      error instanceof Error ? error.message : String(error),
+    );
+    return { software: {} };
+  }
 }
 
 /** 「暂不可用」阈值（可用环境变量 REPORT_HIDE_THRESHOLD 覆盖，非法值回落默认） */

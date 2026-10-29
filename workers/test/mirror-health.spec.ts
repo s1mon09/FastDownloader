@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { recordMirrorHealth, MAX_PROBES } from '../src/mirrorHealth';
+import { getMirrorHealth, recordMirrorHealth, MAX_PROBES } from '../src/mirrorHealth';
 import type { Env } from '../src/types';
 
 /**
@@ -83,5 +83,32 @@ describe('镜像健康探测分批轮转', () => {
     // 探测数不超过参与轮转的主机总数
     expect(probed.length).toBeLessThanOrEqual(Math.min(PROBES_PER_RUN, MAX_PROBES));
     expect(stored.series.length).toBeLessThanOrEqual(MAX_PROBES);
+  });
+
+  it('历史快照中的畸形主机/样本被逐项跳过，不影响其他镜像状态', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    kv.store.set(HEALTH_KEY, JSON.stringify({
+      updatedAt: '2026-10-29T00:00:00.000Z',
+      series: [
+        { id: 'broken', name: 'Broken', url: 'https://broken.example', samples: 'not-an-array' },
+        null,
+        {
+          id: 'healthy',
+          name: 'Healthy',
+          url: 'https://healthy.example',
+          samples: [
+            { t: '2026-10-29T00:00:00.000Z', ok: true, latency: 12, status: 200 },
+            { t: 'bad-sample', ok: 'yes', latency: 'fast', status: 200 },
+          ],
+        },
+      ],
+    }));
+
+    const health = await getMirrorHealth(env);
+    expect(health.data).toHaveLength(1);
+    expect(health.data[0].id).toBe('healthy');
+    expect(health.data[0].sampleCount).toBe(1);
+    expect(health.data[0].availability).toBe(100);
   });
 });

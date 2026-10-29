@@ -10,7 +10,7 @@ import {
   getSyncHealth,
 } from '../sync';
 import { getMirrorHealth } from '../mirrorHealth';
-import { getReports, isReportActive, reportHideThreshold } from '../reportStore';
+import { getReportsForDisplay, isReportActive, reportHideThreshold } from '../reportStore';
 import { createWeakEtag, matchesEtag } from '../httpCache';
 
 const statusSummary = new Hono<{ Bindings: Env }>();
@@ -67,7 +67,7 @@ statusSummary.get('/', async (c) => {
     getSyncRetries(c.env),
     getMirrorHealth(c.env, 24),
     getMirrorHealth(c.env, 168),
-    getReports(c.env),
+    getReportsForDisplay(c.env),
   ]);
 
   const persistentFailures = derivePersistentFailures(syncFailures);

@@ -29,33 +29,83 @@ export class ApiError extends Error {
   }
 }
 
+/** 单个 API 响应最大体积；正常目录/状态响应远小于此值，坏代理响应不会无限占用内存。 */
+const MAX_API_RESPONSE_BYTES = 2 * 1024 * 1024;
+
+interface ApiResponseSnapshot {
+  ok: boolean;
+  status: number;
+  statusText: string;
+  body: string;
+}
+
 /** 进行中的请求缓存，用于去重（同一时间只发一个相同请求） */
-const inflightRequests = new Map<string, Promise<Response>>();
+const inflightRequests = new Map<string, Promise<ApiResponseSnapshot>>();
+
+/** 在 fetch 超时计时器仍有效时完整读取响应体，防止只收到响应头后正文永久挂起。 */
+async function readResponseBody(response: Response): Promise<string> {
+  if (!response.body) return '';
+  const reader = response.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > MAX_API_RESPONSE_BYTES) {
+        void reader.cancel().catch(() => {});
+        throw new ApiError('后端响应超过安全大小限制。', response.status, 'response_too_large');
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return new TextDecoder().decode(bytes);
+}
 
 /**
  * 带超时的 fetch 封装（含请求去重）。
  * 超时后抛出 ApiError(code='timeout')，避免页面无限等待。
  * 同一 URL 的并发请求自动合并为一个。
  */
-async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Response> {
+async function fetchWithTimeout(url: string, init?: RequestInit): Promise<ApiResponseSnapshot> {
   // 请求去重：仅对 GET 请求去重
   const isGet = !init?.method || init.method === 'GET';
   const cacheKey = isGet ? url : '';
 
   if (cacheKey && inflightRequests.has(cacheKey)) {
-    const cached = await inflightRequests.get(cacheKey)!;
-    // 返回克隆的 Response，因为 Response 只能消费一次
-    return cached.clone();
+    return inflightRequests.get(cacheKey)!;
   }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
-  const promise = fetch(url, {
-    ...init,
-    cache: 'no-store',
-    signal: controller.signal,
-  }).finally(() => {
+  const headers = new Headers(init?.headers);
+  if (!headers.has('Accept')) headers.set('Accept', 'application/json');
+  const promise = (async (): Promise<ApiResponseSnapshot> => {
+    const response = await fetch(url, {
+      ...init,
+      headers,
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    const body = await readResponseBody(response);
+    return {
+      ok: response.ok,
+      status: response.status,
+      statusText: response.statusText,
+      body,
+    };
+  })().finally(() => {
     clearTimeout(timer);
     if (cacheKey) inflightRequests.delete(cacheKey);
   });
@@ -67,7 +117,8 @@ async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Respon
   try {
     return await promise;
   } catch (e) {
-    if (e instanceof DOMException && e.name === 'AbortError') {
+    if (e instanceof ApiError) throw e;
+    if (controller.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) {
       throw new ApiError(
         `请求超时（${REQUEST_TIMEOUT_MS / 1000}s），后端服务可能不可达。`,
         0,
@@ -85,12 +136,9 @@ async function fetchWithTimeout(url: string, init?: RequestInit): Promise<Respon
 
 /** 统一的 JSON 请求方法，处理错误与解析 */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  let resp: Response;
+  let response: ApiResponseSnapshot;
   try {
-    resp = await fetchWithTimeout(`${API_BASE}${path}`, {
-      headers: { Accept: 'application/json' },
-      ...init,
-    });
+    response = await fetchWithTimeout(`${API_BASE}${path}`, init);
   } catch (e) {
     if (e instanceof ApiError) throw e;
     throw new ApiError(
@@ -100,20 +148,35 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     );
   }
 
-  if (!resp.ok) {
-    let code = `http_${resp.status}`;
-    let message = `请求失败：${resp.status} ${resp.statusText}`;
+  const parseBody = (): unknown => {
     try {
-      const body = await resp.json();
-      if (body?.message) message = body.message;
-      if (body?.error) code = body.error;
+      return JSON.parse(response.body);
     } catch {
-      /* 响应体非 JSON，使用默认错误信息 */
+      return undefined;
     }
-    throw new ApiError(message, resp.status, code);
+  };
+
+  if (!response.ok) {
+    let code = `http_${response.status}`;
+    let message = `请求失败：${response.status} ${response.statusText}`;
+    const body = parseBody();
+    if (body && typeof body === 'object') {
+      const detail = body as { message?: unknown; error?: unknown };
+      if (typeof detail.message === 'string') message = detail.message;
+      if (typeof detail.error === 'string') code = detail.error;
+    }
+    throw new ApiError(message, response.status, code);
   }
 
-  return (await resp.json()) as T;
+  const body = parseBody();
+  if (body === undefined || body === null) {
+    throw new ApiError(
+      '后端返回了无效或空的 JSON 响应，请稍后重试。',
+      response.status,
+      'invalid_response',
+    );
+  }
+  return body as T;
 }
 
 /**

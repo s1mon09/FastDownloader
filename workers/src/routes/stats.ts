@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import catalogData from '../data/catalog.json';
-import { getStats } from '../statsStore';
+import { getStatsForDisplay } from '../statsStore';
 
 /**
  * 下载统计路由
@@ -36,7 +36,7 @@ const HIDDEN_IDS = new Set(catalog.filter((e) => e.hidden).map((e) => e.id));
  * 无数据时返回 lastUpdated: null，避免用当前时间戳误导调用方以为已有数据。
  */
 stats.get('/', async (c) => {
-  const s = await getStats(c.env);
+  const s = await getStatsForDisplay(c.env);
   c.header('Cache-Control', STATS_CACHE_CONTROL);
   return c.json({
     data: {
@@ -54,7 +54,7 @@ stats.get('/', async (c) => {
  * 路由注册顺序：放在 `/:id` 之前，避免参数路由意外捕获 "top"。
  */
 stats.get('/top/ranked', async (c) => {
-  const s = await getStats(c.env);
+  const s = await getStatsForDisplay(c.env);
   const entries = catalog
     .filter((item) => !item.hidden)
     .map((item) => {
@@ -85,7 +85,7 @@ stats.get('/top/ranked', async (c) => {
  */
 stats.get('/:id', async (c) => {
   const softwareId = c.req.param('id');
-  const s = await getStats(c.env);
+  const s = await getStatsForDisplay(c.env);
   // 仅取自有属性：software 为 JSON 反序列化得到的普通对象，
   // 直接下标访问 `__proto__` / `constructor` 会命中原型链上的对象而非统计数据。
   const st = Object.prototype.hasOwnProperty.call(s.software ?? {}, softwareId)

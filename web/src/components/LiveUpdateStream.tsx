@@ -31,6 +31,17 @@ function eventKey(event: LiveUpdateEvent): string {
   return `${event.id}@${event.version}`;
 }
 
+function isLiveUpdateEvent(value: unknown): value is LiveUpdateEvent {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const event = value as Partial<LiveUpdateEvent>;
+  return typeof event.id === 'string' && event.id.length > 0 && event.id.length <= 200
+    && typeof event.name === 'string' && event.name.length <= 200
+    && typeof event.version === 'string' && event.version.length > 0 && event.version.length <= 100
+    && typeof event.previousVersion === 'string' && event.previousVersion.length <= 100
+    && typeof event.at === 'string' && event.at.length <= 40
+    && Number.isFinite(Date.parse(event.at));
+}
+
 const STATUS_TEXT: Record<StreamStatus, string> = {
   connecting: '连接中…',
   live: '实时',
@@ -52,7 +63,7 @@ export default function LiveUpdateStream() {
       setEvents((prev) => {
         const map = new Map(prev.map((event) => [eventKey(event), event]));
         for (const event of incoming) {
-          if (!event || typeof event.id !== 'string') continue;
+          if (!isLiveUpdateEvent(event)) continue;
           const key = eventKey(event);
           if (!map.has(key)) map.set(key, event);
         }
@@ -66,8 +77,8 @@ export default function LiveUpdateStream() {
       try {
         const data = JSON.parse(raw);
         // snapshot 是 { updatedAt, events }，update 是单条事件
-        if (Array.isArray(data?.events)) return data.events;
-        return data && typeof data.id === 'string' ? [data] : [];
+        if (Array.isArray(data?.events)) return data.events.filter(isLiveUpdateEvent);
+        return isLiveUpdateEvent(data) ? [data] : [];
       } catch {
         return [];
       }

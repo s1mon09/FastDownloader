@@ -4,7 +4,7 @@ import { softwareSlug } from '../../../shared/constants';
 import { scoreEntry } from '../../../shared/search';
 import localCatalog from '../data/catalog.json';
 import { getSyncedCatalog, normalizeVersion } from '../sync';
-import { getReports, reportHideThreshold, isReportActive } from '../reportStore';
+import { getReportsForDisplay, reportHideThreshold, isReportActive } from '../reportStore';
 
 /**
  * 目录路由
@@ -106,7 +106,7 @@ async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
  * 用 hasOwnProperty 读取计数，避免 `__proto__` / `constructor` 等原型链键被误判。
  */
 async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<SoftwareEntry[]> {
-  const reports = await getReports(env);
+  const reports = await getReportsForDisplay(env);
   const threshold = reportHideThreshold(env);
   return entries.map((e) => {
     const syncType = e.versionSync?.type ?? 'static';
@@ -631,7 +631,15 @@ catalog.get('/:id/versions', async (c) => {
   const cacheKey = `versions:v7:${id}`;
 
   // 1. KV 缓存命中
-  const cached = await c.env.CATALOG_CACHE.get<VersionsResponse>(cacheKey, 'json');
+  let cached: VersionsResponse | null = null;
+  try {
+    cached = await c.env.CATALOG_CACHE.get<VersionsResponse>(cacheKey, 'json');
+  } catch (error) {
+    console.warn(
+      `[catalog] history cache unavailable for ${id}; refreshing from source`,
+      error instanceof Error ? error.message : String(error),
+    );
+  }
   if (cached) {
     c.header('Cache-Control', VERSIONS_CACHE_CONTROL);
     return c.json(cached satisfies VersionsResponse);

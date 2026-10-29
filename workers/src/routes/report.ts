@@ -4,7 +4,7 @@ import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 import { softwareSlug } from '../../../shared/constants';
 import { buildPowInput, sha256Hex, verifyPow, POW_VERSION, DEFAULT_POW_DIFFICULTY } from '../../../shared/pow';
-import { getReports, recordFailureReport, reportHideThreshold, isReportActive } from '../reportStore';
+import { getReportsForDisplay, recordFailureReport, reportHideThreshold, isReportActive } from '../reportStore';
 import { isOriginAllowed, resolveAllowedOrigins } from '../origins';
 import { verifySourceReachability } from './download';
 
@@ -188,7 +188,7 @@ report.post('/:id', async (c) => {
  * 返回按上报次数降序的列表与当前生效阈值，便于站长/运营查看哪些软件被标记。
  */
 report.get('/', async (c) => {
-  const reports = await getReports(c.env);
+  const reports = await getReportsForDisplay(c.env);
   const threshold = reportHideThreshold(c.env);
   const synced = await getSyncedCatalog(c.env, catalog);
   const nameById = new Map(synced.map((s) => [s.id, s.name]));

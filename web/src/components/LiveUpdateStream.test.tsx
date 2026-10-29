@@ -104,6 +104,23 @@ describe('实时更新流组件', () => {
     expect(screen.getByText('v1.1.0 → v1.2.0')).toBeTruthy();
   });
 
+  it('忽略字段类型错误或无效时间戳的 SSE 事件', () => {
+    renderStream();
+    const source = FakeEventSource.instances[0];
+    emit(source, 'snapshot', JSON.stringify({
+      updatedAt: snapshot.updatedAt,
+      events: [
+        snapshot.events[0],
+        { id: 'bad-name', name: { value: '不应渲染' }, version: '1.0.0', previousVersion: '', at: snapshot.updatedAt },
+        { id: 'bad-date', name: '无效时间', version: '1.0.0', previousVersion: '', at: 'not-a-date' },
+      ],
+    }));
+
+    expect(screen.getByText('示例软件')).toBeTruthy();
+    expect(screen.queryByText('不应渲染')).toBeNull();
+    expect(screen.queryByText('无效时间')).toBeNull();
+  });
+
   it('服务端主动结束连接时状态回到连接中，卸载时关闭连接', () => {
     const view = renderStream();
     const source = FakeEventSource.instances[0];

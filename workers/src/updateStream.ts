@@ -36,6 +36,18 @@ export function updateEventKey(event: UpdateEvent): string {
   return `${event.id}@${event.version}`;
 }
 
+function isUpdateEvent(value: unknown): value is UpdateEvent {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const event = value as Partial<UpdateEvent>;
+  return typeof event.id === 'string'
+    && event.id.length > 0 && event.id.length <= 200
+    && typeof event.name === 'string' && event.name.length <= 200
+    && typeof event.version === 'string' && event.version.length > 0 && event.version.length <= 100
+    && typeof event.previousVersion === 'string' && event.previousVersion.length <= 100
+    && typeof event.at === 'string' && event.at.length <= 40
+    && Number.isFinite(Date.parse(event.at));
+}
+
 /** 读取事件流；KV 不可用或数据损坏时返回空流，调用方无需额外容错 */
 export async function readUpdateStream(env: Env): Promise<UpdateStreamSnapshot> {
   try {
@@ -43,15 +55,14 @@ export async function readUpdateStream(env: Env): Promise<UpdateStreamSnapshot> 
     if (!raw || typeof raw !== 'object') return { updatedAt: '', events: [] };
     const data = raw as Partial<UpdateStreamSnapshot>;
     const events = Array.isArray(data.events)
-      ? data.events.filter((event): event is UpdateEvent => (
-        Boolean(event)
-        && typeof event.id === 'string'
-        && typeof event.version === 'string'
-        && typeof event.at === 'string'
-      ))
+      ? data.events.filter(isUpdateEvent)
       : [];
     return {
-      updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
+      updatedAt: typeof data.updatedAt === 'string'
+        && data.updatedAt.length <= 40
+        && (data.updatedAt === '' || Number.isFinite(Date.parse(data.updatedAt)))
+        ? data.updatedAt
+        : '',
       events: events.slice(0, MAX_EVENTS),
     };
   } catch {

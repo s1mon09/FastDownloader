@@ -1463,13 +1463,13 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
 }
 
 /**
- * 获取同步后的目录（优先 KV 缓存，回退本地 catalog）
+ * 严格读取同步后的目录（优先 KV 缓存，KV 错误向调用方抛出）
  *
  * 与 catalog.ts 的 getCatalog 配合：
  *   - catalog.ts 调用此函数获取最新目录
  *   - 若 KV 中无同步结果，使用本地 catalog.json（版本号可能过期但可用）
  */
-export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
+async function getSyncedCatalogStrict(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
   const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(SYNCED_CATALOG_KEY, 'json');
   if (!cached || !Array.isArray(cached) || cached.length === 0) {
     return localCatalog;
@@ -1503,6 +1503,19 @@ export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]):
   });
 }
 
+/** 只读 API 使用：KV 快照损坏或暂不可用时回退打包目录，避免整站目录接口 500。 */
+export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
+  try {
+    return await getSyncedCatalogStrict(env, localCatalog);
+  } catch (error) {
+    console.warn(
+      '[catalog] synced snapshot unavailable; serving local catalog',
+      error instanceof Error ? error.message : String(error),
+    );
+    return localCatalog;
+  }
+}
+
 /**
  * 批量同步所有可同步软件
  *
@@ -1522,7 +1535,7 @@ export async function syncAll(
   let baseCatalog = localCatalog;
   let canPersistSnapshot = true;
   try {
-    baseCatalog = await getSyncedCatalog(env, localCatalog);
+    baseCatalog = await getSyncedCatalogStrict(env, localCatalog);
   } catch (e) {
     canPersistSnapshot = false;
     console.error(
@@ -1636,7 +1649,7 @@ export async function syncBatch(
   let baseCatalog = localCatalog;
   let canPersistSnapshot = true;
   try {
-    baseCatalog = await getSyncedCatalog(env, localCatalog);
+    baseCatalog = await getSyncedCatalogStrict(env, localCatalog);
   } catch (e) {
     canPersistSnapshot = false;
     console.error(
@@ -1764,7 +1777,7 @@ export async function syncSingle(
   let baseCatalog = localCatalog;
   let canPersistSnapshot = true;
   try {
-    baseCatalog = await getSyncedCatalog(env, localCatalog);
+    baseCatalog = await getSyncedCatalogStrict(env, localCatalog);
   } catch (e) {
     canPersistSnapshot = false;
     console.error(

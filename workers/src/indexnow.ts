@@ -58,17 +58,34 @@ const EMPTY_STATS: IndexNowStats = {
 async function readStats(env: Env): Promise<IndexNowStats> {
   try {
     const raw = await env.CATALOG_CACHE.get(STATS_KEY, 'json');
-    if (!raw || typeof raw !== 'object') return { ...EMPTY_STATS };
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...EMPTY_STATS };
     const data = raw as Partial<IndexNowStats>;
     return {
-      lastAt: typeof data.lastAt === 'string' ? data.lastAt : '',
-      lastUrls: typeof data.lastUrls === 'number' ? data.lastUrls : 0,
-      lastIndexNowOk: Boolean(data.lastIndexNowOk),
-      totalRuns: typeof data.totalRuns === 'number' ? data.totalRuns : 0,
-      totalUrls: typeof data.totalUrls === 'number' ? data.totalUrls : 0,
+      lastAt: typeof data.lastAt === 'string' && Number.isFinite(Date.parse(data.lastAt)) ? data.lastAt : '',
+      lastUrls: Number.isSafeInteger(data.lastUrls) && (data.lastUrls ?? -1) >= 0 ? data.lastUrls! : 0,
+      lastIndexNowOk: typeof data.lastIndexNowOk === 'boolean' ? data.lastIndexNowOk : false,
+      totalRuns: Number.isSafeInteger(data.totalRuns) && (data.totalRuns ?? -1) >= 0 ? data.totalRuns! : 0,
+      totalUrls: Number.isSafeInteger(data.totalUrls) && (data.totalUrls ?? -1) >= 0 ? data.totalUrls! : 0,
     };
   } catch {
     return { ...EMPTY_STATS };
+  }
+}
+
+/** 仅接受本站首页与软件详情页，避免损坏/篡改的 KV 队列提交第三方 URL。 */
+function isSubmittableUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 2048) return false;
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:'
+      && url.origin === SITE_ORIGIN
+      && url.username === ''
+      && url.password === ''
+      && url.search === ''
+      && url.hash === ''
+      && (url.pathname === '/' || /^\/software\/[^/]+\/$/.test(url.pathname));
+  } catch {
+    return false;
   }
 }
 
@@ -77,7 +94,7 @@ export async function readPendingUrls(env: Env): Promise<string[]> {
   try {
     const raw = await env.CATALOG_CACHE.get(PENDING_KEY, 'json');
     if (!Array.isArray(raw)) return [];
-    return raw.filter((url): url is string => typeof url === 'string').slice(0, MAX_PENDING);
+    return raw.filter(isSubmittableUrl).slice(0, MAX_PENDING);
   } catch {
     return [];
   }
@@ -103,7 +120,8 @@ export function softwareUrl(id: string): string {
  * 失败不抛出异常（搜索引擎提交不应影响同步主流程），返回是否成功。
  */
 export async function submitUrls(urls: string[]): Promise<boolean> {
-  if (urls.length === 0) return true;
+  const safeUrls = urls.filter(isSubmittableUrl).slice(0, MAX_URLS_PER_REQUEST);
+  if (safeUrls.length === 0) return true;
   try {
     const res = await fetch(INDEXNOW_ENDPOINT, {
       method: 'POST',
@@ -112,7 +130,7 @@ export async function submitUrls(urls: string[]): Promise<boolean> {
         host: new URL(SITE_ORIGIN).host,
         key: INDEXNOW_KEY,
         keyLocation: `${SITE_ORIGIN}/${INDEXNOW_KEY}.txt`,
-        urlList: urls.slice(0, MAX_URLS_PER_REQUEST),
+        urlList: safeUrls,
       }),
     });
     return res.ok;

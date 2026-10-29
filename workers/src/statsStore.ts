@@ -51,14 +51,50 @@ async function readLegacy(env: Env, ids: string[]): Promise<StatsV2> {
 
   const software: Record<string, SoftwareStats> = {};
   for (const [id, s] of pairs) {
-    if (s && (s.downloads ?? 0) > 0) {
-      software[id] = { downloads: s.downloads, lastDownloaded: s.lastDownloaded ?? null };
+    if (s && typeof s === 'object' && Number.isSafeInteger(s.downloads) && s.downloads > 0) {
+      software[id] = {
+        downloads: s.downloads,
+        lastDownloaded: typeof s.lastDownloaded === 'string' ? s.lastDownloaded : null,
+      };
     }
   }
 
   return {
-    totalDownloads: global?.totalDownloads ?? 0,
-    lastUpdated: global?.lastUpdated ?? null,
+    totalDownloads:
+      global && Number.isSafeInteger(global.totalDownloads) && global.totalDownloads! >= 0
+        ? global.totalDownloads!
+        : 0,
+    lastUpdated: typeof global?.lastUpdated === 'string' ? global.lastUpdated : null,
+    software,
+  };
+}
+
+/** 验证并规范化有效 JSON 快照，避免 KV 中的旧/手工数据违背 StatsV2 契约。 */
+function normalizeStats(value: unknown): StatsV2 | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const candidate = value as Partial<StatsV2>;
+  if (!candidate.software || typeof candidate.software !== 'object' || Array.isArray(candidate.software)) {
+    return null;
+  }
+
+  const software = Object.create(null) as Record<string, SoftwareStats>;
+  for (const [id, item] of Object.entries(candidate.software)) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+    const record = item as Partial<SoftwareStats>;
+    if (!Number.isSafeInteger(record.downloads) || (record.downloads ?? -1) < 0) continue;
+    if (record.downloads! === 0) continue;
+    software[id] = {
+      downloads: record.downloads!,
+      lastDownloaded: typeof record.lastDownloaded === 'string' ? record.lastDownloaded : null,
+    };
+  }
+
+  return {
+    totalDownloads:
+      Number.isSafeInteger(candidate.totalDownloads) && (candidate.totalDownloads ?? -1) >= 0
+        ? candidate.totalDownloads!
+        : 0,
+    lastUpdated: typeof candidate.lastUpdated === 'string' ? candidate.lastUpdated : null,
     software,
   };
 }
@@ -69,9 +105,8 @@ async function readLegacy(env: Env, ids: string[]): Promise<StatsV2> {
  */
 export async function getStats(env: Env): Promise<StatsV2> {
   const current = await env.CATALOG_CACHE.get<StatsV2>(STATS_KEY, 'json');
-  if (current && typeof current === 'object' && current.software) {
-    return current;
-  }
+  const normalized = normalizeStats(current);
+  if (normalized) return normalized;
 
   const ids = (catalogData as SoftwareEntry[]).map((s) => s.id);
   const migrated = await readLegacy(env, ids);
@@ -83,6 +118,19 @@ export async function getStats(env: Env): Promise<StatsV2> {
     // 回写失败不影响本次读取，下次读取会再次尝试迁移
   }
   return migrated;
+}
+
+/** 供只读统计接口使用：KV 故障时返回空展示快照，不让非关键统计拖垮页面。 */
+export async function getStatsForDisplay(env: Env): Promise<StatsV2> {
+  try {
+    return await getStats(env);
+  } catch (error) {
+    console.warn(
+      '[stats] snapshot unavailable; serving empty display statistics',
+      error instanceof Error ? error.message : String(error),
+    );
+    return { totalDownloads: 0, lastUpdated: null, software: {} };
+  }
 }
 
 /**

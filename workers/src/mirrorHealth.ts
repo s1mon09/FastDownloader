@@ -103,9 +103,35 @@ async function readStored(env: Env): Promise<StoredMirrorHealth> {
     const value = await env.CATALOG_CACHE.get(KV_KEY, 'json');
     if (!value || typeof value !== 'object') return { updatedAt: '', series: [] };
     const data = value as Partial<StoredMirrorHealth>;
+    const series = Array.isArray(data.series)
+      ? data.series.flatMap((item): StoredMirrorSeries[] => {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) return [];
+          const candidate = item as Partial<StoredMirrorSeries>;
+          if (
+            typeof candidate.id !== 'string'
+            || typeof candidate.name !== 'string'
+            || typeof candidate.url !== 'string'
+            || !Array.isArray(candidate.samples)
+          ) return [];
+          const samples = candidate.samples.filter((sample): sample is MirrorHealthPoint => {
+            if (!sample || typeof sample !== 'object' || Array.isArray(sample)) return false;
+            const point = sample as Partial<MirrorHealthPoint>;
+            return typeof point.t === 'string'
+              && typeof point.ok === 'boolean'
+              && typeof point.latency === 'number'
+              && Number.isFinite(point.latency)
+              && point.latency >= 0
+              && typeof point.status === 'number'
+              && Number.isFinite(point.status)
+              && point.status >= 0
+              && point.status <= 599;
+          });
+          return [{ id: candidate.id, name: candidate.name, url: candidate.url, samples }];
+        })
+      : [];
     return {
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
-      series: Array.isArray(data.series) ? data.series : [],
+      series,
       cursor: typeof data.cursor === 'number' && Number.isFinite(data.cursor) ? data.cursor : 0,
     };
   } catch {
