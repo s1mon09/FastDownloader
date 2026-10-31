@@ -157,8 +157,9 @@ describe('SSE 接口', () => {
 });
 
 describe('搜索引擎提交统计', () => {
-  it('提交失败时进入待重试队列，成功后清空并累计统计', async () => {
-    const env = createEnv();
+  it('提交失败时进入待重试队列并退避，退避到期后重试成功则清空', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
 
     // 第一次：IndexNow 返回 500，提交失败
     vi.stubGlobal('fetch', async () => new Response('', { status: 500 }));
@@ -171,10 +172,21 @@ describe('搜索引擎提交统计', () => {
     let status = await readIndexNowStatus(env);
     expect(status.stats.totalRuns).toBe(1);
     expect(status.stats.lastIndexNowOk).toBe(false);
+    expect(status.stats.lastStatus).toBe(500);
     expect(status.pendingCount).toBe(2);
 
-    // 第二次：无新变化，但待重试队列应被重发；成功后清空
-    vi.stubGlobal('fetch', async () => new Response('', { status: 200 }));
+    // 退避期内：即使没有新变化也不会重发同一批 URL
+    const fetchSpy = vi.fn(async () => new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(await submitChangedSoftware([], env)).toBe(0);
+    expect(fetchSpy).not.toHaveBeenCalled();
+
+    // 退避到期后：无新变化也重发待重试队列，成功后清空
+    kv.store.set('indexnow:pending:v1', JSON.stringify({
+      urls: pending,
+      attempts: 1,
+      nextRetryAt: new Date(Date.now() - 1000).toISOString(),
+    }));
     const second = await submitChangedSoftware([], env);
     expect(second).toBe(2);
     expect(await readPendingUrls(env)).toEqual([]);
@@ -182,8 +194,30 @@ describe('搜索引擎提交统计', () => {
     status = await readIndexNowStatus(env);
     expect(status.stats.totalRuns).toBe(2);
     expect(status.stats.lastIndexNowOk).toBe(true);
+    expect(status.stats.lastStatus).toBe(200);
     expect(status.stats.totalUrls).toBe(4);
     expect(status.pendingCount).toBe(0);
+  });
+
+  it('新增变化时不受旧队列退避时间影响，失败后合并两批 URL', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    kv.store.set('indexnow:pending:v1', JSON.stringify({
+      urls: ['https://kodao.site/software/legacy/'],
+      attempts: 3,
+      nextRetryAt: new Date(Date.now() + 60_000).toISOString(),
+    }));
+
+    vi.stubGlobal('fetch', async () => new Response('', { status: 429 }));
+    const submitted = await submitChangedSoftware([syncResult('demo', '1.0.0', '1.1.0')], env);
+    expect(submitted).toBe(2); // 首页 + 新变化的详情页（旧队列尚未到期）
+
+    const state = JSON.parse(kv.store.get('indexnow:pending:v1')!);
+    expect(state.urls).toContain('https://kodao.site/software/legacy/');
+    expect(state.urls).toContain('https://kodao.site/software/demo/');
+    expect(state.attempts).toBe(4);
+    expect(Number.isFinite(Date.parse(state.nextRetryAt))).toBe(true);
+    expect((await readIndexNowStatus(env)).stats.lastStatus).toBe(429);
   });
 
   it('无变化且无待重试时不发起任何请求', async () => {
@@ -234,6 +268,7 @@ describe('搜索引擎提交统计', () => {
     expect(res.status).toBe(200);
     const body: any = await res.json();
     expect(body.stats.totalRuns).toBe(1);
+    expect(body.stats.lastStatus).toBe(503);
     expect(body.pendingCount).toBe(2);
     expect(body.pendingSample.length).toBeLessThanOrEqual(10);
   });

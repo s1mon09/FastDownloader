@@ -29,6 +29,11 @@ const MAX_URLS_PER_REQUEST = 10000;
 /** 待重试队列上限：只保留最近一次提交失败的 URL，避免 KV 值膨胀 */
 const MAX_PENDING = 200;
 
+/** 首次重试等待时间；之后按次数翻倍，避免失败后每 10 分钟重复提交同一批 URL */
+const RETRY_BASE_MS = 15 * 60 * 1000;
+/** 退避上限，防止长期失败时预约时间无限延后 */
+const RETRY_MAX_MS = 6 * 60 * 60 * 1000;
+
 /** 提交统计的 KV 键 */
 const STATS_KEY = 'indexnow:stats:v1';
 /** 待重试 URL 的 KV 键 */
@@ -41,6 +46,8 @@ export interface IndexNowStats {
   lastUrls: number;
   /** IndexNow 通道最后一次是否成功 */
   lastIndexNowOk: boolean;
+  /** 最后一次提交的 HTTP 状态码；网络异常为 0，便于排查 403/429 等失败原因 */
+  lastStatus: number;
   /** 累计提交次数 */
   totalRuns: number;
   /** 累计提交 URL 数（含重复提交） */
@@ -51,9 +58,25 @@ const EMPTY_STATS: IndexNowStats = {
   lastAt: '',
   lastUrls: 0,
   lastIndexNowOk: false,
+  lastStatus: 0,
   totalRuns: 0,
   totalUrls: 0,
 };
+
+/** 待重试队列的存储结构（含退避信息）；旧版纯数组也会被兼容读取 */
+interface PendingState {
+  urls: string[];
+  /** 已连续失败次数，用于计算退避间隔 */
+  attempts: number;
+  /** 下次允许重试的时间（ISO）；空字符串表示立即可重试 */
+  nextRetryAt: string;
+}
+
+/** 按失败次数计算退避间隔：15 分钟起翻倍，上限 6 小时 */
+function retryDelayMs(attempts: number): number {
+  const exponent = Math.min(Math.max(0, attempts - 1), 6);
+  return Math.min(RETRY_BASE_MS * 2 ** exponent, RETRY_MAX_MS);
+}
 
 async function readStats(env: Env): Promise<IndexNowStats> {
   try {
@@ -64,6 +87,8 @@ async function readStats(env: Env): Promise<IndexNowStats> {
       lastAt: typeof data.lastAt === 'string' && Number.isFinite(Date.parse(data.lastAt)) ? data.lastAt : '',
       lastUrls: Number.isSafeInteger(data.lastUrls) && (data.lastUrls ?? -1) >= 0 ? data.lastUrls! : 0,
       lastIndexNowOk: typeof data.lastIndexNowOk === 'boolean' ? data.lastIndexNowOk : false,
+      lastStatus: Number.isSafeInteger(data.lastStatus) && (data.lastStatus ?? -1) >= 0
+        && (data.lastStatus ?? 600) <= 599 ? data.lastStatus! : 0,
       totalRuns: Number.isSafeInteger(data.totalRuns) && (data.totalRuns ?? -1) >= 0 ? data.totalRuns! : 0,
       totalUrls: Number.isSafeInteger(data.totalUrls) && (data.totalUrls ?? -1) >= 0 ? data.totalUrls! : 0,
     };
@@ -89,15 +114,32 @@ function isSubmittableUrl(value: unknown): value is string {
   }
 }
 
-/** 读取上一次提交失败、等待下次一并重试的 URL */
-export async function readPendingUrls(env: Env): Promise<string[]> {
+/** 读取待重试队列（URL + 退避信息），兼容旧版纯数组格式 */
+async function readPendingState(env: Env): Promise<PendingState> {
+  const empty: PendingState = { urls: [], attempts: 0, nextRetryAt: '' };
   try {
     const raw = await env.CATALOG_CACHE.get(PENDING_KEY, 'json');
-    if (!Array.isArray(raw)) return [];
-    return raw.filter(isSubmittableUrl).slice(0, MAX_PENDING);
+    if (Array.isArray(raw)) {
+      return { ...empty, urls: raw.filter(isSubmittableUrl).slice(0, MAX_PENDING) };
+    }
+    if (!raw || typeof raw !== 'object') return empty;
+    const data = raw as Partial<{ urls: unknown; attempts: unknown; nextRetryAt: unknown }>;
+    const urls = Array.isArray(data.urls) ? data.urls.filter(isSubmittableUrl).slice(0, MAX_PENDING) : [];
+    return {
+      urls,
+      attempts: Number.isSafeInteger(data.attempts) && (data.attempts as number) >= 0 ? data.attempts as number : 0,
+      nextRetryAt: typeof data.nextRetryAt === 'string' && Number.isFinite(Date.parse(data.nextRetryAt))
+        ? data.nextRetryAt
+        : '',
+    };
   } catch {
-    return [];
+    return empty;
   }
+}
+
+/** 读取上一次提交失败、等待下次一并重试的 URL */
+export async function readPendingUrls(env: Env): Promise<string[]> {
+  return (await readPendingState(env)).urls;
 }
 
 /** 供状态接口使用：提交统计 + 待重试队列概览 */
@@ -115,13 +157,19 @@ export function softwareUrl(id: string): string {
   return `${SITE_ORIGIN}/software/${encodeURIComponent(id)}/`;
 }
 
+interface SubmitOutcome {
+  ok: boolean;
+  /** HTTP 状态码；网络异常时为 0 */
+  status: number;
+}
+
 /**
  * 提交同一 host 的一批 URL。
- * 失败不抛出异常（搜索引擎提交不应影响同步主流程），返回是否成功。
+ * 失败不抛出异常（搜索引擎提交不应影响同步主流程），返回结果与状态码供排查。
  */
-export async function submitUrls(urls: string[]): Promise<boolean> {
+export async function submitUrls(urls: string[]): Promise<SubmitOutcome> {
   const safeUrls = urls.filter(isSubmittableUrl).slice(0, MAX_URLS_PER_REQUEST);
-  if (safeUrls.length === 0) return true;
+  if (safeUrls.length === 0) return { ok: true, status: 200 };
   try {
     const res = await fetch(INDEXNOW_ENDPOINT, {
       method: 'POST',
@@ -133,9 +181,9 @@ export async function submitUrls(urls: string[]): Promise<boolean> {
         urlList: safeUrls,
       }),
     });
-    return res.ok;
+    return { ok: res.ok, status: res.status };
   } catch {
-    return false;
+    return { ok: false, status: 0 };
   }
 }
 
@@ -157,8 +205,9 @@ export async function submitToBaidu(_urls: string[], token?: string): Promise<bo
  * 同步结果中挑出版本真正发生变化的软件，连同首页一起提交到各搜索引擎。
  * 页面 URL 不变但内容已更新，正是主动提交适合的场景。
  *
- * 上一次提交失败的 URL 会存入 KV，并在本次与新增 URL 合并后重试：
- * 只发一次请求，重试不会额外增加单次调用的子请求数。
+ * 上一次提交失败的 URL 会存入 KV，并按失败次数指数退避（15 分钟起翻倍、上限 6 小时）：
+ * 只有退避到期或出现新变化时才重新提交，且与新增 URL 合并为一次请求，
+ * 既不会每 10 分钟的 cron 重复提交同一批 URL，也不会额外增加子请求。
  * 提交结果写入统计，供 `GET /api/indexnow` 查看。
  *
  * @returns 实际提交的 URL 数量（无变化且无待重试项时为 0）
@@ -168,17 +217,32 @@ export async function submitChangedSoftware(results: SyncResult[], env: Env): Pr
     .filter((r) => r.ok && r.newVersion && r.newVersion !== r.oldVersion)
     .map((r) => softwareUrl(r.id));
 
-  const pending = await readPendingUrls(env);
-  if (changed.length === 0 && pending.length === 0) return 0;
+  const pending = await readPendingState(env);
+  const now = Date.now();
+  const retryDue = pending.urls.length > 0
+    && (pending.nextRetryAt === '' || Date.parse(pending.nextRetryAt) <= now);
+  // 没有新变化、待重试项也还没到退避时间时直接跳过，避免每 10 分钟重发同一批 URL
+  if (changed.length === 0 && !retryDue) return 0;
 
-  // 首页 + 新变化 + 待重试，去重后一次提交
-  const urls = [...new Set([`${SITE_ORIGIN}/`, ...changed, ...pending])].slice(0, MAX_URLS_PER_REQUEST);
+  // 首页 + 新变化 + 到期的待重试，去重后一次提交
+  const urls = [...new Set([
+    `${SITE_ORIGIN}/`,
+    ...changed,
+    ...(retryDue ? pending.urls : []),
+  ])].slice(0, MAX_URLS_PER_REQUEST);
 
-  const indexNowOk = await submitUrls(urls);
+  const outcome = await submitUrls(urls);
 
-  // 提交失败就把这批 URL 留到下次一并重试（成功则清空）
+  // 提交失败就把这批 URL 连同尚未到期的旧队列留到下次一并重试（成功则清空）
   try {
-    await env.CATALOG_CACHE.put(PENDING_KEY, JSON.stringify(indexNowOk ? [] : urls.slice(0, MAX_PENDING)));
+    const next: PendingState = outcome.ok
+      ? { urls: [], attempts: 0, nextRetryAt: '' }
+      : {
+        urls: [...new Set([...urls, ...pending.urls])].slice(0, MAX_PENDING),
+        attempts: pending.attempts + 1,
+        nextRetryAt: new Date(now + retryDelayMs(pending.attempts + 1)).toISOString(),
+      };
+    await env.CATALOG_CACHE.put(PENDING_KEY, JSON.stringify(next));
   } catch {
     /* 统计与重试队列写入失败不影响同步主流程 */
   }
@@ -187,7 +251,8 @@ export async function submitChangedSoftware(results: SyncResult[], env: Env): Pr
   const stats: IndexNowStats = {
     lastAt: new Date().toISOString(),
     lastUrls: urls.length,
-    lastIndexNowOk: indexNowOk,
+    lastIndexNowOk: outcome.ok,
+    lastStatus: outcome.status,
     totalRuns: previous.totalRuns + 1,
     totalUrls: previous.totalUrls + urls.length,
   };
