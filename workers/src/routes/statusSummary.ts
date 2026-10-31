@@ -11,6 +11,7 @@ import {
 } from '../sync';
 import { getMirrorHealth } from '../mirrorHealth';
 import { getReportsForDisplay, isReportActive, reportHideThreshold } from '../reportStore';
+import { readIndexNowStatus } from '../indexnow';
 import { createWeakEtag, matchesEtag } from '../httpCache';
 
 const statusSummary = new Hono<{ Bindings: Env }>();
@@ -60,7 +61,7 @@ function dailyTrend(data: Awaited<ReturnType<typeof getMirrorHealth>>['data']) {
 statusSummary.get('/', async (c) => {
   const catalog = localCatalog as SoftwareEntry[];
   const now = Date.now();
-  const [syncedCatalog, syncHealth, syncFailures, retryQueue, mirror24, mirror7, reports] = await Promise.all([
+  const [syncedCatalog, syncHealth, syncFailures, retryQueue, mirror24, mirror7, reports, indexnow] = await Promise.all([
     getSyncedCatalog(c.env, catalog),
     getSyncHealth(c.env),
     getSyncFailures(c.env),
@@ -68,6 +69,7 @@ statusSummary.get('/', async (c) => {
     getMirrorHealth(c.env, 24),
     getMirrorHealth(c.env, 168),
     getReportsForDisplay(c.env),
+    readIndexNowStatus(c.env),
   ]);
 
   const persistentFailures = derivePersistentFailures(syncFailures);
@@ -170,6 +172,8 @@ statusSummary.get('/', async (c) => {
     persistentFailures,
     retries,
     confirmedReports.length,
+    indexnow.stats.lastAt,
+    indexnow.pendingCount,
   ]);
   c.header('ETag', etag);
   if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
@@ -220,6 +224,14 @@ statusSummary.get('/', async (c) => {
       active: activeReports,
       confirmed: confirmedReports.length,
       observing: activeReports.filter((item) => !item.unavailable).length,
+    },
+    // 搜索推送状态：只作展示，不参与整体健康判定（推送失败不影响下载）
+    indexnow: {
+      lastAt: indexnow.stats.lastAt,
+      lastUrls: indexnow.stats.lastUrls,
+      ok: indexnow.stats.lastIndexNowOk,
+      pendingCount: indexnow.pendingCount,
+      totalRuns: indexnow.stats.totalRuns,
     },
     events,
   });

@@ -138,6 +138,11 @@ export default function StatusDashboard() {
             <span>目录 {summary.health.catalogCount} 条</span>
             <span>状态生成：{formatTime(summary.generatedAt)}</span>
             <span>镜像采样：{formatTime(summary.freshness.mirrors)}</span>
+            <span>
+              搜索推送：{summary.indexnow?.lastAt
+                ? `${formatTime(summary.indexnow.lastAt)}${summary.indexnow.pendingCount > 0 ? ` · ${summary.indexnow.pendingCount} 个待重试` : ''}`
+                : '等待首次提交'}
+            </span>
           </div>
 
           <div className="status-dashboard-section">

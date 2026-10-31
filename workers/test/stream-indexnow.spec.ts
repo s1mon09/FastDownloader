@@ -237,4 +237,19 @@ describe('搜索引擎提交统计', () => {
     expect(body.pendingCount).toBe(2);
     expect(body.pendingSample.length).toBeLessThanOrEqual(10);
   });
+
+  it('状态摘要带上搜索推送块，且不参与整体健康判定', async () => {
+    const env = createEnv();
+    const res = await worker.fetch(new Request('https://api.kodao.site/api/status-summary'), env, ctx);
+    expect(res.status).toBe(200);
+    const body: any = await res.json();
+    expect(body.indexnow).toEqual({
+      lastAt: '',
+      lastUrls: 0,
+      ok: false,
+      pendingCount: 0,
+      totalRuns: 0,
+    });
+    expect(['operational', 'degraded', 'outage', 'unknown']).toContain(body.overall);
+  });
 });

@@ -314,6 +314,14 @@ export interface StatusSummaryResponse {
     confirmed: number;
     observing: number;
   };
+  /** 搜索推送状态（IndexNow），仅展示，不影响整体健康判定 */
+  indexnow?: {
+    lastAt: string;
+    lastUrls: number;
+    ok: boolean;
+    pendingCount: number;
+    totalRuns: number;
+  };
   events: { at: string; type: string; level: StatusLevel; title: string; detail: string }[];
 }
 

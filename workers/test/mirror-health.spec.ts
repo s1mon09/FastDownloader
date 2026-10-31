@@ -88,8 +88,10 @@ describe('镜像健康探测分批轮转', () => {
   it('历史快照中的畸形主机/样本被逐项跳过，不影响其他镜像状态', async () => {
     const kv = createKvMock();
     const env = createEnv(kv);
+    // 样本时间用「刚刚」，否则会随日期推移落到 24 小时窗口外，导致用例失效
+    const fresh = new Date(Date.now() - 60_000).toISOString();
     kv.store.set(HEALTH_KEY, JSON.stringify({
-      updatedAt: '2026-10-29T00:00:00.000Z',
+      updatedAt: fresh,
       series: [
         { id: 'broken', name: 'Broken', url: 'https://broken.example', samples: 'not-an-array' },
         null,
@@ -98,7 +100,7 @@ describe('镜像健康探测分批轮转', () => {
           name: 'Healthy',
           url: 'https://healthy.example',
           samples: [
-            { t: '2026-10-29T00:00:00.000Z', ok: true, latency: 12, status: 200 },
+            { t: fresh, ok: true, latency: 12, status: 200 },
             { t: 'bad-sample', ok: 'yes', latency: 'fast', status: 200 },
           ],
         },
