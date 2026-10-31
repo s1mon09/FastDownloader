@@ -48,6 +48,8 @@ export interface IndexNowStats {
   lastIndexNowOk: boolean;
   /** 最后一次提交的 HTTP 状态码；网络异常为 0，便于排查 403/429 等失败原因 */
   lastStatus: number;
+  /** 最后一次网络异常的错误信息（截断保存）；HTTP 失败或成功时为空字符串 */
+  lastError: string;
   /** 累计提交次数 */
   totalRuns: number;
   /** 累计提交 URL 数（含重复提交） */
@@ -59,6 +61,7 @@ const EMPTY_STATS: IndexNowStats = {
   lastUrls: 0,
   lastIndexNowOk: false,
   lastStatus: 0,
+  lastError: '',
   totalRuns: 0,
   totalUrls: 0,
 };
@@ -89,6 +92,7 @@ async function readStats(env: Env): Promise<IndexNowStats> {
       lastIndexNowOk: typeof data.lastIndexNowOk === 'boolean' ? data.lastIndexNowOk : false,
       lastStatus: Number.isSafeInteger(data.lastStatus) && (data.lastStatus ?? -1) >= 0
         && (data.lastStatus ?? 600) <= 599 ? data.lastStatus! : 0,
+      lastError: typeof data.lastError === 'string' ? data.lastError.slice(0, 160) : '',
       totalRuns: Number.isSafeInteger(data.totalRuns) && (data.totalRuns ?? -1) >= 0 ? data.totalRuns! : 0,
       totalUrls: Number.isSafeInteger(data.totalUrls) && (data.totalUrls ?? -1) >= 0 ? data.totalUrls! : 0,
     };
@@ -161,6 +165,8 @@ interface SubmitOutcome {
   ok: boolean;
   /** HTTP 状态码；网络异常时为 0 */
   status: number;
+  /** 网络异常的错误信息；其余情况为空字符串 */
+  error: string;
 }
 
 /**
@@ -169,7 +175,7 @@ interface SubmitOutcome {
  */
 export async function submitUrls(urls: string[]): Promise<SubmitOutcome> {
   const safeUrls = urls.filter(isSubmittableUrl).slice(0, MAX_URLS_PER_REQUEST);
-  if (safeUrls.length === 0) return { ok: true, status: 200 };
+  if (safeUrls.length === 0) return { ok: true, status: 200, error: '' };
   try {
     const res = await fetch(INDEXNOW_ENDPOINT, {
       method: 'POST',
@@ -181,9 +187,13 @@ export async function submitUrls(urls: string[]): Promise<SubmitOutcome> {
         urlList: safeUrls,
       }),
     });
-    return { ok: res.ok, status: res.status };
-  } catch {
-    return { ok: false, status: 0 };
+    return { ok: res.ok, status: res.status, error: '' };
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      error: (err instanceof Error ? err.message : String(err)).slice(0, 160),
+    };
   }
 }
 
@@ -253,6 +263,7 @@ export async function submitChangedSoftware(results: SyncResult[], env: Env): Pr
     lastUrls: urls.length,
     lastIndexNowOk: outcome.ok,
     lastStatus: outcome.status,
+    lastError: outcome.error,
     totalRuns: previous.totalRuns + 1,
     totalUrls: previous.totalUrls + urls.length,
   };

@@ -253,9 +253,23 @@ describe('搜索引擎提交统计', () => {
       'https://kodao.site/software/demo/',
     ]);
     expect(await readIndexNowStatus(env)).toMatchObject({
-      stats: { lastAt: '', lastUrls: 0, lastIndexNowOk: false, totalRuns: 0, totalUrls: 0 },
+      stats: { lastAt: '', lastUrls: 0, lastIndexNowOk: false, lastStatus: 0, lastError: '', totalRuns: 0, totalUrls: 0 },
       pendingCount: 2,
     });
+  });
+
+  it('网络异常时把错误信息写入统计，便于排查', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    vi.stubGlobal('fetch', async () => {
+      throw new TypeError('fetch failed: connect timeout');
+    });
+
+    await submitChangedSoftware([syncResult('demo', '1.0.0', '1.1.0')], env);
+    const status = await readIndexNowStatus(env);
+    expect(status.stats.lastStatus).toBe(0);
+    expect(status.stats.lastError).toContain('fetch failed');
+    expect(status.pendingCount).toBe(2);
   });
 
   it('GET /api/indexnow 返回统计与待重试概览', async () => {
