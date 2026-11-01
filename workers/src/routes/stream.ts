@@ -3,7 +3,7 @@
  *
  * 挂载于 `/api/stream`：
  *   连接建立后先推送一条 `snapshot` 事件（最近的版本变化），
- *   之后每 5 秒轮询 KV 事件流，把新增变化作为 `update` 事件推送，
+ *   之后每 10 秒轮询 KV 事件流，把新增变化作为 `update` 事件推送，
  *   期间每 15 秒发一次注释行保活。
  *
  * 推送节奏受控：单次连接最长 90 秒，随后发送 `bye` 主动断开，
@@ -18,8 +18,8 @@ import { readUpdateStream, updateEventKey } from '../updateStream';
 
 const stream = new Hono<{ Bindings: Env }>();
 
-/** 轮询事件流的间隔 */
-const POLL_INTERVAL_MS = 5000;
+/** 轮询事件流的间隔：目录同步每 10 分钟一次，10 秒轮询已足够及时，也能把每条连接的 KV 读请求减半 */
+const POLL_INTERVAL_MS = 10000;
 /** 保活注释间隔 */
 const HEARTBEAT_MS = 15000;
 /** 单次连接最长时长，到时主动断开并由客户端重连 */

@@ -84,20 +84,44 @@ export default function LiveUpdateStream() {
       }
     };
 
-    const source = new EventSource(`${API_BASE}/api/stream`);
-    source.addEventListener('open', () => setStatus('live'));
-    source.addEventListener('snapshot', (event) => {
-      merge(parse((event as MessageEvent).data));
-      setStatus('live');
-    });
-    source.addEventListener('update', (event) => {
-      merge(parse((event as MessageEvent).data));
-    });
-    // 服务端到时主动断开：保持「连接中」，等浏览器自动重连
-    source.addEventListener('bye', () => setStatus('connecting'));
-    source.addEventListener('error', () => setStatus('connecting'));
+    // 连接按需建立：页面进入后台时主动断开，避免被浏览器冻结的请求反复重连，
+    // 也省掉后台页面的无效流量与电量；回到前台时重新订阅，快照会补齐期间的变化。
+    let source: EventSource | null = null;
+    const connect = () => {
+      if (source) return;
+      source = new EventSource(`${API_BASE}/api/stream`);
+      source.addEventListener('open', () => setStatus('live'));
+      source.addEventListener('snapshot', (event) => {
+        merge(parse((event as MessageEvent).data));
+        setStatus('live');
+      });
+      source.addEventListener('update', (event) => {
+        merge(parse((event as MessageEvent).data));
+      });
+      // 服务端到时主动断开：保持「连接中」，等浏览器自动重连
+      source.addEventListener('bye', () => setStatus('connecting'));
+      source.addEventListener('error', () => setStatus('connecting'));
+    };
 
-    return () => source.close();
+    const disconnect = () => {
+      if (!source) return;
+      source.close();
+      source = null;
+      setStatus('connecting');
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') connect();
+      else disconnect();
+    };
+
+    connect();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      disconnect();
+    };
   }, []);
 
   return (

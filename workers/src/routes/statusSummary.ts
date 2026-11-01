@@ -176,8 +176,10 @@ statusSummary.get('/', async (c) => {
     indexnow.pendingCount,
   ]);
   c.header('ETag', etag);
-  if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
+  // 必须在 304 分支之前设置：304 也要带上缓存策略，否则会落到全局中间件的
+  // no-store 兜底，浏览器收到后可能丢弃已有缓存条目，导致每次都回源。
   c.header('Cache-Control', 'public, max-age=30, stale-while-revalidate=60');
+  if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
   return c.json({
     generatedAt: new Date().toISOString(),
     overall,

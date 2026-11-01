@@ -1463,6 +1463,26 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
 }
 
 /**
+ * 同步目录的内存缓存（按 KV 绑定对象分键，isolate 内复用）。
+ *
+ * 用 KV 绑定而非 env 作为 WeakMap 键：Worker 的 env 对象可能按请求重建，
+ * 但同一 isolate 内的绑定实例通常稳定，这样即使 env 重建也能命中缓存。
+ */
+const SYNCED_MEMORY_TTL_MS = 30_000;
+const syncedCatalogMemory = new WeakMap<object, { at: number; data: SoftwareEntry[] }>();
+
+function syncedCacheKey(env: Env): object | null {
+  const kv = env.CATALOG_CACHE as unknown;
+  return kv && typeof kv === 'object' ? (kv as object) : null;
+}
+
+/** 同步写回快照后立即失效本 isolate 的缓存，保证随后的请求读到新目录。 */
+function forgetSyncedCatalogCache(env: Env): void {
+  const key = syncedCacheKey(env);
+  if (key) syncedCatalogMemory.delete(key);
+}
+
+/**
  * 严格读取同步后的目录（优先 KV 缓存，KV 错误向调用方抛出）
  *
  * 与 catalog.ts 的 getCatalog 配合：
@@ -1470,6 +1490,15 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
  *   - 若 KV 中无同步结果，使用本地 catalog.json（版本号可能过期但可用）
  */
 async function getSyncedCatalogStrict(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
+  // isolate 级内存缓存：目录/下载/状态等接口每次请求都会走到这里，
+  // 直接读 KV 需要把 170KB+ 的快照 JSON 反复反序列化（数十毫秒），
+  // 而快照只在每 10 分钟的 cron 中更新。缓存 30 秒，同步写回时立即失效。
+  const cacheKey = syncedCacheKey(env);
+  const memo = cacheKey ? syncedCatalogMemory.get(cacheKey) : undefined;
+  if (memo && Date.now() - memo.at < SYNCED_MEMORY_TTL_MS) {
+    return memo.data;
+  }
+
   const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(SYNCED_CATALOG_KEY, 'json');
   if (!cached || !Array.isArray(cached) || cached.length === 0) {
     return localCatalog;
@@ -1480,7 +1509,7 @@ async function getSyncedCatalogStrict(env: Env, localCatalog: SoftwareEntry[]): 
   // 因此以本地目录为基准，仅用快照覆盖「同步器负责维护」的字段；
   // 其余字段一律以本地 catalog 为准，避免旧快照把新增字段整体抹掉。
   const syncedById = new Map(cached.map((e) => [e.id, e]));
-  return localCatalog.map((entry) => {
+  const mergedCatalog = localCatalog.map((entry) => {
     const s = syncedById.get(entry.id);
     if (!s) return entry;
     const merged: SoftwareEntry = { ...entry };
@@ -1501,6 +1530,8 @@ async function getSyncedCatalogStrict(env: Env, localCatalog: SoftwareEntry[]): 
     }
     return merged;
   });
+  if (cacheKey) syncedCatalogMemory.set(cacheKey, { at: Date.now(), data: mergedCatalog });
+  return mergedCatalog;
 }
 
 /** 只读 API 使用：KV 快照损坏或暂不可用时回退打包目录，避免整站目录接口 500。 */
@@ -1584,6 +1615,7 @@ export async function syncAll(
       await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
         expirationTtl: SYNCED_CATALOG_TTL,
       });
+      forgetSyncedCatalogCache(env);
     } catch {
       // KV 写入失败不影响响应
     }
@@ -1720,6 +1752,7 @@ export async function syncBatch(
         await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
           expirationTtl: SYNCED_CATALOG_TTL,
         });
+        forgetSyncedCatalogCache(env);
       } catch {
         // KV 写入失败不影响响应
       }
@@ -1797,6 +1830,7 @@ export async function syncSingle(
       await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
         expirationTtl: SYNCED_CATALOG_TTL,
       });
+      forgetSyncedCatalogCache(env);
     } catch {
       // ignore
     }

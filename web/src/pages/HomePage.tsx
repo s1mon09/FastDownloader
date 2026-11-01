@@ -416,6 +416,25 @@ export default function HomePage() {
   const fetchCatalog = useCallback(() => {
     let cancelled = false;
     const quietCachedRefresh = cachedInitialRefreshRef.current && !category && !debouncedQuery;
+    const hasFullCatalog = allItemsRef.current.length > 0;
+    const filtered = Boolean(category || debouncedQuery);
+
+    // 全量目录已在内存里时，分类与搜索全部本地完成：
+    // - 避免每次输入（防抖后）都发起一次 /api/catalog 请求；
+    // - 结果立即可见，不再出现「输入→转圈→出结果」的闪烁。
+    // 服务端与客户端共用 shared/search 的打分规则，筛选结果与接口一致；
+    // 最新目录仍会在首次进入或清空筛选时由全量请求刷新。
+    if (filtered && hasFullCatalog) {
+      cachedInitialRefreshRef.current = false;
+      setLoading(false);
+      setError(null);
+      const pool = category
+        ? allItemsRef.current.filter((item) => item.category === category)
+        : allItemsRef.current;
+      setItems(debouncedQuery ? clientSearch(pool, debouncedQuery) : pool);
+      return () => {};
+    }
+
     if (!quietCachedRefresh) {
       if (category || debouncedQuery) cachedInitialRefreshRef.current = false;
       setLoading(true);

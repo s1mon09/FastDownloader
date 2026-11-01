@@ -45,6 +45,9 @@ export function buildMirrorTargets(): MirrorTargetGroup[] {
 
 /** GET /  — 返回可测镜像清单（按包管理器分组） */
 mirrorTest.get('/', (c) => {
+  // 清单完全来自打包的 guides.json，随部署变化，可放心交给边缘缓存，
+  // 避免每次打开状态页都回源执行 Worker。
+  c.header('Cache-Control', 'public, max-age=300, stale-while-revalidate=600');
   return c.json({ data: buildMirrorTargets() });
 });
 

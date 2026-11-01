@@ -46,9 +46,27 @@ export interface ReportsV1 {
   software: Record<string, ReportRecord>;
 }
 
+/** 上报聚合的 isolate 级内存缓存（按 KV 绑定对象分键，避免 env 重建导致失效）。 */
+const REPORTS_MEMORY_TTL_MS = 30_000;
+const reportsMemory = new WeakMap<object, { at: number; data: ReportsV1 }>();
+
+function cacheKeyOf(env: Env): object {
+  const kv = env.CATALOG_CACHE as unknown;
+  return (kv && typeof kv === 'object' ? kv : {}) as object;
+}
+
 /** 读取上报聚合；KV 缺失或结构非法时返回空结构 */
 export async function getReports(env: Env): Promise<ReportsV1> {
+  // isolate 级缓存：目录、状态摘要、上报汇总都会读同一份 reports:v1，
+  // 每次读 KV 都要反序列化并逐项校验。缓存 30 秒；写路径写回后立刻失效。
+  const key = cacheKeyOf(env);
+  const memo = reportsMemory.get(key);
+  if (memo && Date.now() - memo.at < REPORTS_MEMORY_TTL_MS) {
+    return memo.data;
+  }
+
   const data = await env.CATALOG_CACHE.get<ReportsV1>(REPORTS_KEY, 'json');
+  const empty: ReportsV1 = { software: {} };
   if (
     !data
     || typeof data !== 'object'
@@ -56,7 +74,8 @@ export async function getReports(env: Env): Promise<ReportsV1> {
     || typeof data.software !== 'object'
     || Array.isArray(data.software)
   ) {
-    return { software: {} };
+    reportsMemory.set(key, { at: Date.now(), data: empty });
+    return empty;
   }
 
   // KV 中的 JSON 可能来自旧版本或人工修复；逐项验证，避免 null/异常类型把目录与状态页拖成 500。
@@ -77,7 +96,9 @@ export async function getReports(env: Env): Promise<ReportsV1> {
       ...(typeof record.version === 'string' ? { version: record.version } : {}),
     };
   }
-  return { software };
+  const result: ReportsV1 = { software };
+  reportsMemory.set(key, { at: Date.now(), data: result });
+  return result;
 }
 
 /** 供只读展示使用：存储暂不可用时不影响目录/状态页，写路径仍调用严格的 getReports。 */
@@ -182,7 +203,9 @@ export async function recordFailureReport(
       expirationTtl: REPORTS_TTL,
     });
   } catch {
-    // 写入失败不阻断响应：本次上报未持久化，下次上报会重新累加
+    // 写入失败不阻断响应：本次上报未持久化，下次上报会重新累加。
+    // 同时丢弃内存缓存，避免把未落盘的结果继续对外展示 30 秒。
+    reportsMemory.delete(cacheKeyOf(env));
   }
   return { count: next.count, hidden: next.count >= threshold, duplicate: false };
 }
