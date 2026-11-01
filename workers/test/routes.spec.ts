@@ -2804,6 +2804,33 @@ describe('代理逐跳重定向边界', () => {
     expect(calls).toHaveLength(1);
   });
 
+  it('允许 GitHub Release 资产 CDN 跳转，同时仍拒绝未授权主机', async () => {
+    const calls: string[] = [];
+    const responses = [
+      new Response(null, {
+        status: 302,
+        headers: { Location: 'https://release-assets.githubusercontent.com/assets/app.zip' },
+      }),
+      new Response('github asset', { status: 200 }),
+    ];
+    globalThis.fetch = (async (input, init) => {
+      calls.push(`${String(input)}|${init?.redirect}`);
+      return responses.shift() ?? new Response(null, { status: 500 });
+    }) as typeof fetch;
+
+    const github = await fetchAllowedDownloadUrl(
+      'https://github.com/owner/repo/releases/download/v1/app.zip',
+      { method: 'GET' },
+    );
+    expect(await github.text()).toBe('github asset');
+    await expect(fetchAllowedDownloadUrl('https://evil.example/payload', { method: 'GET' }))
+      .rejects.toThrow('host_not_allowed:evil.example');
+    expect(calls).toEqual([
+      'https://github.com/owner/repo/releases/download/v1/app.zip|manual',
+      'https://release-assets.githubusercontent.com/assets/app.zip|manual',
+    ]);
+  });
+
   it('GitHub 代理拒绝跳转到未授权主机，且不发起第二跳请求', async () => {
     const calls: Array<{ url: string; redirect?: string }> = [];
     globalThis.fetch = (async (input, init) => {

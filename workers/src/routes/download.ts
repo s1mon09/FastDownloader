@@ -64,6 +64,7 @@ const EXTRA_ALLOWED_HOSTS: string[] = [
   'mirror.sjtu.edu.cn',
   // GitHub / CDN 重定向目标
   'objects.githubusercontent.com',
+  'release-assets.githubusercontent.com',
   'codeload.github.com',
   'desktop.githubusercontent.com',
   'raw.githubusercontent.com',

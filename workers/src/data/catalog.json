@@ -4990,5 +4990,105 @@
         "windows": "^Microsoft\\.WindowsTerminal_[\\d.]+_8wekyb3d8bbwe\\.msixbundle$"
       }
     }
+  },
+  {
+    "id": "cpu-z",
+    "name": "CPU-Z",
+    "description": "免费硬件信息工具，可查看处理器、主板、内存与系统信息。",
+    "category": "system",
+    "version": "3.01",
+    "originalUrl": "https://download.cpuid.com/cpu-z/cpu-z_3.01-en.exe",
+    "mirrorUrl": "/download/cpu-z",
+    "size": 4836472,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "CPUID",
+    "homepage": "https://www.cpuid.com/softwares/cpu-z.html",
+    "platformUrls": {
+      "windows": "https://download.cpuid.com/cpu-z/cpu-z_3.01-en.exe"
+    },
+    "versionSync": {
+      "type": "static"
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "hwmonitor",
+    "name": "HWMonitor",
+    "description": "硬件传感器监控工具，可查看温度、电压、功耗与风扇转速。",
+    "category": "system",
+    "version": "1.68",
+    "originalUrl": "https://download.cpuid.com/hwmonitor/hwmonitor_1.68.zip",
+    "mirrorUrl": "/download/hwmonitor",
+    "size": 2340776,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "CPUID",
+    "homepage": "https://www.cpuid.com/softwares/hwmonitor.html",
+    "platformUrls": {
+      "windows": "https://download.cpuid.com/hwmonitor/hwmonitor_1.68.zip"
+    },
+    "versionSync": {
+      "type": "static"
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "librehardwaremonitor",
+    "name": "LibreHardwareMonitor",
+    "description": "开源硬件传感器监控工具，可读取温度、风扇转速、电压与功耗。",
+    "category": "system",
+    "version": "0.9.6",
+    "originalUrl": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.NET.10.zip",
+    "mirrorUrl": "/download/librehardwaremonitor",
+    "size": 8889121,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "LibreHardwareMonitor 项目",
+    "homepage": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor",
+    "platformUrls": {
+      "windows": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.NET.10.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "LibreHardwareMonitor/LibreHardwareMonitor",
+      "assetMatch": {
+        "windows": "^LibreHardwareMonitor\\.NET\\.10\\.zip$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "fan-control",
+    "name": "Fan Control",
+    "description": "Windows 风扇控制工具，可按温度传感器曲线调节 CPU 与机箱风扇。",
+    "category": "system",
+    "version": "284",
+    "originalUrl": "https://github.com/Rem0o/FanControl.Releases/releases/download/V284/FanControl_284_net_10_0_Installer.exe",
+    "mirrorUrl": "/download/fan-control",
+    "size": 20884344,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Rémi Mercier",
+    "homepage": "https://getfancontrol.com/",
+    "platformUrls": {
+      "windows": "https://github.com/Rem0o/FanControl.Releases/releases/download/V284/FanControl_284_net_10_0_Installer.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Rem0o/FanControl.Releases",
+      "assetMatch": {
+        "windows": "^FanControl_\\d+_net_10_0_Installer\\.exe$"
+      }
+    },
+    "historicalVersions": false
   }
 ]

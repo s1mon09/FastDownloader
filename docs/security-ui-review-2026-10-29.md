@@ -84,7 +84,15 @@ UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦�
 
 远端 `main` 的目录扩充、统计/反馈 isolate 缓存和状态摘要缓存策略已与 DO 重构整合。统计与反馈快照使用 30 秒 isolate 缓存，并在本实例成功写入后失效；revision 检查避免较早开始的并发读取在写入后重新缓存旧快照；迁移专用快照读取绕过展示缓存。缓存不会提供跨 Worker isolate 的即时失效，因此生产前仍应确认短暂陈旧展示符合预期；原子写入本身不受缓存影响。
 
-最新验证结果：Workers 测试 8 个文件、244 个测试全部通过，`npm run typecheck` 通过；前端测试 9 个文件、48 个测试全部通过，`npm run build` 通过并生成 155 个详情页、73 个 slug 别名页和 sitemap。Wrangler `types` 已重新生成并包含 `AGGREGATE_STORE` SQLite Durable Object binding。隔离的本地 Wrangler runtime 成功加载该 binding；健康、目录、统计、只读同步、反馈汇总等 smoke checks 均返回预期响应，`test:local` 为 10/10 通过。此处仅验证本地实现，未执行生产迁移、部署或线上数据写入。
+DO 重构提交时的验证结果：Workers 测试 8 个文件、244 个测试全部通过，`npm run typecheck` 通过；前端测试 9 个文件、48 个测试全部通过，`npm run build` 通过并生成 155 个详情页、73 个 slug 别名页和 sitemap。Wrangler `types` 已重新生成并包含 `AGGREGATE_STORE` SQLite Durable Object binding。隔离的本地 Wrangler runtime 成功加载该 binding；健康、目录、统计、只读同步、反馈汇总等 smoke checks 均返回预期响应，`test:local` 为 10/10 通过。此处仅验证本地实现，未执行生产迁移、部署或线上数据写入。
+
+## 硬件诊断工具目录扩充与验证（2026-11-02）
+
+目录新增 CPU-Z 3.01、HWMonitor 1.68、LibreHardwareMonitor 0.9.6 和 Fan Control 284 四项 Windows 硬件信息/传感器/风扇控制工具。CPU-Z 与 HWMonitor 使用官方 CPUID 下载主机的静态版本维护；LibreHardwareMonitor 与 Fan Control 从官方 GitHub Releases 匹配正式版及精确资产 URL。Catalog 两份 JSON 保持一致，共 159 条。版本、来源、授权说明及每项是否通过代理验证记录在 [硬件工具来源核验记录](hardware-tools-research-2026-11-02.md)。
+
+GitHub Release 安装包会跳转到 `release-assets.githubusercontent.com`，下载白名单只增加该精确主机；HTTPS、端口限制和逐跳重定向校验继续生效。GPU-Z、HWiNFO、MSI Afterburner、CrystalDiskInfo 与 CrystalDiskMark 未加入目录：分别因官方二进制链接无法确认、官方源在 Worker 出口返回 403、下载 URL 为可能过期的签名链接，或 SourceForge 重定向链被 Worker 拒绝。未为此扩大下载域名通配规则。
+
+本轮最终验证：Workers **245 项测试通过**、类型检查通过、目录校验通过（159 条）；前端 **48 项测试通过**、生产构建通过，生成 159 个详情页、73 个 slug 别名页和 sitemap。隔离的本地 Wrangler 对四个新增下载地址分别进行 1 KiB Range 请求，全部返回 HTTP 206。生产部署尚未执行。
 
 ## 搜索补充的官方优化依据
 
