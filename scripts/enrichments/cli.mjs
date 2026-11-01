@@ -325,4 +325,90 @@ export default {
       },
     },
   },
+  starship: {
+    platformUrls: {
+      windows:
+        'https://github.com/starship/starship/releases/download/v{version}/starship-x86_64-pc-windows-msvc.msi',
+      macos:
+        'https://github.com/starship/starship/releases/download/v{version}/starship-x86_64-apple-darwin.tar.gz',
+      linux:
+        'https://github.com/starship/starship/releases/download/v{version}/starship-x86_64-unknown-linux-musl.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'starship/starship',
+      assetMatch: {
+        windows: '^starship-x86_64-pc-windows-msvc\\.msi$',
+        macos: '^starship-x86_64-apple-darwin\\.tar\\.gz$',
+        linux: '^starship-x86_64-unknown-linux-musl\\.tar\\.gz$',
+      },
+      // 每个安装包都附带同名 .sha256 校验文件
+      checksumMatch: {
+        windows: 'starship-x86_64-pc-windows-msvc\\.msi\\.sha256$',
+        macos: 'starship-x86_64-apple-darwin\\.tar\\.gz\\.sha256$',
+        linux: 'starship-x86_64-unknown-linux-musl\\.tar\\.gz\\.sha256$',
+      },
+    },
+    // 冷启动校验和（取自 1.27.0 官方 .sha256 文件；同步器每日自动刷新）
+    checksums: {
+      windows: 'b3b2e17e318d2d96f62d2213830d42587b6c4d35933a8e506b6e83a52151937e',
+      macos: '344e4d38787e0aa86dd522ae5462e6fb6da1227691f81a79ffed480a4563ccb3',
+      linux: '10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89',
+    },
+  },
+  zoxide: {
+    platformUrls: {
+      windows:
+        'https://github.com/ajeetdsouza/zoxide/releases/download/v{version}/zoxide-{version}-x86_64-pc-windows-msvc.zip',
+      macos:
+        'https://github.com/ajeetdsouza/zoxide/releases/download/v{version}/zoxide-{version}-x86_64-apple-darwin.tar.gz',
+      linux:
+        'https://github.com/ajeetdsouza/zoxide/releases/download/v{version}/zoxide-{version}-x86_64-unknown-linux-musl.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'ajeetdsouza/zoxide',
+      assetMatch: {
+        windows: '^zoxide-[\\d.]+-x86_64-pc-windows-msvc\\.zip$',
+        macos: '^zoxide-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$',
+        linux: '^zoxide-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$',
+      },
+    },
+  },
+  hyperfine: {
+    platformUrls: {
+      windows:
+        'https://github.com/sharkdp/hyperfine/releases/download/v{version}/hyperfine-v{version}-x86_64-pc-windows-msvc.zip',
+      macos:
+        'https://github.com/sharkdp/hyperfine/releases/download/v{version}/hyperfine-v{version}-x86_64-apple-darwin.tar.gz',
+      linux:
+        'https://github.com/sharkdp/hyperfine/releases/download/v{version}/hyperfine-v{version}-x86_64-unknown-linux-gnu.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'sharkdp/hyperfine',
+      assetMatch: {
+        windows: '^hyperfine-v[\\d.]+-x86_64-pc-windows-msvc\\.zip$',
+        macos: '^hyperfine-v[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$',
+        linux: '^hyperfine-v[\\d.]+-x86_64-unknown-linux-gnu\\.tar\\.gz$',
+      },
+    },
+  },
+  gitui: {
+    platformUrls: {
+      // 仓库已迁移到 gitui-org/gitui，下载域名同步使用新组织名
+      windows: 'https://github.com/gitui-org/gitui/releases/download/v{version}/gitui-win.msi',
+      macos: 'https://github.com/gitui-org/gitui/releases/download/v{version}/gitui-mac-x86.tar.gz',
+      linux: 'https://github.com/gitui-org/gitui/releases/download/v{version}/gitui-linux-x86_64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'gitui-org/gitui',
+      assetMatch: {
+        windows: '^gitui-win\\.msi$',
+        macos: '^gitui-mac-x86\\.tar\\.gz$',
+        linux: '^gitui-linux-x86_64\\.tar\\.gz$',
+      },
+    },
+  },
 };

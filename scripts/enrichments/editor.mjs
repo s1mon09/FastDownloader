@@ -151,4 +151,22 @@ export default {
     // 故保留静态（升级需手动更新 version 与三条链接）。
     versionSync: { type: 'static' },
   },
+  // Helix：终端模态编辑器，GitHub Releases 提供 Windows zip 与 macOS/Linux tar.xz
+  helix: {
+    platformUrls: {
+      windows: 'https://github.com/helix-editor/helix/releases/download/{version}/helix-{version}-x86_64-windows.zip',
+      macos: 'https://github.com/helix-editor/helix/releases/download/{version}/helix-{version}-x86_64-macos.tar.xz',
+      linux: 'https://github.com/helix-editor/helix/releases/download/{version}/helix-{version}-x86_64-linux.tar.xz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      // Helix 的 tag 不带 v 前缀（如 25.07.1），模板按原样代入
+      repo: 'helix-editor/helix',
+      assetMatch: {
+        windows: '^helix-[\\d.]+-x86_64-windows\\.zip$',
+        macos: '^helix-[\\d.]+-x86_64-macos\\.tar\\.xz$',
+        linux: '^helix-[\\d.]+-x86_64-linux\\.tar\\.xz$',
+      },
+    },
+  },
 };

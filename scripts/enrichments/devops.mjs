@@ -97,4 +97,68 @@ export default {
       },
     },
   },
+  act: {
+    platformUrls: {
+      windows: 'https://github.com/nektos/act/releases/download/v{version}/act_Windows_x86_64.zip',
+      macos: 'https://github.com/nektos/act/releases/download/v{version}/act_Darwin_x86_64.tar.gz',
+      linux: 'https://github.com/nektos/act/releases/download/v{version}/act_Linux_x86_64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'nektos/act',
+      assetMatch: {
+        windows: '^act_Windows_x86_64\\.zip$',
+        macos: '^act_Darwin_x86_64\\.tar\\.gz$',
+        linux: '^act_Linux_x86_64\\.tar\\.gz$',
+      },
+      // 官方 checksums.txt 汇总文件（每行「<hash>  <文件名>」）
+      checksum: {
+        url: 'https://github.com/nektos/act/releases/download/v{version}/checksums.txt',
+        fileMatch: {
+          windows: 'act_Windows_x86_64\\.zip$',
+          macos: 'act_Darwin_x86_64\\.tar\\.gz$',
+          linux: 'act_Linux_x86_64\\.tar\\.gz$',
+        },
+      },
+    },
+    // 冷启动校验和（取自 0.2.94 官方 checksums.txt；同步器每日自动刷新）
+    checksums: {
+      windows: 'ad6910dc0d16c1550854a67a1ae9404afe9f1b5f262480252135089dcc07305b',
+      macos: '0843730c8b201e914798d3f00e7f4fca3bcbcf1818370f238056dae611c85dd5',
+      linux: '33e6748e3c07affb6855f19fb7a28bc6c344c1d0888fae0564e6d34d4a71915a',
+    },
+  },
+  lazydocker: {
+    platformUrls: {
+      windows:
+        'https://github.com/jesseduffield/lazydocker/releases/download/v{version}/lazydocker_{version}_Windows_x86_64.zip',
+      macos:
+        'https://github.com/jesseduffield/lazydocker/releases/download/v{version}/lazydocker_{version}_Darwin_x86_64.tar.gz',
+      linux:
+        'https://github.com/jesseduffield/lazydocker/releases/download/v{version}/lazydocker_{version}_Linux_x86_64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'jesseduffield/lazydocker',
+      assetMatch: {
+        windows: '^lazydocker_[\\d.]+_Windows_x86_64\\.zip$',
+        macos: '^lazydocker_[\\d.]+_Darwin_x86_64\\.tar\\.gz$',
+        linux: '^lazydocker_[\\d.]+_Linux_x86_64\\.tar\\.gz$',
+      },
+      checksum: {
+        url: 'https://github.com/jesseduffield/lazydocker/releases/download/v{version}/checksums.txt',
+        fileMatch: {
+          windows: 'lazydocker_{version}_Windows_x86_64\\.zip$',
+          macos: 'lazydocker_{version}_Darwin_x86_64\\.tar\\.gz$',
+          linux: 'lazydocker_{version}_Linux_x86_64\\.tar\\.gz$',
+        },
+      },
+    },
+    // 冷启动校验和（取自 0.25.2 官方 checksums.txt；同步器每日自动刷新）
+    checksums: {
+      windows: 'facae8869c1bf144468191c563002162273a2c2761f052659170530cae3fa8a9',
+      macos: 'af70b6e234089aa24924db25fc201d17f224e76d334e743e4595d30cf83a013b',
+      linux: '0d9dbfc26068b218e7ed84b104748cadc6e3cf733c0afd35465306fb39b9523c',
+    },
+  },
 };

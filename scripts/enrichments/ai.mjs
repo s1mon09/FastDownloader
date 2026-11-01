@@ -50,4 +50,21 @@ export default {
     // 且 installers 路径对较新版本号（0.4.21+）普遍 404，模板无法安全代入，故保留静态。
     versionSync: { type: 'static' },
   },
+  // Jan：本地优先的开源 AI 桌面客户端，GitHub Releases 提供三平台安装包
+  jan: {
+    platformUrls: {
+      windows: 'https://github.com/janhq/jan/releases/download/v{version}/Jan_{version}_x64-setup.exe',
+      macos: 'https://github.com/janhq/jan/releases/download/v{version}/Jan_{version}_universal.dmg',
+      linux: 'https://github.com/janhq/jan/releases/download/v{version}/Jan_{version}_amd64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'janhq/jan',
+      assetMatch: {
+        windows: '^Jan_[\\d.]+_x64-setup\\.exe$',
+        macos: '^Jan_[\\d.]+_universal\\.dmg$',
+        linux: '^Jan_[\\d.]+_amd64\\.AppImage$',
+      },
+    },
+  },
 };

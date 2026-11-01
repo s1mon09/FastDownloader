@@ -113,4 +113,37 @@ export default {
     // 微软未提供任何版本号/manifest 端点，无法获取当前版本，故保留静态。
     versionSync: { type: 'static' },
   },
+  // bottom：终端系统监控工具（CPU/内存/网络），GitHub tag 不带 v 前缀
+  bottom: {
+    platformUrls: {
+      windows: 'https://github.com/ClementTsang/bottom/releases/download/{version}/bottom_x86_64_installer.msi',
+      macos:
+        'https://github.com/ClementTsang/bottom/releases/download/{version}/bottom_x86_64-apple-darwin.tar.gz',
+      linux:
+        'https://github.com/ClementTsang/bottom/releases/download/{version}/bottom_x86_64-unknown-linux-gnu.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'ClementTsang/bottom',
+      assetMatch: {
+        windows: '^bottom_x86_64_installer\\.msi$',
+        macos: '^bottom_x86_64-apple-darwin\\.tar\\.gz$',
+        linux: '^bottom_x86_64-unknown-linux-gnu\\.tar\\.gz$',
+      },
+    },
+  },
+  // Windows Terminal：仅 Windows 平台，官方 MSIX 安装包（需 Windows 10 1809+）
+  'windows-terminal': {
+    platformUrls: {
+      windows:
+        'https://github.com/microsoft/terminal/releases/download/v{version}/Microsoft.WindowsTerminal_{version}_8wekyb3d8bbwe.msixbundle',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'microsoft/terminal',
+      assetMatch: {
+        windows: '^Microsoft\\.WindowsTerminal_[\\d.]+_8wekyb3d8bbwe\\.msixbundle$',
+      },
+    },
+  },
 };

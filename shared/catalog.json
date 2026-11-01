@@ -23,18 +23,16 @@
     },
     "versionSync": {
       "type": "json-api",
-      "url": "https://www.python.org/api/v2/downloads/release/?is_published=true",
+      "url": "https://endoflife.date/api/python.json",
       "pick": {
         "where": {
-          "is_latest": true,
-          "pre_release": false,
-          "name": "^Python 3\\."
-        },
-        "extract": "([\\d.]+)$"
+          "cycle": "^3\\."
+        }
       },
       "jsonPath": {
-        "version": "name"
-      }
+        "version": "latest"
+      },
+      "releaseDatePath": "latestReleaseDate"
     }
   },
   {
@@ -70,6 +68,7 @@
       "jsonPath": {
         "version": "version"
       },
+      "releaseDatePath": "date",
       "checksum": {
         "url": "https://nodejs.org/dist/{version_v}/SHASUMS256.txt",
         "fileMatch": {
@@ -163,7 +162,8 @@
     "versionSync": {
       "type": "text",
       "url": "https://static.rust-lang.org/dist/channel-rust-stable.toml",
-      "regex": "\\[pkg\\.rust\\]\\s*version = \"([0-9.]+)"
+      "regex": "\\[pkg\\.rust\\]\\s*version = \"([0-9.]+)",
+      "releaseDateRegex": "^date\\s*=\\s*\"([0-9]{4}-[0-9]{2}-[0-9]{2})\""
     }
   },
   {
@@ -936,7 +936,7 @@
   {
     "id": "git-2.54.0",
     "name": "Git",
-    "description": "Git 版本控制系统（Git for Windows），含 Bash 与 GUI 工具。",
+    "description": "Git 版本控制系统；Windows 使用 Git for Windows 安装包，macOS/Linux 提供官方源码包。",
     "category": "tool",
     "version": "2.54.0",
     "originalUrl": "https://github.com/git-for-windows/git/releases/download/v2.54.0.windows.1/Git-2.54.0-64-bit.exe",
@@ -952,12 +952,13 @@
     "homepage": "https://git-scm.com/",
     "platformUrls": {
       "windows": "https://github.com/git-for-windows/git/releases/download/v{version_no_v}.windows.1/Git-{version_no_v}-64-bit.exe",
-      "macos": "https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz",
-      "linux": "https://www.kernel.org/pub/software/scm/git/git-2.54.0.tar.gz"
+      "macos": "https://www.kernel.org/pub/software/scm/git/git-{version}.tar.gz",
+      "linux": "https://www.kernel.org/pub/software/scm/git/git-{version}.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
       "repo": "git-for-windows/git",
+      "releaseTagExtract": "^v?(\\d+\\.\\d+\\.\\d+)(?:\\.windows\\.\\d+)?$",
       "assetMatch": {
         "windows": "^Git-[\\d.]+-64-bit\\.exe$"
       }
@@ -1143,6 +1144,7 @@
     ],
     "vendor": "MongoDB, Inc.",
     "homepage": "https://www.mongodb.com/",
+    "unavailable": true,
     "platformUrls": {
       "windows": "https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-{version}.zip",
       "macos": "https://fastdl.mongodb.com/osx/mongodb-macos-x86_64-{version}.tgz",
@@ -1488,7 +1490,7 @@
     "description": "Windsurf AI 驱动的代码编辑器，提供智能编程助手与代码补全功能。",
     "category": "editor",
     "version": "1.0.0",
-    "originalUrl": "https://windsurf.com/editor/windsurf-windows-x64.exe",
+    "originalUrl": "https://windsurf.com/api/windsurf/download-redirect?build=win32-x64-user&isNext=false",
     "mirrorUrl": "/download/windsurf-1.0.0",
     "size": 100000000,
     "sha256": "",
@@ -1500,9 +1502,9 @@
     "vendor": "Codeium",
     "homepage": "https://windsurf.com/",
     "platformUrls": {
-      "windows": "https://windsurf.com/editor/windsurf-windows-x64.exe",
-      "macos": "https://windsurf.com/editor/windsurf-macos.dmg",
-      "linux": "https://windsurf.com/editor/windsurf-linux-x64.tar.gz"
+      "windows": "https://windsurf.com/api/windsurf/download-redirect?build=win32-x64-user&isNext=false",
+      "macos": "https://windsurf.com/api/windsurf/download-redirect?build=darwin-arm64&isNext=false",
+      "linux": "https://windsurf.com/api/windsurf/download-redirect?build=linux-x64&isNext=false"
     },
     "versionSync": {
       "type": "static"
@@ -2067,18 +2069,13 @@
     "vendor": "Cloud Native Computing Foundation (CNCF)",
     "homepage": "https://helm.sh/",
     "platformUrls": {
-      "windows": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-windows-amd64.zip",
-      "macos": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-darwin-amd64.tar.gz",
-      "linux": "https://github.com/helm/helm/releases/download/v{version_no_v}/helm-v{version_no_v}-linux-amd64.tar.gz"
+      "windows": "https://get.helm.sh/helm-v{version_no_v}-windows-amd64.zip",
+      "macos": "https://get.helm.sh/helm-v{version_no_v}-darwin-amd64.tar.gz",
+      "linux": "https://get.helm.sh/helm-v{version_no_v}-linux-amd64.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
-      "repo": "helm/helm",
-      "assetMatch": {
-        "windows": "^helm-v[\\d.]+-windows-amd64\\.zip$",
-        "macos": "^helm-v[\\d.]+-darwin-amd64\\.tar\\.gz$",
-        "linux": "^helm-v[\\d.]+-linux-amd64\\.tar\\.gz$"
-      }
+      "repo": "helm/helm"
     }
   },
   {
@@ -2099,9 +2096,9 @@
     "vendor": "HashiCorp",
     "homepage": "https://www.terraform.io/",
     "platformUrls": {
-      "windows": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_windows_amd64.zip",
-      "macos": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip",
-      "linux": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_linux_amd64.zip"
+      "windows": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_windows_amd64.zip",
+      "macos": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip",
+      "linux": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_linux_amd64.zip"
     },
     "versionSync": {
       "type": "github-releases",
@@ -2577,7 +2574,7 @@
     "vendor": "fatedier",
     "homepage": "https://github.com/fatedier/frp",
     "platformUrls": {
-      "windows": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.tar.gz",
+      "windows": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.zip",
       "macos": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_darwin_amd64.tar.gz",
       "linux": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_linux_amd64.tar.gz"
     },
@@ -2585,7 +2582,7 @@
       "type": "github-releases",
       "repo": "fatedier/frp",
       "assetMatch": {
-        "windows": "^frp_[\\d.]+_windows_amd64\\.tar\\.gz$",
+        "windows": "^frp_[\\d.]+_windows_amd64\\.zip$",
         "macos": "^frp_[\\d.]+_darwin_amd64\\.tar\\.gz$",
         "linux": "^frp_[\\d.]+_linux_amd64\\.tar\\.gz$"
       }
@@ -2802,10 +2799,10 @@
     "name": "Tor Browser",
     "description": "匿名浏览器，内置 Tor 网络，可隐藏真实 IP 与浏览痕迹。",
     "category": "security",
-    "version": "15.0.24",
-    "originalUrl": "https://dist.torproject.org/torbrowser/15.0.24/tor-browser-windows-x86_64-portable-15.0.24.exe",
+    "version": "15.0.25",
+    "originalUrl": "https://dist.torproject.org/torbrowser/15.0.25/tor-browser-windows-x86_64-portable-15.0.25.exe",
     "mirrorUrl": "/download/tor-browser",
-    "size": 105000000,
+    "size": 113637768,
     "sha256": "",
     "platforms": [
       "windows",
@@ -2820,7 +2817,10 @@
       "linux": "https://dist.torproject.org/torbrowser/{version}/tor-browser-linux-x86_64-{version}.tar.xz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://dist.torproject.org/torbrowser/",
+      "regex": "href=\"(\\d+\\.\\d+\\.\\d+)/\"",
+      "highest": true
     }
   },
   {
@@ -3443,6 +3443,7 @@
     ],
     "vendor": "Martin Prikryl",
     "homepage": "https://winscp.net/",
+    "unavailable": true,
     "platformUrls": {
       "windows": "https://winscp.net/download/WinSCP-{version}-Setup.exe/download"
     },
@@ -4107,21 +4108,17 @@
     "description": "经典开源 FTP/SFTP 传输客户端，注意避开带有捆绑推广的衍生安装包。",
     "category": "network",
     "version": "3.71.1",
-    "originalUrl": "https://download.filezilla-project.org/client/FileZilla_3.71.1_win64-setup.exe",
+    "originalUrl": "https://download.filezilla-project.org/client/FileZilla_3.71.1_win64_sponsored2-setup.exe",
     "mirrorUrl": "/download/filezilla",
     "size": 11000000,
     "sha256": "",
     "platforms": [
-      "windows",
-      "macos",
-      "linux"
+      "windows"
     ],
     "vendor": "FileZilla Project",
     "homepage": "https://filezilla-project.org/",
     "platformUrls": {
-      "windows": "https://download.filezilla-project.org/client/FileZilla_{version}_win64-setup.exe",
-      "macos": "https://download.filezilla-project.org/client/FileZilla_{version}_macos-x86.app.tar.bz2",
-      "linux": "https://download.filezilla-project.org/client/FileZilla_{version}_x86_64-linux-gnu.tar.bz2"
+      "windows": "https://download.filezilla-project.org/client/FileZilla_{version}_win64_sponsored2-setup.exe"
     },
     "versionSync": {
       "type": "static"
@@ -4442,6 +4439,555 @@
       },
       "jsonPath": {
         "version": "tag_name"
+      }
+    }
+  },
+  {
+    "id": "minikube-1.39.0",
+    "name": "Minikube",
+    "description": "Minikube 本地 Kubernetes 集群工具，适合开发、测试和学习 Kubernetes。",
+    "category": "devops",
+    "version": "1.39.0",
+    "originalUrl": "https://github.com/kubernetes/minikube/releases/download/v1.39.0/minikube-windows-amd64.exe",
+    "mirrorUrl": "/download/minikube-1.39.0",
+    "size": 45000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kubernetes SIGs",
+    "homepage": "https://minikube.sigs.k8s.io/",
+    "platformUrls": {
+      "windows": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-windows-amd64.exe",
+      "macos": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-darwin-amd64",
+      "linux": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-linux-amd64"
+    },
+    "architectureUrls": {
+      "macos": {
+        "arm64": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-darwin-arm64"
+      },
+      "linux": {
+        "arm64": "https://github.com/kubernetes/minikube/releases/download/v{version_no_v}/minikube-linux-arm64"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "kubernetes/minikube",
+      "assetMatch": {
+        "windows": "^minikube-windows-amd64\\.exe$",
+        "macos": "^minikube-darwin-amd64$",
+        "linux": "^minikube-linux-amd64$"
+      }
+    }
+  },
+  {
+    "id": "kind-0.33.0",
+    "name": "kind",
+    "description": "kind 使用容器节点运行本地 Kubernetes 集群，适合开发环境和 CI 测试。",
+    "category": "devops",
+    "version": "0.33.0",
+    "originalUrl": "https://github.com/kubernetes-sigs/kind/releases/download/v0.33.0/kind-windows-amd64",
+    "mirrorUrl": "/download/kind-0.33.0",
+    "size": 12000000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kubernetes SIGs",
+    "homepage": "https://kind.sigs.k8s.io/",
+    "platformUrls": {
+      "windows": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-windows-amd64",
+      "macos": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-darwin-amd64",
+      "linux": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-linux-amd64"
+    },
+    "architectureUrls": {
+      "macos": {
+        "arm64": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-darwin-arm64"
+      },
+      "linux": {
+        "arm64": "https://github.com/kubernetes-sigs/kind/releases/download/v{version_no_v}/kind-linux-arm64"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "kubernetes-sigs/kind",
+      "assetMatch": {
+        "windows": "^kind-windows-amd64$",
+        "macos": "^kind-darwin-amd64$",
+        "linux": "^kind-linux-amd64$"
+      }
+    }
+  },
+  {
+    "id": "kustomize-5.8.3",
+    "name": "Kustomize",
+    "description": "Kustomize Kubernetes 配置定制工具，无需模板即可组合和覆盖 YAML 部署配置。",
+    "category": "devops",
+    "version": "5.8.3",
+    "originalUrl": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_windows_amd64.zip",
+    "mirrorUrl": "/download/kustomize-5.8.3",
+    "size": 6500000,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Kubernetes SIGs",
+    "homepage": "https://kubectl.docs.kubernetes.io/references/kustomize/",
+    "platformUrls": {
+      "windows": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_windows_amd64.zip",
+      "macos": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_darwin_amd64.tar.gz",
+      "linux": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_linux_amd64.tar.gz"
+    },
+    "architectureUrls": {
+      "windows": {
+        "arm64": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_windows_arm64.zip"
+      },
+      "macos": {
+        "arm64": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_darwin_arm64.tar.gz"
+      },
+      "linux": {
+        "arm64": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v{version_no_v}/kustomize_v{version_no_v}_linux_arm64.tar.gz"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "kubernetes-sigs/kustomize",
+      "assetMatch": {
+        "windows": "^kustomize_v[\\d.]+_windows_amd64\\.zip$",
+        "macos": "^kustomize_v[\\d.]+_darwin_amd64\\.tar\\.gz$",
+        "linux": "^kustomize_v[\\d.]+_linux_amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "jan",
+    "name": "Jan",
+    "description": "本地优先的开源 AI 桌面客户端，支持一键下载并运行本地大模型，在离线环境完成对话。",
+    "category": "ai",
+    "version": "0.8.8",
+    "releaseDate": "2026-10-28T03:31:54Z",
+    "originalUrl": "https://github.com/janhq/jan/releases/download/v0.8.8/Jan_0.8.8_x64-setup.exe",
+    "mirrorUrl": "/download/jan",
+    "size": 571697752,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Menlo Research",
+    "homepage": "https://jan.ai/",
+    "platformUrls": {
+      "windows": "https://github.com/janhq/jan/releases/download/v{version}/Jan_{version}_x64-setup.exe",
+      "macos": "https://github.com/janhq/jan/releases/download/v{version}/Jan_{version}_universal.dmg",
+      "linux": "https://github.com/janhq/jan/releases/download/v{version}/Jan_{version}_amd64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "janhq/jan",
+      "assetMatch": {
+        "windows": "^Jan_[\\d.]+_x64-setup\\.exe$",
+        "macos": "^Jan_[\\d.]+_universal\\.dmg$",
+        "linux": "^Jan_[\\d.]+_amd64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "helix",
+    "name": "Helix",
+    "description": "终端模态代码编辑器，内置 LSP、语法高亮与多光标，开箱即用；Windows 版解压后即可运行。",
+    "category": "editor",
+    "version": "25.07.1",
+    "releaseDate": "2025-07-18T15:13:19Z",
+    "originalUrl": "https://github.com/helix-editor/helix/releases/download/25.07.1/helix-25.07.1-x86_64-windows.zip",
+    "mirrorUrl": "/download/helix",
+    "size": 28550028,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Helix contributors",
+    "homepage": "https://helix-editor.com/",
+    "platformUrls": {
+      "windows": "https://github.com/helix-editor/helix/releases/download/{version}/helix-{version}-x86_64-windows.zip",
+      "macos": "https://github.com/helix-editor/helix/releases/download/{version}/helix-{version}-x86_64-macos.tar.xz",
+      "linux": "https://github.com/helix-editor/helix/releases/download/{version}/helix-{version}-x86_64-linux.tar.xz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "helix-editor/helix",
+      "assetMatch": {
+        "windows": "^helix-[\\d.]+-x86_64-windows\\.zip$",
+        "macos": "^helix-[\\d.]+-x86_64-macos\\.tar\\.xz$",
+        "linux": "^helix-[\\d.]+-x86_64-linux\\.tar\\.xz$"
+      }
+    }
+  },
+  {
+    "id": "starship",
+    "name": "Starship",
+    "description": "跨 Shell 的极简命令行提示符，可显示 Git 分支、语言版本与命令耗时，配置集中在单个 TOML 文件。",
+    "category": "cli",
+    "version": "1.27.0",
+    "releaseDate": "2026-10-17T09:17:43Z",
+    "originalUrl": "https://github.com/starship/starship/releases/download/v1.27.0/starship-x86_64-pc-windows-msvc.msi",
+    "mirrorUrl": "/download/starship",
+    "size": 6025216,
+    "sha256": "b3b2e17e318d2d96f62d2213830d42587b6c4d35933a8e506b6e83a52151937e",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Starship contributors",
+    "homepage": "https://starship.rs/",
+    "platformUrls": {
+      "windows": "https://github.com/starship/starship/releases/download/v{version}/starship-x86_64-pc-windows-msvc.msi",
+      "macos": "https://github.com/starship/starship/releases/download/v{version}/starship-x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/starship/starship/releases/download/v{version}/starship-x86_64-unknown-linux-musl.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "starship/starship",
+      "assetMatch": {
+        "windows": "^starship-x86_64-pc-windows-msvc\\.msi$",
+        "macos": "^starship-x86_64-apple-darwin\\.tar\\.gz$",
+        "linux": "^starship-x86_64-unknown-linux-musl\\.tar\\.gz$"
+      },
+      "checksumMatch": {
+        "windows": "starship-x86_64-pc-windows-msvc\\.msi\\.sha256$",
+        "macos": "starship-x86_64-apple-darwin\\.tar\\.gz\\.sha256$",
+        "linux": "starship-x86_64-unknown-linux-musl\\.tar\\.gz\\.sha256$"
+      }
+    },
+    "checksums": {
+      "windows": "b3b2e17e318d2d96f62d2213830d42587b6c4d35933a8e506b6e83a52151937e",
+      "macos": "344e4d38787e0aa86dd522ae5462e6fb6da1227691f81a79ffed480a4563ccb3",
+      "linux": "10c8eb4cb3b761d9bf59ea828444c2dab36c900b7d69a69e08814b286969df89"
+    }
+  },
+  {
+    "id": "zoxide",
+    "name": "zoxide",
+    "description": "更聪明的 cd 命令，按访问频率记录目录并支持模糊跳转，兼容 Bash、Zsh、Fish 与 PowerShell。",
+    "category": "cli",
+    "version": "0.10.0",
+    "releaseDate": "2026-07-04T12:41:16Z",
+    "originalUrl": "https://github.com/ajeetdsouza/zoxide/releases/download/v0.10.0/zoxide-0.10.0-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/zoxide",
+    "size": 545663,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Ajeet D'Souza",
+    "homepage": "https://github.com/ajeetdsouza/zoxide",
+    "platformUrls": {
+      "windows": "https://github.com/ajeetdsouza/zoxide/releases/download/v{version}/zoxide-{version}-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/ajeetdsouza/zoxide/releases/download/v{version}/zoxide-{version}-x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/ajeetdsouza/zoxide/releases/download/v{version}/zoxide-{version}-x86_64-unknown-linux-musl.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ajeetdsouza/zoxide",
+      "assetMatch": {
+        "windows": "^zoxide-[\\d.]+-x86_64-pc-windows-msvc\\.zip$",
+        "macos": "^zoxide-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$",
+        "linux": "^zoxide-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "hyperfine",
+    "name": "hyperfine",
+    "description": "命令行基准测试工具，自动多次运行并统计耗时，支持预热、清理命令与结果导出。",
+    "category": "cli",
+    "version": "2.0.0",
+    "releaseDate": "2026-10-07T21:13:36Z",
+    "originalUrl": "https://github.com/sharkdp/hyperfine/releases/download/v2.0.0/hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/hyperfine",
+    "size": 632670,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "David Peter",
+    "homepage": "https://github.com/sharkdp/hyperfine",
+    "platformUrls": {
+      "windows": "https://github.com/sharkdp/hyperfine/releases/download/v{version}/hyperfine-v{version}-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/sharkdp/hyperfine/releases/download/v{version}/hyperfine-v{version}-x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/sharkdp/hyperfine/releases/download/v{version}/hyperfine-v{version}-x86_64-unknown-linux-gnu.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "sharkdp/hyperfine",
+      "assetMatch": {
+        "windows": "^hyperfine-v[\\d.]+-x86_64-pc-windows-msvc\\.zip$",
+        "macos": "^hyperfine-v[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$",
+        "linux": "^hyperfine-v[\\d.]+-x86_64-unknown-linux-gnu\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "gitui",
+    "name": "gitui",
+    "description": "终端 Git 界面，提供暂存、提交、分支切换与提交日志浏览，无需记忆复杂命令。",
+    "category": "cli",
+    "version": "0.28.1",
+    "releaseDate": "2026-03-24T23:26:28Z",
+    "originalUrl": "https://github.com/gitui-org/gitui/releases/download/v0.28.1/gitui-win.msi",
+    "mirrorUrl": "/download/gitui",
+    "size": 6213632,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Stephan Dilly",
+    "homepage": "https://github.com/gitui-org/gitui",
+    "platformUrls": {
+      "windows": "https://github.com/gitui-org/gitui/releases/download/v{version}/gitui-win.msi",
+      "macos": "https://github.com/gitui-org/gitui/releases/download/v{version}/gitui-mac-x86.tar.gz",
+      "linux": "https://github.com/gitui-org/gitui/releases/download/v{version}/gitui-linux-x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "gitui-org/gitui",
+      "assetMatch": {
+        "windows": "^gitui-win\\.msi$",
+        "macos": "^gitui-mac-x86\\.tar\\.gz$",
+        "linux": "^gitui-linux-x86_64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "act",
+    "name": "act",
+    "description": "在本地运行 GitHub Actions 工作流（基于 Docker），无需推送即可调试 CI 配置。",
+    "category": "devops",
+    "version": "0.2.94",
+    "releaseDate": "2026-10-31T19:36:11Z",
+    "originalUrl": "https://github.com/nektos/act/releases/download/v0.2.94/act_Windows_x86_64.zip",
+    "mirrorUrl": "/download/act",
+    "size": 8693200,
+    "sha256": "ad6910dc0d16c1550854a67a1ae9404afe9f1b5f262480252135089dcc07305b",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "nektos",
+    "homepage": "https://nektosact.com/",
+    "platformUrls": {
+      "windows": "https://github.com/nektos/act/releases/download/v{version}/act_Windows_x86_64.zip",
+      "macos": "https://github.com/nektos/act/releases/download/v{version}/act_Darwin_x86_64.tar.gz",
+      "linux": "https://github.com/nektos/act/releases/download/v{version}/act_Linux_x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "nektos/act",
+      "assetMatch": {
+        "windows": "^act_Windows_x86_64\\.zip$",
+        "macos": "^act_Darwin_x86_64\\.tar\\.gz$",
+        "linux": "^act_Linux_x86_64\\.tar\\.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/nektos/act/releases/download/v{version}/checksums.txt",
+        "fileMatch": {
+          "windows": "act_Windows_x86_64\\.zip$",
+          "macos": "act_Darwin_x86_64\\.tar\\.gz$",
+          "linux": "act_Linux_x86_64\\.tar\\.gz$"
+        }
+      }
+    },
+    "checksums": {
+      "windows": "ad6910dc0d16c1550854a67a1ae9404afe9f1b5f262480252135089dcc07305b",
+      "macos": "0843730c8b201e914798d3f00e7f4fca3bcbcf1818370f238056dae611c85dd5",
+      "linux": "33e6748e3c07affb6855f19fb7a28bc6c344c1d0888fae0564e6d34d4a71915a"
+    }
+  },
+  {
+    "id": "lazydocker",
+    "name": "lazydocker",
+    "description": "Docker 与 Compose 的终端管理界面，实时查看容器状态、日志并快速重启或清理。",
+    "category": "devops",
+    "version": "0.25.2",
+    "releaseDate": "2026-04-19T02:54:16Z",
+    "originalUrl": "https://github.com/jesseduffield/lazydocker/releases/download/v0.25.2/lazydocker_0.25.2_Windows_x86_64.zip",
+    "mirrorUrl": "/download/lazydocker",
+    "size": 5057965,
+    "sha256": "facae8869c1bf144468191c563002162273a2c2761f052659170530cae3fa8a9",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Jesse Duffield",
+    "homepage": "https://github.com/jesseduffield/lazydocker",
+    "platformUrls": {
+      "windows": "https://github.com/jesseduffield/lazydocker/releases/download/v{version}/lazydocker_{version}_Windows_x86_64.zip",
+      "macos": "https://github.com/jesseduffield/lazydocker/releases/download/v{version}/lazydocker_{version}_Darwin_x86_64.tar.gz",
+      "linux": "https://github.com/jesseduffield/lazydocker/releases/download/v{version}/lazydocker_{version}_Linux_x86_64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "jesseduffield/lazydocker",
+      "assetMatch": {
+        "windows": "^lazydocker_[\\d.]+_Windows_x86_64\\.zip$",
+        "macos": "^lazydocker_[\\d.]+_Darwin_x86_64\\.tar\\.gz$",
+        "linux": "^lazydocker_[\\d.]+_Linux_x86_64\\.tar\\.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/jesseduffield/lazydocker/releases/download/v{version}/checksums.txt",
+        "fileMatch": {
+          "windows": "lazydocker_{version}_Windows_x86_64\\.zip$",
+          "macos": "lazydocker_{version}_Darwin_x86_64\\.tar\\.gz$",
+          "linux": "lazydocker_{version}_Linux_x86_64\\.tar\\.gz$"
+        }
+      }
+    },
+    "checksums": {
+      "windows": "facae8869c1bf144468191c563002162273a2c2761f052659170530cae3fa8a9",
+      "macos": "af70b6e234089aa24924db25fc201d17f224e76d334e743e4595d30cf83a013b",
+      "linux": "0d9dbfc26068b218e7ed84b104748cadc6e3cf733c0afd35465306fb39b9523c"
+    }
+  },
+  {
+    "id": "bottom",
+    "name": "bottom",
+    "description": "终端系统监控工具，以曲线展示 CPU、内存、磁盘、网络与进程变化，支持自定义布局。",
+    "category": "system",
+    "version": "0.15.0",
+    "releaseDate": "2026-11-01T01:51:14Z",
+    "originalUrl": "https://github.com/ClementTsang/bottom/releases/download/0.15.0/bottom_x86_64_installer.msi",
+    "mirrorUrl": "/download/bottom",
+    "size": 1912832,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Clement Tsang",
+    "homepage": "https://clement.tsx.sh/bottom/",
+    "platformUrls": {
+      "windows": "https://github.com/ClementTsang/bottom/releases/download/{version}/bottom_x86_64_installer.msi",
+      "macos": "https://github.com/ClementTsang/bottom/releases/download/{version}/bottom_x86_64-apple-darwin.tar.gz",
+      "linux": "https://github.com/ClementTsang/bottom/releases/download/{version}/bottom_x86_64-unknown-linux-gnu.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ClementTsang/bottom",
+      "assetMatch": {
+        "windows": "^bottom_x86_64_installer\\.msi$",
+        "macos": "^bottom_x86_64-apple-darwin\\.tar\\.gz$",
+        "linux": "^bottom_x86_64-unknown-linux-gnu\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "bruno",
+    "name": "Bruno",
+    "description": "离线优先的 API 调试客户端，请求集合以纯文本文件保存在本机或 Git 仓库，便于团队协作。",
+    "category": "tool",
+    "version": "4.3.0",
+    "releaseDate": "2026-10-22T12:11:41Z",
+    "originalUrl": "https://github.com/usebruno/bruno/releases/download/v4.3.0/bruno_4.3.0_x64_win.exe",
+    "mirrorUrl": "/download/bruno",
+    "size": 123071368,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Bruno",
+    "homepage": "https://www.usebruno.com/",
+    "platformUrls": {
+      "windows": "https://github.com/usebruno/bruno/releases/download/v{version}/bruno_{version}_x64_win.exe",
+      "macos": "https://github.com/usebruno/bruno/releases/download/v{version}/bruno_{version}_x64_mac.dmg",
+      "linux": "https://github.com/usebruno/bruno/releases/download/v{version}/bruno_{version}_x86_64_linux.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "usebruno/bruno",
+      "assetMatch": {
+        "windows": "^bruno_[\\d.]+_x64_win\\.exe$",
+        "macos": "^bruno_[\\d.]+_x64_mac\\.dmg$",
+        "linux": "^bruno_[\\d.]+_x86_64_linux\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "podman-desktop",
+    "name": "Podman Desktop",
+    "description": "容器与 Kubernetes 桌面管理工具，内置 Podman 引擎，可管理容器、镜像与多运行时扩展。",
+    "category": "tool",
+    "version": "1.30.5",
+    "releaseDate": "2026-10-13T17:14:23Z",
+    "originalUrl": "https://github.com/podman-desktop/podman-desktop/releases/download/v1.30.5/podman-desktop-1.30.5-setup-x64.exe",
+    "mirrorUrl": "/download/podman-desktop",
+    "size": 162833128,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Red Hat",
+    "homepage": "https://podman-desktop.io/",
+    "platformUrls": {
+      "windows": "https://github.com/podman-desktop/podman-desktop/releases/download/v{version}/podman-desktop-{version}-setup-x64.exe",
+      "macos": "https://github.com/podman-desktop/podman-desktop/releases/download/v{version}/podman-desktop-{version}-universal.dmg",
+      "linux": "https://github.com/podman-desktop/podman-desktop/releases/download/v{version}/podman-desktop-{version}-x64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "podman-desktop/podman-desktop",
+      "assetMatch": {
+        "windows": "^podman-desktop-[\\d.]+-setup-x64\\.exe$",
+        "macos": "^podman-desktop-[\\d.]+-universal\\.dmg$",
+        "linux": "^podman-desktop-[\\d.]+-x64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "windows-terminal",
+    "name": "Windows Terminal",
+    "description": "Windows 官方现代终端，支持多标签、分屏、GPU 渲染与自定义配色，需 Windows 10 1809 及以上。",
+    "category": "system",
+    "version": "1.25.2733.0",
+    "releaseDate": "2026-10-02T20:27:27Z",
+    "originalUrl": "https://github.com/microsoft/terminal/releases/download/v1.25.2733.0/Microsoft.WindowsTerminal_1.25.2733.0_8wekyb3d8bbwe.msixbundle",
+    "mirrorUrl": "/download/windows-terminal",
+    "size": 23809353,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Microsoft",
+    "homepage": "https://github.com/microsoft/terminal",
+    "platformUrls": {
+      "windows": "https://github.com/microsoft/terminal/releases/download/v{version}/Microsoft.WindowsTerminal_{version}_8wekyb3d8bbwe.msixbundle"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "microsoft/terminal",
+      "assetMatch": {
+        "windows": "^Microsoft\\.WindowsTerminal_[\\d.]+_8wekyb3d8bbwe\\.msixbundle$"
       }
     }
   }

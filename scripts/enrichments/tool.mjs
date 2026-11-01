@@ -371,4 +371,44 @@ export default {
       jsonPath: { version: 'win-x64' },
     },
   },
+  // Bruno：离线优先的 API 调试客户端（Postman 替代品）
+  bruno: {
+    platformUrls: {
+      windows: 'https://github.com/usebruno/bruno/releases/download/v{version}/bruno_{version}_x64_win.exe',
+      macos: 'https://github.com/usebruno/bruno/releases/download/v{version}/bruno_{version}_x64_mac.dmg',
+      linux:
+        'https://github.com/usebruno/bruno/releases/download/v{version}/bruno_{version}_x86_64_linux.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'usebruno/bruno',
+      assetMatch: {
+        windows: '^bruno_[\\d.]+_x64_win\\.exe$',
+        macos: '^bruno_[\\d.]+_x64_mac\\.dmg$',
+        linux: '^bruno_[\\d.]+_x86_64_linux\\.AppImage$',
+      },
+    },
+  },
+  // Podman Desktop：容器与 Kubernetes 桌面管理工具（Red Hat 官方发布）
+  'podman-desktop': {
+    platformUrls: {
+      windows:
+        'https://github.com/podman-desktop/podman-desktop/releases/download/v{version}/podman-desktop-{version}-setup-x64.exe',
+      macos:
+        'https://github.com/podman-desktop/podman-desktop/releases/download/v{version}/podman-desktop-{version}-universal.dmg',
+      linux:
+        'https://github.com/podman-desktop/podman-desktop/releases/download/v{version}/podman-desktop-{version}-x64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      // 仓库已迁移到 podman-desktop 组织
+      repo: 'podman-desktop/podman-desktop',
+      assetMatch: {
+        // 锚定在 podman-desktop-<版本>- 前缀，排除 airgap 变体
+        windows: '^podman-desktop-[\\d.]+-setup-x64\\.exe$',
+        macos: '^podman-desktop-[\\d.]+-universal\\.dmg$',
+        linux: '^podman-desktop-[\\d.]+-x64\\.tar\\.gz$',
+      },
+    },
+  },
 };
