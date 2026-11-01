@@ -1,4 +1,4 @@
-import { useState, useEffect, memo } from 'react';
+import { useState, useEffect, memo, lazy, Suspense } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
@@ -10,7 +10,13 @@ import { getDownloadedVersion, hasNewerVersion } from '../downloads';
 import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import { architectureLabel, recommendPackageArchitecture, supportsDeviceArchitecture } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
-import DownloadDialog from './DownloadDialog';
+
+/**
+ * 下载弹窗改为按需加载：它包含平台/架构选择、版本历史、测速与校验等大量逻辑，
+ * 首页一次渲染上百张卡片，若静态引入会让主包与首屏解析成本明显变大。
+ * 只在用户点开（或悬停预取）时才加载独立 chunk。
+ */
+const DownloadDialog = lazy(() => import('./DownloadDialog'));
 
 /** 平台缩写元数据：用可读短名替代单字母，避免 W/M/L 难以辨识 */
 const PF_SHORT: Record<string, string> = {
@@ -77,6 +83,8 @@ function SoftwareCardInner({
 
   // 下载源选择弹窗
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
+  // 是否已挂载过弹窗：首次打开后才渲染（避免每张卡片都实例化一个隐藏弹窗）
+  const [dlDialogMounted, setDlDialogMounted] = useState(false);
   // 收藏状态（监听全局事件，与其他位置同步）
   const [favorited, setFavorited] = useState(() => isFavorite(software.id));
   // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
@@ -104,7 +112,17 @@ function SoftwareCardInner({
 
   // 点击下载按钮 → 打开下载源选择弹窗
   const handleDownloadClick = () => {
+    setDlDialogMounted(true);
     setDlDialogOpen(true);
+  };
+
+  /**
+   * 悬停 / 聚焦时预取弹窗 chunk。
+   * 用户从「看到按钮」到「点下去」通常有几百毫秒，预取能让点击后立即打开，
+   * 不必等 chunk 下载完成。
+   */
+  const preloadDownloadDialog = () => {
+    void import('./DownloadDialog');
   };
 
   // 切换收藏
@@ -280,6 +298,8 @@ function SoftwareCardInner({
             className="btn btn-primary grow"
             type="button"
             onClick={handleDownloadClick}
+            onMouseEnter={preloadDownloadDialog}
+            onFocus={preloadDownloadDialog}
             title={recommendedArchitecture
               ? `获取 ${architectureLabel(recommendedArchitecture, currentPlatform)} 安装包`
               : `查看 ${software.name} 的可用下载版本`}
@@ -296,13 +316,16 @@ function SoftwareCardInner({
         </Link>
       </div>
 
-      {/* 下载源选择弹窗（家族父条目无自身下载地址，不渲染） */}
-      {!isFamily && (
-        <DownloadDialog
-          software={software}
-          open={dlDialogOpen}
-          onClose={() => setDlDialogOpen(false)}
-        />
+      {/* 下载源选择弹窗（家族父条目无自身下载地址，不渲染）：
+          首次打开后才挂载并加载独立 chunk，关闭后保留实例以便再次打开时秒开 */}
+      {!isFamily && dlDialogMounted && (
+        <Suspense fallback={null}>
+          <DownloadDialog
+            software={software}
+            open={dlDialogOpen}
+            onClose={() => setDlDialogOpen(false)}
+          />
+        </Suspense>
       )}
     </article>
   );

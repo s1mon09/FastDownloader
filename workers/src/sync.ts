@@ -79,8 +79,12 @@ export const DEFAULT_SYNC_BATCH = 10;
 /**
  * Cron 专用批次。单次 Worker 调用还会承担 IndexNow、KV 和部分条目的
  * 多次上游探测，因此比手动 API 的默认批次更保守。
+ *
+ * 取 5：目录约 140 个可自动同步条目，每 10 分钟一批，整轮约 5 小时转完
+ * （取 3 时约 8 小时，新版本平均要等 4 小时才进目录）。最坏约 5×4=20 个
+ * 上游子请求，加上 IndexNow 与 KV 仍明显低于单次调用的子请求上限。
  */
-export const CRON_SYNC_BATCH = 3;
+export const CRON_SYNC_BATCH = 5;
 /**
  * 单次调用可安全同步的条目数硬上限。
  *

@@ -28,6 +28,11 @@ health.get('/', async (c) => {
   // 持续失效条目从连续失败记录实时派生（手动修复后立即反映）
   const persistentFailures = derivePersistentFailures(await getSyncFailures(c.env));
 
+  // 前端每 60 秒探活一次，外部监控拨测通常也是分钟级：给边缘 15 秒缓存，
+  // 既能把重复探活挡在 KV 之前（本接口每次要读同步健康度与失败记录两个 key），
+  // 15 秒的滞后对状态徽章和告警判定都可忽略。
+  c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
+
   return c.json({
     status: 'ok',
     version: APP_VERSION,

@@ -100,13 +100,36 @@ function normalizeStats(value: unknown): StatsV2 | null {
 }
 
 /**
+ * 统计快照的 isolate 级内存缓存（按 KV 绑定对象分键，避免 env 重建导致失效）。
+ *
+ * /api/stats 与首页统计栏会重复读取同一份聚合快照，缓存 30 秒可省掉重复的
+ * KV 读取与 JSON 反序列化；写入路径更新缓存，保证计数不会滞后。
+ */
+const STATS_MEMORY_TTL_MS = 30_000;
+const statsMemory = new WeakMap<object, { at: number; data: StatsV2 }>();
+
+function statsCacheKey(env: Env): object {
+  const kv = env.CATALOG_CACHE as unknown;
+  return (kv && typeof kv === 'object' ? kv : {}) as object;
+}
+
+/**
  * 读取聚合统计。
  * v2 key 缺失时从旧版 key 迁移并回写（best-effort），保证计数连续。
  */
 export async function getStats(env: Env): Promise<StatsV2> {
+  const cacheKey = statsCacheKey(env);
+  const memo = statsMemory.get(cacheKey);
+  if (memo && Date.now() - memo.at < STATS_MEMORY_TTL_MS) {
+    return memo.data;
+  }
+
   const current = await env.CATALOG_CACHE.get<StatsV2>(STATS_KEY, 'json');
   const normalized = normalizeStats(current);
-  if (normalized) return normalized;
+  if (normalized) {
+    statsMemory.set(cacheKey, { at: Date.now(), data: normalized });
+    return normalized;
+  }
 
   const ids = (catalogData as SoftwareEntry[]).map((s) => s.id);
   const migrated = await readLegacy(env, ids);
@@ -117,6 +140,7 @@ export async function getStats(env: Env): Promise<StatsV2> {
   } catch {
     // 回写失败不影响本次读取，下次读取会再次尝试迁移
   }
+  statsMemory.set(cacheKey, { at: Date.now(), data: migrated });
   return migrated;
 }
 
@@ -146,7 +170,16 @@ export async function recordDownload(env: Env, softwareId: string): Promise<void
   stats.totalDownloads = (stats.totalDownloads ?? 0) + 1;
   stats.lastUpdated = now;
 
-  await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(stats), {
-    expirationTtl: STATS_TTL,
-  });
+  try {
+    await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(stats), {
+      expirationTtl: STATS_TTL,
+    });
+    // 写回成功后同步更新内存缓存：下载后立刻回到首页也能看到最新计数，
+    // 且不会因为缓存未失效而长时间展示旧值。
+    statsMemory.set(statsCacheKey(env), { at: Date.now(), data: stats });
+  } catch (error) {
+    // 写入失败时不缓存本次结果，避免把未落盘的计数对外展示 30 秒。
+    statsMemory.delete(statsCacheKey(env));
+    throw error;
+  }
 }

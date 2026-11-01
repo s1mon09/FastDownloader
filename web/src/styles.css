@@ -894,6 +894,12 @@ a:focus:not(:focus-visible) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  /* 首页一次渲染上百张卡片：屏幕外的卡片跳过样式计算与绘制，
+     滚动到附近再渲染，明显降低长列表的布局耗时。
+     contain-intrinsic-size 给出近似高度避免滚动条抖动；
+     auto 让浏览器记住实测高度，回滚时不再重新估算。 */
+  content-visibility: auto;
+  contain-intrinsic-size: auto 320px;
   transition: border-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out);
   height: 100%;
 }
@@ -1922,100 +1928,6 @@ a:focus:not(:focus-visible) {
 }
 .link-cyan:hover {
   color: #d97757;
-}
-
-/* ===== 热门下载排行区域 ===== */
-.hot-section {
-  margin-bottom: 24px;
-}
-.hot-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
-  gap: 10px;
-}
-.hot-item {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 14px;
-  background: var(--bg-panel);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  transition: all var(--dur-base) var(--ease-out);
-  position: relative;
-  overflow: hidden;
-}
-.hot-item::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 3px;
-  background: var(--neon-pink);
-  opacity: 0.6;
-  border-radius: 0 2px 2px 0;
-}
-.hot-item:hover {
-  border-color: var(--neon-pink);
-  transform: translateY(-1px);
-  box-shadow: var(--shadow-sm);
-}
-.hot-item.rank-1::before {
-  background: var(--neon-yellow);
-}
-.hot-item.rank-2::before {
-  background: var(--neon-cyan);
-}
-.hot-item.rank-3::before {
-  background: var(--neon-green);
-}
-.hot-rank {
-  font-family: var(--font-sans);
-  font-size: 24px;
-  font-weight: 400;
-  color: var(--neon-pink);
-  min-width: 32px;
-  text-align: center;
-  line-height: 1;
-}
-.hot-item.rank-1 .hot-rank {
-  color: var(--neon-yellow);
-}
-.hot-item.rank-2 .hot-rank {
-  color: var(--neon-cyan);
-}
-.hot-item.rank-3 .hot-rank {
-  color: var(--neon-green);
-}
-.hot-name {
-  flex: 1;
-  font-size: 13px;
-  color: var(--text-main);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.hot-item:hover .hot-name {
-  color: var(--neon-pink);
-}
-.hot-dl {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-}
-.hot-dl .k {
-  font-size: 11px;
-  color: var(--text-faint);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-.hot-dl .v {
-  font-size: 14px;
-  font-weight: 400;
-  color: var(--neon-pink);
-  font-family: var(--font-sans);
 }
 
 /* ===== 全局统计栏 ===== */
@@ -3102,50 +3014,6 @@ mark.hl {
   display: flex;
   gap: 8px;
   margin-top: 10px;
-}
-
-/* ===== 软件对比工具 ===== */
-.compare-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 12px;
-}
-.compare-card {
-  background: var(--bg-panel);
-  border: 1px solid var(--line);
-  border-left: 3px solid var(--neon-cyan);
-  border-radius: var(--radius);
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition: border-color var(--dur-fast) var(--ease-out);
-}
-.compare-card:hover {
-  border-left-color: var(--neon-green);
-}
-.compare-card-name {
-  font-family: var(--font-sans);
-  font-size: 16px;
-  font-weight: 700;
-  color: var(--text-main);
-}
-.compare-card-row {
-  display: flex;
-  justify-content: space-between;
-  font-size: 13px;
-}
-.compare-card-row .k {
-  color: var(--text-faint);
-}
-.compare-card-row .v {
-  color: var(--text-main);
-}
-.compare-card-row .v.good {
-  color: var(--neon-green);
-}
-.compare-card-row .v.bad {
-  color: var(--neon-pink);
 }
 
 /* ===== 收藏批量操作 ===== */
@@ -5317,110 +5185,6 @@ mark.hl {
 .copy-toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
-}
-
-/* ===== 下载后教程区 ===== */
-.dl-tutorials {
-  border-top: 1px solid var(--line);
-  background: var(--bg-void);
-  max-height: 300px;
-  overflow-y: auto;
-}
-.dl-tutorials-header {
-  padding: 12px 22px 8px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  position: sticky;
-  top: 0;
-  background: var(--bg-void);
-  z-index: 1;
-  border-bottom: 1px solid var(--line);
-}
-.dl-tutorials-title {
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-  color: var(--neon-yellow);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-.dl-tutorials-hint {
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  color: var(--text-faint);
-  letter-spacing: 0.02em;
-}
-.dl-tutorials-body {
-  padding: 4px 22px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.dl-tut-group {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.dl-tut-group-title {
-  font-family: var(--font-sans);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-main);
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 0;
-  border-bottom: 1px solid var(--line);
-  letter-spacing: 0.02em;
-}
-.dl-tut-icon {
-  font-size: 14px;
-}
-
-.dl-tut-step {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: 4px 0;
-}
-.dl-tut-step-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.dl-tut-step-title {
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  color: var(--text-dim);
-  font-weight: 600;
-  letter-spacing: 0.02em;
-}
-.dl-tut-copy {
-  font-size: var(--fs-xs);
-  padding: 2px 8px;
-}
-.dl-tut-cmd {
-  background: var(--bg-input);
-  border: 1px solid var(--line);
-  border-left: 2px solid var(--neon-cyan);
-  border-radius: var(--radius-sm);
-  padding: 9px 12px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-main);
-  white-space: pre-wrap;
-  word-break: break-all;
-  line-height: 1.55;
-  margin: 0;
-  overflow-x: auto;
-}
-.dl-tut-step-desc {
-  font-family: var(--font-sans);
-  font-size: var(--fs-xs);
-  color: var(--text-faint);
-  letter-spacing: 0.02em;
 }
 
 /* ===== 响应式 ===== */

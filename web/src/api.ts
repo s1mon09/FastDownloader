@@ -208,8 +208,28 @@ export function getDownloadUrl(softwareId: string): string {
 
 // 获取全局下载统计
 // lastUpdated 在没有任何下载记录时为 null
-export async function getGlobalStats(): Promise<{ totalDownloads: number; uniqueSoftware: number; lastUpdated: string | null }> {
-  return request<{ data: { totalDownloads: number; uniqueSoftware: number; lastUpdated: string | null } }>('/api/stats').then(r => r.data);
+export interface GlobalStats {
+  totalDownloads: number;
+  uniqueSoftware: number;
+  lastUpdated: string | null;
+}
+
+/**
+ * 全局统计的模块级缓存（60 秒）。
+ *
+ * 首页统计栏与页脚作者信息都会请求同一份数据，切换页面返回首页时也会重复挂载；
+ * 统计本身是展示型数据、分钟级更新即可，缓存可避免每次挂载都打一次接口。
+ */
+let globalStatsCache: { at: number; data: GlobalStats } | null = null;
+const GLOBAL_STATS_TTL_MS = 60_000;
+
+export async function getGlobalStats(): Promise<GlobalStats> {
+  if (globalStatsCache && Date.now() - globalStatsCache.at < GLOBAL_STATS_TTL_MS) {
+    return globalStatsCache.data;
+  }
+  const data = await request<{ data: GlobalStats }>('/api/stats').then(r => r.data);
+  globalStatsCache = { at: Date.now(), data };
+  return data;
 }
 
 /** 下载排行条目 */
