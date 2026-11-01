@@ -5,6 +5,7 @@ import { getSyncedCatalog } from '../sync';
 import { softwareSlug } from '../../../shared/constants';
 import { buildPowInput, sha256Hex, verifyPow, POW_VERSION, DEFAULT_POW_DIFFICULTY } from '../../../shared/pow';
 import { getReportsForDisplay, recordFailureReport, reportHideThreshold, isReportActive } from '../reportStore';
+import { AggregateStoreError, getAggregateState } from '../aggregateStore';
 import { isOriginAllowed, resolveAllowedOrigins } from '../origins';
 import { verifySourceReachability } from './download';
 
@@ -149,6 +150,26 @@ report.post('/:id', async (c) => {
     return c.json({ error: 'bad_request', message: 'Missing or invalid proof-of-work nonce' }, 400);
   }
 
+  // 迁移窗口内不接受反馈写入。提前检测，避免 PoW 和多源探测结束后才返回可重试 503；
+  // recordFailureReport 仍会在实际写入点重新检查，处理此处之后状态切换的竞态。
+  try {
+    const storage = await getAggregateState(c.env);
+    if (storage.phase === 'migrating') {
+      c.header('Retry-After', '3');
+      return c.json({
+        error: 'storage_migration_in_progress',
+        message: 'Feedback is temporarily paused during storage migration. Please retry shortly.',
+      }, 503);
+    }
+  } catch (error) {
+    console.error('[report] aggregate store health check failed:', error instanceof Error ? error.message : String(error));
+    c.header('Retry-After', '3');
+    return c.json({
+      error: 'storage_unavailable',
+      message: 'Feedback could not be saved. Please retry shortly.',
+    }, 503);
+  }
+
   const synced = await getSyncedCatalog(c.env, catalog);
   const software = findSoftware(synced, id);
   if (!software) {
@@ -170,14 +191,27 @@ report.post('/:id', async (c) => {
 
   // 6) 计数：服务端派生上报者键（IP+UA），与设备指纹共同去重
   const reporterKey = sha256Hex(`rk1|${ip}|${c.req.header('User-Agent') ?? ''}`);
-  const { count, hidden, duplicate } = await recordFailureReport(
-    c.env,
-    software.id,
-    reporterKey,
-    deviceId,
-    software.version ?? '',
-    verified !== 'reachable',
-  );
+  let outcome;
+  try {
+    outcome = await recordFailureReport(
+      c.env,
+      software.id,
+      reporterKey,
+      deviceId,
+      software.version ?? '',
+      verified !== 'reachable',
+    );
+  } catch (error) {
+    console.error('[report] persistence failed:', error instanceof Error ? error.message : String(error));
+    c.header('Retry-After', '3');
+    const migration = error instanceof AggregateStoreError
+      && error.code === 'storage_migration_in_progress';
+    return c.json({
+      error: migration ? 'storage_migration_in_progress' : 'storage_unavailable',
+      message: 'Feedback was not saved. Please retry shortly.',
+    }, 503);
+  }
+  const { count, hidden, duplicate } = outcome;
   c.header('Cache-Control', NO_STORE);
   return c.json({ ok: true, id: software.id, count, hidden, duplicate, verified });
 });

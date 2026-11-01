@@ -1,24 +1,24 @@
-/**
- * 下载统计存储（v2：单 key 聚合）
- *
- * 旧版实现每次下载写 2 个 KV key（stats:software:{id} + stats:global），
- * 免费版每日 1000 次 KV 写入配额只能支撑 500 次下载。
- * v2 将全部统计聚合到单 key `stats:v2`，每次下载仅 1 读 + 1 写，
- * 配额内可支撑的下载量翻倍，且 top 排行从 N 次读降为 1 次读。
- *
- * 首次读取时若 v2 key 不存在，自动从旧版 key 自愈迁移（一次性），
- * 保证线上已有计数不清零。
- *
- * 注意：KV 读改写非原子，并发下载可能丢失个别计数（旧实现同样存在），
- * 对展示型统计而言可接受。
+/*
+ * 下载统计存储：Durable Object 为最终原子写入后端，迁移前安全兼容现有 KV 数据。
+ * legacy 阶段的 KV 写入通过 DO 写租约与迁移屏障协调；切换期间的下载计数进入 DO
+ * pending 区，seed 会在同一同步事务中合并旧快照与 pending，再原子激活 DO。
  */
 import type { Env, SoftwareEntry } from './types';
 import catalogData from './data/catalog.json';
+import {
+  acquireLegacyWrite,
+  AggregateStoreError,
+  incrementActiveOrPendingStats,
+  readActiveStats,
+  releaseLegacyWrite,
+} from './aggregateStore';
 
 const STATS_KEY = 'stats:v2';
 const LEGACY_GLOBAL_KEY = 'stats:global';
 const LEGACY_SOFTWARE_PREFIX = 'stats:software:';
-const STATS_TTL = 86400 * 30; // 30 天
+const STATS_TTL = 86400 * 30;
+const STATS_MEMORY_TTL_MS = 30_000;
+const EMPTY_STATS: StatsV2 = { totalDownloads: 0, lastUpdated: null, software: {} };
 
 export interface SoftwareStats {
   downloads: number;
@@ -32,7 +32,7 @@ export interface StatsV2 {
   software: Record<string, SoftwareStats>;
 }
 
-/** 从旧版分散 key 读取并合并为 v2 结构 */
+/** 从旧版分散 key 读取并合并为 v2 结构。只读，避免展示接口与写路径竞争。 */
 async function readLegacy(env: Env, ids: string[]): Promise<StatsV2> {
   const global = await env.CATALOG_CACHE.get<{
     totalDownloads?: number;
@@ -41,20 +41,20 @@ async function readLegacy(env: Env, ids: string[]): Promise<StatsV2> {
 
   const pairs = await Promise.all(
     ids.map(async (id) => {
-      const s = await env.CATALOG_CACHE.get<SoftwareStats>(
+      const stats = await env.CATALOG_CACHE.get<SoftwareStats>(
         `${LEGACY_SOFTWARE_PREFIX}${id}`,
         'json',
       );
-      return [id, s] as const;
+      return [id, stats] as const;
     }),
   );
 
-  const software: Record<string, SoftwareStats> = {};
-  for (const [id, s] of pairs) {
-    if (s && typeof s === 'object' && Number.isSafeInteger(s.downloads) && s.downloads > 0) {
+  const software = Object.create(null) as Record<string, SoftwareStats>;
+  for (const [id, stats] of pairs) {
+    if (stats && typeof stats === 'object' && Number.isSafeInteger(stats.downloads) && stats.downloads > 0) {
       software[id] = {
-        downloads: s.downloads,
-        lastDownloaded: typeof s.lastDownloaded === 'string' ? s.lastDownloaded : null,
+        downloads: stats.downloads,
+        lastDownloaded: typeof stats.lastDownloaded === 'string' ? stats.lastDownloaded : null,
       };
     }
   }
@@ -69,7 +69,7 @@ async function readLegacy(env: Env, ids: string[]): Promise<StatsV2> {
   };
 }
 
-/** 验证并规范化有效 JSON 快照，避免 KV 中的旧/手工数据违背 StatsV2 契约。 */
+/** 验证并规范化有效 JSON 快照，隔离 KV 中的旧/手工损坏值。 */
 function normalizeStats(value: unknown): StatsV2 | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const candidate = value as Partial<StatsV2>;
@@ -99,52 +99,65 @@ function normalizeStats(value: unknown): StatsV2 | null {
   };
 }
 
-/**
- * 统计快照的 isolate 级内存缓存（按 KV 绑定对象分键，避免 env 重建导致失效）。
- *
- * /api/stats 与首页统计栏会重复读取同一份聚合快照，缓存 30 秒可省掉重复的
- * KV 读取与 JSON 反序列化；写入路径更新缓存，保证计数不会滞后。
- */
-const STATS_MEMORY_TTL_MS = 30_000;
-const statsMemory = new WeakMap<object, { at: number; data: StatsV2 }>();
+/** isolate 级读取缓存；DO writes invalidate local snapshots after successful commits. */
+const statsMemory = new WeakMap<object, { at: number; revision: number; data: StatsV2 }>();
+const statsRevisions = new WeakMap<object, number>();
 
 function statsCacheKey(env: Env): object {
   const kv = env.CATALOG_CACHE as unknown;
   return (kv && typeof kv === 'object' ? kv : {}) as object;
 }
 
-/**
- * 读取聚合统计。
- * v2 key 缺失时从旧版 key 迁移并回写（best-effort），保证计数连续。
- */
+function statsRevision(key: object): number {
+  return statsRevisions.get(key) ?? 0;
+}
+
+function invalidateStatsCache(env: Env): void {
+  const key = statsCacheKey(env);
+  statsRevisions.set(key, statsRevision(key) + 1);
+  statsMemory.delete(key);
+}
+
+function cacheStatsIfCurrent(env: Env, data: StatsV2, revision: number): void {
+  const key = statsCacheKey(env);
+  if (statsRevision(key) === revision) {
+    statsMemory.set(key, { at: Date.now(), revision, data });
+  }
+}
+
+/** 读取旧 KV 快照；供 legacy 展示和受保护迁移使用，不做隐式回写或缓存。 */
+export async function getLegacyStatsSnapshotForMigration(env: Env): Promise<StatsV2> {
+  const current = await env.CATALOG_CACHE.get<unknown>(STATS_KEY, 'json');
+  const normalized = normalizeStats(current);
+  if (normalized) return normalized;
+  const ids = (catalogData as SoftwareEntry[]).map((software) => software.id);
+  return readLegacy(env, ids);
+}
+
+async function getLegacyStatsForWrite(env: Env): Promise<StatsV2> {
+  // 在租约内读取旧格式并直接合并本次计数，只执行一次最终 KV 写入。
+  return getLegacyStatsSnapshotForMigration(env);
+}
+
+/** 读取当前统计：DO 激活后取原子快照，否则沿用旧 KV 快照。 */
 export async function getStats(env: Env): Promise<StatsV2> {
-  const cacheKey = statsCacheKey(env);
-  const memo = statsMemory.get(cacheKey);
-  if (memo && Date.now() - memo.at < STATS_MEMORY_TTL_MS) {
+  const key = statsCacheKey(env);
+  const revision = statsRevision(key);
+  const memo = statsMemory.get(key);
+  if (memo && memo.revision === revision && Date.now() - memo.at < STATS_MEMORY_TTL_MS) {
     return memo.data;
   }
 
-  const current = await env.CATALOG_CACHE.get<StatsV2>(STATS_KEY, 'json');
-  const normalized = normalizeStats(current);
-  if (normalized) {
-    statsMemory.set(cacheKey, { at: Date.now(), data: normalized });
-    return normalized;
-  }
-
-  const ids = (catalogData as SoftwareEntry[]).map((s) => s.id);
-  const migrated = await readLegacy(env, ids);
-  try {
-    await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(migrated), {
-      expirationTtl: STATS_TTL,
-    });
-  } catch {
-    // 回写失败不影响本次读取，下次读取会再次尝试迁移
-  }
-  statsMemory.set(cacheKey, { at: Date.now(), data: migrated });
-  return migrated;
+  const stored = await readActiveStats(env);
+  const data = stored.phase === 'active'
+    ? normalizeStats(stored.data) ?? EMPTY_STATS
+    : await getLegacyStatsSnapshotForMigration(env);
+  // 若本 isolate 有并发写在读取期间提交，不能在写后缓存这次旧快照。
+  cacheStatsIfCurrent(env, data, revision);
+  return data;
 }
 
-/** 供只读统计接口使用：KV 故障时返回空展示快照，不让非关键统计拖垮页面。 */
+/** 供只读统计接口使用：存储故障时返回空展示快照，不让非关键统计拖垮页面。 */
 export async function getStatsForDisplay(env: Env): Promise<StatsV2> {
   try {
     return await getStats(env);
@@ -153,33 +166,53 @@ export async function getStatsForDisplay(env: Env): Promise<StatsV2> {
       '[stats] snapshot unavailable; serving empty display statistics',
       error instanceof Error ? error.message : String(error),
     );
-    return { totalDownloads: 0, lastUpdated: null, software: {} };
+    return EMPTY_STATS;
   }
 }
 
 /**
- * 记录一次下载（单 key 读改写）。
- * 新软件 id 自动加入 software map，uniqueSoftware 语义（去重计数）由此自然保持。
+ * 记录一次成功下载。
+ * DO active/migrating 路径在 transactionSync 中原子更新；legacy KV 更新在 DO 写租约中执行。
  */
 export async function recordDownload(env: Env, softwareId: string): Promise<void> {
-  const stats = await getStats(env);
-  const now = new Date().toISOString();
-  const prev = stats.software[softwareId] ?? { downloads: 0, lastDownloaded: null };
-
-  stats.software[softwareId] = { downloads: prev.downloads + 1, lastDownloaded: now };
-  stats.totalDownloads = (stats.totalDownloads ?? 0) + 1;
-  stats.lastUpdated = now;
-
-  try {
-    await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(stats), {
-      expirationTtl: STATS_TTL,
-    });
-    // 写回成功后同步更新内存缓存：下载后立刻回到首页也能看到最新计数，
-    // 且不会因为缓存未失效而长时间展示旧值。
-    statsMemory.set(statsCacheKey(env), { at: Date.now(), data: stats });
-  } catch (error) {
-    // 写入失败时不缓存本次结果，避免把未落盘的计数对外展示 30 秒。
-    statsMemory.delete(statsCacheKey(env));
-    throw error;
+  if (!/^[a-zA-Z0-9_.-]{1,200}$/.test(softwareId)) {
+    throw new AggregateStoreError(400, 'invalid_software_id');
   }
+  const now = new Date().toISOString();
+
+  // 状态检查与获取 KV 写租约之间可能遇到迁移开始；最多重新判断 3 次，不会重复记账。
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const state = await incrementActiveOrPendingStats(env, softwareId, now);
+    if (state.phase === 'active' || state.phase === 'migrating') {
+      invalidateStatsCache(env);
+      return;
+    }
+
+    const lease = await acquireLegacyWrite(env);
+    if (lease.phase === 'active' || lease.phase === 'migrating') continue;
+    if (!lease.token) throw new AggregateStoreError(503, 'legacy_write_unavailable');
+
+    try {
+      const stats = await getLegacyStatsForWrite(env);
+      const previous = stats.software[softwareId] ?? { downloads: 0, lastDownloaded: null };
+      if (previous.downloads >= Number.MAX_SAFE_INTEGER || stats.totalDownloads >= Number.MAX_SAFE_INTEGER) {
+        throw new AggregateStoreError(507, 'counter_limit_reached');
+      }
+      stats.software[softwareId] = { downloads: previous.downloads + 1, lastDownloaded: now };
+      stats.totalDownloads += 1;
+      stats.lastUpdated = now;
+      await env.CATALOG_CACHE.put(STATS_KEY, JSON.stringify(stats), { expirationTtl: STATS_TTL });
+      invalidateStatsCache(env);
+      return;
+    } finally {
+      await releaseLegacyWrite(env, lease.token).catch((error) => {
+        console.error(
+          '[stats] legacy write committed but lease release failed; stale lease will be recovered safely',
+          error instanceof Error ? error.message : String(error),
+        );
+      });
+    }
+  }
+
+  throw new AggregateStoreError(503, 'storage_migration_in_progress');
 }

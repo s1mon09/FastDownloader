@@ -48,6 +48,16 @@ REPORT_HIDE_THRESHOLD = "5"
 binding = "CATALOG_CACHE"
 id = "15c9157a3d5c4195a4349ac128b8f407"
 
+# SQLite-backed 聚合存储：一个 DO 内原子更新下载计数/反馈身份，并协调 legacy KV 安全切换。
+[[durable_objects.bindings]]
+name = "AGGREGATE_STORE"
+class_name = "AggregateStore"
+
+# 仅创建全新 SQLite namespace；旧统计与反馈数据由受保护的 migration API 导入，不会自动清空 KV。
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["AggregateStore"]
+
 # Analytics Engine 数据集绑定：接收前端 RUM（Core Web Vitals）数据点。
 # 未绑定时 /api/rum 自动降级为写日志，不影响可用性。
 # 查询示例（Cloudflare dashboard → Workers → Analytics Engine → SQL）：

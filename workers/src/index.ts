@@ -19,6 +19,7 @@ import statusSummary from './routes/statusSummary';
 import rum from './routes/rum';
 import streamRoute from './routes/stream';
 import indexnowRoute from './routes/indexnow';
+import storageRoute from './routes/storage';
 import { syncBatch, CRON_SYNC_BATCH } from './sync';
 import { submitChangedSoftware } from './indexnow';
 import { recordUpdateStream } from './updateStream';
@@ -110,6 +111,7 @@ app.route('/api/catalog', catalogRoute);
 app.route('/api/stats', stats);
 app.route('/api/report', report);
 app.route('/api/sync', syncRoute);
+app.route('/api/storage', storageRoute);
 app.route('/api/mirror-test', mirrorTest);
 app.route('/api/mirror-health', mirrorHealth);
 app.route('/api/status-summary', statusSummary);
@@ -154,6 +156,9 @@ app.get('/', (c) => {
       'GET /api/sync/:id',
       'POST /api/sync',
       'POST /api/sync/:id',
+      'GET /api/storage/migration (SYNC_TOKEN required)',
+      'POST /api/storage/migration/prepare (SYNC_TOKEN required)',
+      'POST /api/storage/migration/commit (SYNC_TOKEN required)',
       'GET /download/:softwareId?platform=windows|macos|linux',
       'GET /api/gh?url=<encoded GitHub URL>',
     ],
@@ -222,3 +227,6 @@ export default {
     );
   },
 };
+
+// Wrangler binds this exported class as the SQLite-backed Durable Object namespace.
+export { AggregateStore } from './aggregateStore';

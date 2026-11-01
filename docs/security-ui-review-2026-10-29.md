@@ -50,9 +50,9 @@ Worker 锁文件通过非强制 `npm audit fix` 升级了 Wrangler/Miniflare/und
 
 实时更新流（SSE）在 KV 读取与浏览器渲染两侧都验证事件字段、日期和长度，畸形单条记录会被隔离；IndexNow 重试队列只接受本站首页/详情页 URL，统计快照中的无效日期、负数/小数计数和错误类型会归一化，避免损坏缓存继续传给外部提交端点。
 
-## 仍需安排的后续修复
+## 后续安排（2026-11-02）
 
-下载成功统计和失效上报仍采用“请求即读改写共享 KV”的模型。即使已有限流，这与低写入配额并不匹配：应改用 Analytics Engine、队列批处理消费者或 Durable Object 聚合，并为日写入预算和限流绑定故障设置告警。这是当前最重要的架构级风险。
+下载统计与失效上报的共享 KV 并发读改写风险已通过 SQLite-backed Durable Object 解决。DO 以同步事务维护计数和反馈身份集合；迁移前的 KV 写入由共享租约串行化，下载请求在迁移窗口进入 pending 区，反馈写入则返回可重试响应。两阶段迁移接口与回滚边界已记录在 [统计与反馈 DO 迁移运行手册](stats-reports-do-migration-runbook-2026-10-31.md)。代码和本地验证已完成；生产环境迁移及部署后的数据核对尚未执行，必须按运行手册先检查绑定、备份和迁移状态，再切换。
 
 UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦点恢复，处理首页标题与搜索框的 DOM/视觉顺序差异，并提高浅色主题辅助文字对比度。前端生产构建成功，但仍显示已有的 Node `MODULE_TYPELESS_PACKAGE_JSON` 警告；不要只为消除警告直接在根 `package.json` 加 `type: module`，应先审查现有脚本的 CommonJS 兼容性。
 
@@ -66,7 +66,7 @@ UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦�
 
 目录共 143 条，其中 25 条 `syncType=static` 是明确设为人工维护、不参与自动同步的条目，并不是更新失败。它们此前因没有 `lastSyncedAt` 而在最近更新页显示“同步 / 时间未知”，容易造成误解。本轮已让目录 API 返回最小同步类型字段，更新页改为标注“人工维护”；新增 Worker 与 Web 回归测试覆盖这种区分。
 
-## 验证结果
+## 首轮修复验证（2026-10-29）
 
 以下检查均在最终工作树通过：
 
@@ -78,11 +78,19 @@ UI 后续可统一 Command Palette 与快捷键帮助弹窗的焦点陷阱/焦�
 - Worker 完整依赖审计及生产依赖审计均为 0 个漏洞；Worker/Web 的高危门槛和生产依赖审计通过；Web 的全部严重度审计仍报告 4 个低危传递依赖问题，故未称其为零漏洞。
 - GitHub Actions 工作流通过 Prettier YAML 解析与格式检查，并通过固定 SHA、锁定 Wrangler 等关键步骤断言。
 
+## Durable Object 架构与最新验证（2026-11-02）
+
+下载统计与失效上报现由 `AggregateStore` Durable Object 使用 SQLite 同步事务原子更新。受保护的 `prepare` / `commit` 迁移流程采用两阶段状态切换；下载在迁移期间先写入 pending 计数，seed 时与旧 KV 快照合并，反馈写入在迁移期间明确暂停。legacy KV 写入也由同一个 DO 租约协调，避免迁移边界出现并发读改写丢失。完整的操作步骤、生产前检查、切换后验证和回滚边界见 [迁移运行手册](stats-reports-do-migration-runbook-2026-10-31.md)；架构取舍见 [并发写入架构评估](stats-reports-concurrency-architecture-evaluation-2026-10-30.md)。
+
+远端 `main` 的目录扩充、统计/反馈 isolate 缓存和状态摘要缓存策略已与 DO 重构整合。统计与反馈快照使用 30 秒 isolate 缓存，并在本实例成功写入后失效；revision 检查避免较早开始的并发读取在写入后重新缓存旧快照；迁移专用快照读取绕过展示缓存。缓存不会提供跨 Worker isolate 的即时失效，因此生产前仍应确认短暂陈旧展示符合预期；原子写入本身不受缓存影响。
+
+最新验证结果：Workers 测试 8 个文件、244 个测试全部通过，`npm run typecheck` 通过；前端测试 9 个文件、48 个测试全部通过，`npm run build` 通过并生成 155 个详情页、73 个 slug 别名页和 sitemap。Wrangler `types` 已重新生成并包含 `AGGREGATE_STORE` SQLite Durable Object binding。隔离的本地 Wrangler runtime 成功加载该 binding；健康、目录、统计、只读同步、反馈汇总等 smoke checks 均返回预期响应，`test:local` 为 10/10 通过。此处仅验证本地实现，未执行生产迁移、部署或线上数据写入。
+
 ## 搜索补充的官方优化依据
 
 Cloudflare 文档建议将 KV 用于配置、路由元数据和低写入数据；同一个 key 限制为每秒 1 次写入，免费计划每天 1,000 次不同 key 写入，超过计划额度后后续操作会失败。[2] [3] [4] 这与项目把每次下载或反馈都变成共享 KV 读改写不匹配。
 
-建议后续把精确聚合计数迁移到 Queues 的缓冲/批处理消费者，或用 Durable Objects 实现有序聚合；Analytics Engine 更适合作为下载趋势、镜像质量等高基数时序分析数据源，不宜未经取舍就替代需要准确累计的业务计数。官方限制包括每次 Worker invocation 最多写 250 个 Analytics Engine data points，数据保留期为 3 个月。[5] [7]
+本项目已选择 Durable Objects 对精确统计与反馈进行有序原子聚合，并通过受保护的两阶段流程从 KV 迁移；Queues 的缓冲/批处理仍是可选替代方案，但当前设计不依赖异步消费者，因此不会引入反馈或下载计数的消费延迟。Analytics Engine 继续适用于下载趋势、镜像质量等高基数时序分析，不替代需要准确累计的业务计数。官方限制包括每次 Worker invocation 最多写 250 个 Analytics Engine data points，数据保留期为 3 个月。[5] [7]
 
 GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lockfile，并在使用前审查 Action 源码。[8] 本次部署和 CI 工作流已采用完整 SHA 固定。
 

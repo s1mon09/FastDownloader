@@ -38,6 +38,7 @@ import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
 import { fetchAllowedDownloadUrl } from '../src/routes/download';
 import { resolveHistoricalVersionUrl } from '../src/versionAssets';
 import catalogData from '../src/data/catalog.json';
+import { createAggregateStoreMock } from './helpers/aggregateStoreMock';
 
 /** 内存版 KV mock：支持 get(key, 'json') / put，行为与 Cloudflare KV 足够接近 */
 function createKvMock() {
@@ -63,6 +64,7 @@ function createEnv(overrides: Partial<Record<string, unknown>> = {}): Env {
   return {
     UPSTREAM_API: '',
     CATALOG_CACHE: createKvMock(),
+    AGGREGATE_STORE: createAggregateStoreMock().binding,
     ALLOWED_ORIGINS: '',
     SOURCE_HEALTH_RATE_LIMIT: { limit: async () => ({ success: true }) },
     // 路由测试不发起真实网络探测；复核逻辑由专门的用例单独覆盖

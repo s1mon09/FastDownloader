@@ -729,7 +729,9 @@ download.get('/:softwareId', async (c) => {
       const target = await firstAvailableSourceWithin(redirectCandidates, REDIRECT_PROBE_BUDGET_MS);
       if (target) {
         // 重定向同样计入下载统计（客户端最终从镜像站取文件）；用规范 id 记录，避免 slug/旧链接造成统计分裂
-        c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch(() => {}));
+        c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch((error) => {
+          console.error('[stats] redirected download counter write failed:', error instanceof Error ? error.message : String(error));
+        }));
         return c.redirect(target, 302);
       }
     }
@@ -793,11 +795,13 @@ download.get('/:softwareId', async (c) => {
   }
 
   // 7. 流式转发上游响应体，透传状态码（200 或 206）
-  // 异步记录下载统计（不阻塞响应）：单 key 聚合写入，
-  // 每次下载 1 读 + 1 写（旧版为 2 读 + 2 写，KV 写配额消耗减半）。
+  // 异步记录下载统计（不阻塞响应）：迁移完成后由 SQLite Durable Object 原子递增；
+  // legacy 阶段通过 DO 写租约串行保护旧 KV 聚合，写失败只记录日志，不中断文件流。
   // 统计由实际代理流量驱动，而非前端按钮点击（前端已移除显式 POST，避免重复计数）。
   c.executionCtx.waitUntil(
-    recordDownload(c.env, software.id).catch(() => {}),
+    recordDownload(c.env, software.id).catch((error) => {
+      console.error('[stats] download counter write failed:', error instanceof Error ? error.message : String(error));
+    }),
   );
 
   return new Response(upstreamRes.body, {

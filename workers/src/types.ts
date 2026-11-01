@@ -373,6 +373,8 @@ export interface Env {
   UPSTREAM_API: string;
   /** KV 命名空间：缓存软件目录与换源配置，TTL 1 小时 */
   CATALOG_CACHE: KVNamespace;
+  /** SQLite-backed Durable Object：原子维护下载统计与失效反馈；legacy 阶段协调安全迁移。 */
+  AGGREGATE_STORE: DurableObjectNamespace;
   /** GitHub Personal Access Token（用于 Releases API 提升速率限制到 5000/h，未配置时为匿名 60/h） */
   GITHUB_TOKEN?: string;
   /** 同步触发密钥（手动调用 /api/sync 时需携带的 Bearer token） */
