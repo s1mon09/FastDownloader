@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 export type HomeCategoryGroup = {
   key: string;
   label: string;
@@ -11,19 +13,32 @@ type HomeCategorySidebarProps = {
   onSelect: (category: string) => void;
 };
 
+const MOBILE_PREVIEW_COUNT = 6;
+
 /** 首页类别侧栏：只负责类别导航呈现 */
 export default function HomeCategorySidebar({ groups, category, onSelect }: HomeCategorySidebarProps) {
+  const [showAllCategories, setShowAllCategories] = useState(false);
+  const hiddenCategoryCount = Math.max(0, groups.length - MOBILE_PREVIEW_COUNT);
+
+  useEffect(() => {
+    const selectedIndex = groups.findIndex((group) => group.key === category);
+    if (selectedIndex >= MOBILE_PREVIEW_COUNT) setShowAllCategories(true);
+  }, [groups, category]);
+
   return (
     <aside className="home-sidebar" aria-label="软件类别">
-      <div className="home-sidebar-heading">软件分类</div>
-      <nav className="cat-nav">
-        {groups.map((group) => {
+      <div className="home-sidebar-heading">
+        <span>软件分类</span>
+        <span className="home-category-count">{Math.max(0, groups.length - 1)} 个分类</span>
+      </div>
+      <nav className="cat-nav" id="home-category-nav" aria-label="软件分类筛选">
+        {groups.map((group, index) => {
           const active = category === group.key;
           return (
             <button
               key={group.key || 'all'}
               type="button"
-              className={`cat-nav-item${active ? ' active' : ''}`}
+              className={`cat-nav-item${active ? ' active' : ''}${index >= MOBILE_PREVIEW_COUNT && !showAllCategories ? ' cat-nav-item-collapsed' : ''}`}
               onClick={() => onSelect(group.key)}
               aria-pressed={active}
               title={group.desc || group.label}
@@ -37,6 +52,18 @@ export default function HomeCategorySidebar({ groups, category, onSelect }: Home
           );
         })}
       </nav>
+      {hiddenCategoryCount > 0 && (
+        <button
+          type="button"
+          className="category-more-toggle"
+          aria-expanded={showAllCategories}
+          aria-controls="home-category-nav"
+          onClick={() => setShowAllCategories((expanded) => !expanded)}
+        >
+          {showAllCategories ? '收起分类' : `更多分类（+${hiddenCategoryCount}）`}
+          <span aria-hidden="true">{showAllCategories ? '⌃' : '⌄'}</span>
+        </button>
+      )}
     </aside>
   );
 }

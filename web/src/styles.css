@@ -10554,3 +10554,92 @@ mark.hl {
     font-size: 10px;
   }
 }
+
+
+/* ===== 分类发现性：手机端换行显示并显式展开全部分类 ===== */
+.home-sidebar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-category-count {
+  color: var(--text-muted);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+.category-more-toggle {
+  display: none;
+}
+@media (max-width: 1024px) {
+  .home-sidebar-heading {
+    padding: 0 2px 8px;
+  }
+  .cat-nav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    overflow: visible;
+    padding: 0;
+  }
+  .cat-nav-item {
+    display: flex;
+    min-width: 0;
+    width: auto;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: var(--radius);
+    background: var(--bg-panel);
+    border-color: var(--line);
+  }
+  .cat-nav-item-collapsed {
+    display: none;
+  }
+  .cat-nav-head {
+    min-width: 0;
+    width: 100%;
+  }
+  .cat-nav-label {
+    overflow: hidden;
+    font-size: 12px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .cat-nav-count {
+    padding: 1px 5px;
+    font-size: 10px;
+  }
+  .category-more-toggle {
+    display: flex;
+    width: 100%;
+    min-height: 36px;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    margin-top: 7px;
+    padding: 7px 10px;
+    color: var(--accent-strong);
+    font: 650 12px/1.3 var(--font-sans);
+    background: transparent;
+    border: 1px dashed var(--line-bright);
+    border-radius: var(--radius);
+    cursor: pointer;
+  }
+  .category-more-toggle:hover {
+    background: var(--bg-raised);
+    border-style: solid;
+  }
+  .category-more-toggle:focus-visible {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 2px;
+  }
+}
+@media (max-width: 640px) {
+  .cat-nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .cat-nav-item {
+    padding: 8px 7px;
+  }
+}
