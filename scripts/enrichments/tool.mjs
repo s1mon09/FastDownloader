@@ -411,4 +411,86 @@ export default {
       },
     },
   },
+  // Joplin：开源笔记与待办应用，GitHub Releases 提供三平台安装包
+  joplin: {
+    platformUrls: {
+      windows: 'https://github.com/laurent22/joplin/releases/download/v{version}/Joplin-Setup-{version}.exe',
+      macos: 'https://github.com/laurent22/joplin/releases/download/v{version}/Joplin-{version}.dmg',
+      linux: 'https://github.com/laurent22/joplin/releases/download/v{version}/Joplin-{version}.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'laurent22/joplin',
+      assetMatch: {
+        // 锚定以排除 portable 版（JoplinPortable.exe）与 arm64 的 .DMG
+        windows: '^Joplin-Setup-[\\d.]+\\.exe$',
+        macos: '^Joplin-[\\d.]+\\.dmg$',
+        linux: '^Joplin-[\\d.]+\\.AppImage$',
+      },
+    },
+  },
+  // Motrix：全能下载管理器，资产名含架构后缀
+  motrix: {
+    platformUrls: {
+      windows: 'https://github.com/agalwood/Motrix/releases/download/v{version}/Motrix-Setup-{version}.exe',
+      macos: 'https://github.com/agalwood/Motrix/releases/download/v{version}/Motrix-{version}-x64.dmg',
+      linux: 'https://github.com/agalwood/Motrix/releases/download/v{version}/Motrix-{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'agalwood/Motrix',
+      assetMatch: {
+        windows: '^Motrix-Setup-[\\d.]+\\.exe$',
+        macos: '^Motrix-[\\d.]+-x64\\.dmg$',
+        linux: '^Motrix-[\\d.]+-x86_64\\.AppImage$',
+      },
+    },
+  },
+  // Tabby：跨平台终端模拟器
+  tabby: {
+    platformUrls: {
+      windows: 'https://github.com/Eugeny/tabby/releases/download/v{version}/tabby-{version}-setup-x64.exe',
+      macos: 'https://github.com/Eugeny/tabby/releases/download/v{version}/tabby-{version}-macos-x86_64.dmg',
+      linux: 'https://github.com/Eugeny/tabby/releases/download/v{version}/tabby-{version}-linux-x64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'Eugeny/tabby',
+      assetMatch: {
+        windows: '^tabby-[\\d.]+-setup-x64\\.exe$',
+        macos: '^tabby-[\\d.]+-macos-x86_64\\.dmg$',
+        linux: '^tabby-[\\d.]+-linux-x64\\.AppImage$',
+      },
+    },
+  },
+  // UniGetUI：图形化包管理器（仓库已迁移到 Devolutions 组织），资产名不含版本号
+  unigetui: {
+    platformUrls: {
+      windows: 'https://github.com/Devolutions/UniGetUI/releases/download/v{version}/UniGetUI.Installer.x64.exe',
+      macos: 'https://github.com/Devolutions/UniGetUI/releases/download/v{version}/UniGetUI.macos-x64.dmg',
+      linux: 'https://github.com/Devolutions/UniGetUI/releases/download/v{version}/UniGetUI.linux-x64.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'Devolutions/UniGetUI',
+      assetMatch: {
+        windows: '^UniGetUI\\.Installer\\.x64\\.exe$',
+        macos: '^UniGetUI\\.macos-x64\\.dmg$',
+        linux: '^UniGetUI\\.linux-x64\\.tar\\.gz$',
+      },
+    },
+  },
+  // Flow Launcher：Windows 快速启动器，资产名不含版本号
+  'flow-launcher': {
+    platformUrls: {
+      windows: 'https://github.com/Flow-Launcher/Flow.Launcher/releases/download/v{version}/Flow-Launcher-Setup.exe',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'Flow-Launcher/Flow.Launcher',
+      assetMatch: {
+        windows: '^Flow-Launcher-Setup\\.exe$',
+      },
+    },
+  },
 };

@@ -5123,5 +5123,356 @@
         "linux": "^LocalSend-[\\d.]+-linux-x86-64\\.AppImage$"
       }
     }
+  },
+  {
+    "id": "syncthing",
+    "name": "Syncthing",
+    "description": "去中心化的点对点文件同步工具，设备间直连同步，不经过第三方服务器，支持版本历史与多设备共享。",
+    "category": "network",
+    "version": "2.1.7",
+    "releaseDate": "2026-10-21T06:09:14Z",
+    "originalUrl": "https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-windows-amd64-v2.1.7.zip",
+    "mirrorUrl": "/download/syncthing",
+    "size": 14281765,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Syncthing",
+    "homepage": "https://syncthing.net/",
+    "platformUrls": {
+      "windows": "https://github.com/syncthing/syncthing/releases/download/v{version}/syncthing-windows-amd64-v{version}.zip",
+      "macos": "https://github.com/syncthing/syncthing/releases/download/v{version}/syncthing-macos-universal-v{version}.zip",
+      "linux": "https://github.com/syncthing/syncthing/releases/download/v{version}/syncthing-linux-amd64-v{version}.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "syncthing/syncthing",
+      "assetMatch": {
+        "windows": "^syncthing-windows-amd64-v[\\d.]+\\.zip$",
+        "macos": "^syncthing-macos-universal-v[\\d.]+\\.zip$",
+        "linux": "^syncthing-linux-amd64-v[\\d.]+\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "joplin",
+    "name": "Joplin",
+    "description": "开源笔记与待办应用，支持 Markdown、端到端加密同步与离线使用，可导入 Evernote 数据。",
+    "category": "tool",
+    "version": "3.7.22",
+    "releaseDate": "2026-10-28T22:32:59Z",
+    "originalUrl": "https://github.com/laurent22/joplin/releases/download/v3.7.22/Joplin-Setup-3.7.22.exe",
+    "mirrorUrl": "/download/joplin",
+    "size": 368820432,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Joplin",
+    "homepage": "https://joplinapp.org/",
+    "platformUrls": {
+      "windows": "https://github.com/laurent22/joplin/releases/download/v{version}/Joplin-Setup-{version}.exe",
+      "macos": "https://github.com/laurent22/joplin/releases/download/v{version}/Joplin-{version}.dmg",
+      "linux": "https://github.com/laurent22/joplin/releases/download/v{version}/Joplin-{version}.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "laurent22/joplin",
+      "assetMatch": {
+        "windows": "^Joplin-Setup-[\\d.]+\\.exe$",
+        "macos": "^Joplin-[\\d.]+\\.dmg$",
+        "linux": "^Joplin-[\\d.]+\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "motrix",
+    "name": "Motrix",
+    "description": "全能下载管理器，支持 HTTP、BT、磁力链接与迅雷/百度网盘链接，界面简洁并支持多任务并发。",
+    "category": "tool",
+    "version": "2.2.1",
+    "releaseDate": "2026-11-03T04:44:35Z",
+    "originalUrl": "https://github.com/agalwood/Motrix/releases/download/v2.2.1/Motrix-Setup-2.2.1.exe",
+    "mirrorUrl": "/download/motrix",
+    "size": 133551419,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Motrix",
+    "homepage": "https://motrix.app/",
+    "platformUrls": {
+      "windows": "https://github.com/agalwood/Motrix/releases/download/v{version}/Motrix-Setup-{version}.exe",
+      "macos": "https://github.com/agalwood/Motrix/releases/download/v{version}/Motrix-{version}-x64.dmg",
+      "linux": "https://github.com/agalwood/Motrix/releases/download/v{version}/Motrix-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "agalwood/Motrix",
+      "assetMatch": {
+        "windows": "^Motrix-Setup-[\\d.]+\\.exe$",
+        "macos": "^Motrix-[\\d.]+-x64\\.dmg$",
+        "linux": "^Motrix-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "rustdesk",
+    "name": "RustDesk",
+    "description": "开源自托管远程桌面，可自建中继服务器，支持跨平台远程控制、文件传输与多屏切换。",
+    "category": "network",
+    "version": "1.5.1",
+    "releaseDate": "2026-11-01T16:13:27Z",
+    "originalUrl": "https://github.com/rustdesk/rustdesk/releases/download/1.5.1/rustdesk-1.5.1-x86_64.exe",
+    "mirrorUrl": "/download/rustdesk",
+    "size": 26211184,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "RustDesk",
+    "homepage": "https://rustdesk.com/",
+    "platformUrls": {
+      "windows": "https://github.com/rustdesk/rustdesk/releases/download/{version}/rustdesk-{version}-x86_64.exe",
+      "macos": "https://github.com/rustdesk/rustdesk/releases/download/{version}/rustdesk-{version}-x86_64.dmg",
+      "linux": "https://github.com/rustdesk/rustdesk/releases/download/{version}/rustdesk-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "rustdesk/rustdesk",
+      "assetMatch": {
+        "windows": "^rustdesk-[\\d.]+-x86_64\\.exe$",
+        "macos": "^rustdesk-[\\d.]+-x86_64\\.dmg$",
+        "linux": "^rustdesk-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "etcher",
+    "name": "balenaEtcher",
+    "description": "跨平台镜像写入工具，把 ISO 或磁盘镜像一键烧录到 U 盘、SD 卡，写入后自动校验结果。",
+    "category": "system",
+    "version": "2.1.9",
+    "releaseDate": "2026-10-22T19:24:32Z",
+    "originalUrl": "https://github.com/balena-io/etcher/releases/download/v2.1.9/balenaEtcher-2.1.9.Setup.exe",
+    "mirrorUrl": "/download/etcher",
+    "size": 274253464,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "balena",
+    "homepage": "https://etcher.balena.io/",
+    "platformUrls": {
+      "windows": "https://github.com/balena-io/etcher/releases/download/v{version}/balenaEtcher-{version}.Setup.exe",
+      "macos": "https://github.com/balena-io/etcher/releases/download/v{version}/balenaEtcher-{version}-x64.dmg",
+      "linux": "https://github.com/balena-io/etcher/releases/download/v{version}/balenaEtcher-linux-x64-{version}.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "balena-io/etcher",
+      "assetMatch": {
+        "windows": "^balenaEtcher-[\\d.]+\\.Setup\\.exe$",
+        "macos": "^balenaEtcher-[\\d.]+-x64\\.dmg$",
+        "linux": "^balenaEtcher-linux-x64-[\\d.]+\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "copyq",
+    "name": "CopyQ",
+    "description": "剪贴板管理器，记录多条历史并支持搜索、编辑、置顶分类与脚本自动化，跨平台一致。",
+    "category": "system",
+    "version": "17.0.0",
+    "releaseDate": "2026-10-06T16:46:23Z",
+    "originalUrl": "https://github.com/hluk/CopyQ/releases/download/v17.0.0/copyq-17.0.0-setup.exe",
+    "mirrorUrl": "/download/copyq",
+    "size": 19207133,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Lukáš Holeček",
+    "homepage": "https://hluk.github.io/CopyQ/",
+    "platformUrls": {
+      "windows": "https://github.com/hluk/CopyQ/releases/download/v{version}/copyq-{version}-setup.exe",
+      "macos": "https://github.com/hluk/CopyQ/releases/download/v{version}/CopyQ-{version}-macos-13.dmg",
+      "linux": "https://github.com/hluk/CopyQ/releases/download/v{version}/CopyQ-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "hluk/CopyQ",
+      "assetMatch": {
+        "windows": "^copyq-[\\d.]+-setup\\.exe$",
+        "macos": "^CopyQ-[\\d.]+-macos-13\\.dmg$",
+        "linux": "^CopyQ-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "tabby",
+    "name": "Tabby",
+    "description": "可定制的跨平台终端模拟器，内置 SSH/SFTP 会话管理、分屏、配色方案与插件扩展。",
+    "category": "tool",
+    "version": "1.0.238",
+    "releaseDate": "2026-10-07T06:43:54Z",
+    "originalUrl": "https://github.com/Eugeny/tabby/releases/download/v1.0.238/tabby-1.0.238-setup-x64.exe",
+    "mirrorUrl": "/download/tabby",
+    "size": 169744184,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Eugeny",
+    "homepage": "https://tabby.sh/",
+    "platformUrls": {
+      "windows": "https://github.com/Eugeny/tabby/releases/download/v{version}/tabby-{version}-setup-x64.exe",
+      "macos": "https://github.com/Eugeny/tabby/releases/download/v{version}/tabby-{version}-macos-x86_64.dmg",
+      "linux": "https://github.com/Eugeny/tabby/releases/download/v{version}/tabby-{version}-linux-x64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Eugeny/tabby",
+      "assetMatch": {
+        "windows": "^tabby-[\\d.]+-setup-x64\\.exe$",
+        "macos": "^tabby-[\\d.]+-macos-x86_64\\.dmg$",
+        "linux": "^tabby-[\\d.]+-linux-x64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "lossless-cut",
+    "name": "LosslessCut",
+    "description": "视频无损剪切工具，按关键帧快速裁切片段且不重新编码，支持批量处理与轨道提取。",
+    "category": "media",
+    "version": "3.70.2",
+    "releaseDate": "2026-10-28T06:48:01Z",
+    "originalUrl": "https://github.com/mifi/lossless-cut/releases/download/v3.70.2/LosslessCut-win-x64.7z",
+    "mirrorUrl": "/download/lossless-cut",
+    "size": 151717535,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Mikael Finstad",
+    "homepage": "https://github.com/mifi/lossless-cut",
+    "platformUrls": {
+      "windows": "https://github.com/mifi/lossless-cut/releases/download/v{version}/LosslessCut-win-x64.7z",
+      "macos": "https://github.com/mifi/lossless-cut/releases/download/v{version}/LosslessCut-mac-x64.dmg",
+      "linux": "https://github.com/mifi/lossless-cut/releases/download/v{version}/LosslessCut-linux-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "mifi/lossless-cut",
+      "assetMatch": {
+        "windows": "^LosslessCut-win-x64\\.7z$",
+        "macos": "^LosslessCut-mac-x64\\.dmg$",
+        "linux": "^LosslessCut-linux-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "screen-to-gif",
+    "name": "ScreenToGif",
+    "description": "Windows 屏幕录制与 GIF 制作工具，可录制屏幕、窗口或画板并逐帧编辑后导出。",
+    "category": "media",
+    "version": "2.43.2",
+    "releaseDate": "2026-07-28T17:52:48Z",
+    "originalUrl": "https://github.com/NickeManarin/ScreenToGif/releases/download/2.43.2/ScreenToGif.2.43.2.Setup.x64.msi",
+    "mirrorUrl": "/download/screen-to-gif",
+    "size": 75137024,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Nicke Manarin",
+    "homepage": "https://www.screentogif.com/",
+    "platformUrls": {
+      "windows": "https://github.com/NickeManarin/ScreenToGif/releases/download/{version}/ScreenToGif.{version}.Setup.x64.msi"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "NickeManarin/ScreenToGif",
+      "assetMatch": {
+        "windows": "^ScreenToGif\\.[\\d.]+\\.Setup\\.x64\\.msi$"
+      }
+    }
+  },
+  {
+    "id": "unigetui",
+    "name": "UniGetUI",
+    "description": "图形化包管理器，统一管理 winget、Scoop、Chocolatey、pip、npm 等来源的软件安装与更新。",
+    "category": "tool",
+    "version": "2026.3.3",
+    "releaseDate": "2026-10-29T20:27:15Z",
+    "originalUrl": "https://github.com/Devolutions/UniGetUI/releases/download/v2026.3.3/UniGetUI.Installer.x64.exe",
+    "mirrorUrl": "/download/unigetui",
+    "size": 35897696,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Martí Climent",
+    "homepage": "https://www.marticliment.com/unigetui/",
+    "platformUrls": {
+      "windows": "https://github.com/Devolutions/UniGetUI/releases/download/v{version}/UniGetUI.Installer.x64.exe",
+      "macos": "https://github.com/Devolutions/UniGetUI/releases/download/v{version}/UniGetUI.macos-x64.dmg",
+      "linux": "https://github.com/Devolutions/UniGetUI/releases/download/v{version}/UniGetUI.linux-x64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Devolutions/UniGetUI",
+      "assetMatch": {
+        "windows": "^UniGetUI\\.Installer\\.x64\\.exe$",
+        "macos": "^UniGetUI\\.macos-x64\\.dmg$",
+        "linux": "^UniGetUI\\.linux-x64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "flow-launcher",
+    "name": "Flow Launcher",
+    "description": "Windows 快速启动器，按键唤起即可搜索应用、文件、网页、计算与插件命令。",
+    "category": "tool",
+    "version": "2.1.4",
+    "releaseDate": "2026-09-20T11:11:21Z",
+    "originalUrl": "https://github.com/Flow-Launcher/Flow.Launcher/releases/download/v2.1.4/Flow-Launcher-Setup.exe",
+    "mirrorUrl": "/download/flow-launcher",
+    "size": 101789184,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Flow Launcher",
+    "homepage": "https://www.flowlauncher.com/",
+    "platformUrls": {
+      "windows": "https://github.com/Flow-Launcher/Flow.Launcher/releases/download/v{version}/Flow-Launcher-Setup.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Flow-Launcher/Flow.Launcher",
+      "assetMatch": {
+        "windows": "^Flow-Launcher-Setup\\.exe$"
+      }
+    }
   }
 ]

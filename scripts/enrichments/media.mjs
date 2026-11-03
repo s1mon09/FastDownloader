@@ -253,4 +253,34 @@ export default {
       },
     },
   },
+  // LosslessCut：视频无损剪切工具（Windows 官方仅提供 7z 便携包）
+  'lossless-cut': {
+    platformUrls: {
+      windows: 'https://github.com/mifi/lossless-cut/releases/download/v{version}/LosslessCut-win-x64.7z',
+      macos: 'https://github.com/mifi/lossless-cut/releases/download/v{version}/LosslessCut-mac-x64.dmg',
+      linux: 'https://github.com/mifi/lossless-cut/releases/download/v{version}/LosslessCut-linux-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'mifi/lossless-cut',
+      assetMatch: {
+        windows: '^LosslessCut-win-x64\\.7z$',
+        macos: '^LosslessCut-mac-x64\\.dmg$',
+        linux: '^LosslessCut-linux-x86_64\\.AppImage$',
+      },
+    },
+  },
+  // ScreenToGif：Windows 屏幕录制与 GIF 制作
+  'screen-to-gif': {
+    platformUrls: {
+      windows: 'https://github.com/NickeManarin/ScreenToGif/releases/download/{version}/ScreenToGif.{version}.Setup.x64.msi',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'NickeManarin/ScreenToGif',
+      assetMatch: {
+        windows: '^ScreenToGif\\.[\\d.]+\\.Setup\\.x64\\.msi$',
+      },
+    },
+  },
 };

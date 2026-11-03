@@ -208,4 +208,38 @@ export default {
       type: 'static',
     },
   },
+  // Syncthing：去中心化点对点文件同步
+  syncthing: {
+    platformUrls: {
+      windows: 'https://github.com/syncthing/syncthing/releases/download/v{version}/syncthing-windows-amd64-v{version}.zip',
+      macos: 'https://github.com/syncthing/syncthing/releases/download/v{version}/syncthing-macos-universal-v{version}.zip',
+      linux: 'https://github.com/syncthing/syncthing/releases/download/v{version}/syncthing-linux-amd64-v{version}.tar.gz',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'syncthing/syncthing',
+      assetMatch: {
+        windows: '^syncthing-windows-amd64-v[\\d.]+\\.zip$',
+        macos: '^syncthing-macos-universal-v[\\d.]+\\.zip$',
+        linux: '^syncthing-linux-amd64-v[\\d.]+\\.tar\\.gz$',
+      },
+    },
+  },
+  // RustDesk：开源自托管远程桌面
+  rustdesk: {
+    platformUrls: {
+      windows: 'https://github.com/rustdesk/rustdesk/releases/download/{version}/rustdesk-{version}-x86_64.exe',
+      macos: 'https://github.com/rustdesk/rustdesk/releases/download/{version}/rustdesk-{version}-x86_64.dmg',
+      linux: 'https://github.com/rustdesk/rustdesk/releases/download/{version}/rustdesk-{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'rustdesk/rustdesk',
+      assetMatch: {
+        windows: '^rustdesk-[\\d.]+-x86_64\\.exe$',
+        macos: '^rustdesk-[\\d.]+-x86_64\\.dmg$',
+        linux: '^rustdesk-[\\d.]+-x86_64\\.AppImage$',
+      },
+    },
+  },
 };

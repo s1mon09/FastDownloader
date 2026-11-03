@@ -146,4 +146,38 @@ export default {
       },
     },
   },
+  // balenaEtcher：跨平台镜像写入工具
+  etcher: {
+    platformUrls: {
+      windows: 'https://github.com/balena-io/etcher/releases/download/v{version}/balenaEtcher-{version}.Setup.exe',
+      macos: 'https://github.com/balena-io/etcher/releases/download/v{version}/balenaEtcher-{version}-x64.dmg',
+      linux: 'https://github.com/balena-io/etcher/releases/download/v{version}/balenaEtcher-linux-x64-{version}.zip',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'balena-io/etcher',
+      assetMatch: {
+        windows: '^balenaEtcher-[\\d.]+\\.Setup\\.exe$',
+        macos: '^balenaEtcher-[\\d.]+-x64\\.dmg$',
+        linux: '^balenaEtcher-linux-x64-[\\d.]+\\.zip$',
+      },
+    },
+  },
+  // CopyQ：剪贴板管理器
+  copyq: {
+    platformUrls: {
+      windows: 'https://github.com/hluk/CopyQ/releases/download/v{version}/copyq-{version}-setup.exe',
+      macos: 'https://github.com/hluk/CopyQ/releases/download/v{version}/CopyQ-{version}-macos-13.dmg',
+      linux: 'https://github.com/hluk/CopyQ/releases/download/v{version}/CopyQ-{version}-x86_64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'hluk/CopyQ',
+      assetMatch: {
+        windows: '^copyq-[\\d.]+-setup\\.exe$',
+        macos: '^CopyQ-[\\d.]+-macos-13\\.dmg$',
+        linux: '^CopyQ-[\\d.]+-x86_64\\.AppImage$',
+      },
+    },
+  },
 };
