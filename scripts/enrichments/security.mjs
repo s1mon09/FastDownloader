@@ -6,15 +6,23 @@
  */
 export default {
   'tor-browser': {
-    // Tor 官方 downloads.json 长期不稳定（多次超时/不可达），无法确认其结构与版本字段，
-    // 故保留静态；版本号嵌在路径中，升级时需同时更新 version 与这三条链接。
+    // dist.torproject.org 每次发新版都会下线旧版本目录（15.0.26 在 16.0 发布后即 404），
+    // 因此改用官方归档站：目录只增不减，旧版本的直链长期可用。
+    // 版本源同用归档站目录列表；Tor 的大版本号是两段（如 16.0），故正则可选第三段。
     platformUrls: {
       windows:
-        'https://dist.torproject.org/torbrowser/{version}/tor-browser-windows-x86_64-portable-{version}.exe',
-      macos: 'https://dist.torproject.org/torbrowser/{version}/tor-browser-macos-{version}.dmg',
-      linux: 'https://dist.torproject.org/torbrowser/{version}/tor-browser-linux-x86_64-{version}.tar.xz',
+        'https://archive.torproject.org/tor-package-archive/torbrowser/{version}/tor-browser-windows-x86_64-portable-{version}.exe',
+      macos:
+        'https://archive.torproject.org/tor-package-archive/torbrowser/{version}/tor-browser-macos-{version}.dmg',
+      linux:
+        'https://archive.torproject.org/tor-package-archive/torbrowser/{version}/tor-browser-linux-x86_64-{version}.tar.xz',
     },
-    versionSync: { type: 'static' },
+    versionSync: {
+      type: 'text',
+      url: 'https://archive.torproject.org/tor-package-archive/torbrowser/',
+      regex: 'href="(?:[^"]*/)?(\\d+\\.\\d+(?:\\.\\d+)?)/"',
+      highest: true,
+    },
   },
   keepassxc: {
     platformUrls: {
