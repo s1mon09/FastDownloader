@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS } from '../types';
 import { getCatalog, ApiError, getGlobalStats, getTopRanked } from '../api';
@@ -26,6 +27,7 @@ import { detectBrowserDeviceProfile } from '../deviceDetection';
 import { ErrorState, EmptyState, LoadingState, TopRanking } from '../components/home/HomeStates';
 import HomeCategorySidebar from '../components/home/HomeCategorySidebar';
 import HomePersonalActivity from '../components/home/HomePersonalActivity';
+import HomeQuickActions from '../components/home/HomeQuickActions';
 import DeviceProfilePanel, { type ArchitectureDetectionSource } from '../components/home/DeviceProfilePanel';
 import {
   clientSearch,
@@ -38,7 +40,6 @@ import {
 } from '../search';
 import SoftwareCard from '../components/SoftwareCard';
 import BatchDownloadQueue from '../components/BatchDownloadQueue';
-import Explainer from '../components/Explainer';
 import StatusDashboard from '../components/StatusDashboard';
 import { APP_VERSION } from '../components/Layout';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
@@ -112,6 +113,7 @@ function formatBrowserSummary(profile: {
  * - SoftwareCard 使用 React.memo 避免不必要重渲染
  */
 export default function HomePage() {
+  const navigate = useNavigate();
   const [items, setItems] = useState<SoftwareEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -218,6 +220,13 @@ export default function HomePage() {
     setSelectMode(!selectMode);
   };
 
+  const handleDiscoverSoftware = useCallback(() => {
+    const candidates = allItemsRef.current.filter((software) => !software.unavailable);
+    if (candidates.length === 0) return;
+    const software = candidates[Math.floor(Math.random() * candidates.length)];
+    navigate(`/software/${encodeURIComponent(software.id)}`);
+  }, [navigate]);
+
   // 当前设备档案。未知值仅作内部占位，不会被 UI 当作已确认的 Windows/x64。
   const [currentPlatform, setCurrentPlatform] = useState<Platform>(() => resolveInitialPlatform());
   const [currentArchitecture, setCurrentArchitecture] = useState<DeviceArchitecture>(
@@ -232,6 +241,7 @@ export default function HomePage() {
     () => readArchitecturePref() ? 'manual' : 'unknown',
   );
   const [deviceDetectionRunning, setDeviceDetectionRunning] = useState(false);
+  const [devicePanelOpen, setDevicePanelOpen] = useState(false);
   const [browserSummary, setBrowserSummary] = useState('兼容浏览器 · 等待识别');
   const deviceDetectionRunRef = useRef(0);
   const currentPlatformKnown = platformSource === 'detected' || platformSource === 'manual';
@@ -716,10 +726,19 @@ export default function HomePage() {
 
   return (
     <>
-      {/* Hero 标题区 + 搜索栏：搜索栏在视觉上位于 Hero 内且居中放大（CSS order 调整视觉顺序） */}
+      {/* 首页首屏：标题、搜索、设备推荐与常用操作按实际使用顺序呈现 */}
       <div className="hero-block">
-      {/* 搜索栏 — 居中醒目，第一眼看到 */}
-      <div className="search-wrap search-hero">
+        <section className="hero">
+          <div className="hero-eyebrow">MIRROR_STATION {APP_VERSION}</div>
+          <h1 className="hero-title">
+            镜像下载<span className="accent">加速站</span>
+          </h1>
+          <p className="hero-sub">
+            搜索软件，自动匹配系统与芯片，并从多个下载源中选择可用线路。
+          </p>
+        </section>
+
+        <div className="search-wrap search-hero">
           <svg
             className="search-icon"
             width="16"
@@ -771,14 +790,10 @@ export default function HomePage() {
               {'\u00d7'}
             </button>
           )}
-
           {!query && (
-            <kbd className="search-kbd" aria-hidden="true">
-              /
-            </kbd>
+            <kbd className="search-kbd" aria-hidden="true">/</kbd>
           )}
 
-          {/* 搜索建议下拉 */}
           {showSuggestionList && (
             <div className="search-suggestions" ref={suggestionsRef} id="sg-listbox" role="listbox" aria-label="搜索建议">
               <div className="suggestions-header">
@@ -792,24 +807,18 @@ export default function HomePage() {
                   role="option"
                   aria-selected={activeSuggestion === i}
                   className={`suggestion-item ${activeSuggestion === i ? 'active' : ''}`}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                  }}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSuggestionClick(item.name)}
                   onMouseEnter={() => setActiveSuggestion(i)}
                 >
                   <span className="sug-icon" aria-hidden="true">{'\u2192'}</span>
-                  <span
-                    className="sug-name"
-                    dangerouslySetInnerHTML={{ __html: highlight(item.name, query) }}
-                  />
+                  <span className="sug-name" dangerouslySetInnerHTML={{ __html: highlight(item.name, query) }} />
                   <span className="sug-cat">{CATEGORY_LABELS[item.category] ?? item.category}</span>
                 </button>
               ))}
             </div>
           )}
 
-          {/* 搜索历史 */}
           {showHistory && (
             <div className="search-suggestions" id="sg-listbox" role="listbox" aria-label="搜索历史">
               <div className="suggestions-header">
@@ -817,9 +826,7 @@ export default function HomePage() {
                 <button
                   className="clear-history-btn"
                   type="button"
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                  }}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={handleClearHistory}
                 >
                   清除
@@ -832,9 +839,7 @@ export default function HomePage() {
                   role="option"
                   aria-selected={activeSuggestion === i}
                   className={`suggestion-item ${activeSuggestion === i ? 'active' : ''}`}
-                  onMouseDown={(e) => {
-                    e.preventDefault();
-                  }}
+                  onMouseDown={(e) => e.preventDefault()}
                   onClick={() => handleSuggestionClick(h)}
                   onMouseEnter={() => setActiveSuggestion(i)}
                 >
@@ -844,6 +849,57 @@ export default function HomePage() {
               ))}
             </div>
           )}
+        </div>
+
+        <section className="home-device-disclosure" aria-label="设备适配设置">
+          <button
+            type="button"
+            className="home-device-summary"
+            aria-expanded={devicePanelOpen}
+            aria-controls="home-device-panel"
+            onClick={() => setDevicePanelOpen((open) => !open)}
+          >
+            <span className="home-device-mark" aria-hidden="true">⌘</span>
+            <span className="home-device-summary-copy">
+              <strong>设备适配</strong>
+              <span>
+                {currentPlatformKnown ? PLATFORM_LABELS_FULL[currentPlatform] : '请选择系统'}
+                {' · '}
+                {currentArchitectureKnown ? architectureLabel(currentArchitecture, currentPlatform) : '芯片待确认'}
+              </span>
+            </span>
+            <span className="home-device-summary-action">{devicePanelOpen ? '收起设置' : '修改设备'} <span aria-hidden="true">⌄</span></span>
+          </button>
+          <div id="home-device-panel" className="home-device-panel" hidden={!devicePanelOpen}>
+            <DeviceProfilePanel
+              platform={currentPlatform}
+              architecture={currentArchitecture}
+              platformSource={platformSource}
+              source={architectureSource}
+              detecting={deviceDetectionRunning}
+              browserSummary={browserSummary}
+              onPlatformChange={handlePlatformChange}
+              onArchitectureChange={handleArchitectureChange}
+              onRedetect={handleRedetectDevice}
+            />
+          </div>
+        </section>
+
+        <HomeQuickActions
+          platformLabel={PLATFORM_LABELS_FULL[currentPlatform]}
+          platformKnown={currentPlatformKnown}
+          onlyMyPlatform={onlyMyPlatform}
+          onlyVerified={onlyVerified}
+          selectMode={selectMode}
+          canDiscover={items.length > 0}
+          onTogglePlatform={() => {
+            if (currentPlatformKnown) setOnlyMyPlatform((value) => !value);
+            else setDevicePanelOpen(true);
+          }}
+          onToggleVerified={() => setOnlyVerified((value) => !value)}
+          onToggleBatch={handleToggleSelectMode}
+          onDiscover={handleDiscoverSoftware}
+        />
       </div>
 
       {/* 搜索结果计数（屏幕阅读器实时播报） */}
@@ -855,90 +911,13 @@ export default function HomePage() {
             : ''}
       </div>
 
-      {/* Hero 标题区 */}
-      <section className="hero">
-        <div className="hero-eyebrow reveal" style={{ animationDelay: '0ms' }}>
-          MIRROR_STATION {APP_VERSION}
+      <div className="home-catalog-heading">
+        <div>
+          <h2>软件目录</h2>
+          <p>按类别筛选，或直接搜索；可批量下载、查看校验信息和可用来源。</p>
         </div>
-        <h1 className="hero-title reveal" style={{ animationDelay: '90ms' }}>
-          镜像下载<span className="accent">加速站</span>
-        </h1>
-        <p className="hero-sub reveal" style={{ animationDelay: '180ms' }}>
-          告诉我们你的系统和芯片，先帮你选对安装包；再由镜像自动挑选可用下载源。
-        </p>
-        <div className="reveal" style={{ animationDelay: '210ms', marginBottom: 18 }}>
-          <DeviceProfilePanel
-            platform={currentPlatform}
-            architecture={currentArchitecture}
-            platformSource={platformSource}
-            source={architectureSource}
-            detecting={deviceDetectionRunning}
-            browserSummary={browserSummary}
-            onPlatformChange={handlePlatformChange}
-            onArchitectureChange={handleArchitectureChange}
-            onRedetect={handleRedetectDevice}
-          />
-        </div>
-        <div className="reveal" style={{ animationDelay: '220ms', marginBottom: 16 }}>
-          <Explainer variant="info" noMargin>
-            <b>怎么用？</b>① 确认设备信息 → ② 搜索软件 → ③ 下载已为你推荐的版本。
-          </Explainer>
-        </div>
-        <div className="hero-stats reveal" style={{ animationDelay: '270ms' }}>
-          <div className="hero-stat">
-            <span className="hero-stat-v">
-              {globalStats ? globalStats.uniqueSoftware.toLocaleString() : '--'}
-            </span>
-            <span className="hero-stat-k">有下载记录的软件</span>
-          </div>
-          <span className="hero-stat-sep" />
-          <div className="hero-stat">
-            <span className="hero-stat-v">
-              {globalStats ? globalStats.totalDownloads.toLocaleString() : '--'}
-            </span>
-            <span className="hero-stat-k">总下载</span>
-          </div>
-          <span className="hero-stat-sep" />
-          <div className="hero-stat">
-            <span className="hero-stat-v">5</span>
-            <span className="hero-stat-k">镜像源</span>
-          </div>
-        </div>
-      </section>
+        <span className="home-catalog-count">{items.length > 0 ? `${items.length} 款软件` : '正在加载目录…'}</span>
       </div>
-
-      <div className="home-status-wrap reveal" style={{ animationDelay: '300ms' }}>
-        <StatusDashboard />
-      </div>
-
-      {/* 热门下载排行（基于服务端统计，无搜索/筛选时展示） */}
-      {!query && !category && <TopRanking items={topRanked} />}
-
-      {/* 本机私有活动区：收藏、最近浏览和下载历史 */}
-      <HomePersonalActivity
-        visible={!query && !category}
-        favorites={favorites}
-        recentViews={recentViews}
-        downloads={downloads}
-        catalogVersions={catalogVersions}
-        onClearFavorites={() => {
-          clearFavorites();
-          setFavorites([]);
-        }}
-        onClearRecentViews={() => {
-          clearRecentViews();
-          setRecentViews([]);
-        }}
-        onClearDownloads={() => {
-          clearDownloadHistory();
-          setDownloads([]);
-        }}
-        onImportComplete={() => {
-          setFavorites(getFavorites());
-          setDownloads(getDownloadHistory());
-          setRecentViews(getRecentViews());
-        }}
-      />
 
       {/* 两栏布局：左侧分类侧栏 + 右侧结果区 */}
       <div className="home-layout reveal">
@@ -1078,6 +1057,38 @@ export default function HomePage() {
         </div>
           )}
         </div>
+      </div>
+
+      {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
+      <HomePersonalActivity
+        visible={!query && !category}
+        favorites={favorites}
+        recentViews={recentViews}
+        downloads={downloads}
+        catalogVersions={catalogVersions}
+        onClearFavorites={() => {
+          clearFavorites();
+          setFavorites([]);
+        }}
+        onClearRecentViews={() => {
+          clearRecentViews();
+          setRecentViews([]);
+        }}
+        onClearDownloads={() => {
+          clearDownloadHistory();
+          setDownloads([]);
+        }}
+        onImportComplete={() => {
+          setFavorites(getFavorites());
+          setDownloads(getDownloadHistory());
+          setRecentViews(getRecentViews());
+        }}
+      />
+
+      {!query && !category && <TopRanking items={topRanked} />}
+
+      <div className="home-status-wrap reveal" style={{ animationDelay: '300ms' }}>
+        <StatusDashboard />
       </div>
 
       {/* 批量下载：已选提示条 + 逐个发起的下载队列 */}
