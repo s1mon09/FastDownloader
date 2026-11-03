@@ -171,6 +171,27 @@ export default {
     // MobaXterm 下载路径含内部构建号，无法由版本号重建，且无版本接口，故保留静态。
     versionSync: { type: 'static' },
   },
+  // LocalSend：开源局域网互传工具，GitHub Releases 提供三平台桌面安装包
+  localsend: {
+    platformUrls: {
+      windows:
+        'https://github.com/localsend/localsend/releases/download/v{version}/LocalSend-{version}-windows-x86-64.exe',
+      macos:
+        'https://github.com/localsend/localsend/releases/download/v{version}/LocalSend-{version}.dmg',
+      linux:
+        'https://github.com/localsend/localsend/releases/download/v{version}/LocalSend-{version}-linux-x86-64.AppImage',
+    },
+    versionSync: {
+      type: 'github-releases',
+      repo: 'localsend/localsend',
+      assetMatch: {
+        // 锚定 $ 排除同版本的 -unsigned.exe 变体
+        windows: '^LocalSend-[\\d.]+-windows-x86-64\\.exe$',
+        macos: '^LocalSend-[\\d.]+\\.dmg$',
+        linux: '^LocalSend-[\\d.]+-linux-x86-64\\.AppImage$',
+      },
+    },
+  },
   filezilla: {
     platformUrls: {
       windows:

@@ -5090,5 +5090,38 @@
       }
     },
     "historicalVersions": false
+  },
+  {
+    "id": "localsend",
+    "name": "LocalSend",
+    "description": "开源局域网文件互传工具，同一 Wi-Fi 下的手机、平板与电脑可直接互发文件，无需联网或云端中转，跨 Windows / macOS / Linux / Android / iOS。",
+    "category": "network",
+    "version": "1.18.2",
+    "releaseDate": "2026-08-21T14:02:01Z",
+    "originalUrl": "https://github.com/localsend/localsend/releases/download/v1.18.2/LocalSend-1.18.2-windows-x86-64.exe",
+    "mirrorUrl": "/download/localsend",
+    "size": 19901144,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "LocalSend",
+    "homepage": "https://localsend.org/",
+    "platformUrls": {
+      "windows": "https://github.com/localsend/localsend/releases/download/v{version}/LocalSend-{version}-windows-x86-64.exe",
+      "macos": "https://github.com/localsend/localsend/releases/download/v{version}/LocalSend-{version}.dmg",
+      "linux": "https://github.com/localsend/localsend/releases/download/v{version}/LocalSend-{version}-linux-x86-64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "localsend/localsend",
+      "assetMatch": {
+        "windows": "^LocalSend-[\\d.]+-windows-x86-64\\.exe$",
+        "macos": "^LocalSend-[\\d.]+\\.dmg$",
+        "linux": "^LocalSend-[\\d.]+-linux-x86-64\\.AppImage$"
+      }
+    }
   }
 ]
