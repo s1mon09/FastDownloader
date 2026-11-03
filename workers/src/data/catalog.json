@@ -2802,7 +2802,7 @@
     "version": "16.0",
     "originalUrl": "https://archive.torproject.org/tor-package-archive/torbrowser/16.0/tor-browser-windows-x86_64-portable-16.0.exe",
     "mirrorUrl": "/download/tor-browser",
-    "size": 113637768,
+    "size": 126295640,
     "sha256": "",
     "platforms": [
       "windows",
@@ -2818,7 +2818,7 @@
     },
     "versionSync": {
       "type": "text",
-      "url": "https://archive.torproject.org/tor-package-archive/torbrowser/",
+      "url": "https://dist.torproject.org/torbrowser/",
       "regex": "href=\"(?:[^\"]*/)?(\\d+\\.\\d+(?:\\.\\d+)?)/\"",
       "highest": true
     }

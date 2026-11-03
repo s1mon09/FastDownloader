@@ -6,9 +6,9 @@
  */
 export default {
   'tor-browser': {
-    // dist.torproject.org 每次发新版都会下线旧版本目录（15.0.26 在 16.0 发布后即 404），
-    // 因此改用官方归档站：目录只增不减，旧版本的直链长期可用。
-    // 版本源同用归档站目录列表；Tor 的大版本号是两段（如 16.0），故正则可选第三段。
+    // 下载直链指向官方归档站：dist 每次发新版都会下线旧版本目录，归档站只增不减。
+    // 版本号仍从 dist 的目录列表抓取（该列表始终列出当前版本目录）；
+    // Tor 的大版本号是两段（如 16.0），故正则可选第三段。
     platformUrls: {
       windows:
         'https://archive.torproject.org/tor-package-archive/torbrowser/{version}/tor-browser-windows-x86_64-portable-{version}.exe',
@@ -19,7 +19,7 @@ export default {
     },
     versionSync: {
       type: 'text',
-      url: 'https://archive.torproject.org/tor-package-archive/torbrowser/',
+      url: 'https://dist.torproject.org/torbrowser/',
       regex: 'href="(?:[^"]*/)?(\\d+\\.\\d+(?:\\.\\d+)?)/"',
       highest: true,
     },
