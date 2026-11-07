@@ -179,7 +179,7 @@ export default function StatusDashboard() {
   const visibleIssues = issues.slice(0, 8);
 
   return (
-    <section className={`status-dashboard status-level-${status} ${hasProblem ? 'has-warning' : ''}`} aria-label="运行状态中心">
+    <section id="service-status" className={`status-dashboard status-level-${status} ${hasProblem ? 'has-warning' : ''}`} aria-label="运行状态中心">
       <div className="status-dashboard-head">
         <div>
           <span className="status-dashboard-eyebrow">SERVICE STATUS</span>

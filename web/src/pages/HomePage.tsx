@@ -41,6 +41,7 @@ import {
 import SoftwareCard from '../components/SoftwareCard';
 import BatchDownloadQueue from '../components/BatchDownloadQueue';
 import StatusDashboard from '../components/StatusDashboard';
+import SyncAlertBar from '../components/SyncAlertBar';
 import { APP_VERSION } from '../components/Layout';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import { getRecentViews, clearRecentViews } from '../recent';
@@ -726,6 +727,9 @@ export default function HomePage() {
 
   return (
     <>
+      {/* 同步异常时在首屏顶部提前提示，健康时不渲染 */}
+      <SyncAlertBar />
+
       {/* 首页首屏：标题、搜索、设备推荐与常用操作按实际使用顺序呈现 */}
       <div className="hero-block">
         <section className="hero">
