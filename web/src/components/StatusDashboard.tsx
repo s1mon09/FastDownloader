@@ -5,11 +5,34 @@ import type { StatusLevel, StatusSummaryResponse } from '../api';
 
 type LoadState = 'loading' | 'ready' | 'error';
 
+/** 同步异常条目（持续失败 / 等待重试 / 链接可疑） */
+type SyncIssueKind = 'fail' | 'retry' | 'warning';
+
+interface SyncIssue {
+  key: string;
+  kind: SyncIssueKind;
+  name: string;
+  detail: string;
+  meta: string;
+}
+
 function formatTime(value: string | number | null | undefined): string {
   if (!value) return '暂无数据';
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return '暂无数据';
   return date.toLocaleString('zh-CN', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** 相对时间：同步是否新鲜一眼可读，避免用户去比对时间戳 */
+function formatRelative(value: string | number | null | undefined): string {
+  if (!value) return '暂无记录';
+  const time = typeof value === 'number' ? value : Date.parse(value);
+  if (!Number.isFinite(time)) return '暂无记录';
+  const diff = Date.now() - time;
+  if (diff < 60_000) return '刚刚';
+  if (diff < 3_600_000) return `${Math.floor(diff / 60_000)} 分钟前`;
+  if (diff < 86_400_000) return `${Math.floor(diff / 3_600_000)} 小时前`;
+  return `${Math.floor(diff / 86_400_000)} 天前`;
 }
 
 function levelLabel(level: StatusLevel): string {
@@ -26,11 +49,12 @@ function summaryLabel(summary: StatusSummaryResponse | null): string {
   return '部分降级';
 }
 
-function mirrorLevel(availability: number | null, consecutiveFailures: number, sampleCount: number): StatusLevel {
-  if (availability === null || sampleCount < 3) return 'unknown';
-  if (availability < 50 || consecutiveFailures >= 3) return 'outage';
-  if (availability < 95 || consecutiveFailures > 0) return 'degraded';
-  return 'operational';
+function reliabilityLabel(value: StatusSummaryResponse['mirrors']['reliability']): string {
+  return value === 'high' ? '高可信' : value === 'medium' ? '中等可信' : value === 'low' ? '样本偏少' : '未知';
+}
+
+function issueTagLabel(kind: SyncIssueKind): string {
+  return kind === 'fail' ? '持续失败' : kind === 'retry' ? '等待重试' : '链接可疑';
 }
 
 function useOfflineReady(): boolean {
@@ -75,7 +99,65 @@ export default function StatusDashboard() {
 
   const status = summary?.overall ?? 'unknown';
   const hasProblem = status === 'degraded' || status === 'outage';
-  const trend = useMemo(() => summary?.trend7d ?? [], [summary]);
+  const sync = summary?.sync;
+  const health = sync?.health ?? null;
+
+  /** 把三类同步异常合并成一张可读列表：持续失败优先，其次等待重试与链接可疑 */
+  const issues = useMemo<SyncIssue[]>(() => {
+    if (!summary) return [];
+    const failureIds = new Set(summary.sync.persistentFailures.map((item) => item.id));
+    const retryIds = new Set(summary.sync.retries.map((item) => item.id));
+    return [
+      ...summary.sync.persistentFailures.map((item) => ({
+        key: `fail-${item.id}`,
+        kind: 'fail' as const,
+        name: item.id,
+        detail: item.error,
+        meta: `连续失败 ${item.count} 次 · ${formatRelative(item.lastFailAt)}`,
+      })),
+      ...summary.sync.retries
+        .filter((item) => !failureIds.has(item.id))
+        .map((item) => ({
+          key: `retry-${item.id}`,
+          kind: 'retry' as const,
+          name: item.name || item.id,
+          detail: item.lastError,
+          meta: `第 ${item.attempt} 次重试 · ${formatRelative(item.nextRetryAt)}后再试`,
+        })),
+      ...(health?.lastBatchWarnings ?? [])
+        .filter((item) => !failureIds.has(item.id) && !retryIds.has(item.id))
+        .map((item) => ({
+          key: `warning-${item.id}`,
+          kind: 'warning' as const,
+          name: item.id,
+          detail: item.warning,
+          meta: '已同步，但链接需要复核',
+        })),
+    ];
+  }, [summary, health]);
+
+  const syncStale = Boolean(sync?.stale);
+  const syncLevel: StatusLevel = !summary
+    ? 'unknown'
+    : syncStale || issues.some((item) => item.kind === 'fail') || issues.length > 0
+      ? 'degraded'
+      : 'operational';
+  const syncTitle = !summary
+    ? '正在读取同步状态'
+    : issues.length > 0
+      ? `${issues.length} 个条目同步异常`
+      : syncStale
+        ? '定时同步已停滞'
+        : '全部条目同步正常';
+  const syncDesc = !summary
+    ? '正在汇总目录同步、重试队列与链接校验结果…'
+    : issues.length > 0
+      ? '下面列出需要关注的条目，其余条目均已同步到最新版本。'
+      : syncStale
+        ? '最近一批同步已超过 25 分钟未更新，定时任务可能暂停。'
+        : `最近一次同步 ${formatRelative(health?.lastBatchAt)}完成，${sync?.autoSyncable ?? 0} 个可自动同步条目均为最新。`;
+  const coverage = sync && sync.total > 0 ? Math.round((sync.synced / sync.total) * 100) : 0;
+  const visibleIssues = issues.slice(0, 8);
 
   return (
     <section className={`status-dashboard status-level-${status} ${hasProblem ? 'has-warning' : ''}`} aria-label="运行状态中心">
@@ -107,143 +189,88 @@ export default function StatusDashboard() {
           <strong>{summary ? summary.health.ok ? '在线' : '不可达' : '检查中…'}</strong>
           <small>{summary?.health.version ? `v${summary.health.version}` : '统一状态摘要'}</small>
         </div>
-        <div className={`status-dashboard-card status-card-${summary ? summary.sync.stale ? 'degraded' : 'operational' : 'unknown'}`}>
+        <div className={`status-dashboard-card status-card-${syncLevel}`}>
           <span className="status-dashboard-card-label">目录同步</span>
           <strong>{summary ? `${summary.sync.synced}/${summary.sync.total}` : '检查中…'}</strong>
-          <small>{summary
-            ? summary.sync.retries.length > 0
-              ? `${summary.sync.retries.length} 个条目将在后台自动重试`
-              : summary.sync.stale
-                ? '定时同步可能停滞'
-                : summary.sync.health
-                  ? '条目已同步'
-                  : '尚无同步记录'
-            : '等待状态摘要'}</small>
+          <small>{summary ? `覆盖 ${coverage}% · ${formatRelative(health?.lastBatchAt)}` : '等待状态摘要'}</small>
         </div>
         <div className={`status-dashboard-card status-card-${summary ? summary.mirrors.data.length === 0 ? 'unknown' : summary.mirrors.outage > 0 ? 'outage' : summary.mirrors.degraded > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">自动探测镜像</span>
           <strong>{summary ? summary.mirrors.data.length ? `${summary.mirrors.normal}/${summary.mirrors.data.length} 正常` : '暂无采样' : '检查中…'}</strong>
-          <small>{summary ? summary.mirrors.data.length ? `${summary.mirrors.reliability} 可信 · ${summary.mirrors.sampleCount} 个样本` : '等待服务端首次采样' : '等待状态摘要'}</small>
+          <small>{summary ? summary.mirrors.data.length ? `${reliabilityLabel(summary.mirrors.reliability)} · ${summary.mirrors.sampleCount} 个样本` : '等待服务端首次采样' : '等待状态摘要'}</small>
         </div>
-        <div className={`status-dashboard-card status-card-${typeof navigator === 'undefined' ? 'unknown' : online ? 'operational' : 'degraded'}`}>
-          <span className="status-dashboard-card-label">本机网络</span>
-          <strong>{online ? '在线可用' : '当前离线'}</strong>
-          <small>{typeof navigator !== 'undefined' && 'serviceWorker' in navigator ? 'PWA 离线缓存已启用' : '浏览器不支持离线缓存'}</small>
+        <div className={`status-dashboard-card status-card-${summary ? summary.reports.confirmed > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
+          <span className="status-dashboard-card-label">用户失效反馈</span>
+          <strong>{summary ? summary.reports.confirmed > 0 ? `${summary.reports.confirmed} 个待复核` : '暂无复核项' : '检查中…'}</strong>
+          <small>{summary ? `有效反馈 ${summary.reports.active.length} 条 · 本机${online ? '在线' : '离线'}` : '等待状态摘要'}</small>
+        </div>
+      </div>
+
+      <div className={`sync-board sync-board-${syncLevel}`}>
+        <div className="sync-board-main">
+          <span className="sync-board-eyebrow">VERSION SYNC</span>
+          <div className="sync-board-status">
+            <span className={`status-level-dot status-dot-${syncLevel}`} aria-hidden="true" />
+            <h3>{syncTitle}</h3>
+          </div>
+          <p className="sync-board-desc">{syncDesc}</p>
+        </div>
+        <div className="sync-board-metrics">
+          <div className="sync-metric">
+            <b>{summary ? `${coverage}%` : '--'}</b>
+            <span>同步覆盖</span>
+          </div>
+          <div className="sync-metric">
+            <b>{summary ? formatRelative(health?.lastBatchAt) : '--'}</b>
+            <span>最近批次</span>
+          </div>
+          <div className="sync-metric">
+            <b>{summary ? sync?.pending ?? 0 : '--'}</b>
+            <span>待同步条目</span>
+          </div>
+          <div className="sync-metric">
+            <b>{summary ? health?.cyclesCompleted ?? 0 : '--'}</b>
+            <span>已完成轮次</span>
+          </div>
         </div>
       </div>
 
       {summary && (
-        <>
-          <div className="status-dashboard-foot">
-            <span>目录 {summary.health.catalogCount} 条</span>
-            <span>状态生成：{formatTime(summary.generatedAt)}</span>
-            <span>镜像采样：{formatTime(summary.freshness.mirrors)}</span>
-            <span>
-              搜索推送：{summary.indexnow?.lastAt
-                ? `${formatTime(summary.indexnow.lastAt)}${summary.indexnow.pendingCount > 0 ? ` · ${summary.indexnow.pendingCount} 个待重试` : ''}`
-                : '等待首次提交'}
-            </span>
-          </div>
-
-          <div className="status-dashboard-section">
-            <div className="status-dashboard-section-head">
-              <div>
-                <span className="status-dashboard-card-label">自动探测状态</span>
-                <strong>镜像逐项健康度</strong>
-              </div>
-              <Link to="/status" className="status-reliability-link">查看完整状态 →</Link>
-            </div>
-            <div className="status-mirror-list">
-              {summary.mirrors.data.length === 0 ? (
-                <div className="status-empty-state">服务端还没有镜像采样。首次 Cron 探测完成后，这里会显示逐项可用率和延迟。</div>
-              ) : summary.mirrors.data.slice(0, 6).map((mirror) => {
-                const level = mirrorLevel(mirror.availability, mirror.consecutiveFailures, mirror.sampleCount);
-                return (
-                  <div className="status-mirror-row" key={mirror.id}>
-                    <span className={`status-level-dot status-dot-${level}`} aria-hidden="true" />
-                    <span className="status-mirror-name">{mirror.name}</span>
-                    <span className="status-mirror-state">{levelLabel(level)}</span>
-                    <b>{mirror.availability === null ? '--' : `${mirror.availability.toFixed(1)}%`}</b>
-                    <small>{mirror.sampleCount < 3 ? `${mirror.sampleCount} 个样本` : mirror.p95Latency ? `P95 ${mirror.p95Latency}ms` : '暂无延迟'}</small>
+        visibleIssues.length > 0 ? (
+          <div className="sync-issues" aria-label="同步异常明细">
+            {visibleIssues.map((issue) => (
+              <div className={`sync-issue sync-issue-${issue.kind}`} key={issue.key}>
+                <span className="sync-issue-dot" aria-hidden="true" />
+                <div className="sync-issue-main">
+                  <div className="sync-issue-head">
+                    <b>{issue.name}</b>
+                    <span className={`sync-issue-tag sync-issue-tag-${issue.kind}`}>{issueTagLabel(issue.kind)}</span>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="status-dashboard-reliability" aria-label="下载可靠性公示">
-            <div className="status-reliability-head">
-              <div>
-                <span className="status-dashboard-card-label">用户反馈状态</span>
-                <strong>反馈与自动探测分开统计</strong>
+                  <p>{issue.detail}</p>
+                </div>
+                <time>{issue.meta}</time>
               </div>
-              <Link to="/status" className="status-reliability-link">查看完整明细 →</Link>
-            </div>
-            {summary.reports.active.length === 0 ? (
-              <div className="status-empty-state">当前没有有效的用户失效反馈；这不代表所有软件都经过人工验证。</div>
-            ) : (
-              <div className="status-reliability-metrics">
-                <span><b>{summary.reports.active.reduce((sum, item) => sum + item.count, 0)}</b> 个有效反馈</span>
-                <span><b>{summary.reports.confirmed}</b> 个已确认不可用</span>
-                <span><b>{summary.reports.observing}</b> 个观察中</span>
-                <span><b>{summary.mirrors.reliability}</b> 自动探测可信度</span>
-              </div>
+            ))}
+            {issues.length > visibleIssues.length && (
+              <Link to="/status" className="sync-issue-more">
+                还有 {issues.length - visibleIssues.length} 项异常，查看完整明细 →
+              </Link>
             )}
-            <p className="status-reliability-note">
-              判定公式：有效期内不同来源反馈数 ≥ {summary.reports.threshold} 才标记为“暂不可用”；反馈过期或复核恢复后自动解除。最近反馈：{formatTime(summary.freshness.reports)}。
-            </p>
           </div>
-
-          <div className="status-dashboard-section status-trend-section">
-            <div className="status-dashboard-section-head">
-              <div>
-                <span className="status-dashboard-card-label">趋势</span>
-                <strong>过去 7 天镜像可用率</strong>
-              </div>
-              <span className="status-dashboard-muted">按天聚合 · 采样数据</span>
-            </div>
-            <div className="status-trend-list">
-              {trend.length === 0 ? <div className="status-empty-state">暂无连续 7 天样本，趋势会在定时探测积累后出现。</div> : trend.slice(0, 6).map((item) => (
-                <div className="status-trend-row" key={item.id}>
-                  <span>{item.name}</span>
-                  <div className="status-trend-bars" aria-label={`${item.name} 过去 7 天趋势`}>
-                    {item.trend.map((day) => (
-                      <span
-                        key={day.date}
-                        className={`status-trend-bar ${day.availability === null ? 'is-empty' : day.availability < 95 ? 'is-warn' : 'is-ok'}`}
-                        style={{ height: `${Math.max(10, day.availability ?? 10)}%` }}
-                        title={`${day.date} · ${day.availability === null ? '暂无样本' : `${day.availability}%`} · ${day.samples} 样本`}
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
+        ) : (
+          <div className="sync-all-clear">
+            <span className="sync-clear-mark" aria-hidden="true">✓</span>
+            <span><b>没有同步异常</b> · 重试队列与链接校验均为空</span>
           </div>
-
-          <div className="status-dashboard-section status-events-section">
-              <div className="status-dashboard-section-head">
-                <div>
-                  <span className="status-dashboard-card-label">事件</span>
-                  <strong>当前异常与处理线索</strong>
-                </div>
-              </div>
-              <div className="status-event-list">
-                {summary.events.length === 0 ? <div className="status-empty-state">当前没有需要处理的异常事件。</div> : summary.events.slice(0, 6).map((event) => (
-                  <div className="status-event-row" key={`${event.type}-${event.at}-${event.title}`}>
-                    <span className={`status-level-dot status-dot-${event.level}`} aria-hidden="true" />
-                    <span className="status-event-main"><b>{event.title}</b><small>{event.detail}</small></span>
-                    <time>{formatTime(event.at)}</time>
-                  </div>
-                ))}
-              </div>
-          </div>
-        </>
+        )
       )}
 
       <div className="status-dashboard-foot">
+        <span>目录 {summary ? summary.health.catalogCount : '--'} 条</span>
+        <span>镜像采样：{formatTime(summary?.freshness.mirrors)}</span>
         <span>最近检查：{formatTime(refreshedAt)}</span>
-        <span>{loadState === 'error' ? '状态摘要暂时不可用' : '状态数据仅作服务可靠性参考'}</span>
+        {loadState === 'error' && <span>状态摘要暂时不可用</span>}
+        <Link to="/status" className="status-dashboard-link">镜像与反馈明细 →</Link>
       </div>
     </section>
   );
