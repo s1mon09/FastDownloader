@@ -82,7 +82,7 @@ export default function StatusDashboard() {
   const refresh = useCallback(async () => {
     setRefreshing(true);
     try {
-      setSummary(await getStatusSummary());
+      setSummary(await getStatusSummary({ compact: true }));
       setLoadState('ready');
       setRefreshedAt(Date.now());
     } catch {
@@ -213,15 +213,15 @@ export default function StatusDashboard() {
           <strong>{summary ? `${summary.sync.synced}/${summary.sync.total}` : pendingLabel}</strong>
           <small>{summary ? `自动同步 ${autoSyncable} 条 · 静态 ${staticCount} 条` : '等待状态摘要'}</small>
         </div>
-        <div className={`status-dashboard-card status-card-${summary ? summary.mirrors.data.length === 0 ? 'unknown' : summary.mirrors.outage > 0 ? 'outage' : summary.mirrors.degraded > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
+        <div className={`status-dashboard-card status-card-${summary ? summary.mirrors.total === 0 ? 'unknown' : summary.mirrors.outage > 0 ? 'outage' : summary.mirrors.degraded > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">自动探测镜像</span>
-          <strong>{summary ? summary.mirrors.data.length ? `${summary.mirrors.normal}/${summary.mirrors.data.length} 正常` : '暂无采样' : pendingLabel}</strong>
-          <small>{summary ? summary.mirrors.data.length ? `${reliabilityLabel(summary.mirrors.reliability)} · ${summary.mirrors.sampleCount} 个样本` : '等待服务端首次采样' : '等待状态摘要'}</small>
+          <strong>{summary ? summary.mirrors.total > 0 ? `${summary.mirrors.normal}/${summary.mirrors.total} 正常` : '暂无采样' : pendingLabel}</strong>
+          <small>{summary ? summary.mirrors.total > 0 ? `${reliabilityLabel(summary.mirrors.reliability)} · ${summary.mirrors.sampleCount} 个样本` : '等待服务端首次采样' : '等待状态摘要'}</small>
         </div>
         <div className={`status-dashboard-card status-card-${summary ? summary.reports.confirmed > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">用户失效反馈</span>
           <strong>{summary ? summary.reports.confirmed > 0 ? `${summary.reports.confirmed} 个待复核` : '暂无复核项' : pendingLabel}</strong>
-          <small>{summary ? `有效反馈 ${summary.reports.active.length} 条 · 本机${online ? '在线' : '离线'}` : '等待状态摘要'}</small>
+          <small>{summary ? `观测中 ${summary.reports.observing} 条 · 本机${online ? '在线' : '离线'}` : '等待状态摘要'}</small>
         </div>
       </div>
 

@@ -321,6 +321,8 @@ export interface StatusSummaryResponse {
     normal: number;
     degraded: number;
     outage: number;
+    /** 参与统计的镜像总数（compact 模式下 data 为空时仍可用） */
+    total: number;
     data: MirrorHealthSummary[];
   };
   trend7d: {
@@ -345,9 +347,12 @@ export interface StatusSummaryResponse {
   events: { at: string; type: string; level: StatusLevel; title: string; detail: string }[];
 }
 
-/** 首页与状态页统一使用的状态快照，避免多个组件分别请求 health/sync/mirror/report。 */
-export async function getStatusSummary(): Promise<StatusSummaryResponse> {
-  return request<StatusSummaryResponse>('/api/status-summary');
+/**
+ * 首页与状态页统一使用的状态快照，避免多个组件分别请求 health/sync/mirror/report。
+ * compact 模式只返回汇总数字，用于首页这类不需要逐镜像样本与事件流的场景。
+ */
+export async function getStatusSummary(options: { compact?: boolean } = {}): Promise<StatusSummaryResponse> {
+  return request<StatusSummaryResponse>(options.compact ? '/api/status-summary?compact=1' : '/api/status-summary');
 }
 
 /**

@@ -61,13 +61,15 @@ function dailyTrend(data: Awaited<ReturnType<typeof getMirrorHealth>>['data']) {
 statusSummary.get('/', async (c) => {
   const catalog = localCatalog as SoftwareEntry[];
   const now = Date.now();
+  // compact=1：首页只需要汇总数字，省掉逐镜像样本、7 日趋势与事件流，响应体积大幅下降
+  const compact = c.req.query('compact') === '1';
   const [syncedCatalog, syncHealth, syncFailures, retryQueue, mirror24, mirror7, reports, indexnow] = await Promise.all([
     getSyncedCatalog(c.env, catalog),
     getSyncHealth(c.env),
     getSyncFailures(c.env),
     getSyncRetries(c.env),
     getMirrorHealth(c.env, 24),
-    getMirrorHealth(c.env, 168),
+    compact ? Promise.resolve({ updatedAt: null, data: [] }) : getMirrorHealth(c.env, 168),
     getReportsForDisplay(c.env),
     readIndexNowStatus(c.env),
   ]);
@@ -174,6 +176,7 @@ statusSummary.get('/', async (c) => {
     confirmedReports.length,
     indexnow.stats.lastAt,
     indexnow.pendingCount,
+    compact,
   ]);
   c.header('ETag', etag);
   // 必须在 304 分支之前设置：304 也要带上缓存策略，否则会落到全局中间件的
@@ -218,12 +221,13 @@ statusSummary.get('/', async (c) => {
       normal: usableMirrors.filter((item) => item.availability !== null && item.availability >= 95).length,
       degraded: degradedMirrors.length,
       outage: failedMirrors.length,
-      data: mirror24.data,
+      total: usableMirrors.length,
+      data: compact ? [] : mirror24.data,
     },
-    trend7d: dailyTrend(mirror7.data),
+    trend7d: compact ? [] : dailyTrend(mirror7.data),
     reports: {
       threshold: reportHideThreshold(c.env),
-      active: activeReports,
+      active: compact ? [] : activeReports,
       confirmed: confirmedReports.length,
       observing: activeReports.filter((item) => !item.unavailable).length,
     },
@@ -235,7 +239,7 @@ statusSummary.get('/', async (c) => {
       pendingCount: indexnow.pendingCount,
       totalRuns: indexnow.stats.totalRuns,
     },
-    events,
+    events: compact ? [] : events,
   });
 });
 

@@ -20,7 +20,7 @@ export default function SyncAlertBar() {
 
   useEffect(() => {
     let alive = true;
-    getStatusSummary()
+    getStatusSummary({ compact: true })
       .then((value) => {
         if (alive) setSummary(value);
       })

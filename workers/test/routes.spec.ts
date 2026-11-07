@@ -316,6 +316,21 @@ describe('目录接口 /api/catalog', () => {
     expect(status.status).toBe(200);
     expect((await readJson(status)).health.ok).toBe(true);
 
+    // compact 模式：只给汇总数字，逐镜像样本、7 日趋势、事件流与反馈明细全部省略
+    const compact = await request('/api/status-summary?compact=1', undefined, env);
+    expect(compact.status).toBe(200);
+    const compactBody = await readJson<{
+      mirrors: { total: number; data: unknown[] };
+      trend7d: unknown[];
+      events: unknown[];
+      reports: { active: unknown[] };
+    }>(compact);
+    expect(typeof compactBody.mirrors.total).toBe('number');
+    expect(compactBody.mirrors.data).toHaveLength(0);
+    expect(compactBody.trend7d).toHaveLength(0);
+    expect(compactBody.events).toHaveLength(0);
+    expect(compactBody.reports.active).toHaveLength(0);
+
     const noHistory = await request('/api/catalog/git-2.54.0/versions', undefined, env);
     expect(noHistory.status).toBe(200);
     expect((await readJson(noHistory)).fallback).toBe(false);
