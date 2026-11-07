@@ -142,21 +142,27 @@ export default function StatusDashboard() {
     : syncStale || issues.some((item) => item.kind === 'fail') || issues.length > 0
       ? 'degraded'
       : 'operational';
+  const autoSyncable = sync?.autoSyncable ?? 0;
+  const syncedAuto = sync ? Math.min(sync.synced, autoSyncable) : 0;
+  const pendingCount = sync?.pending ?? 0;
+  const retryCount = sync?.retries.length ?? 0;
+  /** 只看可自动同步的条目：静态条目永远没有 lastSyncedAt，混在一起算会显得覆盖率偏低 */
+  const autoCoverage = autoSyncable > 0 ? Math.round((syncedAuto / autoSyncable) * 100) : 0;
+  const lastBatchRelative = formatRelative(health?.lastBatchAt);
   const syncTitle = !summary
     ? '正在读取同步状态'
     : issues.length > 0
       ? `${issues.length} 个条目同步异常`
       : syncStale
         ? '定时同步已停滞'
-        : '全部条目同步正常';
+        : '没有同步异常';
   const syncDesc = !summary
     ? '正在汇总目录同步、重试队列与链接校验结果…'
     : issues.length > 0
-      ? '下面列出需要关注的条目，其余条目均已同步到最新版本。'
+      ? '其余可自动同步条目均正常，下面列出需要关注的项目。'
       : syncStale
         ? '最近一批同步已超过 25 分钟未更新，定时任务可能暂停。'
-        : `最近一次同步 ${formatRelative(health?.lastBatchAt)}完成，${sync?.autoSyncable ?? 0} 个可自动同步条目均为最新。`;
-  const coverage = sync && sync.total > 0 ? Math.round((sync.synced / sync.total) * 100) : 0;
+        : `最近一批同步${lastBatchRelative === '刚刚' ? '刚刚完成' : ` ${lastBatchRelative}完成`} · ${syncedAuto}/${autoSyncable} 个自动同步条目已更新${pendingCount > 0 ? `，${pendingCount} 个待下一批次处理` : ''} · 无失败与重试记录`;
   const visibleIssues = issues.slice(0, 8);
 
   return (
@@ -192,7 +198,7 @@ export default function StatusDashboard() {
         <div className={`status-dashboard-card status-card-${syncLevel}`}>
           <span className="status-dashboard-card-label">目录同步</span>
           <strong>{summary ? `${summary.sync.synced}/${summary.sync.total}` : '检查中…'}</strong>
-          <small>{summary ? `覆盖 ${coverage}% · ${formatRelative(health?.lastBatchAt)}` : '等待状态摘要'}</small>
+          <small>{summary ? `其中自动同步 ${autoSyncable} 条` : '等待状态摘要'}</small>
         </div>
         <div className={`status-dashboard-card status-card-${summary ? summary.mirrors.data.length === 0 ? 'unknown' : summary.mirrors.outage > 0 ? 'outage' : summary.mirrors.degraded > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">自动探测镜像</span>
@@ -217,52 +223,49 @@ export default function StatusDashboard() {
         </div>
         <div className="sync-board-metrics">
           <div className="sync-metric">
-            <b>{summary ? `${coverage}%` : '--'}</b>
-            <span>同步覆盖</span>
+            <b>{summary ? pendingCount : '--'}</b>
+            <span>待同步</span>
           </div>
           <div className="sync-metric">
-            <b>{summary ? formatRelative(health?.lastBatchAt) : '--'}</b>
+            <b>{summary ? lastBatchRelative : '--'}</b>
             <span>最近批次</span>
           </div>
           <div className="sync-metric">
-            <b>{summary ? sync?.pending ?? 0 : '--'}</b>
-            <span>待同步条目</span>
+            <b>{summary ? retryCount : '--'}</b>
+            <span>重试队列</span>
           </div>
-          <div className="sync-metric">
-            <b>{summary ? health?.cyclesCompleted ?? 0 : '--'}</b>
-            <span>已完成轮次</span>
+        </div>
+        <div className="sync-progress">
+          <div className="sync-progress-track" aria-hidden="true">
+            <div className={`sync-progress-fill sync-progress-fill-${syncLevel}`} style={{ width: `${autoCoverage}%` }} />
           </div>
+          <span className="sync-progress-note">
+            自动同步 {summary ? `${syncedAuto}/${autoSyncable}` : '--'} · {summary ? `${autoCoverage}%` : '--'}
+          </span>
         </div>
       </div>
 
-      {summary && (
-        visibleIssues.length > 0 ? (
-          <div className="sync-issues" aria-label="同步异常明细">
-            {visibleIssues.map((issue) => (
-              <div className={`sync-issue sync-issue-${issue.kind}`} key={issue.key}>
-                <span className="sync-issue-dot" aria-hidden="true" />
-                <div className="sync-issue-main">
-                  <div className="sync-issue-head">
-                    <b>{issue.name}</b>
-                    <span className={`sync-issue-tag sync-issue-tag-${issue.kind}`}>{issueTagLabel(issue.kind)}</span>
-                  </div>
-                  <p>{issue.detail}</p>
+      {summary && visibleIssues.length > 0 && (
+        <div className="sync-issues" aria-label="同步异常明细">
+          {visibleIssues.map((issue) => (
+            <div className={`sync-issue sync-issue-${issue.kind}`} key={issue.key}>
+              <span className="sync-issue-dot" aria-hidden="true" />
+              <div className="sync-issue-main">
+                <div className="sync-issue-head">
+                  <b>{issue.name}</b>
+                  <span className={`sync-issue-tag sync-issue-tag-${issue.kind}`}>{issueTagLabel(issue.kind)}</span>
                 </div>
-                <time>{issue.meta}</time>
+                <p>{issue.detail}</p>
               </div>
-            ))}
-            {issues.length > visibleIssues.length && (
-              <Link to="/status" className="sync-issue-more">
-                还有 {issues.length - visibleIssues.length} 项异常，查看完整明细 →
-              </Link>
-            )}
-          </div>
-        ) : (
-          <div className="sync-all-clear">
-            <span className="sync-clear-mark" aria-hidden="true">✓</span>
-            <span><b>没有同步异常</b> · 重试队列与链接校验均为空</span>
-          </div>
-        )
+              <time>{issue.meta}</time>
+            </div>
+          ))}
+          {issues.length > visibleIssues.length && (
+            <Link to="/status" className="sync-issue-more">
+              还有 {issues.length - visibleIssues.length} 项异常，查看完整明细 →
+            </Link>
+          )}
+        </div>
       )}
 
       <div className="status-dashboard-foot">

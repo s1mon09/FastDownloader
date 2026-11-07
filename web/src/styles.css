@@ -9800,11 +9800,6 @@ mark.hl {
   border-top: 3px solid var(--line-bright);
 }
 
-.status-dashboard-card.is-ok { border-top-color: var(--neon-green); }
-.status-dashboard-card.is-warn { border-top-color: var(--neon-yellow); }
-.status-dashboard-card.is-fail { border-top-color: var(--neon-pink); }
-.status-dashboard-card.is-loading { border-top-color: var(--line-bright); }
-
 .status-dashboard-card-label {
   display: block;
   color: var(--text-faint);
@@ -9826,8 +9821,8 @@ mark.hl {
   display: block;
   overflow: hidden;
   color: var(--text-muted);
-  font-size: 11px;
-  margin-top: 5px;
+  font-size: 12px;
+  margin-top: 4px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -10106,10 +10101,10 @@ mark.hl {
 
 /* ===== 同步异常面板 ===== */
 .sync-board {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 18px;
+  gap: 14px 20px;
   margin-top: 14px;
   padding: 16px;
   border: 1px solid var(--line);
@@ -10129,8 +10124,8 @@ mark.hl {
   display: block;
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
-  letter-spacing: 0.14em;
+  font-size: 11px;
+  letter-spacing: 0.12em;
 }
 
 .sync-board-status {
@@ -10182,7 +10177,7 @@ mark.hl {
   display: block;
   margin-top: 3px;
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -10239,8 +10234,8 @@ mark.hl {
   padding: 1px 7px;
   border: 1px solid currentColor;
   border-radius: 999px;
-  font-size: 10px;
-  line-height: 1.6;
+  font-size: 11px;
+  line-height: 1.55;
 }
 
 .sync-issue-tag-fail { color: var(--neon-pink); }
@@ -10252,7 +10247,7 @@ mark.hl {
   overflow: hidden;
   margin: 3px 0 0;
   color: var(--text-muted);
-  font-size: 11px;
+  font-size: 12px;
   line-height: 1.55;
   word-break: break-word;
   -webkit-box-orient: vertical;
@@ -10262,7 +10257,7 @@ mark.hl {
 .sync-issue time {
   color: var(--text-muted);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   white-space: nowrap;
 }
 
@@ -10275,34 +10270,41 @@ mark.hl {
 
 .sync-issue-more:hover { text-decoration: underline; }
 
-.sync-all-clear {
+/* 自动同步覆盖率进度条：横跨面板底部，状态色随同步等级变化 */
+.sync-progress {
   display: flex;
+  grid-column: 1 / -1;
   align-items: center;
-  gap: 9px;
-  margin-top: 10px;
-  padding: 11px 13px;
-  border: 1px solid color-mix(in srgb, var(--neon-green) 26%, var(--line));
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--neon-green) 7%, var(--bg-raised));
-  color: var(--text-faint);
-  font-size: 12px;
+  gap: 12px;
 }
 
-.sync-clear-mark {
-  display: inline-flex;
-  width: 18px;
-  height: 18px;
-  align-items: center;
-  justify-content: center;
+.sync-progress-track {
+  flex: 1;
+  min-width: 0;
+  height: 5px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ink-a10);
+}
+
+.sync-progress-fill {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--neon-green);
+  transition: width var(--dur-slow) var(--ease-out);
+}
+
+.sync-progress-fill-degraded { background: var(--neon-yellow); }
+.sync-progress-fill-outage { background: var(--neon-pink); }
+.sync-progress-fill-unknown { background: var(--line-bright); }
+
+.sync-progress-note {
   flex-shrink: 0;
-  border-radius: 50%;
-  background: color-mix(in srgb, var(--neon-green) 18%, transparent);
-  color: var(--neon-green);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
   font-size: 11px;
-  font-weight: 700;
+  white-space: nowrap;
 }
-
-.sync-all-clear b { color: var(--neon-green); font-weight: 700; }
 
 .status-dashboard-link {
   margin-left: auto;
@@ -10315,15 +10317,16 @@ mark.hl {
 .status-dashboard-link:hover { text-decoration: underline; }
 
 @media (max-width: 900px) {
-  .sync-board { flex-direction: column; align-items: flex-start; }
+  .sync-board { grid-template-columns: minmax(0, 1fr); align-items: start; }
   .sync-board-metrics { justify-content: flex-start; width: 100%; }
 }
 
 @media (max-width: 640px) {
-  .sync-board { padding: 13px; }
+  .sync-board { padding: 13px; gap: 12px; }
   .sync-board-status h3 { font-size: 17px; }
-  .sync-board-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 14px; }
-  .sync-metric { text-align: left; }
+  .sync-board-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  .sync-metric { min-width: 0; text-align: left; }
+  .sync-metric b { font-size: 15px; }
   .sync-issue { grid-template-columns: 8px minmax(0, 1fr); }
   .sync-issue time { grid-column: 2; }
   .status-dashboard-link { margin-left: 0; }
