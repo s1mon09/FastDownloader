@@ -146,23 +146,36 @@ export default function StatusDashboard() {
   const syncedAuto = sync ? Math.min(sync.synced, autoSyncable) : 0;
   const pendingCount = sync?.pending ?? 0;
   const retryCount = sync?.retries.length ?? 0;
+  const staticCount = summary ? Math.max(0, summary.sync.total - autoSyncable) : 0;
   /** 只看可自动同步的条目：静态条目永远没有 lastSyncedAt，混在一起算会显得覆盖率偏低 */
   const autoCoverage = autoSyncable > 0 ? Math.round((syncedAuto / autoSyncable) * 100) : 0;
   const lastBatchRelative = formatRelative(health?.lastBatchAt);
+  const failed = loadState === 'error';
+  /** 持续失败/等待重试属于真异常，链接版本不一致只需人工复核 */
+  const hasHardIssue = issues.some((item) => item.kind !== 'warning');
+  const pendingLabel = failed ? '读取失败' : '检查中…';
   const syncTitle = !summary
-    ? '正在读取同步状态'
-    : issues.length > 0
+    ? failed
+      ? '状态摘要读取失败'
+      : '正在读取同步状态'
+    : hasHardIssue
       ? `${issues.length} 个条目同步异常`
-      : syncStale
-        ? '定时同步已停滞'
-        : '没有同步异常';
+      : issues.length > 0
+        ? `${issues.length} 个条目链接待复核`
+        : syncStale
+          ? '定时同步已停滞'
+          : '没有同步异常';
   const syncDesc = !summary
-    ? '正在汇总目录同步、重试队列与链接校验结果…'
-    : issues.length > 0
+    ? failed
+      ? '暂时无法连接状态服务，请稍后点击右上角刷新重试。'
+      : '正在汇总目录同步、重试队列与链接校验结果…'
+    : hasHardIssue
       ? '其余可自动同步条目均正常，下面列出需要关注的项目。'
-      : syncStale
-        ? '最近一批同步已超过 25 分钟未更新，定时任务可能暂停。'
-        : `最近一批同步${lastBatchRelative === '刚刚' ? '刚刚完成' : ` ${lastBatchRelative}完成`} · ${syncedAuto}/${autoSyncable} 个自动同步条目已更新${pendingCount > 0 ? `，${pendingCount} 个待下一批次处理` : ''} · 无失败与重试记录`;
+      : issues.length > 0
+        ? '这些条目的下载链接版本与目录不一致，已回退到可用的旧链接。'
+        : syncStale
+          ? '最近一批同步已超过 25 分钟未更新，定时任务可能暂停。'
+          : `最近一批同步${lastBatchRelative === '刚刚' ? '刚刚完成' : ` ${lastBatchRelative}完成`} · ${syncedAuto}/${autoSyncable} 个自动同步条目已更新${pendingCount > 0 ? `，${pendingCount} 个待下一批次处理` : ''} · 无失败与重试记录`;
   const visibleIssues = issues.slice(0, 8);
 
   return (
@@ -192,22 +205,22 @@ export default function StatusDashboard() {
       <div className="status-dashboard-grid">
         <div className={`status-dashboard-card status-card-${summary ? summary.health.ok ? 'operational' : 'outage' : 'unknown'}`}>
           <span className="status-dashboard-card-label">API 服务</span>
-          <strong>{summary ? summary.health.ok ? '在线' : '不可达' : '检查中…'}</strong>
+          <strong>{summary ? summary.health.ok ? '在线' : '不可达' : pendingLabel}</strong>
           <small>{summary?.health.version ? `v${summary.health.version}` : '统一状态摘要'}</small>
         </div>
         <div className={`status-dashboard-card status-card-${syncLevel}`}>
           <span className="status-dashboard-card-label">目录同步</span>
-          <strong>{summary ? `${summary.sync.synced}/${summary.sync.total}` : '检查中…'}</strong>
-          <small>{summary ? `其中自动同步 ${autoSyncable} 条` : '等待状态摘要'}</small>
+          <strong>{summary ? `${summary.sync.synced}/${summary.sync.total}` : pendingLabel}</strong>
+          <small>{summary ? `自动同步 ${autoSyncable} 条 · 静态 ${staticCount} 条` : '等待状态摘要'}</small>
         </div>
         <div className={`status-dashboard-card status-card-${summary ? summary.mirrors.data.length === 0 ? 'unknown' : summary.mirrors.outage > 0 ? 'outage' : summary.mirrors.degraded > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">自动探测镜像</span>
-          <strong>{summary ? summary.mirrors.data.length ? `${summary.mirrors.normal}/${summary.mirrors.data.length} 正常` : '暂无采样' : '检查中…'}</strong>
+          <strong>{summary ? summary.mirrors.data.length ? `${summary.mirrors.normal}/${summary.mirrors.data.length} 正常` : '暂无采样' : pendingLabel}</strong>
           <small>{summary ? summary.mirrors.data.length ? `${reliabilityLabel(summary.mirrors.reliability)} · ${summary.mirrors.sampleCount} 个样本` : '等待服务端首次采样' : '等待状态摘要'}</small>
         </div>
         <div className={`status-dashboard-card status-card-${summary ? summary.reports.confirmed > 0 ? 'degraded' : 'operational' : 'unknown'}`}>
           <span className="status-dashboard-card-label">用户失效反馈</span>
-          <strong>{summary ? summary.reports.confirmed > 0 ? `${summary.reports.confirmed} 个待复核` : '暂无复核项' : '检查中…'}</strong>
+          <strong>{summary ? summary.reports.confirmed > 0 ? `${summary.reports.confirmed} 个待复核` : '暂无复核项' : pendingLabel}</strong>
           <small>{summary ? `有效反馈 ${summary.reports.active.length} 条 · 本机${online ? '在线' : '离线'}` : '等待状态摘要'}</small>
         </div>
       </div>
