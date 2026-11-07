@@ -265,6 +265,10 @@ describe('链接版本一致性交叉核对', () => {
     // 无法判定的情况：链接里没有点分版本号 / 版本不是数值
     expect(urlVersionMatches('https://dl.example/7z2605-x64.exe', '26.05')).toBe(true);
     expect(urlVersionMatches('https://dl.example/latest/tool.exe', 'latest')).toBe(true);
+    // 百分号转义的空格不能和版本号粘连（否则 1.12.30 会被读成 201.12.30）
+    expect(urlVersionMatches('https://dl.example/win/Element%20Setup%201.12.30.exe', '1.12.30')).toBe(true);
+    expect(urlVersionMatches('https://dl.example/osx/Wireshark%204.6.9.dmg', '4.6.9')).toBe(true);
+    expect(urlVersionMatches('https://dl.example/win/Element%20Setup%201.12.29.exe', '1.12.30')).toBe(false);
   });
 
   it('大小偏差超过阈值才判为可疑', () => {

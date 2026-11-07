@@ -573,11 +573,21 @@ function numericVersionCore(version: string): string | null {
 export function urlVersionMatches(url: string, version: string): boolean {
   const core = numericVersionCore(version);
   if (!core) return true;
-  const tokens = [...url.matchAll(URL_VERSION_TOKEN)].map((m) => m[1]);
+  // 先解码百分号转义：否则「Element%20Setup%201.12.30.exe」里的 %20 会与版本号粘连成 201.12.30
+  const tokens = [...decodeUrl(url).matchAll(URL_VERSION_TOKEN)].map((m) => m[1]);
   if (tokens.length === 0) return true;
   return tokens.some(
     (t) => t === core || core.startsWith(`${t}.`) || t.startsWith(`${core}.`),
   );
+}
+
+/** 解码 URL 中的 %XX；遇到非法转义时退化为把转义序列替换成空格，避免整段匹配被破坏 */
+function decodeUrl(url: string): string {
+  try {
+    return decodeURIComponent(url);
+  } catch {
+    return url.replace(/%[0-9A-Fa-f]{2}/g, ' ');
+  }
 }
 
 /**
