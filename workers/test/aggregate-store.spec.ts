@@ -289,7 +289,8 @@ describe('Durable Object 聚合存储', () => {
       software: {
         'python-3.14.6': {
           count: 1,
-          lastReported: '2026-10-30T20:00:00.000Z',
+          // 该用例断言报告仍有效，使用当前时间避免超过 14 天有效期后变成脆弱的日历测试。
+          lastReported: new Date(Date.now() - 60_000).toISOString(),
           reporters: ['old-reporter'],
           devices: ['old-device'],
           version: '1.0.0',

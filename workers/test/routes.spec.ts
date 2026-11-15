@@ -336,6 +336,17 @@ describe('目录接口 /api/catalog', () => {
     expect((await readJson(noHistory)).fallback).toBe(false);
   });
 
+  it('同步健康快照中的无效时间戳按停滞处理，而不是误报新鲜', async () => {
+    const cache = createKvMock();
+    cache.store.set('catalog:sync:health', JSON.stringify({ lastBatchAt: 'not-a-date' }));
+    const env = createEnv({ CATALOG_CACHE: cache });
+
+    const res = await request('/api/status-summary?compact=1', undefined, env);
+    expect(res.status).toBe(200);
+    const body = await readJson<{ sync: { stale: boolean } }>(res);
+    expect(body.sync.stale).toBe(true);
+  });
+
   it('目录 KV 快照包含畸形条目时跳过整份坏快照并服务本地目录', async () => {
     const env = createEnv({
       CATALOG_CACHE: {

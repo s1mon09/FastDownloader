@@ -77,8 +77,10 @@ statusSummary.get('/', async (c) => {
   const persistentFailures = derivePersistentFailures(syncFailures);
   const synced = syncedCatalog.filter((item) => item.lastSyncedAt).length;
   const autoSyncable = syncedCatalog.filter((item) => item.versionSync?.type !== 'static').length;
-  const syncStale = !syncHealth?.lastBatchAt
-    || now - Date.parse(syncHealth.lastBatchAt) > STALE_MS;
+  const syncLastBatchAt = syncHealth?.lastBatchAt ? Date.parse(syncHealth.lastBatchAt) : Number.NaN;
+  const syncStale = !Number.isFinite(syncLastBatchAt)
+    || syncLastBatchAt > now
+    || now - syncLastBatchAt > STALE_MS;
   const activeReports = Object.entries(reports.software)
     .filter(([, record]) => isReportActive(c.env, record, now))
     .map(([id, record]) => ({
@@ -134,7 +136,7 @@ statusSummary.get('/', async (c) => {
         ? '当前部分或全部下载服务不可用，请稍后重试'
         : '状态数据暂未更新，暂时无法确认最新情况';
 
-  const events = [
+  const events = compact ? [] : [
     ...mirror24.data
       .filter((item) => item.consecutiveFailures > 0)
       .map((item) => ({
@@ -239,7 +241,7 @@ statusSummary.get('/', async (c) => {
       pendingCount: indexnow.pendingCount,
       totalRuns: indexnow.stats.totalRuns,
     },
-    events: compact ? [] : events,
+    events,
   });
 });
 

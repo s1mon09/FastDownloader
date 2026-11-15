@@ -110,6 +110,12 @@ Cloudflare 文档建议将 KV 用于配置、路由元数据和低写入数据�
 
 GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lockfile，并在使用前审查 Action 源码。[8] 本次部署和 CI 工作流已采用完整 SHA 固定。
 
+## 同步与状态体验复核（2026-11-16）
+
+`main` 已同步到 `6a54dd3`，包含首页状态面板、同步异常提示与紧凑状态摘要等 6 个新提交。复核发现 Worker 锁定的 Hono `4.13.13` 命中一项中危生产依赖公告；项目使用全局通配符中间件，已在原 semver 范围内将 lockfile 更新至 `4.13.18`。另修复了重试队列被提示为链接待复核、无效同步时间戳误判为新鲜、compact 状态仍构造未返回事件列表，以及一项随 14 天反馈有效期过期的固定日期测试样本。
+
+修复后 Workers **246/246 项测试通过**、类型检查与 171 条目录校验通过；Web **54/54 项测试通过**、生产构建通过；Workers/Web 生产依赖审计均为 **0 个已知漏洞**。详细问题分析、URI 解码边界及官方来源见 [同步与状态体验复核报告](sync-stability-review-2026-11-16.md)。本轮验证未执行生产部署或生产同步任务。
+
 ## References
 
 [1]: https://ziyuan.baidu.com/college/courseinfo?id=267&page=2 "百度普通收录官方 API 推送说明"

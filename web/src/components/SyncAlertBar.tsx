@@ -41,21 +41,21 @@ export default function SyncAlertBar() {
         .filter((item) => !failureIds.has(item.id) && !retryIds.has(item.id))
         .map((item) => item.id),
     );
-    const total = new Set([...failureIds, ...retryIds, ...warningIds]).size;
+    const retryOnly = [...retryIds].filter((id) => !failureIds.has(id)).length;
+    const hardIssueCount = new Set([...failureIds, ...retryIds]).size;
 
-    if (failureIds.size > 0) {
-      const retryOnly = [...retryIds].filter((id) => !failureIds.has(id)).length;
+    if (hardIssueCount > 0) {
       const detail = [
-        `持续失败 ${failureIds.size}`,
+        failureIds.size > 0 ? `持续失败 ${failureIds.size}` : '',
         retryOnly > 0 ? `等待重试 ${retryOnly}` : '',
         warningIds.size > 0 ? `链接待复核 ${warningIds.size}` : '',
       ].filter(Boolean).join(' · ');
-      return { tone: 'fail', title: `${total} 个条目同步异常`, detail };
+      return { tone: 'fail', title: `${hardIssueCount} 个条目同步异常`, detail };
     }
-    if (total > 0) {
+    if (warningIds.size > 0) {
       return {
         tone: 'review',
-        title: `${total} 个下载链接待复核`,
+        title: `${warningIds.size} 个下载链接待复核`,
         detail: '版本已更新但链接仍指向旧版，下载可用',
       };
     }
