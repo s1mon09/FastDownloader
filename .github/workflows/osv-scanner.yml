@@ -16,7 +16,7 @@ permissions:
 jobs:
   scan:
     name: Scan dependencies with OSV-Scanner
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.0
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
     with:
       # 先上传完整结果，不因当前仓库已有历史漏洞阻断开发；
       # 后续清理完 high/critical 后再改为 true。
