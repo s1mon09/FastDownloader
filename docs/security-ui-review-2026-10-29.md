@@ -130,6 +130,14 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 
 验证结果：Web **67 项测试通过**，TypeScript 检查和生产构建通过；隐私页以独立懒加载 chunk 输出，预渲染为 `noindex` 页面，未部署生产。
 
+## 研究版权限透明度与公开依赖公告检查（2026-11-19）
+
+在本地工作树扩展权限透明度：仅通过 Permissions API 查询当前页面的定位、相机、麦克风和通知权限状态，并显示安全上下文标志；不调用 `getCurrentPosition`、`getUserMedia` 或权限申请 API，不读取坐标/影像/音频，也不触发授权弹窗。浏览器不支持某项查询或拒绝查询时明确显示不可读取。该功能用于说明浏览器当前授权面，不构成用户定位、0day 检测或安全认证。
+
+本地 `npm audit` 发现 Web 完整依赖树 14 项公开公告（2 中危、12 高危），Worker 完整依赖树 5 项高危；受影响项来自 Vite/Vitest/PWA/Workbox 等开发与构建工具链。Web 与 Worker 的 `npm audit --omit=dev` 均为 0 项生产依赖公告。当前锁定的 `picomatch@4.0.7` 命中 GHSA-fc5q-39xc-vjpf 公告（受影响范围 `<=4.0.7`）。这些是公开已知公告，不是 0day 利用测试，也不表示已经发生攻击。[18]
+
+未自动升级依赖：npm 给出的整体强制修复方案包含主版本变化；`npm audit fix --dry-run` 在本地 npm 中以 `Cannot read properties of null (reading 'edgesOut')` 失败。需要另行评估升级 Vite/Vitest/PWA 工具链并完整验证，避免未经审查地降级或改写锁文件。当前验证：Web **69 项测试通过**、TypeScript/生产构建通过、预渲染页仍为 `noindex` 且不包含 API 源链接。此段仅为研究工作树修改，没有提交、推送或部署。
+
 ## References
 
 [1]: https://ziyuan.baidu.com/college/courseinfo?id=267&page=2 "百度普通收录官方 API 推送说明"
@@ -148,3 +156,4 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 [15]: https://developer.mozilla.org/en-US/docs/Web/API/NavigatorUAData/getHighEntropyValues "MDN NavigatorUAData getHighEntropyValues"
 [16]: https://developer.mozilla.org/en-US/docs/Web/API/OfflineAudioContext "MDN OfflineAudioContext"
 [17]: https://www.w3.org/TR/fingerprinting-guidance/ "W3C 浏览器指纹缓解指南"
+[18]: https://github.com/advisories/GHSA-fc5q-39xc-vjpf "GitHub Advisory：picomatch ReDoS"

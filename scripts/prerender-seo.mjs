@@ -309,9 +309,9 @@ const STATIC_ROUTES = [
     // 浏览器环境自查工具不进入搜索索引；静态入口供 Pages 返回正确标题与 SPA 页面。
     path: '/privacy-check/',
     title: '浏览器隐私自查 · 本地环境信号与 WebRTC 检测 | MIRROR_STATION',
-    description: '本机查看浏览器环境信号；高级 UA-CH 与 Web Audio 检测需要单独同意。可选择 STUN 网络检查，并导入最多 8 份本地报告逐份比较；数据不会发送至 FastDownloader。',
+    description: '本机查看浏览器环境信号和定位/相机/麦克风权限状态；不读取实际位置或媒体。高级 UA-CH 与 Web Audio 需单独同意，报告仅本地比较。',
     heading: '浏览器隐私自查',
-    topics: ['本机查看浏览器公开的环境信号，不将检测字段发送至 FastDownloader', '高级 UA-CH 与 OfflineAudioContext 特征需单独勾选同意，不访问麦克风', 'STUN 检查由用户主动启动，外部 STUN 服务可见发起连接的公网地址', '本地导出并逐份比较最多 8 份不同浏览器的报告'],
+    topics: ['本机查看浏览器公开的环境信号，不将检测字段发送至 FastDownloader', '只查询定位/相机/麦克风/通知授权状态；不读取坐标、影像或声音，不弹申请框', '高级 UA-CH 与 OfflineAudioContext 特征需单独勾选同意，不访问麦克风', 'STUN 检查由用户主动启动，外部 STUN 服务可见发起连接的公网地址', '本地导出并逐份比较最多 8 份不同浏览器的报告'],
     noindex: true,
     noApiLinks: true,
   },

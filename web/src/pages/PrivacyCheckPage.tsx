@@ -48,6 +48,11 @@ const SIGNAL_NAMES: Record<string, string> = {
   pdf_viewer_enabled: '内置 PDF 查看器',
   network_hints: '网络类型提示',
   media_features: '显示与输入媒体能力',
+  secure_context: '安全上下文',
+  geolocation_permission: '定位权限状态',
+  camera_permission: '相机权限状态',
+  microphone_permission: '麦克风权限状态',
+  notifications_permission: '通知权限状态',
   ua_ch_architecture: 'UA-CH CPU 架构',
   ua_ch_bitness: 'UA-CH 位数',
   ua_ch_model: 'UA-CH 设备型号',
@@ -298,7 +303,7 @@ export default function PrivacyCheckPage() {
         <div className="panel-body privacy-scan-body">
           <div className="privacy-scan-copy">
             <h2 id="privacy-scan-title">运行本机环境检测</h2>
-            <p>将读取浏览器标识、插件与自动化提示、网络类型提示、区域偏好、媒体能力、少量字体及 Canvas/WebGL 特征。数量不是“指纹唯一性”或被追踪概率；本站没有全球用户群数据，无法可靠估算熵值。</p>
+            <p>将读取浏览器标识、插件与自动化提示、网络类型提示、区域偏好、媒体能力、少量字体及 Canvas/WebGL 特征，并只查询定位、相机、麦克风与通知的权限状态。不会请求当前位置、读取坐标、打开相机或麦克风，也不会弹出权限申请框。数量不是“指纹唯一性”或被追踪概率；本站没有全球用户群数据，无法可靠估算熵值。</p>
           </div>
           <div className="privacy-actions">
             <button type="button" className="btn btn-primary" onClick={handleScan} disabled={scanning}>
@@ -437,7 +442,9 @@ export default function PrivacyCheckPage() {
         <h2>如何理解结果</h2>
         <ul>
           <li>网站可能组合多项普通信号形成浏览器指纹；相同信号不等于确定身份，不同信号也不代表无法关联。</li>
+          <li>本工具只显示浏览器报告的权限状态，不读取实际位置、影像或声音；需要位置服务的网站应在明确授权后直接向用户说明用途。</li>
           <li>本工具不能读取你的浏览历史、其他网站的 Cookie/存储，也不能证明某个网站实际使用了指纹识别。</li>
+          <li>本地自查不等于 0day 漏洞检测或安全认证；不会运行漏洞利用、绕过权限或尝试访问其他设备。</li>
           <li>可尝试限制第三方 Cookie、启用严格反跟踪、减少扩展和字体差异；这些设置可能影响网站兼容性，且不能保证完全匿名。</li>
         </ul>
       </footer>

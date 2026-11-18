@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildPrivacyReport,
   collectAdvancedSignals,
+  collectPermissionSignals,
   compareSignalMaps,
   parsePrivacyReport,
   type PrivacySignal,
@@ -35,6 +36,40 @@ const network: WebRtcProbeResult = {
 };
 
 describe('本地隐私报告', () => {
+  it('只查询权限状态，不读取定位坐标或打开媒体设备', async () => {
+    const query = async ({ name }: PermissionDescriptor) => ({
+      state: name === 'geolocation' ? 'granted' : name === 'notifications' ? 'denied' : 'prompt',
+    }) as PermissionStatus;
+    const getCurrentPosition = vi.fn();
+    const getUserMedia = vi.fn();
+    const scope = {
+      navigator: {
+        permissions: { query },
+        geolocation: { getCurrentPosition },
+        mediaDevices: { getUserMedia },
+      },
+    } as unknown as Window;
+
+    const permissions = await collectPermissionSignals(scope);
+    const values = Object.fromEntries(permissions.map(({ id, value }) => [id, value]));
+    expect(values.geolocation_permission).toBe('已允许');
+    expect(values.camera_permission).toBe('尚未决定');
+    expect(values.microphone_permission).toBe('尚未决定');
+    expect(values.notifications_permission).toBe('已拒绝');
+    expect(getCurrentPosition).not.toHaveBeenCalled();
+    expect(getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('权限 API 不支持或拒绝查询时以明确状态降级', async () => {
+    const unsupported = await collectPermissionSignals({ navigator: {} } as unknown as Window);
+    expect(unsupported.every(({ value }) => value === 'Permissions API 不支持')).toBe(true);
+
+    const deniedQuery = await collectPermissionSignals({
+      navigator: { permissions: { query: async () => { throw new Error('unsupported descriptor'); } } },
+    } as unknown as Window);
+    expect(deniedQuery.every(({ value }) => value === '浏览器未提供或无法读取')).toBe(true);
+  });
+
   it('高级检测只请求 UA-CH 字段，不调用麦克风；未支持的音频接口会降级', async () => {
     const getHighEntropyValues = async (requested: string[]) => {
       expect(requested).toContain('model');

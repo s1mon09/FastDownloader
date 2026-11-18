@@ -75,6 +75,11 @@ const SIGNAL_IDS = new Set([
   'pdf_viewer_enabled',
   'network_hints',
   'media_features',
+  'secure_context',
+  'geolocation_permission',
+  'camera_permission',
+  'microphone_permission',
+  'notifications_permission',
   'ua_ch_architecture',
   'ua_ch_bitness',
   'ua_ch_model',
@@ -260,6 +265,7 @@ export async function collectEnvironmentSignals(scope: Window = window): Promise
   } catch {
     feedbackMarker = '本地存储不可读取';
   }
+  const permissionSignals = await collectPermissionSignals(scope);
 
   const signals: PrivacySignal[] = [
     { id: 'browser', label: '浏览器家族与主版本', group: '浏览器标识', value: classifyBrowser(nav), sensitivity: '常见信息', explanation: '浏览器通常会向访问的网站提供家族与版本线索；本工具不导出完整 User-Agent。' },
@@ -288,9 +294,42 @@ export async function collectEnvironmentSignals(scope: Window = window): Promise
     { id: 'pdf_viewer_enabled', label: '内置 PDF 查看器', group: '浏览器能力', value: typeof nav.pdfViewerEnabled === 'boolean' ? (nav.pdfViewerEnabled ? '已启用' : '未启用') : UNAVAILABLE, sensitivity: '常见信息', explanation: '浏览器提供的功能标志，不会尝试读取本机 PDF 文件。' },
     { id: 'network_hints', label: '网络类型提示', group: '网络与连接', value: networkHints, sensitivity: '可组合识别特征', explanation: '只读取浏览器给出的粗略连接提示，不测速、不发送网络请求；数值可能随网络变化。' },
     { id: 'media_features', label: '显示与输入媒体能力', group: '浏览器能力', value: `宽色域=${mql('(color-gamut: p3)')}；高对比=${mql('(prefers-contrast: more)')}；强制配色=${mql('(forced-colors: active)')}；指针悬停=${mql('(hover: hover)')}；精细指针=${mql('(pointer: fine)')}`, sensitivity: '可组合识别特征', explanation: '读取显示能力、系统偏好和输入设备类别，结果是浏览器媒体查询值，不会操作硬件。' },
+    { id: 'secure_context', label: '安全上下文', group: '隐私与权限', value: scope.isSecureContext ? '是（HTTPS 或受信任本机环境）' : '否', sensitivity: '常见信息', explanation: '只读取浏览器安全上下文标志；不代表网站不存在漏洞，也不是漏洞扫描结果。' },
+    ...permissionSignals,
     { id: 'site_feedback_marker', label: '本站反馈去重标记', group: '本站本地数据', value: feedbackMarker, sensitivity: '常见信息', explanation: '仅读取 fd:device:v1 是否存在，不读取或导出其标识值，也不会创建该项。' },
   ];
   return signals;
+}
+
+const PERMISSION_CHECKS: Array<{ name: PermissionName; id: string; label: string; explanation: string }> = [
+  { name: 'geolocation', id: 'geolocation_permission', label: '定位权限状态', explanation: '只查询浏览器权限状态，不请求当前位置、不读取坐标，也不会弹出授权窗口。' },
+  { name: 'camera', id: 'camera_permission', label: '相机权限状态', explanation: '只查询浏览器权限状态，不打开摄像头、不拍摄或传输影像；部分浏览器不支持查询。' },
+  { name: 'microphone', id: 'microphone_permission', label: '麦克风权限状态', explanation: '只查询浏览器权限状态，不打开麦克风、不录音或传输音频；部分浏览器不支持查询。' },
+  { name: 'notifications', id: 'notifications_permission', label: '通知权限状态', explanation: '只查询浏览器权限状态，不请求授权、不发送通知。' },
+];
+
+/** 只读取权限状态，不调用 getCurrentPosition、getUserMedia 或 requestPermission。 */
+export async function collectPermissionSignals(scope: Window = window): Promise<PrivacySignal[]> {
+  const permissionApi = scope.navigator.permissions;
+  const statuses = await Promise.all(PERMISSION_CHECKS.map(async ({ name }) => {
+    if (!permissionApi?.query) return 'Permissions API 不支持';
+    try {
+      const status = await permissionApi.query({ name });
+      return status.state === 'granted' ? '已允许'
+        : status.state === 'denied' ? '已拒绝'
+          : '尚未决定';
+    } catch {
+      return '浏览器未提供或无法读取';
+    }
+  }));
+  return PERMISSION_CHECKS.map((permission, index) => ({
+    id: permission.id,
+    label: permission.label,
+    group: '隐私与权限',
+    value: statuses[index],
+    sensitivity: '常见信息',
+    explanation: permission.explanation,
+  }));
 }
 
 type ExtendedWindow = Window & {
