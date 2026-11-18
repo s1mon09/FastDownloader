@@ -309,7 +309,7 @@ const STATIC_ROUTES = [
     // 浏览器环境自查工具不进入搜索索引；静态入口供 Pages 返回正确标题与 SPA 页面。
     path: '/privacy-check/',
     title: '浏览器隐私自查 · 本地环境信号与 WebRTC 检测 | MIRROR_STATION',
-    description: '在本机查看浏览器环境信号，可选择连接外部 STUN 服务检测网络候选地址，并通过本地文件比较不同浏览器环境；检测数据不会发送至 FastDownloader。',
+    description: '在本机查看浏览器环境信号，可选择连接外部 STUN 服务检测网络候选地址，并一次导入最多 8 份本地报告逐份比较；检测数据不会发送至 FastDownloader。',
     heading: '浏览器隐私自查',
     topics: ['本机查看浏览器公开的环境信号，不将检测字段发送至 FastDownloader', 'STUN 检查由用户主动启动，外部 STUN 服务可见发起连接的公网地址', '本地导出并比较不同浏览器的报告'],
     noindex: true,

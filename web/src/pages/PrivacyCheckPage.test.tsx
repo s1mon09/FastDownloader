@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import PrivacyCheckPage from './PrivacyCheckPage';
-import type { PrivacySignal, WebRtcProbeResult } from '../privacyAudit';
+import { buildPrivacyReport, type PrivacySignal, type WebRtcProbeResult } from '../privacyAudit';
 
 const auditMocks = vi.hoisted(() => ({
   collectEnvironmentSignals: vi.fn(),
@@ -32,6 +32,12 @@ const testNetwork: WebRtcProbeResult = {
   candidates: [{ address: '203.0.113.8', type: 'srflx', protocol: 'udp' }],
   message: 'ICE 收集完成。',
 };
+
+function makeJsonFile(name: string, content: string): File {
+  const file = new File([content], name, { type: 'application/json' });
+  Object.defineProperty(file, 'text', { value: async () => content });
+  return file;
+}
 
 afterEach(() => {
   cleanup();
@@ -70,6 +76,33 @@ describe('隐私自查页', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '开始本机检测' }));
     expect(await screen.findByText('Example 1')).toBeTruthy();
+    expect(auditMocks.collectEnvironmentSignals).toHaveBeenCalledTimes(1);
+    expect(auditMocks.runWebRtcExposureCheck).not.toHaveBeenCalled();
+  });
+
+  it('逐一比较多份旧报告并显示一致与变化字段', async () => {
+    auditMocks.collectEnvironmentSignals.mockResolvedValue(testSignals);
+    const changedSignals = [{ ...testSignals[0], value: 'Example 2' }];
+    const firstFile = makeJsonFile(
+      'same-device.json',
+      JSON.stringify(buildPrivacyReport(testSignals, '2026-11-18T00:00:00.000Z')),
+    );
+    const secondFile = makeJsonFile(
+      'different-device.json',
+      JSON.stringify(buildPrivacyReport(changedSignals, '2026-11-17T00:00:00.000Z')),
+    );
+    render(<PrivacyCheckPage />);
+
+    fireEvent.change(screen.getByLabelText('选择此前导出的隐私检测报告'), {
+      target: { files: [firstFile, secondFile] },
+    });
+    expect(await screen.findByText('已在本机载入 2 份报告；文件未上传。')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: '开始本机检测' }));
+
+    expect(await screen.findByText('1 / 1 个共同字段完全相同')).toBeTruthy();
+    expect(screen.getByText('一致：浏览器家族与版本')).toBeTruthy();
+    expect(screen.getByText('0 / 1 个共同字段完全相同')).toBeTruthy();
+    expect(screen.getByText('浏览器家族与版本：两次检测不同')).toBeTruthy();
     expect(auditMocks.collectEnvironmentSignals).toHaveBeenCalledTimes(1);
     expect(auditMocks.runWebRtcExposureCheck).not.toHaveBeenCalled();
   });

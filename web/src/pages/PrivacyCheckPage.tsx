@@ -49,6 +49,11 @@ function signalMap(signals: PrivacySignal[]): Record<string, string> {
   return Object.fromEntries(signals.map(({ id, value }) => [id, value]));
 }
 
+interface ImportedReport {
+  name: string;
+  report: PrivacyReport;
+}
+
 function networkMap(report: PrivacyReport | null, network: WebRtcProbeResult | null): Record<string, string> {
   const result: Record<string, string> = {};
   if (network?.candidates.length) {
@@ -91,8 +96,7 @@ export default function PrivacyCheckPage() {
   const [networkChecking, setNetworkChecking] = useState(false);
   const [networkResult, setNetworkResult] = useState<WebRtcProbeResult | null>(null);
   const [includeNetworkInExport, setIncludeNetworkInExport] = useState(false);
-  const [previousReport, setPreviousReport] = useState<PrivacyReport | null>(null);
-  const [previousName, setPreviousName] = useState('');
+  const [previousReports, setPreviousReports] = useState<ImportedReport[]>([]);
   const [reportMessage, setReportMessage] = useState('');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -106,13 +110,16 @@ export default function PrivacyCheckPage() {
     return [...map.entries()];
   }, [signals]);
 
-  const comparison = useMemo(() => {
-    if (!previousReport || signals.length === 0) return null;
-    return compareSignalMaps(
-      { ...signalMap(signals), ...networkMap(null, networkResult) },
-      { ...previousReport.signals, ...networkMap(previousReport, null) },
-    );
-  }, [previousReport, signals, networkResult]);
+  const comparisons = useMemo(() => {
+    if (!previousReports.length || signals.length === 0) return [];
+    const current = { ...signalMap(signals), ...networkMap(null, networkResult) };
+    return previousReports.map(({ name, report }) => {
+      const previous = { ...report.signals, ...networkMap(report, null) };
+      const result = compareSignalMaps(current, previous);
+      const matched = Object.keys(current).filter((id) => previous[id] !== undefined && current[id] === previous[id]);
+      return { name, report, result, matched };
+    });
+  }, [previousReports, signals, networkResult]);
 
   const handleScan = async () => {
     setScanning(true);
@@ -151,17 +158,21 @@ export default function PrivacyCheckPage() {
     }
   };
 
-  const handleImport = async (file?: File) => {
-    if (!file) return;
-    if (file.size > 64 * 1024) {
-      setReportMessage('报告文件超过 64 KiB，未读取。');
+  const handleImport = async (selectedFiles?: FileList | null) => {
+    const files = Array.from(selectedFiles ?? []);
+    if (files.length === 0) return;
+    if (files.length > 8) {
+      setReportMessage('一次最多导入 8 份报告；文件未读取。');
+      if (fileInputRef.current) fileInputRef.current.value = '';
       return;
     }
     try {
-      const report = parsePrivacyReport(await file.text());
-      setPreviousReport(report);
-      setPreviousName(file.name);
-      setReportMessage(`已在本机载入「${file.name}」进行对比；文件未上传。`);
+      const imported = await Promise.all(files.map(async (file) => {
+        if (file.size > 64 * 1024) throw new Error(`「${file.name}」超过 64 KiB，未读取。`);
+        return { name: file.name, report: parsePrivacyReport(await file.text()) };
+      }));
+      setPreviousReports(imported);
+      setReportMessage(`已在本机载入 ${imported.length} 份报告；文件未上传。`);
     } catch (error) {
       setReportMessage(error instanceof Error ? error.message : '报告读取失败。');
     } finally {
@@ -197,8 +208,7 @@ export default function PrivacyCheckPage() {
     setNetworkResult(null);
     setNetworkConsent(false);
     setIncludeNetworkInExport(false);
-    setPreviousReport(null);
-    setPreviousName('');
+    setPreviousReports([]);
     setScanError('');
     setReportMessage('本页状态已清除；没有写入或删除浏览器持久存储。');
   };
@@ -313,16 +323,17 @@ export default function PrivacyCheckPage() {
       <section className="privacy-compare-panel panel" aria-labelledby="privacy-compare-title">
         <div className="panel-head">CROSS-ENVIRONMENT // 跨环境本地比较</div>
         <div className="panel-body">
-          <h2 id="privacy-compare-title">比较两个浏览器或环境</h2>
-          <p>先在当前环境运行检测并导出 JSON，再在另一个浏览器/设备运行检测、导入之前的文件。比较在本机完成；报告可能暴露设备配置，请不要公开分享。</p>
+          <h2 id="privacy-compare-title">比较多台设备或浏览器</h2>
+          <p>先在当前环境运行检测并导出 JSON，再在另一个浏览器或设备运行检测。你可以一次导入最多 8 份旧报告逐一比较；每份文件最多 64 KiB，比较只在本机完成，文件不会上传或持久保存。报告可能暴露设备配置，请不要公开分享。</p>
           <div className="privacy-compare-actions">
             <input
               ref={fileInputRef}
               className="sr-only"
               type="file"
               accept="application/json,.json"
+              multiple
               aria-label="选择此前导出的隐私检测报告"
-              onChange={(event) => void handleImport(event.target.files?.[0])}
+              onChange={(event) => void handleImport(event.target.files)}
             />
             <button type="button" className="btn btn-ghost" onClick={() => fileInputRef.current?.click()}>
               导入本地旧报告
@@ -334,19 +345,26 @@ export default function PrivacyCheckPage() {
               </label>
             ) : null}
           </div>
-          {previousReport ? <p className="privacy-imported">对比基准：{previousName} · {new Date(previousReport.createdAt).toLocaleString()}</p> : null}
-          {comparison ? (
-            <div className="privacy-comparison" role="status" aria-live="polite">
-              <strong>{comparison.matched} / {comparison.compared} 项完全相同</strong>
+          {previousReports.map(({ name, report }, index) => (
+            <p className="privacy-imported" key={`${name}-${report.createdAt}-${index}`}>
+              对比基准 {index + 1}：{name} · {new Date(report.createdAt).toLocaleString()}
+            </p>
+          ))}
+          {comparisons.map(({ name, report, result, matched }, index) => (
+            <article className="privacy-comparison" role="status" aria-live="polite" key={`${name}-${report.createdAt}-${index}`}>
+              <h3>{name}</h3>
+              <p>{new Date(report.createdAt).toLocaleString()}</p>
+              <strong>{result.matched} / {result.compared} 个共同字段完全相同</strong>
               <p>这是两份本地报告字段的精确匹配数，不是“同一用户”的概率或追踪结论。</p>
-              {comparison.changed.length ? (
-                <ul>{comparison.changed.map((id) => <li key={id}>{SIGNAL_NAMES[id] ?? id}：两次检测不同</li>)}</ul>
-              ) : <p>当前可比较项目没有变化。</p>}
-              {comparison.onlyCurrent.length || comparison.onlyPrevious.length ? (
-                <p>另有 {comparison.onlyCurrent.length + comparison.onlyPrevious.length} 项只出现在其中一份报告。</p>
+              <p>一致：{matched.length ? matched.map((id) => SIGNAL_NAMES[id] ?? id).join('、') : '没有完全一致的共同字段'}</p>
+              {result.changed.length ? (
+                <ul>{result.changed.map((id) => <li key={id}>{SIGNAL_NAMES[id] ?? id}：两次检测不同</li>)}</ul>
+              ) : <p>共同字段没有变化。</p>}
+              {result.onlyCurrent.length || result.onlyPrevious.length ? (
+                <p>另有 {result.onlyCurrent.length + result.onlyPrevious.length} 项只出现在其中一份报告。</p>
               ) : null}
-            </div>
-          ) : null}
+            </article>
+          ))}
           {reportMessage ? <p className="privacy-report-message" role="status">{reportMessage}</p> : null}
         </div>
       </section>
