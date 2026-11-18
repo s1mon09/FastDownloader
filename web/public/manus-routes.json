@@ -1,0 +1,11 @@
+{
+  "routes": [
+    { "path": "/", "title": "软件目录" },
+    { "path": "/software/:id", "title": "软件详情" },
+    { "path": "/updates", "title": "最近更新" },
+    { "path": "/downloads", "title": "历史下载" },
+    { "path": "/github", "title": "GitHub 加速" },
+    { "path": "/status", "title": "镜像状态" },
+    { "path": "/privacy-check", "title": "浏览器隐私自查" }
+  ]
+}

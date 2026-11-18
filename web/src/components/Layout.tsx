@@ -165,6 +165,12 @@ export default function Layout() {
 
   // 后端连接状态：真实探测 /api/health，定时轮询 + 恢复可见/网络时立即重测
   useEffect(() => {
+    // 隐私自查页不需要后端状态徽标，避免本页触发额外 API 请求。
+    if (location.pathname === '/privacy-check') {
+      setConn('checking');
+      setApiVersion(null);
+      return;
+    }
     let cancelled = false;
     const probe = async () => {
       const res = await checkHealth();
@@ -195,7 +201,7 @@ export default function Layout() {
       window.removeEventListener('online', probe);
       window.removeEventListener('offline', onOffline);
     };
-  }, []);
+  }, [location.pathname]);
 
   // 全局键盘快捷键
   useEffect(() => {
@@ -286,6 +292,9 @@ export default function Layout() {
             </NavLink>
             <NavLink to="/status" className="nav-link">
               镜像状态
+            </NavLink>
+            <NavLink to="/privacy-check" className="nav-link">
+              隐私自查
             </NavLink>
           </nav>
 

@@ -116,6 +116,18 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 
 修复后 Workers **246/246 项测试通过**、类型检查与 171 条目录校验通过；Web **54/54 项测试通过**、生产构建通过；Workers/Web 生产依赖审计均为 **0 个已知漏洞**。详细问题分析、URI 解码边界及官方来源见 [同步与状态体验复核报告](sync-stability-review-2026-11-16.md)。本轮验证未执行生产部署或生产同步任务。
 
+## 优化机会审查（2026-11-16）
+
+只读审查确认了新的优化方向：批量下载在设备平台未确认时可能使用默认平台；同步批次缺少并发提交保护，快照写入失败仍可能推进游标；上游同步超时未覆盖响应体；同版本校验和临时抓取失败会清空已有值。另发现目录缓存形状校验、状态 ETag freshness、PWA 预渲染与预缓存清单、详情页 SEO 哈希承诺、macOS 架构元数据、批量队列异常项和命令面板焦点管理等可改进点。源码证据、风险分级及建议顺序见 [优化机会审查报告](optimization-discovery-2026-11-16.md)。本轮 Workers 246 项测试、Web 54 项测试、类型检查、目录校验和生产构建通过；未改动业务代码、未部署或推送。
+
+## 浏览器隐私自查工具（2026-11-19）
+
+新增 `/privacy-check` 本地自查页，展示浏览器/操作系统类别、语言时区、屏幕与硬件粗略信息、字体和 Canvas/WebGL 可组合特征，以及本站反馈去重标记是否存在。扫描前需要用户主动点击；结果只存于页面内存。报告可手动下载、导入并在本地比较，不上传或保存身份标识。网络检查另设同意勾选和明确按钮；触发后浏览器向 Google STUN 服务器协商，STUN 服务可看到连接的公网出口地址。本页跳过本项目 RUM 与后端健康探测，直接打开时不创建 RUM 测量器，并在静态路由 HTML 中移除了 API preconnect/DNS-prefetch。
+
+实现不把 `connect-src stun:` 误当成 WebRTC 访问控制：MDN 列出的 `connect-src` 接口不包括 WebRTC；CSP 的 WebRTC 专用指令仍是 Working Draft，Chromium 跟踪项显示尚未实现。[12] [13] [14] 因此这页只能通过显式用户操作控制本页正常流程，不声称 CSP 能强制阻止恶意脚本。页面也披露 Cloudflare Pages 后台可能进行边缘注入式 Web Analytics，仓库无法确认仪表盘开关状态。此功能用于用户本地比较浏览器环境，不识别个人身份、不追踪跨站活动。
+
+验证结果：Web **64 项测试通过**，TypeScript 检查和生产构建通过；隐私页以独立懒加载 chunk 输出，预渲染为 `noindex` 页面，未部署生产。
+
 ## References
 
 [1]: https://ziyuan.baidu.com/college/courseinfo?id=267&page=2 "百度普通收录官方 API 推送说明"
@@ -128,3 +140,6 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 [9]: https://git-scm.com/install/ "Git 官方安装页及核心版本"
 [10]: https://gitforwindows.org/versioning.html "Git for Windows 版本规则"
 [11]: https://www.kernel.org/pub/software/scm/git/git-2.56.0.tar.gz "Git 2.56.0 官方源码包"
+[12]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src "MDN CSP connect-src 指令"
+[13]: https://www.w3.org/TR/CSP3/#directive-webrtc "W3C Content Security Policy Level 3 Working Draft"
+[14]: https://issuetracker.google.com/issues/580343321 "Chromium WebRTC CSP 指令实现跟踪"

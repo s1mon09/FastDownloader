@@ -19,6 +19,9 @@ interface RumPayload {
 }
 
 export function initRum(): void {
+  // 直接从隐私自查页进入时，不建立性能观察器、计时器或上报事件。
+  const pagePath = location.pathname;
+  if (pagePath === '/privacy-check') return;
   if (!import.meta.env.PROD) return;
   if (typeof PerformanceObserver === 'undefined') return;
 
@@ -82,7 +85,7 @@ export function initRum(): void {
     sent = true;
     const payload: RumPayload = {
       ...metrics,
-      path: location.pathname,
+      path: pagePath,
       device: window.innerWidth < 768 ? 'mobile' : 'desktop',
       conn: (navigator as Navigator & { connection?: { effectiveType?: string } }).connection
         ?.effectiveType,

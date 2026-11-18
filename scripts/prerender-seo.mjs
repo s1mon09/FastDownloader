@@ -87,8 +87,11 @@ const ITEMLIST_SCRIPT_RE =
  * 基于首页模板渲染一份带专属 head 的页面。
  * 首页模板的 head 结构固定，替换失败时会静默保留原值（不写坏 HTML）。
  */
-function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml, noindex = false }) {
+function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml, noindex = false, noApiPreconnect = false }) {
   let html = template;
+  if (noApiPreconnect) {
+    html = html.replace(/\s*<link rel="(?:preconnect|dns-prefetch)" href="https:\/\/api\.kodao\.site"[^>]*\/>/g, '');
+  }
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
   html = html.replace(
     /<meta name="description" content="[^"]*" \/>/,
@@ -301,6 +304,16 @@ const STATIC_ROUTES = [
     heading: '下载记录',
     topics: ['记录本机下载的软件与版本', '快速重新下载', '发现已下载软件的新版本'],
     noindex: true,
+  },
+  {
+    // 浏览器环境自查工具不进入搜索索引；静态入口供 Pages 返回正确标题与 SPA 页面。
+    path: '/privacy-check/',
+    title: '浏览器隐私自查 · 本地环境信号与 WebRTC 检测 | MIRROR_STATION',
+    description: '在本机查看浏览器环境信号，可选择连接外部 STUN 服务检测网络候选地址，并通过本地文件比较不同浏览器环境；检测数据不会发送至 FastDownloader。',
+    heading: '浏览器隐私自查',
+    topics: ['本机查看浏览器公开的环境信号，不将检测字段发送至 FastDownloader', 'STUN 检查由用户主动启动，外部 STUN 服务可见发起连接的公网地址', '本地导出并比较不同浏览器的报告'],
+    noindex: true,
+    noApiPreconnect: true,
   },
 ];
 
