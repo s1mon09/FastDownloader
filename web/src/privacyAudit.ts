@@ -68,7 +68,19 @@ const SIGNAL_IDS = new Set([
   'canvas_hash',
   'webgl_renderer',
   'webgl_version',
+  'webgl_capabilities',
   'site_feedback_marker',
+  'webdriver',
+  'plugins',
+  'pdf_viewer_enabled',
+  'network_hints',
+  'media_features',
+  'ua_ch_architecture',
+  'ua_ch_bitness',
+  'ua_ch_model',
+  'ua_ch_platform_version',
+  'ua_ch_full_versions',
+  'web_audio_hash',
 ]);
 
 const UNAVAILABLE = '浏览器未提供或无法读取';
@@ -79,7 +91,15 @@ type ExtendedNavigator = Navigator & {
   userAgentData?: {
     brands?: Array<{ brand: string; version: string }>;
     platform?: string;
+    getHighEntropyValues?: (hints: string[]) => Promise<Record<string, unknown>>;
   };
+  connection?: {
+    effectiveType?: string;
+    rtt?: number;
+    downlink?: number;
+    saveData?: boolean;
+  };
+  pdfViewerEnabled?: boolean;
 };
 
 function classifyBrowser(nav: ExtendedNavigator): string {
@@ -177,11 +197,11 @@ async function canvasSignature(scope: Window): Promise<string> {
   }
 }
 
-function webGlDetails(scope: Window): { renderer: string; version: string } {
+function webGlDetails(scope: Window): { renderer: string; version: string; capabilities: string } {
   try {
     const canvas = scope.document.createElement('canvas');
     const context = canvas.getContext('webgl2') ?? canvas.getContext('webgl');
-    if (!context) return { renderer: UNAVAILABLE, version: UNAVAILABLE };
+    if (!context) return { renderer: UNAVAILABLE, version: UNAVAILABLE, capabilities: UNAVAILABLE };
 
     const debugInfo = context.getExtension('WEBGL_debug_renderer_info') as {
       UNMASKED_VENDOR_WEBGL: number;
@@ -191,11 +211,18 @@ function webGlDetails(scope: Window): { renderer: string; version: string } {
       ? `${String(context.getParameter(debugInfo.UNMASKED_VENDOR_WEBGL))} / ${String(context.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL))}`
       : `浏览器隐藏详细 GPU 信息（${String(context.getParameter(context.RENDERER))}）`;
     const version = String(context.getParameter(context.VERSION) ?? UNAVAILABLE);
+    const viewport = context.getParameter(context.MAX_VIEWPORT_DIMS) as Int32Array | number[] | null;
+    const capabilities = [
+      `maxTextureSize=${String(context.getParameter(context.MAX_TEXTURE_SIZE) ?? UNAVAILABLE)}`,
+      `maxVertexAttribs=${String(context.getParameter(context.MAX_VERTEX_ATTRIBS) ?? UNAVAILABLE)}`,
+      `maxViewport=${viewport ? Array.from(viewport).join('x') : UNAVAILABLE}`,
+      `extensions=${context.getSupportedExtensions()?.length ?? 0}`,
+    ].join('; ');
     const loseContext = context.getExtension('WEBGL_lose_context') as { loseContext?: () => void } | null;
     loseContext?.loseContext?.();
-    return { renderer, version };
+    return { renderer, version, capabilities };
   } catch {
-    return { renderer: UNAVAILABLE, version: UNAVAILABLE };
+    return { renderer: UNAVAILABLE, version: UNAVAILABLE, capabilities: UNAVAILABLE };
   }
 }
 
@@ -206,6 +233,17 @@ export async function collectEnvironmentSignals(scope: Window = window): Promise
   const screenSize = `${scope.screen.width} × ${scope.screen.height} CSS 像素`;
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || UNAVAILABLE;
   const languages = nav.languages?.length ? nav.languages.join(', ') : nav.language || UNAVAILABLE;
+  const pluginNames = Array.from(nav.plugins ?? []).slice(0, 12).map((plugin) => plugin.name).join(', ').slice(0, 2000);
+  const plugins = pluginNames || '未提供或没有可枚举插件';
+  const connection = nav.connection;
+  const networkHints = connection
+    ? [
+      connection.effectiveType ? `type=${connection.effectiveType}` : undefined,
+      Number.isFinite(connection.rtt) ? `rtt≈${connection.rtt}ms` : undefined,
+      Number.isFinite(connection.downlink) ? `downlink≈${connection.downlink}Mbps` : undefined,
+      typeof connection.saveData === 'boolean' ? `省流量=${connection.saveData ? '是' : '否'}` : undefined,
+    ].filter(Boolean).join('; ') || UNAVAILABLE
+    : UNAVAILABLE;
   const orientation = scope.screen.orientation?.type;
   const screenValue = orientation ? `${screenSize} · ${orientation}` : screenSize;
   const webgl = webGlDetails(scope);
@@ -244,9 +282,79 @@ export async function collectEnvironmentSignals(scope: Window = window): Promise
     { id: 'canvas_hash', label: 'Canvas 渲染摘要', group: '渲染特征', value: await canvasSignature(scope), sensitivity: '可组合识别特征', explanation: '摘要由本机 Canvas 测试图像计算，不上传；它不是用户 ID，也不保存在浏览器。' },
     { id: 'webgl_renderer', label: 'WebGL/GPU 渲染器', group: '渲染特征', value: webgl.renderer, sensitivity: '可组合识别特征', explanation: '浏览器可能隐藏或规范化 GPU 信息；暴露的渲染器字符串可与其他信号组合。' },
     { id: 'webgl_version', label: 'WebGL 版本', group: '渲染特征', value: webgl.version, sensitivity: '常见信息', explanation: '用于描述图形接口实现；本工具不会运行 GPU 基准测试。' },
+    { id: 'webgl_capabilities', label: 'WebGL 能力参数', group: '渲染特征', value: webgl.capabilities, sensitivity: '可组合识别特征', explanation: '读取最大纹理、顶点属性、视口和扩展数量等图形能力上限，不运行压力测试。' },
+    { id: 'webdriver', label: '自动化浏览器标记', group: '浏览器能力', value: typeof nav.webdriver === 'boolean' ? (nav.webdriver ? 'webdriver=true' : 'webdriver=false') : UNAVAILABLE, sensitivity: '常见信息', explanation: '浏览器公开的自动化控制提示，不能单独证明正在使用机器人，也不会被本工具用于绕过检测。' },
+    { id: 'plugins', label: '可枚举插件名称', group: '浏览器能力', value: plugins, sensitivity: '可组合识别特征', explanation: '现代浏览器通常只暴露少量内置插件；列表可能被标准化，也可能因浏览器不同而变化。' },
+    { id: 'pdf_viewer_enabled', label: '内置 PDF 查看器', group: '浏览器能力', value: typeof nav.pdfViewerEnabled === 'boolean' ? (nav.pdfViewerEnabled ? '已启用' : '未启用') : UNAVAILABLE, sensitivity: '常见信息', explanation: '浏览器提供的功能标志，不会尝试读取本机 PDF 文件。' },
+    { id: 'network_hints', label: '网络类型提示', group: '网络与连接', value: networkHints, sensitivity: '可组合识别特征', explanation: '只读取浏览器给出的粗略连接提示，不测速、不发送网络请求；数值可能随网络变化。' },
+    { id: 'media_features', label: '显示与输入媒体能力', group: '浏览器能力', value: `宽色域=${mql('(color-gamut: p3)')}；高对比=${mql('(prefers-contrast: more)')}；强制配色=${mql('(forced-colors: active)')}；指针悬停=${mql('(hover: hover)')}；精细指针=${mql('(pointer: fine)')}`, sensitivity: '可组合识别特征', explanation: '读取显示能力、系统偏好和输入设备类别，结果是浏览器媒体查询值，不会操作硬件。' },
     { id: 'site_feedback_marker', label: '本站反馈去重标记', group: '本站本地数据', value: feedbackMarker, sensitivity: '常见信息', explanation: '仅读取 fd:device:v1 是否存在，不读取或导出其标识值，也不会创建该项。' },
   ];
   return signals;
+}
+
+type ExtendedWindow = Window & {
+  OfflineAudioContext?: typeof OfflineAudioContext;
+  webkitOfflineAudioContext?: typeof OfflineAudioContext;
+};
+
+async function offlineAudioSignature(scope: Window): Promise<string> {
+  try {
+    const extendedScope = scope as ExtendedWindow;
+    const AudioContextConstructor = extendedScope.OfflineAudioContext
+      ?? extendedScope.webkitOfflineAudioContext;
+    if (!AudioContextConstructor) return UNAVAILABLE;
+    const audioContext = new AudioContextConstructor(1, 44100, 44100);
+    const oscillator = audioContext.createOscillator();
+    const compressor = audioContext.createDynamicsCompressor();
+    oscillator.type = 'triangle';
+    oscillator.frequency.value = 10000;
+    compressor.threshold.value = -50;
+    compressor.knee.value = 40;
+    compressor.ratio.value = 12;
+    compressor.attack.value = 0;
+    compressor.release.value = 0.25;
+    oscillator.connect(compressor);
+    compressor.connect(audioContext.destination);
+    oscillator.start(0);
+    const rendered = await audioContext.startRendering();
+    const sampleWindow = rendered.getChannelData(0).slice(4500, 5500);
+    const digest = await scope.crypto.subtle.digest('SHA-256', new Uint8Array(sampleWindow.buffer));
+    return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return UNAVAILABLE;
+  }
+}
+
+/** 深度检查必须由用户另行点击启动；只读本地高熵 UA-CH 与 OfflineAudioContext，不访问麦克风。 */
+export async function collectAdvancedSignals(scope: Window = window): Promise<PrivacySignal[]> {
+  const nav = scope.navigator as ExtendedNavigator;
+  let hints: Record<string, unknown> = {};
+  try {
+    hints = await nav.userAgentData?.getHighEntropyValues?.([
+      'architecture', 'bitness', 'model', 'platformVersion', 'fullVersionList', 'wow64',
+    ]) ?? {};
+  } catch {
+    hints = {};
+  }
+  const fullVersions = Array.isArray(hints.fullVersionList)
+    ? hints.fullVersionList.slice(0, 16).map((item) => {
+      if (!item || typeof item !== 'object') return '';
+      const entry = item as Record<string, unknown>;
+      return typeof entry.brand === 'string' && typeof entry.version === 'string'
+        ? `${entry.brand.slice(0, 128)} ${entry.version.slice(0, 128)}` : '';
+    }).filter(Boolean).join(', ').slice(0, 2000)
+    : '';
+  const text = (value: unknown): string => typeof value === 'string' && value ? value.slice(0, 255) : UNAVAILABLE;
+  const audioHash = await offlineAudioSignature(scope);
+  return [
+    { id: 'ua_ch_architecture', label: 'UA-CH CPU 架构', group: '高级浏览器提示', value: text(hints.architecture), sensitivity: '可组合识别特征', explanation: '由浏览器可选提供的高熵 Client Hints；可能暴露系统架构，部分浏览器不支持。' },
+    { id: 'ua_ch_bitness', label: 'UA-CH 位数', group: '高级浏览器提示', value: text(hints.bitness), sensitivity: '可组合识别特征', explanation: '由浏览器可选提供的高熵 Client Hints，可能与架构一起缩小设备范围。' },
+    { id: 'ua_ch_model', label: 'UA-CH 设备型号', group: '高级浏览器提示', value: text(hints.model), sensitivity: '可组合识别特征', explanation: '移动浏览器可能提供设备型号；空值通常表示浏览器选择不暴露。' },
+    { id: 'ua_ch_platform_version', label: 'UA-CH 系统版本', group: '高级浏览器提示', value: text(hints.platformVersion), sensitivity: '可组合识别特征', explanation: '可能暴露比基础浏览器标识更细的操作系统版本信息。' },
+    { id: 'ua_ch_full_versions', label: 'UA-CH 完整浏览器版本', group: '高级浏览器提示', value: fullVersions || UNAVAILABLE, sensitivity: '可组合识别特征', explanation: '显示浏览器可选提供的完整品牌与版本列表；部分浏览器不支持或会返回空值。' },
+    { id: 'web_audio_hash', label: 'Web Audio 离线渲染摘要', group: '高级渲染特征', value: audioHash, sensitivity: '可组合识别特征', explanation: '由 OfflineAudioContext 在本机合成音调并计算摘要；不调用麦克风、不录音、不保存音频。' },
+  ];
 }
 
 function parseCandidate(candidate: RTCIceCandidate): WebRtcCandidateFinding | null {

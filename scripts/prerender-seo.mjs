@@ -87,10 +87,10 @@ const ITEMLIST_SCRIPT_RE =
  * 基于首页模板渲染一份带专属 head 的页面。
  * 首页模板的 head 结构固定，替换失败时会静默保留原值（不写坏 HTML）。
  */
-function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml, noindex = false, noApiPreconnect = false }) {
+function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml, noindex = false, noApiLinks = false }) {
   let html = template;
-  if (noApiPreconnect) {
-    html = html.replace(/\s*<link rel="(?:preconnect|dns-prefetch)" href="https:\/\/api\.kodao\.site"[^>]*\/>/g, '');
+  if (noApiLinks) {
+    html = html.replace(/\s*<link rel="(?:preconnect|dns-prefetch|alternate)"[^>]*href="https:\/\/api\.kodao\.site[^\"]*"[^>]*\/>/g, '');
   }
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
   html = html.replace(
@@ -309,11 +309,11 @@ const STATIC_ROUTES = [
     // 浏览器环境自查工具不进入搜索索引；静态入口供 Pages 返回正确标题与 SPA 页面。
     path: '/privacy-check/',
     title: '浏览器隐私自查 · 本地环境信号与 WebRTC 检测 | MIRROR_STATION',
-    description: '在本机查看浏览器环境信号，可选择连接外部 STUN 服务检测网络候选地址，并一次导入最多 8 份本地报告逐份比较；检测数据不会发送至 FastDownloader。',
+    description: '本机查看浏览器环境信号；高级 UA-CH 与 Web Audio 检测需要单独同意。可选择 STUN 网络检查，并导入最多 8 份本地报告逐份比较；数据不会发送至 FastDownloader。',
     heading: '浏览器隐私自查',
-    topics: ['本机查看浏览器公开的环境信号，不将检测字段发送至 FastDownloader', 'STUN 检查由用户主动启动，外部 STUN 服务可见发起连接的公网地址', '本地导出并比较不同浏览器的报告'],
+    topics: ['本机查看浏览器公开的环境信号，不将检测字段发送至 FastDownloader', '高级 UA-CH 与 OfflineAudioContext 特征需单独勾选同意，不访问麦克风', 'STUN 检查由用户主动启动，外部 STUN 服务可见发起连接的公网地址', '本地导出并逐份比较最多 8 份不同浏览器的报告'],
     noindex: true,
-    noApiPreconnect: true,
+    noApiLinks: true,
   },
 ];
 

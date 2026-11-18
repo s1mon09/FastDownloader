@@ -122,11 +122,13 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 
 ## 浏览器隐私自查工具（2026-11-19）
 
-新增 `/privacy-check` 本地自查页，展示浏览器/操作系统类别、语言时区、屏幕与硬件粗略信息、字体和 Canvas/WebGL 可组合特征，以及本站反馈去重标记是否存在。扫描前需要用户主动点击；结果只存于页面内存。报告可手动下载；可一次导入最多 8 份旧报告并逐份比较字段，不上传或保存身份标识。网络检查另设同意勾选和明确按钮；触发后浏览器向 Google STUN 服务器协商，STUN 服务可看到连接的公网出口地址。本页跳过本项目 RUM 与后端健康探测，直接打开时不创建 RUM 测量器，并在静态路由 HTML 中移除了 API preconnect/DNS-prefetch。
+新增 `/privacy-check` 本地自查页，展示浏览器/操作系统类别、语言时区、屏幕与硬件粗略信息、字体和 Canvas/WebGL 特征，并扩展到 webdriver、可枚举插件、PDF 查看器、网络类型提示和显示/输入媒体能力。用户可再单独同意运行高级扫描，读取浏览器若支持时提供的 UA-CH 高熵架构/设备/版本值，并用 OfflineAudioContext 本地生成音频渲染摘要；不请求麦克风、不录音、不发起站点 API 请求。扫描结果只留在内存，报告可手动下载，并可一次导入最多 8 份旧报告逐份比较字段，不上传或保存持久身份标识。UA-CH 高熵字段受浏览器支持和 Permissions Policy 控制，可能返回缺省值；OfflineAudioContext 离线生成 AudioBuffer 而不播放到设备硬件。[15] [16] W3C 指纹缓解指南建议限制不必要的熵和功能可用范围，因此高级检测默认关闭并要求额外用户同意。[17]
+
+网络检查另设同意勾选和明确按钮；触发后浏览器向 Google STUN 服务器协商，STUN 服务可看到连接的公网出口地址。本页跳过本项目 RUM 与后端健康探测，直接打开时不创建 RUM 测量器，并在静态路由 HTML 中移除了 API preconnect、DNS-prefetch 和 RSS/JSON Feed API 发现标签。
 
 实现不把 `connect-src stun:` 误当成 WebRTC 访问控制：MDN 列出的 `connect-src` 接口不包括 WebRTC；CSP 的 WebRTC 专用指令仍是 Working Draft，Chromium 跟踪项显示尚未实现。[12] [13] [14] 因此这页只能通过显式用户操作控制本页正常流程，不声称 CSP 能强制阻止恶意脚本。页面也披露 Cloudflare Pages 后台可能进行边缘注入式 Web Analytics，仓库无法确认仪表盘开关状态。此功能用于用户本地比较浏览器环境，不识别个人身份、不追踪跨站活动。
 
-验证结果：Web **65 项测试通过**，TypeScript 检查和生产构建通过；隐私页以独立懒加载 chunk 输出，预渲染为 `noindex` 页面，未部署生产。
+验证结果：Web **67 项测试通过**，TypeScript 检查和生产构建通过；隐私页以独立懒加载 chunk 输出，预渲染为 `noindex` 页面，未部署生产。
 
 ## References
 
@@ -143,3 +145,6 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 [12]: https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/connect-src "MDN CSP connect-src 指令"
 [13]: https://www.w3.org/TR/CSP3/#directive-webrtc "W3C Content Security Policy Level 3 Working Draft"
 [14]: https://issuetracker.google.com/issues/580343321 "Chromium WebRTC CSP 指令实现跟踪"
+[15]: https://developer.mozilla.org/en-US/docs/Web/API/NavigatorUAData/getHighEntropyValues "MDN NavigatorUAData getHighEntropyValues"
+[16]: https://developer.mozilla.org/en-US/docs/Web/API/OfflineAudioContext "MDN OfflineAudioContext"
+[17]: https://www.w3.org/TR/fingerprinting-guidance/ "W3C 浏览器指纹缓解指南"

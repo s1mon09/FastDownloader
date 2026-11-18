@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from 'react';
 import {
   buildPrivacyReport,
+  collectAdvancedSignals,
   collectEnvironmentSignals,
   compareSignalMaps,
   parsePrivacyReport,
@@ -41,6 +42,18 @@ const SIGNAL_NAMES: Record<string, string> = {
   canvas_hash: 'Canvas 渲染摘要',
   webgl_renderer: 'WebGL/GPU 渲染器',
   webgl_version: 'WebGL 版本',
+  webgl_capabilities: 'WebGL 能力参数',
+  webdriver: '自动化浏览器标记',
+  plugins: '可枚举插件名称',
+  pdf_viewer_enabled: '内置 PDF 查看器',
+  network_hints: '网络类型提示',
+  media_features: '显示与输入媒体能力',
+  ua_ch_architecture: 'UA-CH CPU 架构',
+  ua_ch_bitness: 'UA-CH 位数',
+  ua_ch_model: 'UA-CH 设备型号',
+  ua_ch_platform_version: 'UA-CH 系统版本',
+  ua_ch_full_versions: 'UA-CH 完整浏览器版本',
+  web_audio_hash: 'Web Audio 离线渲染摘要',
   site_feedback_marker: '本站反馈去重标记',
   network_candidates: 'WebRTC 候选地址',
 };
@@ -53,6 +66,15 @@ interface ImportedReport {
   name: string;
   report: PrivacyReport;
 }
+
+const ADVANCED_SIGNAL_IDS = new Set([
+  'ua_ch_architecture',
+  'ua_ch_bitness',
+  'ua_ch_model',
+  'ua_ch_platform_version',
+  'ua_ch_full_versions',
+  'web_audio_hash',
+]);
 
 function networkMap(report: PrivacyReport | null, network: WebRtcProbeResult | null): Record<string, string> {
   const result: Record<string, string> = {};
@@ -92,6 +114,9 @@ export default function PrivacyCheckPage() {
   const [scannedAt, setScannedAt] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState('');
+  const [advancedConsent, setAdvancedConsent] = useState(false);
+  const [advancedScanning, setAdvancedScanning] = useState(false);
+  const [advancedError, setAdvancedError] = useState('');
   const [networkConsent, setNetworkConsent] = useState(false);
   const [networkChecking, setNetworkChecking] = useState(false);
   const [networkResult, setNetworkResult] = useState<WebRtcProbeResult | null>(null);
@@ -131,10 +156,30 @@ export default function PrivacyCheckPage() {
       setScannedAt(new Date().toISOString());
       setNetworkResult(null);
       setNetworkConsent(false);
+      setAdvancedConsent(false);
+      setAdvancedError('');
     } catch {
       setScanError('浏览器检测失败。请更新浏览器后重试；没有检测数据被保存。');
     } finally {
       setScanning(false);
+    }
+  };
+
+  const handleAdvancedScan = async () => {
+    if (!advancedConsent || !signals.length || scanning || advancedScanning) return;
+    setAdvancedScanning(true);
+    setAdvancedError('');
+    try {
+      const result = await collectAdvancedSignals();
+      setSignals((current) => [
+        ...current.filter((signal) => !ADVANCED_SIGNAL_IDS.has(signal.id)),
+        ...result,
+      ]);
+      setScannedAt(new Date().toISOString());
+    } catch {
+      setAdvancedError('高级检测未完成；已有基础检测结果保持不变。');
+    } finally {
+      setAdvancedScanning(false);
     }
   };
 
@@ -207,6 +252,8 @@ export default function PrivacyCheckPage() {
     setScannedAt(null);
     setNetworkResult(null);
     setNetworkConsent(false);
+    setAdvancedConsent(false);
+    setAdvancedError('');
     setIncludeNetworkInExport(false);
     setPreviousReports([]);
     setScanError('');
@@ -251,7 +298,7 @@ export default function PrivacyCheckPage() {
         <div className="panel-body privacy-scan-body">
           <div className="privacy-scan-copy">
             <h2 id="privacy-scan-title">运行本机环境检测</h2>
-            <p>将测量浏览器标识、区域偏好、设备能力、少量字体，以及 Canvas/WebGL 渲染特征。数量不是“指纹唯一性”或被追踪概率；本站没有全球用户群数据，无法可靠估算熵值。</p>
+            <p>将读取浏览器标识、插件与自动化提示、网络类型提示、区域偏好、媒体能力、少量字体及 Canvas/WebGL 特征。数量不是“指纹唯一性”或被追踪概率；本站没有全球用户群数据，无法可靠估算熵值。</p>
           </div>
           <div className="privacy-actions">
             <button type="button" className="btn btn-primary" onClick={handleScan} disabled={scanning}>
@@ -263,6 +310,23 @@ export default function PrivacyCheckPage() {
             {signals.length > 0 ? (
               <button type="button" className="btn btn-ghost" onClick={clearResults}>清除本页结果</button>
             ) : null}
+          </div>
+          <div className="privacy-advanced-check">
+            <h3>高级本地指纹特征（可选）</h3>
+            <p>完成基础扫描后，可读取浏览器提供的 UA-CH 高熵字段（若支持），并由 OfflineAudioContext 本地合成音调计算摘要。不会调用麦克风、录音或发送网络请求。</p>
+            <label className="privacy-consent">
+              <input type="checkbox" checked={advancedConsent} disabled={!signals.length || scanning || advancedScanning} onChange={(event) => setAdvancedConsent(event.target.checked)} />
+              <span>我了解高级检测可能显示设备型号、系统版本等更细信息，并同意在本机运行。</span>
+            </label>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={handleAdvancedScan}
+              disabled={!advancedConsent || !signals.length || scanning || advancedScanning}
+            >
+              {advancedScanning ? '高级检测中…' : '运行高级本地检测'}
+            </button>
+            {advancedError ? <p className="privacy-error" role="alert">{advancedError}</p> : null}
           </div>
           {scanError ? <p className="privacy-error" role="alert">{scanError}</p> : null}
           {signals.length > 0 ? (

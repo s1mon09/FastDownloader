@@ -4,6 +4,7 @@ import PrivacyCheckPage from './PrivacyCheckPage';
 import { buildPrivacyReport, type PrivacySignal, type WebRtcProbeResult } from '../privacyAudit';
 
 const auditMocks = vi.hoisted(() => ({
+  collectAdvancedSignals: vi.fn(),
   collectEnvironmentSignals: vi.fn(),
   runWebRtcExposureCheck: vi.fn(),
 }));
@@ -12,6 +13,7 @@ vi.mock('../privacyAudit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../privacyAudit')>();
   return {
     ...actual,
+    collectAdvancedSignals: auditMocks.collectAdvancedSignals,
     collectEnvironmentSignals: auditMocks.collectEnvironmentSignals,
     runWebRtcExposureCheck: auditMocks.runWebRtcExposureCheck,
   };
@@ -48,6 +50,7 @@ describe('隐私自查页', () => {
   it('初始不自动进行本机扫描或 STUN 网络请求', () => {
     render(<PrivacyCheckPage />);
     expect(auditMocks.collectEnvironmentSignals).not.toHaveBeenCalled();
+    expect(auditMocks.collectAdvancedSignals).not.toHaveBeenCalled();
     expect(auditMocks.runWebRtcExposureCheck).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: '开始 WebRTC 网络检测' }).hasAttribute('disabled')).toBe(true);
   });
@@ -78,6 +81,36 @@ describe('隐私自查页', () => {
     expect(await screen.findByText('Example 1')).toBeTruthy();
     expect(auditMocks.collectEnvironmentSignals).toHaveBeenCalledTimes(1);
     expect(auditMocks.runWebRtcExposureCheck).not.toHaveBeenCalled();
+  });
+
+  it('高级扫描默认关闭，需单独同意并点击才运行', async () => {
+    auditMocks.collectEnvironmentSignals.mockResolvedValue(testSignals);
+    auditMocks.collectAdvancedSignals.mockResolvedValue([{
+      id: 'web_audio_hash',
+      label: 'Web Audio 离线渲染摘要',
+      group: '高级渲染特征',
+      value: 'local-test-hash',
+      sensitivity: '可组合识别特征',
+      explanation: '测试摘要只在本机生成。',
+    }]);
+    render(<PrivacyCheckPage />);
+
+    const advancedButton = screen.getByRole('button', { name: '运行高级本地检测' });
+    expect(advancedButton.hasAttribute('disabled')).toBe(true);
+    expect(auditMocks.collectAdvancedSignals).not.toHaveBeenCalled();
+    const advancedConsent = screen.getByLabelText(/我了解高级检测可能显示设备型号/);
+    expect(advancedConsent.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(advancedConsent);
+    expect(advancedButton.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: '开始本机检测' }));
+    expect(await screen.findByText('Example 1')).toBeTruthy();
+    await waitFor(() => expect(advancedConsent.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(advancedConsent);
+    await waitFor(() => expect(advancedButton.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(advancedButton);
+
+    expect(await screen.findByText('local-test-hash')).toBeTruthy();
+    expect(auditMocks.collectAdvancedSignals).toHaveBeenCalledTimes(1);
   });
 
   it('逐一比较多份旧报告并显示一致与变化字段', async () => {

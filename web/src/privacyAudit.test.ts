@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   buildPrivacyReport,
+  collectAdvancedSignals,
   compareSignalMaps,
   parsePrivacyReport,
   type PrivacySignal,
@@ -34,6 +35,26 @@ const network: WebRtcProbeResult = {
 };
 
 describe('本地隐私报告', () => {
+  it('高级检测只请求 UA-CH 字段，不调用麦克风；未支持的音频接口会降级', async () => {
+    const getHighEntropyValues = async (requested: string[]) => {
+      expect(requested).toContain('model');
+      return { architecture: 'x86', bitness: '64', model: 'Example device' };
+    };
+    Object.defineProperty(navigator, 'userAgentData', {
+      configurable: true,
+      value: { getHighEntropyValues },
+    });
+
+    const advanced = await collectAdvancedSignals(window);
+    const values = Object.fromEntries(advanced.map(({ id, value }) => [id, value]));
+    expect(values.ua_ch_architecture).toBe('x86');
+    expect(values.ua_ch_model).toBe('Example device');
+    expect(values.web_audio_hash).toContain('浏览器未提供');
+    expect(navigator.mediaDevices?.getUserMedia).toBeUndefined();
+
+    delete (navigator as Navigator & { userAgentData?: unknown }).userAgentData;
+  });
+
   it('默认导出不包含 WebRTC 候选地址，并可在本机验证导入', () => {
     const report = buildPrivacyReport(signals, '2026-11-19T00:00:00.000Z', network);
     expect(report.network).toBeUndefined();

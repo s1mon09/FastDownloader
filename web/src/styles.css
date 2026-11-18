@@ -10907,6 +10907,28 @@ mark.hl {
 .privacy-scan-copy {
   max-width: 760px;
 }
+.privacy-advanced-check {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 4px;
+  padding: 14px;
+  border: 1px solid var(--line-bright);
+  border-left: 3px solid var(--neon-yellow);
+  border-radius: var(--radius);
+  background: var(--ink-a025);
+}
+.privacy-advanced-check h3 {
+  color: var(--text-main);
+  font-size: 14px;
+}
+.privacy-advanced-check p {
+  color: var(--text-dim);
+  font-size: 12px !important;
+  line-height: 1.65 !important;
+}
 .privacy-actions,
 .privacy-compare-actions {
   display: flex;
