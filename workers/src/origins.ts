@@ -56,10 +56,8 @@ export function isLocalRequest(
   hostHeader?: string | null,
   cfRay?: string | null,
 ): boolean {
-  // 生产请求必经 Cloudflare 边缘，一定带 cf-ray；本地 wrangler dev 没有该头。
-  // 这一条最可靠：wrangler dev 绑定自定义域名路由时，会把 URL 与 Host 都改写成
-  // api.kodao.site，连 new URL() 的解析结果也被重写，只有 cf-ray 缺失能区分本地。
-  if (cfRay === null || cfRay === '') return true;
+  // 生产请求必经 Cloudflare 边缘，一定带 cf-ray；本地 wrangler dev / 测试请求可能没有该头。
+  // 缺少 cf-ray 时继续用 URL 与 Host 判断，避免把生产 host 误判成本地请求。
   if (cfRay) return false;
 
   if (LOCAL_URL_RE.test(reqUrl)) return true;
