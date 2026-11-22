@@ -1,4 +1,24 @@
 User-agent: *
 Allow: /
 
+# 抓取配额优化：以下 URL 无独立检索价值，屏蔽后可把 Bing 有限的抓取配额留给正式页面
+# 接口与 Cloudflare 内部路径
+Disallow: /api/
+Disallow: /cdn-cgi/
+# 仅本地个人数据（页面本身也是 noindex）
+Disallow: /downloads
+# 自定义 404（静态资源目录 /assets/ 不可屏蔽：爬虫渲染页面需要 CSS/JS）
+Disallow: /404.html
+# 参数化 URL：首页筛选与详情页版本/变体切换均由前端生成，规范地址不含查询参数
+Disallow: /*?q=
+Disallow: /*?category=
+Disallow: /*?sort=
+Disallow: /*?filter=
+Disallow: /*?page=
+Disallow: /*?version=
+Disallow: /*?variant=
+Disallow: /*?utm_
+Disallow: /*&utm_
+Disallow: /*?ref=
+
 Sitemap: https://kodao.site/sitemap.xml

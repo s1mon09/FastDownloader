@@ -211,9 +211,12 @@ function buildDetailPage(entry, canonical) {
     .map((p) => PLATFORM_LABELS[p] ?? p)
     .join('/');
   const title = `${entry.name} ${entry.version} 下载 · 国内镜像加速 | MIRROR_STATION`;
-  const description = `${entry.name} ${entry.version} 国内加速镜像下载，支持 ${platforms} 平台，文件大小约 ${formatSize(
+  // 描述长度控制在 150-160 字符：Bing 站点扫描会把更短的描述标记为「过短」而降低收录质量评分
+  const description = `${entry.name} ${entry.version} 官方原版安装包国内加速下载。支持 ${
+    platforms || '多平台'
+  } 平台，文件大小约 ${formatSize(
     entry.size,
-  )}，附官方 SHA-256 校验与官方直链。`;
+  )}，提供官方 SHA-256 校验值与官方直链，并接入多个国内镜像可自动测速择优，缓解官方源下载缓慢、超时、断流问题；免费、免登录、无捆绑插件，下载支持断点续传与多源重试，并提供历史版本切换，适合开发者快速搭建本地环境。`;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -278,21 +281,24 @@ const STATIC_ROUTES = [
   {
     path: '/github/',
     title: 'GitHub 加速下载 · Release 资产国内加速 | MIRROR_STATION',
-    description: 'GitHub Releases 资产国内加速下载，缓解直连超时与缓慢问题。',
+    description:
+      '通过 GitHub 加速页面可以把任意 Releases 资产链接转换为国内加速直链，自动识别 releases/latest 与指定 tag，支持多镜像自动测速择优，缓解直连 GitHub 下载缓慢、超时与中断问题，免费、免登录、开箱即用，适合开发者快速获取开源软件的安装包、压缩包与校验文件，下载失败可随时切换镜像重试。',
     heading: 'GitHub 加速下载',
     topics: ['GitHub Releases 资产直链加速', '缓解直连超时与缓慢', '支持 releases/latest 与指定 tag'],
   },
   {
     path: '/updates/',
     title: '最近更新 · 全站软件版本动态流 | MIRROR_STATION',
-    description: '按上游发行时间倒序汇总全站软件的版本更新动态，实时掌握各软件最新版本与发布时间，一键直达下载。',
+    description:
+      '最近更新页面按上游官方发行时间倒序汇总全站软件的版本动态，实时展示编程语言、浏览器、编辑器与开发工具的最新版本号、发布时间与同步状态，支持按类别筛选并一键直达对应软件详情页与国内加速下载入口，帮助你第一时间发现新版本、了解更新节奏，避免错过重要的安全修复与功能升级，并标注数据来源与同步时间便于判断新鲜度。',
     heading: '最近更新',
     topics: ['按发行时间倒序的版本动态流', '标注官方发行时间与同步时间', '按类别筛选最新版本', '一键直达软件下载页'],
   },
   {
     path: '/status/',
     title: '镜像站状态监控 · 实时可用性 | MIRROR_STATION',
-    description: '各国内镜像站的实时可用性与速度监控，帮助选择最快的下载源。',
+    description:
+      '镜像站状态监控页面实时展示各国内镜像站的可用性、响应延迟与下载速度，按软件与镜像源分组呈现健康状态和最近探测结果，自动标记失效节点并推荐当前最快的下载源，帮助你避开故障镜像、选择最优线路，获得更稳定流畅的国内加速下载体验，下载失败时也能快速定位问题来源并给出切换镜像的建议，所有探测数据按固定周期自动刷新。',
     heading: '镜像站状态监控',
     topics: ['各国内镜像站实时可用性', '下载速度监控', '帮助选择最快的下载源'],
   },
@@ -300,7 +306,8 @@ const STATIC_ROUTES = [
     // 个人下载记录（数据存于浏览器本地），需要预渲染入口页，否则会被自定义 404 拦截
     path: '/downloads/',
     title: '下载记录 · 本机下载历史 | MIRROR_STATION',
-    description: '查看本机通过本站发起的下载记录，快速重新下载或发现新版本。',
+    description:
+      '下载记录页面汇总本机通过本站发起的软件下载历史，展示软件名称、版本、下载时间与来源镜像，支持快速重新下载已保存的文件，或跳转到对应软件详情页获取最新版本与官方直链；所有记录仅保存在本地浏览器，不会上传服务器，清理浏览器数据前请留意记录会一并删除。',
     heading: '下载记录',
     topics: ['记录本机下载的软件与版本', '快速重新下载', '发现已下载软件的新版本'],
     noindex: true,
