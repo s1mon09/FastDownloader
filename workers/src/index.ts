@@ -66,7 +66,14 @@ const app = new Hono<{ Bindings: Env }>();
 // 来源白名单相关逻辑见 ./origins.ts
 
 app.use('*', async (c, next) => {
-  const allowedOrigins = resolveAllowedOrigins(c.env as { ALLOWED_ORIGINS?: string }, c.req.url);
+  // 用 cf-ray 判定本地请求：wrangler dev 命中 wrangler.toml 的 routes 时会把
+  // c.req.url、Host 头乃至 URL 解析结果都改写成 api.kodao.site，只有 cf-ray 缺失可靠。
+  const allowedOrigins = resolveAllowedOrigins(
+    c.env as { ALLOWED_ORIGINS?: string },
+    c.req.raw.url,
+    c.req.header('host'),
+    c.req.header('cf-ray') ?? null,
+  );
   const corsRes = await cors({
     origin: (origin) => (origin && isOriginAllowed(origin, allowedOrigins)) ? origin : null,
     allowMethods: ['GET', 'POST', 'OPTIONS'],

@@ -10,6 +10,7 @@ import { getDownloadedVersion, hasNewerVersion } from '../downloads';
 import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import { architectureLabel, recommendPackageArchitecture, supportsDeviceArchitecture } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
+import { softwareSlug } from '../../../shared/constants';
 
 /**
  * 下载弹窗改为按需加载：它包含平台/架构选择、版本历史、测速与校验等大量逻辑，
@@ -158,8 +159,10 @@ function SoftwareCardInner({
             title={selected ? '取消选择' : '加入批量下载'}
           />
         )}
-        <span className="fname" title={software.id}>
-          {software.id}
+        {/* 标题栏展示版本无关 slug：catalog id 内嵌的是首次收录版本（如 python-3.14.6），
+            实际版本会随同步更新（如 3.15.2），直接展示 id 会让人误以为版本没更新 */}
+        <span className="fname" title={`${software.id} · 当前版本 ${software.version}`}>
+          {softwareSlug(software.id)}
         </span>
         <button
           type="button"

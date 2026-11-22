@@ -398,13 +398,9 @@ export default function MirrorStatusPage() {
   return (
     <>
       <div className="reveal">
-        <Explainer variant="info" title="这个看板有什么用？" noMargin>
-          所有镜像站都在<b>你当前的网络环境</b>下测速（HEAD 探测，同一镜像站只测一次），
-          因此结果就是你实际访问这些镜像的快慢。
-          首次进入点击右上角「开始测速」，之后再次访问会自动测速；
-          <b>绿色代表又快又稳</b>，红色代表当前不可达，换源时优先选择绿色镜像。
-          测速属于跨域探测，浏览器控制台可能留下 <code>net::ERR_ABORTED</code> 记录，
-          这是跨域请求的正常提示，<b>不代表镜像不可用</b>（以本页结果为准）。
+        <Explainer variant="info" title="从你的网络实测最快镜像" noMargin>
+          每个镜像站只探测一次，<b>绿色代表又快又稳</b>，红色代表当前不可达。
+          首次请点「开始测速」，之后访问会自动测速。
         </Explainer>
       </div>
 
@@ -445,11 +441,6 @@ export default function MirrorStatusPage() {
               <span className="status-chip fail">
                 超时 <b>{summary.fail}</b>
               </span>
-              {summary.avg != null && (
-                <span className="status-chip">
-                  平均延迟 <b>{summary.avg}ms</b>
-                </span>
-              )}
               {summary.fastest && (
                 <span className="status-chip fast">
                   最快 <b>{nameByUrl.get(summary.fastest.url) ?? '镜像'}</b>
@@ -471,56 +462,6 @@ export default function MirrorStatusPage() {
             <div className="status-timestamp">
               最后测速：{new Date(lastTestedAt).toLocaleTimeString('zh-CN')}
             </div>
-          )}
-
-          {mirrorHistory.length > 0 && (
-            <section className="mirror-history-panel reveal" aria-label="镜像 24 小时历史状态">
-              <div className="mirror-history-head">
-                <div>
-                  <h2 className="mirror-history-title">24 小时服务端历史</h2>
-                  <p className="mirror-history-sub">
-                    每 10 分钟采样一次，反映服务端出口可达性；最后更新 {mirrorHistoryUpdatedAt ? new Date(mirrorHistoryUpdatedAt).toLocaleString('zh-CN') : '未知'}。
-                  </p>
-                </div>
-                <span className="mirror-history-legend"><i className="history-legend-ok" />可用 <i className="history-legend-fail" />失败</span>
-              </div>
-              <div className="mirror-history-list">
-                {mirrorHistory.map((item) => (
-                  <div className="mirror-history-row" key={item.id}>
-                    <div className="mirror-history-meta">
-                      <span className="mirror-history-name">{item.name}</span>
-                      <span className="mirror-history-stats">
-                        {item.availability == null ? '暂无样本' : `${item.availability}% 可用`}
-                        {item.averageLatency != null ? ` · 平均 ${item.averageLatency}ms` : ''}
-                        {item.p95Latency != null ? ` · P95 ${item.p95Latency}ms` : ''}
-                        {item.consecutiveFailures > 0 ? ` · 连续失败 ${item.consecutiveFailures}` : ''}
-                      </span>
-                    </div>
-                    <div className="mirror-history-bars" aria-label={`${item.name} 最近 24 小时状态`}>
-                      {compressSamples(item.samples).map((sample, index) => (
-                        <span
-                          className={`mirror-history-bar ${sample.ok ? 'ok' : 'fail'}`}
-                          key={`${sample.t}-${index}`}
-                          style={{ height: sample.ok ? `${Math.min(100, Math.max(20, sample.latency / 10))}%` : '24%' }}
-                          title={`${new Date(sample.t).toLocaleString('zh-CN')} · ${sample.ok ? `${sample.latency}ms` : '失败'}`}
-                        />
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
-
-          {mirrorHistory.length === 0 && !loading && (
-            <section className="mirror-history-panel mirror-history-empty reveal" aria-label="镜像历史状态">
-              <div className="mirror-history-head">
-                <div>
-                  <h2 className="mirror-history-title">服务端历史暂不可用</h2>
-                  <p className="mirror-history-sub">当前还没有足够的定时采样，下面的实时测速仍然可以正常使用；历史曲线会在服务端探测积累后出现。</p>
-                </div>
-              </div>
-            </section>
           )}
 
           {/* 按包管理器分组展示 */}
@@ -601,58 +542,103 @@ export default function MirrorStatusPage() {
             })}
           </div>}
 
-          {/* 失效反馈处理进度：公示已确认不可用、观察中与已恢复的条目 */}
-          {reportSummary.recent.length > 0 ? (
-            <section className="status-reports reveal" style={{ animationDelay: '120ms' }}>
-              <div className="status-group-head">
-                <span className="status-group-name">失效反馈处理进度</span>
-                <span className="status-group-count">
-                  已恢复 {reportSummary.recovered} · 待处理 {reportSummary.pending}
-                </span>
-              </div>
-              <div className="status-rows">
-                {reportSummary.recent.map((r) => {
-                  const state = !r.active ? 'recovered' : r.unavailable ? 'down' : 'watch';
-                  return (
-                    <Link
-                      key={r.id}
-                      to={`/software/${encodeURIComponent(r.id)}`}
-                      className="status-report-row"
-                    >
-                      <span className={`status-report-dot ${state}`} aria-hidden="true" />
-                      <span className="status-report-main">
-                        <span className="status-report-name">{r.name}</span>
-                        <span className="status-report-meta">
-                          {r.count} 人反馈
-                          {r.lastReported
-                            ? ` · 最近 ${formatReleaseDate(r.lastReported, true) ?? r.lastReported}`
-                            : ''}
-                        </span>
-                      </span>
-                      <span className={`status-report-state ${state}`}>
-                        {state === 'recovered' ? '已恢复' : state === 'down' ? '已确认不可用' : '观察中'}
-                      </span>
-                    </Link>
-                  );
-                })}
-              </div>
-              <div className="status-reports-note">
-                上报仅在有效期内参与判定；镜像恢复后会自动解除「暂不可用」，无需等待软件发新版。
-              </div>
-            </section>
-          ) : (
-            <section className="status-reports status-reports-empty reveal" style={{ animationDelay: '120ms' }}>
-              <div className="status-group-head">
-                <span className="status-group-name">失效反馈处理进度</span>
-                <span className="status-group-count">暂无有效反馈</span>
-              </div>
-              <div className="status-reports-note">当前没有处于有效期内的用户失效反馈；这不代表所有下载链接都经过人工验证。</div>
-            </section>
-          )}
+          {/* 次要诊断（历史 / 反馈 / 同步）默认折叠，首屏只保留测速与镜像列表 */}
+          <details className="status-more reveal">
+            <summary>
+              <span className="status-more-summary-main">
+                <span className="status-more-title">更多诊断</span>
+                <span className="status-more-sub">24 小时历史 · 失效反馈 · 目录同步健康</span>
+              </span>
+              <span className="status-more-toggle" aria-hidden="true" />
+            </summary>
+            <div className="status-more-body">
+              {mirrorHistory.length > 0 ? (
+                <section className="mirror-history-panel" aria-label="镜像 24 小时历史状态">
+                  <div className="mirror-history-head">
+                    <div>
+                      <h2 className="mirror-history-title">24 小时服务端历史</h2>
+                      <p className="mirror-history-sub">
+                        每 10 分钟采样一次；最后更新 {mirrorHistoryUpdatedAt ? new Date(mirrorHistoryUpdatedAt).toLocaleString('zh-CN') : '未知'}。
+                      </p>
+                    </div>
+                    <span className="mirror-history-legend"><i className="history-legend-ok" />可用 <i className="history-legend-fail" />失败</span>
+                  </div>
+                  <div className="mirror-history-list">
+                    {mirrorHistory.map((item) => (
+                      <div className="mirror-history-row" key={item.id}>
+                        <div className="mirror-history-meta">
+                          <span className="mirror-history-name">{item.name}</span>
+                          <span className="mirror-history-stats">
+                            {item.availability == null ? '暂无样本' : `${item.availability}% 可用`}
+                            {item.averageLatency != null ? ` · 平均 ${item.averageLatency}ms` : ''}
+                            {item.p95Latency != null ? ` · P95 ${item.p95Latency}ms` : ''}
+                            {item.consecutiveFailures > 0 ? ` · 连续失败 ${item.consecutiveFailures}` : ''}
+                          </span>
+                        </div>
+                        <div className="mirror-history-bars" aria-label={`${item.name} 最近 24 小时状态`}>
+                          {compressSamples(item.samples).map((sample, index) => (
+                            <span
+                              className={`mirror-history-bar ${sample.ok ? 'ok' : 'fail'}`}
+                              key={`${sample.t}-${index}`}
+                              style={{ height: sample.ok ? `${Math.min(100, Math.max(20, sample.latency / 10))}%` : '24%' }}
+                              title={`${new Date(sample.t).toLocaleString('zh-CN')} · ${sample.ok ? `${sample.latency}ms` : '失败'}`}
+                            />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              ) : (
+                <p className="status-more-empty">服务端历史尚未积累足够采样，实时测速不受影响。</p>
+              )}
+
+              {/* 失效反馈处理进度：公示已确认不可用、观察中与已恢复的条目 */}
+              {reportSummary.recent.length > 0 ? (
+                <section className="status-reports">
+                  <div className="status-group-head">
+                    <span className="status-group-name">失效反馈处理进度</span>
+                    <span className="status-group-count">
+                      已恢复 {reportSummary.recovered} · 待处理 {reportSummary.pending}
+                    </span>
+                  </div>
+                  <div className="status-rows">
+                    {reportSummary.recent.map((r) => {
+                      const state = !r.active ? 'recovered' : r.unavailable ? 'down' : 'watch';
+                      return (
+                        <Link
+                          key={r.id}
+                          to={`/software/${encodeURIComponent(r.id)}`}
+                          className="status-report-row"
+                        >
+                          <span className={`status-report-dot ${state}`} aria-hidden="true" />
+                          <span className="status-report-main">
+                            <span className="status-report-name">{r.name}</span>
+                            <span className="status-report-meta">
+                              {r.count} 人反馈
+                              {r.lastReported
+                                ? ` · 最近 ${formatReleaseDate(r.lastReported, true) ?? r.lastReported}`
+                                : ''}
+                            </span>
+                          </span>
+                          <span className={`status-report-state ${state}`}>
+                            {state === 'recovered' ? '已恢复' : state === 'down' ? '已确认不可用' : '观察中'}
+                          </span>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                  <div className="status-reports-note">
+                    上报仅在有效期内参与判定；镜像恢复后会自动解除「暂不可用」，无需等待软件发新版。
+                  </div>
+                </section>
+              ) : (
+                <p className="status-more-empty">当前没有处于有效期内的用户失效反馈。</p>
+              )}
 
           {/* 同步与链接健康：向用户公开数据新鲜度、可疑链接与持续失效条目 */}
           {syncStatus && (
-            <section className="status-reports reveal" style={{ animationDelay: '180ms' }}>
+            <section className="status-reports">
               <div className="status-group-head">
                 <span className="status-group-name">同步与链接健康</span>
                 <span className="status-group-count">
@@ -740,6 +726,8 @@ export default function MirrorStatusPage() {
               </div>
             </section>
           )}
+            </div>
+          </details>
         </>
       )}
     </>

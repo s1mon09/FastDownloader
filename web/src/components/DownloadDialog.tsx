@@ -71,6 +71,8 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
 
 export default function DownloadDialog({ software, open, onClose, initialVersion }: DownloadDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
+  // 弹窗内容滚动容器：重新打开时回到顶部，避免上次滚到底部后看不到主操作
+  const bodyRef = useRef<HTMLDivElement>(null);
   // 保存打开弹窗前的焦点元素，关闭后恢复
   const prevFocusRef = useRef<HTMLElement | null>(null);
   // 当前选中的平台（优先记住的用户选择，其次按识别结果）
@@ -116,6 +118,12 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
   const [latencies, setLatencies] = useState<Record<string, number>>({});
   // 服务端探测结果（含 HTTP 状态码），仅在展开备用源时按需加载
   const [sourceHealth, setSourceHealth] = useState<SourceHealthResponse | null>(null);
+
+  // 打开或切换软件时把内容区滚回顶部，保证用户先看到主下载按钮
+  useEffect(() => {
+    if (!open) return;
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [open, software.id]);
 
   // 弹窗打开时拉取历史版本；失败或未提供则静默隐藏版本选择器
   useEffect(() => {
@@ -722,6 +730,7 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
         ref={dialogRef}
         tabIndex={-1}
       >
+        <div className="dl-dialog-body" ref={bodyRef}>
         {/* 头部：软件信息 */}
         <div className="dl-dialog-header">
           <div className="dl-header-info">
@@ -1000,36 +1009,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
                 </span>
               </div>
             )}
-            {downloadNotice && (
-              <div className="dl-download-status" role="status" aria-live="polite">
-                <span className="dl-download-status-icon" aria-hidden="true">✓</span>
-                <span>{downloadNotice}</span>
-              </div>
-            )}
-            {/* 浏览器不会告知下载是否成功，这里提供一键推进到下一个未尝试的源 */}
-            {nextUntriedSource && (
-              <a
-                className="dl-switch-btn"
-                href={nextUntriedSource.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() =>
-                  handleSourceClick(nextUntriedSource.source.id, nextUntriedSource.source.name, false)
-                }
-              >
-                <span className="dl-switch-text">
-                  <span className="dl-switch-title">没有开始下载？换下一个源</span>
-                  <span className="dl-switch-meta">
-                    {nextUntriedSource.source.name}
-                    {typeof latencies[nextUntriedSource.url] === 'number'
-                      && latencies[nextUntriedSource.url] >= 0
-                      ? ` · 本机测速 ${latencies[nextUntriedSource.url]}ms`
-                      : ' · 按可用性顺序推荐'}
-                  </span>
-                </span>
-                <span className="dl-switch-arrow" aria-hidden="true">{'\u2193'}</span>
-              </a>
-            )}
           </div>
         )}
 
@@ -1219,6 +1198,43 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
             ) : null}
           </div>
         </div>
+        </div>
+        {/* 下载反馈固定在弹窗底部：点击下方备用源时用户常已滚动到列表深处，
+            把确认与「换下一个源」放在固定条里，避免反馈落在视口之外 */}
+        {(downloadNotice || nextUntriedSource) && (
+          <div className="dl-sticky-feedback">
+            {downloadNotice && (
+              <div className="dl-download-status" role="status" aria-live="polite">
+                <span className="dl-download-status-icon" aria-hidden="true">✓</span>
+                <span>{downloadNotice}</span>
+              </div>
+            )}
+            {/* 浏览器不会告知下载是否成功，这里提供一键推进到下一个未尝试的源 */}
+            {nextUntriedSource && (
+              <a
+                className="dl-switch-btn"
+                href={nextUntriedSource.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() =>
+                  handleSourceClick(nextUntriedSource.source.id, nextUntriedSource.source.name, false)
+                }
+              >
+                <span className="dl-switch-text">
+                  <span className="dl-switch-title">没有开始下载？换下一个源</span>
+                  <span className="dl-switch-meta">
+                    {nextUntriedSource.source.name}
+                    {typeof latencies[nextUntriedSource.url] === 'number'
+                      && latencies[nextUntriedSource.url] >= 0
+                      ? ` · 本机测速 ${latencies[nextUntriedSource.url]}ms`
+                      : ' · 按可用性顺序推荐'}
+                  </span>
+                </span>
+                <span className="dl-switch-arrow" aria-hidden="true">{'\u2193'}</span>
+              </a>
+            )}
+          </div>
+        )}
       </div>
     </div>,
     document.body,

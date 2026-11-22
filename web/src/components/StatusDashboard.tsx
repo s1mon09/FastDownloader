@@ -225,6 +225,15 @@ export default function StatusDashboard() {
         </div>
       </div>
 
+      <details className="status-more status-dashboard-more">
+        <summary>
+          <span className="status-more-summary-main">
+            <span className="status-more-title">同步与检查明细</span>
+            <span className="status-more-sub">{syncTitle}</span>
+          </span>
+          <span className="status-more-toggle" aria-hidden="true" />
+        </summary>
+        <div className="status-more-body">
       <div className={`sync-board sync-board-${syncLevel}`}>
         <div className="sync-board-main">
           <span className="sync-board-eyebrow">VERSION SYNC</span>
@@ -280,6 +289,9 @@ export default function StatusDashboard() {
           )}
         </div>
       )}
+
+        </div>
+      </details>
 
       <div className="status-dashboard-foot">
         <span>目录 {summary ? summary.health.catalogCount : '--'} 条</span>

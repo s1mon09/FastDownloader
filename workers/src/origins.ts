@@ -46,19 +46,42 @@ export function isOriginAllowed(origin: string, patterns: readonly string[]): bo
  *
  * 仅本地请求才并入 DEV_ORIGINS：生产请求（host=api.kodao.site 等）即使未配置
  * ALLOWED_ORIGINS，也不会默认放行 localhost 开发源，避免开发源在线上被信任。
+ *
+ * wrangler dev 会因为 wrangler.toml 里的 [[routes]] 把请求 URL 的 host 改写成
+ * api.kodao.site（即使实际运行在 127.0.0.1:8787），此时必须同时参考原始 Host
+ * 请求头，否则本地开发拿不到 CORS 响应头、前端会表现为「无法连接后端服务」。
  */
-export function isLocalRequest(reqUrl: string): boolean {
-  try {
-    const { hostname } = new URL(reqUrl);
-    return (
-      hostname === 'localhost' ||
-      hostname === '127.0.0.1' ||
-      hostname === '[::1]' ||
-      hostname === '::1'
-    );
-  } catch {
-    return false;
-  }
+export function isLocalRequest(
+  reqUrl: string,
+  hostHeader?: string | null,
+  cfRay?: string | null,
+): boolean {
+  // 生产请求必经 Cloudflare 边缘，一定带 cf-ray；本地 wrangler dev 没有该头。
+  // 这一条最可靠：wrangler dev 绑定自定义域名路由时，会把 URL 与 Host 都改写成
+  // api.kodao.site，连 new URL() 的解析结果也被重写，只有 cf-ray 缺失能区分本地。
+  if (cfRay === null || cfRay === '') return true;
+  if (cfRay) return false;
+
+  if (LOCAL_URL_RE.test(reqUrl)) return true;
+
+  const header = (hostHeader ?? '').trim().toLowerCase();
+  if (!header) return false;
+  // Host 头可能是 "127.0.0.1:8787" 或 "[::1]:8787"
+  const bare = header.startsWith('[')
+    ? header.slice(1, header.indexOf(']'))
+    : header.split(':')[0];
+  return isLocalHostname(bare);
+}
+
+const LOCAL_URL_RE = /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:[/?#]|$)/i;
+
+function isLocalHostname(hostname: string): boolean {
+  return (
+    hostname === 'localhost' ||
+    hostname === '127.0.0.1' ||
+    hostname === '[::1]' ||
+    hostname === '::1'
+  );
 }
 
 /**
@@ -68,10 +91,12 @@ export function isLocalRequest(reqUrl: string): boolean {
 export function resolveAllowedOrigins(
   env: { ALLOWED_ORIGINS?: string },
   reqUrl: string,
+  hostHeader?: string | null,
+  cfRay?: string | null,
 ): string[] {
   const configured = (env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-  if (configured.length > 0) return configured;
-  return isLocalRequest(reqUrl)
-    ? [...DEFAULT_PRODUCTION_ORIGINS, ...DEV_ORIGINS]
-    : [...DEFAULT_PRODUCTION_ORIGINS];
+  const base = configured.length > 0 ? configured : DEFAULT_PRODUCTION_ORIGINS;
+  // 本地开发额外并入 5173/4173 等开发地址：本地请求必然没有 cf-ray，
+  // 生产请求必经边缘（一定带 cf-ray），因此不会把开发源带入线上白名单。
+  return isLocalRequest(reqUrl, hostHeader, cfRay) ? [...base, ...DEV_ORIGINS] : [...base];
 }

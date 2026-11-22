@@ -121,7 +121,12 @@ report.post('/:id', async (c) => {
   }
 
   // 2) 来源校验：必须来自白名单网页（Origin/Referer），并拒绝跨站上下文
-  const allowedOrigins = resolveAllowedOrigins(c.env, c.req.url);
+  const allowedOrigins = resolveAllowedOrigins(
+    c.env,
+    c.req.raw.url,
+    c.req.header('host'),
+    c.req.header('cf-ray') ?? null,
+  );
   const fetchSite = c.req.header('Sec-Fetch-Site');
   if (fetchSite === 'cross-site') {
     return c.json({ error: 'forbidden_origin', message: 'Cross-site report rejected' }, 403);

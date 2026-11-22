@@ -75,6 +75,9 @@ type GlobalStatsData = {
  */
 const HOME_DEFAULT_TITLE = '镜像下载加速平台 | 国内镜像一键加速下载';
 
+/** 首页卡片每批渲染数量：首屏只挂载这一批，避免一次性创建上百个卡片组件 */
+const CARD_BATCH = 24;
+
 /**
  * 读取 URL 上的搜索参数：?q=（来自搜索引擎站内搜索框 / 分享链接）、
  * ?category=（来自详情页面包屑）。使直达链接一进站即进入对应筛选结果。
@@ -629,6 +632,8 @@ export default function HomePage() {
   // 显示建议：有输入时显示匹配建议，无输入时显示搜索历史
   const showHistory = showSuggestions && !query.trim() && searchHistory.length > 0;
   const showSuggestionList = showSuggestions && query.trim() && suggestions.length > 0;
+  // 有输入但没有任何建议时给出明确反馈，避免输入后下拉框直接消失、用户以为输入无效
+  const showNoSuggestionHint = showSuggestions && Boolean(query.trim()) && suggestions.length === 0;
 
   // 左侧栏：按类别组织的软件入口（含一句话说明与计数），文案来自 CATEGORY_META 单一真相源
   const sidebarGroups = useMemo(() => {
@@ -683,6 +688,22 @@ export default function HomePage() {
   }, [sortedItems, onlyMyPlatform, onlyVerified, currentPlatformKnown, currentPlatform, currentArchitecture, currentArchitectureKnown]);
 
   const activeCategory = CATEGORY_META.find((c) => c.key === category);
+
+  /**
+   * 首页分批渲染：一次性挂载上百张 SoftwareCard（每张都注册收藏/下载监听）
+   * 会带来明显的首屏脚本与布局开销。首屏只渲染前 CARD_BATCH 张，
+   * 其余由「加载更多」按批追加；筛选或排序变化后回到首批。
+   */
+  const [renderLimit, setRenderLimit] = useState(CARD_BATCH);
+  const renderedItems = useMemo(
+    () => visibleItems.slice(0, renderLimit),
+    [visibleItems, renderLimit],
+  );
+  const hasMoreCards = renderedItems.length < visibleItems.length;
+
+  useEffect(() => {
+    setRenderLimit(CARD_BATCH);
+  }, [debouncedQuery, category, sortBy, onlyMyPlatform, onlyVerified]);
 
   // 全选当前筛选结果：保留已勾选但不在此次结果中的项，避免切换筛选后丢失选择
   const handleSelectAllVisible = useCallback(() => {
@@ -820,6 +841,19 @@ export default function HomePage() {
                   <span className="sug-cat">{CATEGORY_LABELS[item.category] ?? item.category}</span>
                 </button>
               ))}
+              <div className="suggestions-footer">↑↓ 选择 · Enter 搜索全部结果 · Esc 关闭</div>
+            </div>
+          )}
+
+          {showNoSuggestionHint && (
+            <div className="search-suggestions search-suggestions-empty" aria-live="polite">
+              <div className="suggestions-header">
+                <span>暂无匹配建议</span>
+              </div>
+              <p className="suggestion-empty-hint">
+                没有与「{query.trim()}」匹配的软件建议；按 Enter 搜索全部目录，或改用英文名 / 别名（例如 python、vscode、jdk）。
+              </p>
+              <div className="suggestions-footer">Enter 搜索全部结果 · Esc 关闭</div>
             </div>
           )}
 
@@ -851,6 +885,7 @@ export default function HomePage() {
                   <span className="sug-name">{h}</span>
                 </button>
               ))}
+              <div className="suggestions-footer">↑↓ 选择 · Enter 搜索 · Esc 关闭</div>
             </div>
           )}
         </div>
@@ -920,7 +955,13 @@ export default function HomePage() {
           <h2>软件目录</h2>
           <p>按类别筛选，或直接搜索；可批量下载、查看校验信息和可用来源。</p>
         </div>
-        <span className="home-catalog-count">{items.length > 0 ? `${items.length} 款软件` : '正在加载目录…'}</span>
+        <span className="home-catalog-count">
+          {items.length > 0
+            ? visibleItems.length !== items.length
+              ? `筛选后 ${visibleItems.length} / 共 ${items.length} 款`
+              : `${items.length} 款软件`
+            : '正在加载目录…'}
+        </span>
       </div>
 
       {/* 两栏布局：左侧分类侧栏 + 右侧结果区 */}
@@ -967,10 +1008,16 @@ export default function HomePage() {
                   type="button"
                   className={`platform-filter-toggle${onlyMyPlatform && currentPlatformKnown ? ' active' : ''}`}
                   aria-pressed={onlyMyPlatform && currentPlatformKnown}
-                  disabled={!currentPlatformKnown}
-                  onClick={() => setOnlyMyPlatform((v) => !v)}
+                  onClick={() => {
+                    // 系统未知时不再静默禁用：直接展开设备设置，给用户一条明确的处理路径
+                    if (!currentPlatformKnown) {
+                      setDevicePanelOpen(true);
+                      return;
+                    }
+                    setOnlyMyPlatform((v) => !v);
+                  }}
                   title={!currentPlatformKnown
-                    ? '系统未识别；请选择操作系统后再筛选'
+                    ? '系统尚未识别，点击展开设备适配设置并选择操作系统'
                     : currentArchitectureKnown
                       ? '按系统筛选全部目录；芯片仅对已维护官方架构的条目生效'
                       : '当前芯片未识别，此筛选仅按操作系统过滤'}
@@ -1040,25 +1087,38 @@ export default function HomePage() {
           }
         />
       ) : (
-        <div className="grid">
-          {visibleItems.map((sw, i) => (
-            <div
-              key={sw.id}
-              className="reveal"
-              style={{ animationDelay: `${Math.min(i * 40, 600)}ms` }}
-            >
-              <SoftwareCard
-                software={sw}
-                highlightQuery={debouncedQuery}
-                currentPlatform={currentPlatformKnown ? currentPlatform : undefined}
-                currentArchitecture={currentArchitectureKnown ? currentArchitecture : undefined}
-                selectable={selectMode}
-                selected={selectedIds.includes(sw.id)}
-                onToggleSelect={handleToggleSelect}
-              />
+        <>
+          <div className="grid">
+            {renderedItems.map((sw, i) => (
+              <div
+                key={sw.id}
+                className="reveal"
+                style={{ animationDelay: `${Math.min((i % CARD_BATCH) * 40, 480)}ms` }}
+              >
+                <SoftwareCard
+                  software={sw}
+                  highlightQuery={debouncedQuery}
+                  currentPlatform={currentPlatformKnown ? currentPlatform : undefined}
+                  currentArchitecture={currentArchitectureKnown ? currentArchitecture : undefined}
+                  selectable={selectMode}
+                  selected={selectedIds.includes(sw.id)}
+                  onToggleSelect={handleToggleSelect}
+                />
+              </div>
+            ))}
+          </div>
+          {hasMoreCards && (
+            <div className="grid-more">
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => setRenderLimit((n) => n + CARD_BATCH)}
+              >
+                加载更多（还有 {visibleItems.length - renderedItems.length} 款）
+              </button>
             </div>
-          ))}
-        </div>
+          )}
+        </>
           )}
         </div>
       </div>
