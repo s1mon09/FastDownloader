@@ -875,8 +875,15 @@ a:focus:not(:focus-visible) {
 /* ===== 软件卡片网格 ===== */
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--sp-4);
+}
+
+/* 窄屏放不下三列时退为两列，手机端由下方 640px 断点降为单列 */
+@media (max-width: 1180px) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 /* 网格容器内的 reveal 包装器，让卡片填满 */
@@ -993,11 +1000,11 @@ a:focus:not(:focus-visible) {
 }
 .card-name {
   font-family: var(--font-sans);
-  font-size: 21px;
-  font-weight: 750;
+  font-size: 24px;
+  font-weight: 800;
   color: var(--text-main);
-  line-height: 1.25;
-  letter-spacing: -0.01em;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
 }
 .card-name a {
   color: inherit;

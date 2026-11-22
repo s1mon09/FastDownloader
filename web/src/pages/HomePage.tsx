@@ -701,9 +701,37 @@ export default function HomePage() {
   );
   const hasMoreCards = renderedItems.length < visibleItems.length;
 
+  // 滚动到列表底部自动加载下一批：哨兵进入视口时追加，
+  // 离屏后重新上膛，避免一次把剩余卡片全部加载完。
+  const loadMoreRef = useRef<HTMLDivElement | null>(null);
+  const autoLoadArmedRef = useRef(true);
+
   useEffect(() => {
     setRenderLimit(CARD_BATCH);
+    autoLoadArmedRef.current = true;
   }, [debouncedQuery, category, sortBy, onlyMyPlatform, onlyVerified]);
+
+  useEffect(() => {
+    if (!hasMoreCards) return;
+    const el = loadMoreRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          if (autoLoadArmedRef.current) {
+            autoLoadArmedRef.current = false;
+            setRenderLimit((n) => n + CARD_BATCH);
+          }
+        } else {
+          autoLoadArmedRef.current = true;
+        }
+      }
+    }, { rootMargin: '300px 0px' });
+
+    io.observe(el);
+    return () => io.disconnect();
+  }, [hasMoreCards]);
 
   // 全选当前筛选结果：保留已勾选但不在此次结果中的项，避免切换筛选后丢失选择
   const handleSelectAllVisible = useCallback(() => {
@@ -1108,7 +1136,7 @@ export default function HomePage() {
             ))}
           </div>
           {hasMoreCards && (
-            <div className="grid-more">
+            <div className="grid-more" ref={loadMoreRef}>
               <button
                 type="button"
                 className="btn btn-ghost"
