@@ -419,15 +419,25 @@ interface GitHubJsonCache<T> {
 
 /**
  * GitHub API 的条件 GET：保留最近一次 JSON 和 ETag，未变化时用 304 复用正文。
- * KV 只作为读多写少的缓存，不作为同步游标或并发锁，因此最终一致性不会影响正确性。
+ *
+ * 缓存优先放 Cache API 而不是 KV：定时同步每轮会请求多个 GitHub 地址，
+ * 免费版 KV 每日仅 1000 次写入，放在 KV 会占掉大半额度。
+ * Cache API 按机房缓存，写入不消耗 KV 配额；测试环境没有 caches 时回退到 KV。
  */
 async function fetchGitHubJson<T>(url: string, env: Env): Promise<T> {
   const cacheKey = `sync:github:etag:${encodeURIComponent(url)}`;
+  const cacheUrl = `https://github-etag.internal/${encodeURIComponent(url)}`;
+  const edgeCache = typeof caches !== 'undefined' ? caches.default : undefined;
   let cached: GitHubJsonCache<T> | null = null;
   try {
-    cached = await env.CATALOG_CACHE.get<GitHubJsonCache<T>>(cacheKey, 'json');
+    if (edgeCache) {
+      const hit = await edgeCache.match(cacheUrl);
+      if (hit) cached = (await hit.json()) as GitHubJsonCache<T>;
+    } else {
+      cached = await env.CATALOG_CACHE.get<GitHubJsonCache<T>>(cacheKey, 'json');
+    }
   } catch {
-    // KV 暂时不可用时继续直连 GitHub，不阻断本轮同步。
+    // 缓存暂时不可用时继续直连 GitHub，不阻断本轮同步。
   }
 
   const resp = await fetchWithTimeout(
@@ -443,12 +453,21 @@ async function fetchGitHubJson<T>(url: string, env: Env): Promise<T> {
   const data = (await resp.json()) as T;
   const etag = resp.headers.get('etag');
   if (etag) {
+    const payload = JSON.stringify({ etag, data, cachedAt: new Date().toISOString() } satisfies GitHubJsonCache<T>);
     try {
-      await env.CATALOG_CACHE.put(
-        cacheKey,
-        JSON.stringify({ etag, data, cachedAt: new Date().toISOString() } satisfies GitHubJsonCache<T>),
-        { expirationTtl: 7 * 24 * 60 * 60 },
-      );
+      if (edgeCache) {
+        await edgeCache.put(
+          cacheUrl,
+          new Response(payload, {
+            headers: {
+              'content-type': 'application/json; charset=utf-8',
+              'cache-control': 'public, max-age=604800',
+            },
+          }),
+        );
+      } else {
+        await env.CATALOG_CACHE.put(cacheKey, payload, { expirationTtl: 7 * 24 * 60 * 60 });
+      }
     } catch {
       // ETag 缓存失败不应让已成功取得的 GitHub 数据同步失败。
     }
