@@ -14,8 +14,10 @@
  *   6. 结果写入 KV `catalog:synced:v2`，TTL 25 小时（略大于同步周期）
  *
  * 定时任务采用「分批」推进（见 syncBatch）：单次 cron 只同步一小批条目，
- * 用 KV 游标轮转，避免一次调用发出上百个子请求、超过 Cloudflare 单次调用的
+ * 用游标轮转，避免一次调用发出上百个子请求、超过 Cloudflare 单次调用的
  * 子请求上限，导致处理到中途后剩余条目全部失败（历史故障即为此）。
+ * 游标/健康度/失败记录/重试队列由 SYNC_STORE（SQLite Durable Object）原子维护，
+ * 未绑定该 DO 时回退到下方同名 KV key（本地开发与测试）。
  * syncAll 保留给管理员手动触发全量同步（可能超过单次子请求上限，仅适合小目录）。
  */
 import type { Env, SoftwareEntry, PlatformUrls, VersionSync } from './types';
@@ -72,19 +74,19 @@ const SYNCED_FIELDS = [
 /** 同步目录 TTL：25 小时（略大于每日 cron 周期，确保下次同步前一直有效） */
 const SYNCED_CATALOG_TTL = 25 * 3600;
 /**
- * 分批同步游标 KV key：记录下一批在「可自动同步条目」列表中的起始下标。
+ * 分批同步游标 KV key（仅 SYNC_STORE 未绑定/不可用时的回退路径）。
  * 与快照同 TTL，即使长时间无 cron（如暂停）也会自然失效、下次从 0 重新开始。
  */
 const SYNC_CURSOR_KEY = 'catalog:sync:cursor';
-/** 同步健康度 KV key：记录最近一批结果与整轮完成时间，供状态接口观测是否停滞 */
+/** 同步健康度 KV key（回退路径）：记录最近一批结果与整轮完成时间，供状态接口观测是否停滞 */
 const SYNC_HEALTH_KEY = 'catalog:sync:health';
 /**
- * 条目连续失败记录 KV key：id → { 连续失败次数, 最近错误, 最近失败时间 }。
+ * 条目连续失败记录 KV key（回退路径）：id → { 连续失败次数, 最近错误, 最近失败时间 }。
  * 用于识别「长期失效的上游」（如某 json-api 源永久 404），单批健康度看不到这类问题。
  * 条目一旦同步成功即从记录中移除（连续计数清零）。
  */
 const SYNC_FAILURES_KEY = 'catalog:sync:failures';
-/** 单软件重试队列：失败条目不必等待完整游标轮转即可再次尝试。 */
+/** 单软件重试队列（回退路径）：失败条目不必等待完整游标轮转即可再次尝试。 */
 const SYNC_RETRIES_KEY = 'catalog:sync:retries';
 /** 健康度记录 TTL：7 天（留足时间，长时间停机后仍能查到「上次同步」时间以判定停滞） */
 const SYNC_HEALTH_TTL = 7 * 24 * 3600;
@@ -132,11 +134,6 @@ export async function getSyncState(env: Env): Promise<SyncState> {
     }
   }
   return readKvSyncState(env);
-}
-
-/** 读取当前分批同步游标（供状态接口展示进度；读取失败或非法值按 0 处理） */
-export async function getSyncCursor(env: Env): Promise<number> {
-  return (await getSyncState(env)).cursor;
 }
 
 async function readKvSyncState(env: Env): Promise<SyncState> {
@@ -213,8 +210,13 @@ async function commitSyncBatch(env: Env, commit: SyncBatchCommit): Promise<void>
     try {
       await syncStoreRequest(env, '/commit', 'POST', { mode: 'batch', ...commit });
       return;
-    } catch {
+    } catch (error) {
       // 回退 KV，避免状态丢失；读取路径也会回退到同一份数据。
+      // 只在提交失败时告警（cron 每 10 分钟一次，不会刷屏），便于发现 DO 异常。
+      console.error(
+        '[sync] sync store commit failed; falling back to KV:',
+        error instanceof Error ? error.message : String(error),
+      );
     }
   }
   const previous = await readKvSyncState(env);
@@ -1691,24 +1693,23 @@ export async function syncBatch(
   }
   const total = autoIndices.length;
 
-  // 读取状态（DO 优先，未绑定/失败时回退 KV）；游标非法或越界时从 0 开始，不阻断同步
-  const state = await getSyncState(env);
-  let cursor = 0;
-  if (Number.isFinite(state.cursor) && state.cursor >= 0 && state.cursor < total) {
-    cursor = Math.floor(state.cursor);
-  }
-
-  // 以最近成功快照为底，保证未参与本批的条目保留已知可用版本/链接
-  let baseCatalog = localCatalog;
+  // 同步状态与最近成功快照互不依赖，并行读取，省掉一次跨服务往返。
+  // 快照读取失败时不写回（保留 last-known-good），但本批同步继续执行。
   let canPersistSnapshot = true;
-  try {
-    baseCatalog = await getSyncedCatalogStrict(env, localCatalog);
-  } catch (e) {
+  const snapshotPromise = getSyncedCatalogStrict(env, localCatalog).catch((e: unknown) => {
     canPersistSnapshot = false;
     console.error(
       '[sync] failed to read existing catalog snapshot; skipping snapshot write',
       e instanceof Error ? e.message : String(e),
     );
+    return localCatalog;
+  });
+  const [state, baseCatalog] = await Promise.all([getSyncState(env), snapshotPromise]);
+
+  // 游标非法或越界时从 0 开始，不阻断同步
+  let cursor = 0;
+  if (Number.isFinite(state.cursor) && state.cursor >= 0 && state.cursor < total) {
+    cursor = Math.floor(state.cursor);
   }
   const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(baseCatalog));
 

@@ -69,7 +69,11 @@ sync.use('*', async (c, next) => {
  */
 sync.get('/', async (c) => {
   const local = localCatalog as SoftwareEntry[];
-  const synced = await getSyncedCatalog(c.env, local);
+  // 目录快照与同步状态互不依赖，并行读取以缩短响应时间
+  const [synced, state] = await Promise.all([
+    getSyncedCatalog(c.env, local),
+    getSyncState(c.env),
+  ]);
 
   const items = synced.map((e) => ({
     id: e.id,
@@ -83,7 +87,6 @@ sync.get('/', async (c) => {
   const syncedCount = items.filter((i) => i.lastSyncedAt).length;
   const autoCount = items.filter((i) => i.syncType !== 'static').length;
   // 分批同步进度 / 健康度 / 失败 / 重试：一次读取完整状态（DO 内原子返回）
-  const state = await getSyncState(c.env);
   const cursor = state.cursor;
   // 同步健康度：最近一批结果与整轮完成时间；stale 表示定时同步可能已停滞
   const health = state.health;

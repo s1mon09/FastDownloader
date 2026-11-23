@@ -132,6 +132,21 @@ describe('applyFailuresToState', () => {
     expect(next.retries).toEqual(previous.retries);
     expect(next.failures['manual-app']?.count).toBe(1);
   });
+
+  it('单条同步成功后清理重试项，避免下一批 cron 重复同步', () => {
+    const previous: SyncState = {
+      ...seed(),
+      retries: {
+        'fixed-app': { attempt: 3, nextRetryAt: '2026-11-24T05:00:00.000Z', lastError: 'HTTP 503' },
+      },
+    };
+    const next = applyFailuresToState(previous, {
+      syncedAt: '2026-11-24T00:20:00.000Z',
+      results: [{ id: 'fixed-app', ok: true }],
+    });
+    expect(next.retries['fixed-app']).toBeUndefined();
+    expect(next.failures['fixed-app']).toBeUndefined();
+  });
 });
 
 describe('normalizeSyncState', () => {

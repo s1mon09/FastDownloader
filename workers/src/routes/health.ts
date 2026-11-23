@@ -30,7 +30,7 @@ health.get('/', async (c) => {
   const persistentFailures = derivePersistentFailures(syncState.failures);
 
   // 前端每 60 秒探活一次，外部监控拨测通常也是分钟级：给边缘 15 秒缓存，
-  // 既能把重复探活挡在 KV 之前（本接口每次要读同步健康度与失败记录两个 key），
+  // 既能把重复探活挡在 DO 之前（本接口要读取完整同步状态），
   // 15 秒的滞后对状态徽章和告警判定都可忽略。
   c.header('Cache-Control', 'public, max-age=15, stale-while-revalidate=30');
 

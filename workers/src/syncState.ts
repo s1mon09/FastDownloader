@@ -248,11 +248,22 @@ export function applyBatchToState(previous: SyncState, batch: SyncBatchCommit): 
   };
 }
 
-/** 仅合并失败记录（单条同步路径使用，不触碰游标/健康度/重试队列） */
+/**
+ * 仅合并失败记录（单条同步路径使用，不触碰游标/健康度）。
+ *
+ * 单条同步成功后同时清理该条目的重试项：否则手动修复成功的软件
+ * 仍会被下一批 cron 当作「到期重试」再同步一次，白白消耗上游请求。
+ * 失败时不改动重试队列，避免手动尝试打乱 cron 计算的退避节奏。
+ */
 export function applyFailuresToState(previous: SyncState, commit: SyncFailuresCommit): SyncState {
+  const retries = { ...previous.retries };
+  for (const result of commit.results) {
+    if (result.ok) delete retries[result.id];
+  }
   return {
     ...previous,
     failures: nextFailures(previous.failures, commit.results, commit.syncedAt),
+    retries,
   };
 }
 
