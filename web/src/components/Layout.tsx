@@ -22,13 +22,25 @@ const GITHUB_REPO = 'https://github.com/s1mon09/FastDownloader';
 function FooterSign() {
   const days = Math.max(1, Math.floor((Date.now() - LAUNCH_DATE.getTime()) / 86400000));
   const [stats, setStats] = useState<{ totalDownloads: number; uniqueSoftware: number } | null>(null);
-  const [loaded, setLoaded] = useState(false);
+  const [statsState, setStatsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
   const onToggle = (e: SyntheticEvent<HTMLDetailsElement>) => {
-    if (e.currentTarget.open && !loaded) {
-      setLoaded(true);
-      getGlobalStats().then(setStats).catch(() => {});
+    if (e.currentTarget.open && statsState === 'idle') {
+      setStatsState('loading');
+      getGlobalStats()
+        .then((data) => {
+          setStats(data);
+          setStatsState('ready');
+        })
+        .catch(() => setStatsState('error'));
     }
+  };
+
+  /** 展开后统计尚未返回时给出明确状态，避免用户把占位符误读为「没有数据」 */
+  const statsText = (value: number | undefined, format: (v: number) => string) => {
+    if (statsState === 'loading' || statsState === 'idle') return '加载中…';
+    if (statsState === 'error' || value === undefined) return '暂不可用';
+    return format(value);
   };
 
   return (
@@ -47,11 +59,11 @@ function FooterSign() {
           </li>
           <li>
             <span>累计下载</span>
-            <b>{stats ? stats.totalDownloads.toLocaleString() : '—'}</b>
+            <b>{statsText(stats?.totalDownloads, (v) => v.toLocaleString())}</b>
           </li>
           <li>
             <span>收录软件</span>
-            <b>{stats ? stats.uniqueSoftware : '—'}</b>
+            <b>{statsText(stats?.uniqueSoftware, (v) => String(v))}</b>
           </li>
         </ul>
         <a className="author-link" href={GITHUB_REPO} target="_blank" rel="noreferrer">
