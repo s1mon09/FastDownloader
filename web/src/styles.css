@@ -10631,6 +10631,8 @@ mark.hl {
   max-width: none;
   margin: 0;
 }
+.hero-block .home-device-disclosure { order: 2; }
+.hero-block .home-quick-actions { order: 3; }
 .search-hero .search-input {
   height: 56px;
   border-radius: 12px;

@@ -1152,6 +1152,12 @@ export default function HomePage() {
       </div>
 
       {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
+      {!query && !category && <TopRanking items={topRanked} />}
+
+      <div className="home-status-wrap reveal" style={{ animationDelay: '300ms' }}>
+        <StatusDashboard />
+      </div>
+
       <HomePersonalActivity
         visible={!query && !category}
         favorites={favorites}
@@ -1176,12 +1182,6 @@ export default function HomePage() {
           setRecentViews(getRecentViews());
         }}
       />
-
-      {!query && !category && <TopRanking items={topRanked} />}
-
-      <div className="home-status-wrap reveal" style={{ animationDelay: '300ms' }}>
-        <StatusDashboard />
-      </div>
 
       {/* 批量下载：已选提示条 + 逐个发起的下载队列 */}
       {selectMode && selectedIds.length > 0 && (

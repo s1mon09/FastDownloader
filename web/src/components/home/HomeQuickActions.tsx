@@ -57,15 +57,6 @@ export default function HomeQuickActions({
         >
           <span aria-hidden="true">⇩</span> {selectMode ? '退出批量选择' : '批量下载'}
         </button>
-        <button
-          type="button"
-          className="home-action-chip"
-          disabled={!canDiscover}
-          onClick={onDiscover}
-          title="从可用软件中随机挑选一款"
-        >
-          <span aria-hidden="true">✳</span> 随机发现
-        </button>
         <Link className="home-action-chip home-action-link" to="/updates">
           <span aria-hidden="true">↻</span> 最近更新
         </Link>
@@ -78,6 +69,15 @@ export default function HomeQuickActions({
         <Link className="home-action-chip home-action-link" to="/status">
           <span aria-hidden="true">◉</span> 镜像状态
         </Link>
+        <button
+          type="button"
+          className="home-action-chip"
+          disabled={!canDiscover}
+          onClick={onDiscover}
+          title="从可用软件中随机挑选一款"
+        >
+          <span aria-hidden="true">✳</span> 随机发现
+        </button>
       </div>
     </section>
   );
