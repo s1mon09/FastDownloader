@@ -375,6 +375,11 @@ export interface Env {
   CATALOG_CACHE: KVNamespace;
   /** SQLite-backed Durable Object：原子维护下载统计与失效反馈；legacy 阶段协调安全迁移。 */
   AGGREGATE_STORE: DurableObjectNamespace;
+  /**
+   * SQLite-backed Durable Object：原子维护定时同步状态（游标/健康度/失败记录/重试队列）。
+   * 未绑定时同步器回退到旧 KV key，便于本地开发与单元测试。
+   */
+  SYNC_STORE?: DurableObjectNamespace;
   /** GitHub Personal Access Token（用于 Releases API 提升速率限制到 5000/h，未配置时为匿名 60/h） */
   GITHUB_TOKEN?: string;
   /** 同步触发密钥（手动调用 /api/sync 时需携带的 Bearer token） */

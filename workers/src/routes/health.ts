@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env, SoftwareEntry } from '../types';
 import { APP_VERSION } from '../version';
 import catalogData from '../data/catalog.json';
-import { getSyncHealth, getSyncFailures, derivePersistentFailures } from '../sync';
+import { getSyncState, derivePersistentFailures } from '../sync';
 
 /**
  * 健康检查路由
@@ -20,13 +20,14 @@ const STALE_MS = 25 * 60 * 1000;
 
 health.get('/', async (c) => {
   const catalog = catalogData as SoftwareEntry[];
-  // 同步健康度：cron 若停止推进，lastBatchAt 会逐渐变旧，据此判定停滞
-  const syncHealth = await getSyncHealth(c.env);
+  // 同步状态：一次读取游标/健康度/失败记录（DO 内原子返回）
+  const syncState = await getSyncState(c.env);
+  const syncHealth = syncState.health;
   const stale =
     !syncHealth?.lastBatchAt
     || Date.now() - new Date(syncHealth.lastBatchAt).getTime() > STALE_MS;
   // 持续失效条目从连续失败记录实时派生（手动修复后立即反映）
-  const persistentFailures = derivePersistentFailures(await getSyncFailures(c.env));
+  const persistentFailures = derivePersistentFailures(syncState.failures);
 
   // 前端每 60 秒探活一次，外部监控拨测通常也是分钟级：给边缘 15 秒缓存，
   // 既能把重复探活挡在 KV 之前（本接口每次要读同步健康度与失败记录两个 key），

@@ -240,3 +240,5 @@ export default {
 
 // Wrangler binds this exported class as the SQLite-backed Durable Object namespace.
 export { AggregateStore } from './aggregateStore';
+// 同步状态 DO：游标/健康度/失败记录/重试队列的原子读写边界。
+export { SyncStore } from './syncStore';

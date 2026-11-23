@@ -5,9 +5,7 @@ import { APP_VERSION } from '../version';
 import {
   derivePersistentFailures,
   getSyncedCatalog,
-  getSyncFailures,
-  getSyncRetries,
-  getSyncHealth,
+  getSyncState,
 } from '../sync';
 import { getMirrorHealth } from '../mirrorHealth';
 import { getReportsForDisplay, isReportActive, reportHideThreshold } from '../reportStore';
@@ -63,16 +61,17 @@ statusSummary.get('/', async (c) => {
   const now = Date.now();
   // compact=1：首页只需要汇总数字，省掉逐镜像样本、7 日趋势与事件流，响应体积大幅下降
   const compact = c.req.query('compact') === '1';
-  const [syncedCatalog, syncHealth, syncFailures, retryQueue, mirror24, mirror7, reports, indexnow] = await Promise.all([
+  const [syncedCatalog, syncState, mirror24, mirror7, reports, indexnow] = await Promise.all([
     getSyncedCatalog(c.env, catalog),
-    getSyncHealth(c.env),
-    getSyncFailures(c.env),
-    getSyncRetries(c.env),
+    getSyncState(c.env),
     getMirrorHealth(c.env, 24),
     compact ? Promise.resolve({ updatedAt: null, data: [] }) : getMirrorHealth(c.env, 168),
     getReportsForDisplay(c.env),
     readIndexNowStatus(c.env),
   ]);
+  const syncHealth = syncState.health;
+  const syncFailures = syncState.failures;
+  const retryQueue = syncState.retries;
 
   const persistentFailures = derivePersistentFailures(syncFailures);
   const synced = syncedCatalog.filter((item) => item.lastSyncedAt).length;

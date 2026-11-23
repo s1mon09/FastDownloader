@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
 import localCatalog from '../data/catalog.json';
-import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncCursor, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
+import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncState, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
 import { submitChangedSoftware } from '../indexnow';
 import { recordUpdateStream } from '../updateStream';
 import type { SoftwareEntry } from '../types';
@@ -82,16 +82,17 @@ sync.get('/', async (c) => {
 
   const syncedCount = items.filter((i) => i.lastSyncedAt).length;
   const autoCount = items.filter((i) => i.syncType !== 'static').length;
-  // 分批同步进度：cursor 为下一批起点，用于观测定时任务是否在正常轮转推进
-  const cursor = await getSyncCursor(c.env);
+  // 分批同步进度 / 健康度 / 失败 / 重试：一次读取完整状态（DO 内原子返回）
+  const state = await getSyncState(c.env);
+  const cursor = state.cursor;
   // 同步健康度：最近一批结果与整轮完成时间；stale 表示定时同步可能已停滞
-  const health = await getSyncHealth(c.env);
+  const health = state.health;
   const STALE_MS = 25 * 60 * 1000; // cron 每 10 分钟一次，超过 ~25 分钟未跑视为停滞
   const stale =
     !health?.lastBatchAt || Date.now() - new Date(health.lastBatchAt).getTime() > STALE_MS;
   // 持续失效条目从连续失败记录实时派生（手动单条修复后立即反映）
-  const persistentFailures = derivePersistentFailures(await getSyncFailures(c.env));
-  const retryQueue = await getSyncRetries(c.env);
+  const persistentFailures = derivePersistentFailures(state.failures);
+  const retryQueue = state.retries;
   const retries = Object.entries(retryQueue)
     .map(([id, retry]) => ({
       id,
@@ -128,16 +129,13 @@ sync.get('/:id', async (c) => {
   const item = local.find((entry) => entry.id === id);
   if (!item) return c.json({ error: 'not_found', message: `Software not found: ${id}` }, 404);
 
-  const [retryQueue, failureMap] = await Promise.all([
-    getSyncRetries(c.env),
-    getSyncFailures(c.env),
-  ]);
+  const state = await getSyncState(c.env);
   const payload = {
     id: item.id,
     name: item.name,
     syncType: item.versionSync?.type ?? 'static',
-    retry: retryQueue[id] ?? null,
-    persistentFailure: failureMap[id] ?? null,
+    retry: state.retries[id] ?? null,
+    persistentFailure: state.failures[id] ?? null,
   };
   const etag = createWeakEtag([payload]);
   c.header('ETag', etag);

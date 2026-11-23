@@ -53,10 +53,21 @@ id = "15c9157a3d5c4195a4349ac128b8f407"
 name = "AGGREGATE_STORE"
 class_name = "AggregateStore"
 
+# SQLite-backed 同步状态：游标/健康度/失败记录/重试队列每 10 分钟变化一次，
+# 放在单个 DO 内原子读写，避免每批 4 次 KV 读写与读改写竞态。
+[[durable_objects.bindings]]
+name = "SYNC_STORE"
+class_name = "SyncStore"
+
 # 仅创建全新 SQLite namespace；旧统计与反馈数据由受保护的 migration API 导入，不会自动清空 KV。
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["AggregateStore"]
+
+# 新增同步状态对象；从空状态开始，无需导入 KV 旧值（下一批 cron 即重建健康度）。
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["SyncStore"]
 
 # Analytics Engine 数据集绑定：接收前端 RUM（Core Web Vitals）数据点。
 # 未绑定时 /api/rum 自动降级为写日志，不影响可用性。
