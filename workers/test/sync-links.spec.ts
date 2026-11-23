@@ -86,6 +86,7 @@ function stubFetch(version: string, sizesByMarker: Record<string, number> = {}) 
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe('同步时用模板重建下载链接', () => {
@@ -119,6 +120,9 @@ describe('同步时用模板重建下载链接', () => {
   });
 
   it('版本号已更新但链接停留在旧版本的遗留快照，会在下一轮同步中自动修正', async () => {
+    // 固定到「整点刷新窗口之外」：链接修正必须本身触发写回，而不是碰巧撞上每小时一次的刷新。
+    vi.spyOn(Date, 'now').mockReturnValue(Date.parse('2026-11-23T15:25:00Z'));
+
     const kv = createKvMock();
     const env = createEnv(kv);
     const local = [buildEntry('2.0.0')];
