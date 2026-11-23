@@ -1779,11 +1779,20 @@ export async function syncBatch(
   const cycleCompleted = total > 0 && nextCursor === 0;
 
   if (canPersistSnapshot) {
-    // 快照体积大，且大部分批次没有版本变化：仅在版本变化时立即写回，
+    // 快照体积大，且大部分批次没有版本变化：仅在版本或下载链接发生变化时立即写回，
     // 其余情况每小时刷新一次校验时间，避免每 10 分钟消耗一次 KV 写入。
-    const changedVersions = results.some((r) => r.ok && r.newVersion !== r.oldVersion);
+    // 链接变化也必须落盘：历史快照可能「版本已是新值、链接仍停在旧版本」，
+    // 若只在版本变化时写入，这类修正会一直留在内存里，直到下一个整点窗口才持久化。
+    const changedEntries = results.some((r) => {
+      if (!r.ok) return false;
+      if (r.newVersion !== r.oldVersion) return true;
+      const index = indexById.get(r.id);
+      if (index === undefined) return false;
+      return JSON.stringify(baseCatalog[index]?.platformUrls ?? null)
+        !== JSON.stringify(workCatalog[index]?.platformUrls ?? null);
+    });
     const hourlyRefresh = Math.floor(Date.now() / 600_000) % 6 === 0;
-    if (success > 0 && (changedVersions || hourlyRefresh)) {
+    if (success > 0 && (changedEntries || hourlyRefresh)) {
       try {
         await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
           expirationTtl: SYNCED_CATALOG_TTL,
