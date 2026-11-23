@@ -227,11 +227,14 @@ export default {
       })(),
     );
     // 独立记录镜像状态；探测失败不影响目录同步任务。
-    ctx.waitUntil(
-      recordMirrorHealth(env).catch((error) => {
-        console.error('[cron] mirror health failed:', error instanceof Error ? error.message : String(error));
-      }),
-    );
+    // 每 20 分钟记录一次（两个 10 分钟槽位），继续保持免费版 KV 写入额度。
+    if (Math.floor(Date.now() / 600_000) % 2 === 0) {
+      ctx.waitUntil(
+        recordMirrorHealth(env).catch((error) => {
+          console.error('[cron] mirror health failed:', error instanceof Error ? error.message : String(error));
+        }),
+      );
+    }
   },
 };
 

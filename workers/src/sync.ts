@@ -1779,8 +1779,11 @@ export async function syncBatch(
   const cycleCompleted = total > 0 && nextCursor === 0;
 
   if (canPersistSnapshot) {
-    // 本批无任何成功条目时，合并后的目录与旧快照内容一致，跳过写回以节省 KV 写。
-    if (success > 0) {
+    // 快照体积大，且大部分批次没有版本变化：仅在版本变化时立即写回，
+    // 其余情况每小时刷新一次校验时间，避免每 10 分钟消耗一次 KV 写入。
+    const changedVersions = results.some((r) => r.ok && r.newVersion !== r.oldVersion);
+    const hourlyRefresh = Math.floor(Date.now() / 600_000) % 6 === 0;
+    if (success > 0 && (changedVersions || hourlyRefresh)) {
       try {
         await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
           expirationTtl: SYNCED_CATALOG_TTL,
