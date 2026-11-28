@@ -1502,7 +1502,10 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
  * 用 KV 绑定而非 env 作为 WeakMap 键：Worker 的 env 对象可能按请求重建，
  * 但同一 isolate 内的绑定实例通常稳定，这样即使 env 重建也能命中缓存。
  */
-const SYNCED_MEMORY_TTL_MS = 30_000;
+// 5 分钟：快照只在 cron 批次中更新（15 分钟一轮），更长的 isolate 级缓存
+// 可把「每次请求读一次 KV 快照」降为「每个 isolate 每 5 分钟一次」，
+// 显著减少免费版每日 KV 读取；迟滞上限与目录接口 5 分钟边缘缓存一致。
+const SYNCED_MEMORY_TTL_MS = 5 * 60_000;
 const syncedCatalogMemory = new WeakMap<object, { at: number; data: SoftwareEntry[] }>();
 
 function syncedCacheKey(env: Env): object | null {

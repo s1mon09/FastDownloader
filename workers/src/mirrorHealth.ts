@@ -39,6 +39,18 @@ interface StoredMirrorHealth {
   cursor?: number;
 }
 
+/**
+ * isolate 级读缓存：状态每 30 分钟才写入一次，60 秒内存缓存可吸收
+ * /api/mirror-health 与状态摘要的重复读取，减少 KV 读取次数。
+ */
+const STORED_MEMORY_TTL_MS = 60_000;
+const storedMemory = new WeakMap<object, { at: number; data: StoredMirrorHealth }>();
+
+function memoryKey(env: Env): object | null {
+  const kv = env.CATALOG_CACHE as unknown;
+  return kv && typeof kv === 'object' ? (kv as object) : null;
+}
+
 export interface MirrorHealthSummary extends StoredMirrorSeries {
   availability: number | null;
   averageLatency: number | null;
@@ -98,6 +110,10 @@ async function probe(url: string): Promise<MirrorHealthPoint> {
 }
 
 async function readStored(env: Env): Promise<StoredMirrorHealth> {
+  const key = memoryKey(env);
+  const memo = key ? storedMemory.get(key) : undefined;
+  if (memo && Date.now() - memo.at < STORED_MEMORY_TTL_MS) return memo.data;
+
   try {
     const value = await env.CATALOG_CACHE.get(KV_KEY, 'json');
     if (!value || typeof value !== 'object') return { updatedAt: '', series: [] };
@@ -128,11 +144,13 @@ async function readStored(env: Env): Promise<StoredMirrorHealth> {
           return [{ id: candidate.id, name: candidate.name, url: candidate.url, samples }];
         })
       : [];
-    return {
+    const stored: StoredMirrorHealth = {
       updatedAt: typeof data.updatedAt === 'string' ? data.updatedAt : '',
       series,
       cursor: typeof data.cursor === 'number' && Number.isFinite(data.cursor) ? data.cursor : 0,
     };
+    if (key) storedMemory.set(key, { at: Date.now(), data: stored });
+    return stored;
   } catch {
     return { updatedAt: '', series: [] };
   }
@@ -169,6 +187,9 @@ export async function recordMirrorHealth(env: Env): Promise<void> {
     KV_KEY,
     JSON.stringify({ updatedAt: new Date().toISOString(), series, cursor }),
   );
+  // 写入后失效本 isolate 的读缓存，保证状态页立即看到新样本
+  const key = memoryKey(env);
+  if (key) storedMemory.delete(key);
 }
 
 function percentile(values: number[], percentileRank: number): number | null {

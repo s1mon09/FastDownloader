@@ -183,7 +183,9 @@ gh.get('/', async (c) => {
     targetHost === 'codeload.github.com'
     || targetHost === 'release-assets.githubusercontent.com'
     || targetHost === 'objects.githubusercontent.com';
-  const cacheTtl = immutableAsset ? 3600 : 600;
+  // GitHub Release 资产与 codeload 归档内容不可变，直接缓存 24 小时；
+  // 其余（raw 分支文件等）可能变动，保持 10 分钟。
+  const cacheTtl = immutableAsset ? 86400 : 600;
 
   const responseHeaders: Record<string, string> = {
     'Content-Type': contentType,

@@ -733,6 +733,10 @@ download.get('/:softwareId', async (c) => {
         c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch((error) => {
           console.error('[stats] redirected download counter write failed:', error instanceof Error ? error.message : String(error));
         }));
+        // 允许客户端（浏览器/下载器）缓存这条 302 五分钟：
+        // 多线程下载器会为每个分块重复请求同一 URL，缓存重定向后，
+        // 后续分块直接连镜像站，不再反复触发 Worker 探测与中转。
+        c.header('Cache-Control', 'public, max-age=300');
         return c.redirect(target, 302);
       }
     }
@@ -778,12 +782,15 @@ download.get('/:softwareId', async (c) => {
     // filename 已经过 sanitizeFilename 清洗（移除 CR/LF/Tab/引号/路径分隔符）
     // 同时提供 RFC 5987 编码的 filename* 以支持非 ASCII 字符
     'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-    // public：同一版本的下载 URL 在下次 cron 同步前不变，安装包本身不可变，
-    // 给边缘 30 分钟缓存后，热门软件的重复下载由 Workers Cache 直接返回——
-    // 不执行 Worker、不消耗中转带宽、不计入每日请求额度。
+    // 安装包本身不可变：URL 里带当前版本号（如 python-3.14.8-amd64.exe）时
+    // 直接给 24 小时 immutable，热门版本一天内的重复下载几乎全部由边缘缓存返回，
+    // 不执行 Worker、不计入每日请求额度；滚动下载地址（/latest、/stable）内容会变，
+    // 仍保持 30 分钟缓存。
     // 代价：缓存命中不执行 Worker，该次下载不计入统计（首次与回源后的下载仍会计）。
     // 国内 302 重定向分支不受影响：重定向依赖实时探测结果，保持不缓存。
-    'Cache-Control': 'public, max-age=1800, stale-while-revalidate=600',
+    'Cache-Control': software.version && downloadUrl.includes(software.version)
+      ? 'public, max-age=86400, immutable'
+      : 'public, max-age=1800, stale-while-revalidate=600',
     'Accept-Ranges': 'bytes',
     // 暴露 Content-Disposition 给前端 JS 读取（跨域时默认不可见）
     'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length, Content-Range',

@@ -16,7 +16,9 @@ const REPORTS_KEY = 'reports:v1';
 const REPORTS_TTL = 86400 * 180;
 const DEFAULT_HIDE_THRESHOLD = 5;
 const MAX_IDENTITIES = 200;
-const REPORTS_MEMORY_TTL_MS = 30_000;
+// 2 分钟：上报状态只影响「暂不可用」标记，无需秒级一致；
+// 拉长 isolate 级缓存可显著减少目录/详情接口的 KV 读取。
+const REPORTS_MEMORY_TTL_MS = 2 * 60_000;
 const EMPTY_REPORTS: ReportsV1 = { software: {} };
 
 /** 单个软件的上报记录 */

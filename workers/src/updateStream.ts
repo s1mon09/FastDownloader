@@ -12,6 +12,19 @@ const KV_KEY = 'update-stream:v1';
 /** 事件流保留上限，足够覆盖一整天的高频同步 */
 const MAX_EVENTS = 60;
 
+/**
+ * isolate 级读缓存：/api/stream 每 3 分钟轮询一次、边缘缓存 60 秒，
+ * 再加一层 60 秒内存缓存可把同一 isolate 的 KV 读取降到每分钟最多一次。
+ * 以 KV 绑定对象为键，避免测试/多 env 之间串数据。
+ */
+const MEMORY_TTL_MS = 60_000;
+const snapshotMemory = new WeakMap<object, { at: number; data: UpdateStreamSnapshot }>();
+
+function memoryKey(env: Env): object | null {
+  const kv = env.CATALOG_CACHE as unknown;
+  return kv && typeof kv === 'object' ? (kv as object) : null;
+}
+
 export interface UpdateEvent {
   /** 软件 id */
   id: string;
@@ -50,6 +63,10 @@ function isUpdateEvent(value: unknown): value is UpdateEvent {
 
 /** 读取事件流；KV 不可用或数据损坏时返回空流，调用方无需额外容错 */
 export async function readUpdateStream(env: Env): Promise<UpdateStreamSnapshot> {
+  const key = memoryKey(env);
+  const memo = key ? snapshotMemory.get(key) : undefined;
+  if (memo && Date.now() - memo.at < MEMORY_TTL_MS) return memo.data;
+
   try {
     const raw = await env.CATALOG_CACHE.get(KV_KEY, 'json');
     if (!raw || typeof raw !== 'object') return { updatedAt: '', events: [] };
@@ -57,7 +74,7 @@ export async function readUpdateStream(env: Env): Promise<UpdateStreamSnapshot> 
     const events = Array.isArray(data.events)
       ? data.events.filter(isUpdateEvent)
       : [];
-    return {
+    const snapshot: UpdateStreamSnapshot = {
       updatedAt: typeof data.updatedAt === 'string'
         && data.updatedAt.length <= 40
         && (data.updatedAt === '' || Number.isFinite(Date.parse(data.updatedAt)))
@@ -65,6 +82,8 @@ export async function readUpdateStream(env: Env): Promise<UpdateStreamSnapshot> 
         : '',
       events: events.slice(0, MAX_EVENTS),
     };
+    if (key) snapshotMemory.set(key, { at: Date.now(), data: snapshot });
+    return snapshot;
   } catch {
     return { updatedAt: '', events: [] };
   }
@@ -109,6 +128,9 @@ export async function recordUpdateStream(
   const events = [...fresh, ...previous.events].slice(0, MAX_EVENTS);
   try {
     await env.CATALOG_CACHE.put(KV_KEY, JSON.stringify({ updatedAt: at, events }));
+    // 写入后立即失效本 isolate 的读缓存，避免 API 返回旧快照
+    const key = memoryKey(env);
+    if (key) snapshotMemory.delete(key);
   } catch (err) {
     console.warn('[stream] write failed:', err instanceof Error ? err.message : String(err));
     return 0;
