@@ -3,6 +3,7 @@ import type { Env, SoftwareEntry } from '../types';
 import { APP_VERSION } from '../version';
 import catalogData from '../data/catalog.json';
 import { getSyncState, derivePersistentFailures } from '../sync';
+import { githubLimitedUntil, isGitHubLimited } from '../githubLimit';
 
 /**
  * 健康检查路由
@@ -15,8 +16,8 @@ import { getSyncState, derivePersistentFailures } from '../sync';
  */
 const health = new Hono<{ Bindings: Env }>();
 
-/** 定时同步超过该时长未运行即视为停滞（cron 每 10 分钟一次，留足冗余） */
-const STALE_MS = 25 * 60 * 1000;
+/** 定时同步超过该时长未运行即视为停滞（cron 每 15 分钟一次，留足冗余） */
+const STALE_MS = 35 * 60 * 1000;
 
 health.get('/', async (c) => {
   const catalog = catalogData as SoftwareEntry[];
@@ -62,6 +63,15 @@ health.get('/', async (c) => {
       cyclesCompleted: syncHealth?.cyclesCompleted ?? 0,
       // 连续失败达阈值的条目（长期失效上游）
       persistentFailures,
+      // GitHub 配额诊断：未配置 GITHUB_TOKEN 时匿名配额仅 60/h，
+      // 共享出口 IP 很容易被同步任务打满，是历史版本/版本同步间歇失败的常见原因。
+      github: {
+        tokenConfigured: Boolean(c.env.GITHUB_TOKEN),
+        rateLimited: isGitHubLimited(),
+        limitedUntil: isGitHubLimited()
+          ? new Date(githubLimitedUntil()).toISOString()
+          : null,
+      },
     },
     timestamp: new Date().toISOString(),
   });

@@ -175,9 +175,19 @@ gh.get('/', async (c) => {
   const upstreamContentType = upstream.headers.get('Content-Type') ?? 'application/octet-stream';
   const contentType = inline ? 'text/plain; charset=utf-8' : upstreamContentType;
 
+  // 缓存策略：Release 资产与源码归档的内容不可变（URL 含 tag/commit），可放心长缓存；
+  // 命中 Workers Cache 的请求由边缘直接返回、不执行 Worker，能显著节省每日请求额度。
+  // raw 文本内容可变，保持短缓存。
+  const targetHost = new URL(target).hostname;
+  const immutableAsset =
+    targetHost === 'codeload.github.com'
+    || targetHost === 'release-assets.githubusercontent.com'
+    || targetHost === 'objects.githubusercontent.com';
+  const cacheTtl = immutableAsset ? 3600 : 600;
+
   const responseHeaders: Record<string, string> = {
     'Content-Type': contentType,
-    'Cache-Control': 'public, max-age=600',
+    'Cache-Control': `public, max-age=${cacheTtl}`,
     'Accept-Ranges': 'bytes',
     'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length, Content-Range',
   };

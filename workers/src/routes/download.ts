@@ -37,7 +37,7 @@ import { resolveHistoricalVersionUrl } from '../versionAssets';
  * - 国内客户端提速：当 `cf.country === 'CN'` 且候选源含可重定向镜像站（华为云 / 腾讯云）时，探测后
  *   302 重定向到该镜像站，绕开 Worker 中转；未命中则回退流式代理
  * - 并行竞争：官方源 → 华为云 / 南京大学 / 清华 TUNA / 阿里云 / 腾讯云镜像，首个返回 2xx/206 的源胜出，其余立即取消
- * - 设置 Content-Disposition: attachment、Cache-Control: private, max-age=86400、正确的 Content-Type
+ * - 设置 Content-Disposition: attachment、Cache-Control: public, max-age=1800、正确的 Content-Type
  * - 透传 Range 请求头支持断点续传（透传上游 206 Partial Content 状态码）
  * - 所有源均失败返回 502，单源响应头超时（8s）触发取消
  */
@@ -778,8 +778,12 @@ download.get('/:softwareId', async (c) => {
     // filename 已经过 sanitizeFilename 清洗（移除 CR/LF/Tab/引号/路径分隔符）
     // 同时提供 RFC 5987 编码的 filename* 以支持非 ASCII 字符
     'Content-Disposition': `attachment; filename="${filename}"; filename*=UTF-8''${encodeURIComponent(filename)}`,
-    // private：仅供浏览器缓存，禁止 Cloudflare 边缘（共享缓存）缓存安装包，避免大文件占满边缘缓存
-    'Cache-Control': 'private, max-age=86400',
+    // public：同一版本的下载 URL 在下次 cron 同步前不变，安装包本身不可变，
+    // 给边缘 30 分钟缓存后，热门软件的重复下载由 Workers Cache 直接返回——
+    // 不执行 Worker、不消耗中转带宽、不计入每日请求额度。
+    // 代价：缓存命中不执行 Worker，该次下载不计入统计（首次与回源后的下载仍会计）。
+    // 国内 302 重定向分支不受影响：重定向依赖实时探测结果，保持不缓存。
+    'Cache-Control': 'public, max-age=1800, stale-while-revalidate=600',
     'Accept-Ranges': 'bytes',
     // 暴露 Content-Disposition 给前端 JS 读取（跨域时默认不可见）
     'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length, Content-Range',

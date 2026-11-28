@@ -135,6 +135,8 @@ app.route('/api/health', health);
 
 // 根路径说明
 app.get('/', (c) => {
+  // 静态服务信息：公开长缓存，扫描器/探测流量在边缘直接返回，不唤醒 Worker
+  c.header('Cache-Control', 'public, max-age=600');
   return c.json({
     name: 'mirror-download-platform',
     version: APP_VERSION,
@@ -192,7 +194,7 @@ app.onError((err, c) => {
  * 用游标轮转（状态存于 SYNC_STORE Durable Object），多轮即可覆盖全部条目。
  * 相比一次同步全部条目，单次调用的子请求数会稳定保持在较低水平，避免超过
  * Cloudflare 单次调用的子请求上限导致后半段条目全部失败。
- * 在 wrangler.toml 中配置 triggers.crons（如每 10 分钟一次）。
+ * 在 wrangler.toml 中配置 triggers.crons（如每 15 分钟一次）。
  *
  * 使用 waitUntil 确保 cron 执行不阻塞事件返回。
  */
@@ -227,8 +229,9 @@ export default {
       })(),
     );
     // 独立记录镜像状态；探测失败不影响目录同步任务。
-    // 每 20 分钟记录一次（两个 10 分钟槽位），继续保持免费版 KV 写入额度。
-    if (Math.floor(Date.now() / 600_000) % 2 === 0) {
+    // 每 30 分钟记录一次（逢 :00/:30 的 cron），控制 KV 写入与子请求消耗；
+    // 与批大小 8 的同步批次叠加后，单次调用子请求最坏约 32+6 个，仍低于上限 50。
+    if (new Date().getUTCMinutes() % 30 === 0) {
       ctx.waitUntil(
         recordMirrorHealth(env).catch((error) => {
           console.error('[cron] mirror health failed:', error instanceof Error ? error.message : String(error));

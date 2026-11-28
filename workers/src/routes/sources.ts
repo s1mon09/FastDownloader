@@ -36,6 +36,7 @@ import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 import { resolveHistoricalVersionUrl } from '../versionAssets';
 import { fetchAllowedDownloadUrl, resolveDownloadUrl } from './download';
+import { cachedJsonGet, cachedJsonPut } from '../edgeCache';
 
 const sources = new Hono<{ Bindings: Env }>();
 
@@ -43,10 +44,16 @@ const catalog = catalogData as SoftwareEntry[];
 
 /** 结果缓存时间（秒）：同一软件/平台/架构在 10 分钟内复用探测结果 */
 const CACHE_TTL_SECONDS = 600;
+/**
+ * 探测结果缓存策略：Cache API 存 10 分钟（不消耗 KV 写入配额）。
+ * 探测本身要对多个外部源发子请求，成本高；结果 10 分钟内本来就不变，
+ * 直接让 Workers Cache 在边缘返回（命中时不执行 Worker），省掉重复探测。
+ */
+const SOURCE_HEALTH_CACHE_CONTROL = 'public, max-age=300, stale-while-revalidate=600';
 /** 单源探测超时（毫秒） */
 const PROBE_TIMEOUT_MS = 4500;
 /** 缓存键前缀（结构变更时提升版本，避免旧缓存缺少新增字段） */
-const CACHE_PREFIX = 'source-health:v3:';
+const CACHE_PREFIX = 'source-health:v4:';
 /** 每次请求最多探测 6 个已配置源，避免公开接口放大为大规模并发扫描。 */
 const MAX_CANDIDATES = 6;
 /** 候选源探测的最大并发数。 */
@@ -203,13 +210,9 @@ sources.get('/:softwareId', async (c) => {
   const probeVersion = historical ? requestedVersion : version;
   const cacheKey = `${CACHE_PREFIX}${software.id}:${platform}:${architecture ?? 'auto'}:${probeVersion}`;
 
-  let cachedBody: unknown = null;
-  try {
-    cachedBody = await c.env.CATALOG_CACHE?.get(cacheKey, 'json');
-  } catch {
-    /* KV 读取失败时按未命中处理 */
-  }
+  const cachedBody = await cachedJsonGet<Record<string, unknown>>(cacheKey, c.env);
   if (cachedBody) {
+    c.header('Cache-Control', SOURCE_HEALTH_CACHE_CONTROL);
     return c.json({ ...(cachedBody as Record<string, unknown>), cached: true });
   }
 
@@ -228,6 +231,7 @@ sources.get('/:softwareId', async (c) => {
     downloadUrl = resolveDownloadUrl(software, platform, architecture);
   }
   if (!downloadUrl) {
+    c.header('Cache-Control', SOURCE_HEALTH_CACHE_CONTROL);
     return c.json({
       id: software.id,
       platform,
@@ -265,13 +269,8 @@ sources.get('/:softwareId', async (c) => {
     checkedAt: new Date().toISOString(),
     sources: results,
   };
-  try {
-    await c.env.CATALOG_CACHE?.put(cacheKey, JSON.stringify(body), {
-      expirationTtl: CACHE_TTL_SECONDS,
-    });
-  } catch {
-    /* 缓存写入失败不影响本次结果返回 */
-  }
+  await cachedJsonPut(cacheKey, body, CACHE_TTL_SECONDS, c.env);
+  c.header('Cache-Control', SOURCE_HEALTH_CACHE_CONTROL);
   return c.json({ ...body, cached: false });
 });
 

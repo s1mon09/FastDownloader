@@ -4,6 +4,7 @@ import CopyButton from './CopyButton';
 import PlatformAutoHint from './PlatformAutoHint';
 import Explainer, { SectionExplainer } from './Explainer';
 import { getCatalog } from '../api';
+import { readCachedCatalog } from '../catalogCache';
 import type { SoftwareEntry, Platform } from '../types';
 import { detectPlatform, PLATFORM_LABELS_FULL } from '../platform';
 
@@ -71,6 +72,13 @@ export default function ChecksumVerifier() {
 
   // 加载软件目录；失败时静默降级为「手动粘贴校验和」
   useEffect(() => {
+    // 复用首页写入的会话缓存，避免重复请求 /api/catalog
+    const cached = readCachedCatalog();
+    if (cached && cached.length > 0) {
+      setCatalog(cached);
+      setLoading(false);
+      return;
+    }
     let cancelled = false;
     getCatalog()
       .then((data) => {

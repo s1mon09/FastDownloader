@@ -424,7 +424,8 @@ function buildSpec(origin: string) {
           summary: '实时版本更新流（SSE）',
           description:
             '连接后先收到 `snapshot` 事件（最近 60 条版本变化），之后每 5 秒推送新增的 `update` 事件；'
-            + '单条连接最长 90 秒，结束后客户端会自动重连。`?once=1` 只返回快照后立即结束。',
+            + '前端以 `?once=1` 轮询该接口（响应带 60 秒边缘缓存）。不带 `once` 时为 SSE 长连接：'
+            + '单条连接最长 90 秒，结束后客户端会自动重连。',
           parameters: [
             {
               name: 'once',

@@ -194,11 +194,11 @@ export default function Layout() {
     // 仅在页面可见时轮询：后台标签页的定时请求会被浏览器冻结/取消，
     // 在控制台留下一串无意义的 ERR_ABORTED / ERR_CONNECTION_CLOSED。
     // 回到前台时由下面的 visibilitychange 立即补测，状态不会滞后。
-    // 60 秒一次足够及时发现断连；配合服务端 15 秒边缘缓存，
+    // 120 秒一次足够及时发现断连；配合服务端 15 秒边缘缓存，
     // 重复探活基本不会穿透到 KV，也减少标签页长期挂着的请求量。
     const timer = window.setInterval(() => {
       if (document.visibilityState === 'visible') probe();
-    }, 60000);
+    }, 120000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') probe();
     };

@@ -24,6 +24,9 @@ export function initRum(): void {
   if (pagePath === '/privacy-check') return;
   if (!import.meta.env.PROD) return;
   if (typeof PerformanceObserver === 'undefined') return;
+  // 采样上报：随机取约 1/4 的页面浏览量。每次上报 = 1 次 POST（无预检），
+  // 全量上报会线性消耗 Workers 每日请求额度；抽样对 p75 等百分位统计影响可忽略。
+  if (Math.random() >= 0.25) return;
 
   const metrics: Omit<RumPayload, 'path' | 'device' | 'conn'> = {};
 
@@ -95,11 +98,14 @@ export function initRum(): void {
       const beaconSent = typeof navigator.sendBeacon === 'function'
         && navigator.sendBeacon(`${API_BASE}/api/rum`, body);
       if (!beaconSent && typeof fetch === 'function') {
+        // 使用 text/plain（CORS 安全列表类型）：与 sendBeacon 字符串体一致，
+        // 不会额外触发 OPTIONS 预检，单次上报只消耗 1 次 Worker 请求。
+        // 服务端按文本读取后再 JSON.parse，不依赖 Content-Type。
         void fetch(`${API_BASE}/api/rum`, {
           method: 'POST',
           body,
           keepalive: true,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
         }).catch(() => undefined);
       }
     } catch {

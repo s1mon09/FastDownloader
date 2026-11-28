@@ -561,8 +561,20 @@ export const USTC_RULES: PathRule[] = [
  * 实测（国内网络，8MB 文件）：华为云直连可达 7+ MB/s，而经 Worker 中转约 3 MB/s，
  * 故国内客户端下载时优先 302 重定向到该镜像站，绕开 Worker 中转提速。
  * 华为云规则覆盖软件最多，排在首位；腾讯云作为第二偏好补充。
+ *
+ * gh-proxy.com / ghproxy.net 为 GitHub Release 资产加速节点（实测可返回完整文件
+ * 与 Content-Length，Workers 出口可探测），仅对 GitHub 来源的候选源生效
+ * （GHPROXY_RULES / GHPROXY_NET_RULES 只改写 github.com URL）。
+ * GitHub 托管的软件此前无任何重定向目标、全部经 Worker 流式中转——多线程下载器
+ * 的每个分块请求都会消耗一次 Worker 调用；改为 302 后仅首个请求经过 Worker，
+ * 后续分块由客户端直连加速节点，显著节省 Workers 每日请求额度。
  */
-export const CN_REDIRECT_HOSTS: string[] = ['mirrors.huaweicloud.com', 'mirrors.cloud.tencent.com'];
+export const CN_REDIRECT_HOSTS: string[] = [
+  'mirrors.huaweicloud.com',
+  'mirrors.cloud.tencent.com',
+  'gh-proxy.com',
+  'ghproxy.net',
+];
 
 /** 从具体 URL 中提取 hostname（占位符应已替换，非模板） */
 export function hostFromUrl(url: string): string {

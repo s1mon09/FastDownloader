@@ -6,11 +6,14 @@ import { formatRelativeTime } from '../recent';
 /**
  * 实时版本更新流
  *
- * 订阅后端 `/api/stream`（SSE）：建立连接后先收到快照，之后每次目录同步
- * 发现版本变化会即时推送一条 `update` 事件。服务端单条连接 90 秒后主动
- * 断开，EventSource 会自动重连，因此这里只需要展示「连接中 / 实时」状态。
+ * 轮询后端 `GET /api/stream?once=1` 获取最近版本变化快照。快照内容只随
+ * cron 目录同步变化（约 15 分钟一轮），因此 180 秒轮询已足够及时；
+ * 响应带 60 秒边缘缓存，绝大多数轮询由 Workers Cache 直接返回，
+ * 不执行 Worker、不计入免费版每日请求额度（此前 SSE 长连接每 90 秒
+ * 重连一次，每个可见标签页每小时约消耗 40 次 Worker 请求）。
  *
- * 浏览器不支持 EventSource 时退化为一行说明，不影响整页内容。
+ * 仅在页面可见时轮询：进入后台时暂停，回到前台立即补拉一次，
+ * 快照会带上期间的全部变化。
  */
 
 interface LiveUpdateEvent {
@@ -21,7 +24,10 @@ interface LiveUpdateEvent {
   at: string;
 }
 
-type StreamStatus = 'connecting' | 'live' | 'unsupported';
+type StreamStatus = 'connecting' | 'live';
+
+/** 轮询间隔：目录每 15 分钟才变化一次，3 分钟一轮足够及时且显著减少请求 */
+const POLL_INTERVAL_MS = 180000;
 
 /** 最多展示的条目数，超出后丢弃最旧的 */
 const MAX_ITEMS = 8;
@@ -34,7 +40,8 @@ function eventKey(event: LiveUpdateEvent): string {
 function isLiveUpdateEvent(value: unknown): value is LiveUpdateEvent {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
   const event = value as Partial<LiveUpdateEvent>;
-  return typeof event.id === 'string' && event.id.length > 0 && event.id.length <= 200
+  return typeof event.id === 'string'
+    && event.id.length > 0 && event.id.length <= 200
     && typeof event.name === 'string' && event.name.length <= 200
     && typeof event.version === 'string' && event.version.length > 0 && event.version.length <= 100
     && typeof event.previousVersion === 'string' && event.previousVersion.length <= 100
@@ -45,7 +52,6 @@ function isLiveUpdateEvent(value: unknown): value is LiveUpdateEvent {
 const STATUS_TEXT: Record<StreamStatus, string> = {
   connecting: '连接中…',
   live: '实时',
-  unsupported: '浏览器不支持',
 };
 
 export default function LiveUpdateStream() {
@@ -53,10 +59,8 @@ export default function LiveUpdateStream() {
   const [status, setStatus] = useState<StreamStatus>('connecting');
 
   useEffect(() => {
-    if (typeof window === 'undefined' || typeof EventSource === 'undefined') {
-      setStatus('unsupported');
-      return;
-    }
+    let cancelled = false;
+    let timer: number | undefined;
 
     const merge = (incoming: LiveUpdateEvent[]) => {
       if (incoming.length === 0) return;
@@ -73,54 +77,42 @@ export default function LiveUpdateStream() {
       });
     };
 
-    const parse = (raw: string): LiveUpdateEvent[] => {
+    const poll = async () => {
       try {
-        const data = JSON.parse(raw);
-        // snapshot 是 { updatedAt, events }，update 是单条事件
-        if (Array.isArray(data?.events)) return data.events.filter(isLiveUpdateEvent);
-        return isLiveUpdateEvent(data) ? [data] : [];
+        const res = await fetch(`${API_BASE}/api/stream?once=1`, {
+          headers: { Accept: 'application/json' },
+        });
+        if (!res.ok) throw new Error(`stream ${res.status}`);
+        const data = JSON.parse(await res.text()) as { events?: unknown };
+        if (cancelled) return;
+        merge(Array.isArray(data?.events) ? data.events : []);
+        setStatus('live');
       } catch {
-        return [];
+        if (!cancelled) setStatus('connecting');
       }
     };
 
-    // 连接按需建立：页面进入后台时主动断开，避免被浏览器冻结的请求反复重连，
-    // 也省掉后台页面的无效流量与电量；回到前台时重新订阅，快照会补齐期间的变化。
-    let source: EventSource | null = null;
-    const connect = () => {
-      if (source) return;
-      source = new EventSource(`${API_BASE}/api/stream`);
-      source.addEventListener('open', () => setStatus('live'));
-      source.addEventListener('snapshot', (event) => {
-        merge(parse((event as MessageEvent).data));
-        setStatus('live');
-      });
-      source.addEventListener('update', (event) => {
-        merge(parse((event as MessageEvent).data));
-      });
-      // 服务端到时主动断开：保持「连接中」，等浏览器自动重连
-      source.addEventListener('bye', () => setStatus('connecting'));
-      source.addEventListener('error', () => setStatus('connecting'));
-    };
-
-    const disconnect = () => {
-      if (!source) return;
-      source.close();
-      source = null;
-      setStatus('connecting');
+    // 周期轮询；到期时页面在后台就跳过本次（快照 60s 边缘缓存 + 下轮照常补拉，
+    // 后台标签页不产生任何请求）
+    const schedule = () => {
+      timer = window.setTimeout(() => {
+        if (document.visibilityState === 'visible') void poll();
+        schedule();
+      }, POLL_INTERVAL_MS);
     };
 
     const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') connect();
-      else disconnect();
+      if (document.visibilityState === 'visible') void poll();
     };
 
-    connect();
+    void poll();
+    schedule();
     document.addEventListener('visibilitychange', onVisibilityChange);
 
     return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
-      disconnect();
     };
   }, []);
 
@@ -131,9 +123,7 @@ export default function LiveUpdateStream() {
         <span className="live-title">实时更新流</span>
         <span className="live-status">{STATUS_TEXT[status]}</span>
       </div>
-      {status === 'unsupported' ? (
-        <p className="live-empty">当前浏览器不支持实时推送，可改用 RSS 订阅。</p>
-      ) : events.length === 0 ? (
+      {events.length === 0 ? (
         <p className="live-empty">静候新版本发布，有变化会立即出现在这里。</p>
       ) : (
         <ul className="live-list">

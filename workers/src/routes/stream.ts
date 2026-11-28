@@ -10,7 +10,13 @@
  * 由 EventSource 自动重连。这样既接近实时，又不会长期占用 Worker 实例，
  * 也让每条连接产生的 KV 读请求可控。
  *
- * `?once=1` 只推送快照后立即结束，供脚本与测试使用。
+ * `?once=1` 只返回快照后立即结束，供脚本与测试使用。
+ *
+ * 前端已从 SSE 订阅迁移为 `?once=1` 轮询：快照内容只随 cron 目录同步变化
+ * （约 15 分钟一轮），SSE 的 90 秒长连接只会让每个可见标签页每小时产生
+ * 约 40 次 Worker 请求（免费版每日请求额度的主要消耗者之一）。
+ * `?once=1` 带 60 秒边缘缓存后，绝大多数轮询由 Workers Cache 直接返回，
+ * 不执行 Worker、不读 KV、不计入每日请求额度。
  */
 import { Hono } from 'hono';
 import type { Env } from '../types';
@@ -90,7 +96,11 @@ stream.get('/', async (c) => {
   });
 
   c.header('Content-Type', 'text/event-stream; charset=utf-8');
-  c.header('Cache-Control', 'no-store');
+  // SSE 模式不可缓存；?once=1 快照给 60 秒边缘缓存，供前端低频轮询，
+  // 命中 Workers Cache 的请求不执行 Worker、不计入每日请求额度。
+  c.header('Cache-Control', once
+    ? 'public, max-age=60, stale-while-revalidate=300'
+    : 'no-store');
   c.header('Connection', 'keep-alive');
   // 关闭反向代理缓冲，保证事件逐条送达（Nginx 系代理的通用做法）
   c.header('X-Accel-Buffering', 'no');

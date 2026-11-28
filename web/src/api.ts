@@ -95,7 +95,8 @@ async function fetchWithTimeout(url: string, init?: RequestInit): Promise<ApiRes
     const response = await fetch(url, {
       ...init,
       headers,
-      cache: 'no-store',
+      // 不强制 no-store：后端已按接口返回 Cache-Control（目录 5 分钟、统计 60 秒等），
+      // 强制 no-store 会让每次页面切换都穿透到 Worker，白白消耗每日请求额度。
       signal: controller.signal,
     });
     const body = await readResponseBody(response);

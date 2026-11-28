@@ -29,7 +29,7 @@ const MAX_URLS_PER_REQUEST = 10000;
 /** 待重试队列上限：只保留最近一次提交失败的 URL，避免 KV 值膨胀 */
 const MAX_PENDING = 200;
 
-/** 首次重试等待时间；之后按次数翻倍，避免失败后每 10 分钟重复提交同一批 URL */
+/** 首次重试等待时间；之后按次数翻倍，避免失败后每次 cron 重复提交同一批 URL */
 const RETRY_BASE_MS = 15 * 60 * 1000;
 /** 退避上限，防止长期失败时预约时间无限延后 */
 const RETRY_MAX_MS = 6 * 60 * 60 * 1000;
@@ -217,7 +217,7 @@ export async function submitToBaidu(_urls: string[], token?: string): Promise<bo
  *
  * 上一次提交失败的 URL 会存入 KV，并按失败次数指数退避（15 分钟起翻倍、上限 6 小时）：
  * 只有退避到期或出现新变化时才重新提交，且与新增 URL 合并为一次请求，
- * 既不会每 10 分钟的 cron 重复提交同一批 URL，也不会额外增加子请求。
+ * 既不会在每 15 分钟的 cron 里重复提交同一批 URL，也不会额外增加子请求。
  * 提交结果写入统计，供 `GET /api/indexnow` 查看。
  *
  * @returns 实际提交的 URL 数量（无变化且无待重试项时为 0）
@@ -231,7 +231,7 @@ export async function submitChangedSoftware(results: SyncResult[], env: Env): Pr
   const now = Date.now();
   const retryDue = pending.urls.length > 0
     && (pending.nextRetryAt === '' || Date.parse(pending.nextRetryAt) <= now);
-  // 没有新变化、待重试项也还没到退避时间时直接跳过，避免每 10 分钟重发同一批 URL
+  // 没有新变化、待重试项也还没到退避时间时直接跳过，避免每次 cron 重发同一批 URL
   if (changed.length === 0 && !retryDue) return 0;
 
   // 首页 + 新变化 + 到期的待重试，去重后一次提交

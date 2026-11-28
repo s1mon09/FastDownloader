@@ -19,8 +19,15 @@ import { getStatsForDisplay } from '../statsStore';
  */
 const stats = new Hono<{ Bindings: Env }>();
 
-/** 动态统计接口的缓存策略：禁止缓存，避免浏览器/CDN 持有陈旧计数。 */
-const STATS_CACHE_CONTROL = 'no-cache, no-store, must-revalidate';
+/**
+ * 统计接口的缓存策略：公开短缓存。
+ *
+ * 统计是分钟级展示型数据，不需要逐请求实时；此前 no-store 让首页每次挂载
+ * 都唤醒 Worker（Workers 免费版每日请求额度有限）。改为 public 短缓存后：
+ *   - 60s 内的重复请求由 Workers Cache 在边缘直接返回，不执行 Worker；
+ *   - stale-while-revalidate 允许边缘在后台刷新时先回旧值，进一步吸收突发。
+ */
+const STATS_CACHE_CONTROL = 'public, max-age=60, stale-while-revalidate=300';
 
 const catalog = catalogData as Array<{ id: string; name: string; hidden?: boolean }>;
 

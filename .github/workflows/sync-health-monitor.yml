@@ -2,7 +2,9 @@ name: Software sync health monitor
 
 on:
   schedule:
-    - cron: '*/30 * * * *'
+    # 每 6 小时巡检一次：Worker 端 health 已能实时反映同步健康度，
+    # 30 分钟一次只是重复消耗 GitHub Actions 运行次数与 API 请求。
+    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 permissions:

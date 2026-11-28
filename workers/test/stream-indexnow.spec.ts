@@ -138,7 +138,8 @@ describe('SSE 接口', () => {
     const res = await worker.fetch(new Request('https://api.kodao.site/api/stream?once=1'), env, ctx);
     expect(res.status).toBe(200);
     expect(res.headers.get('content-type')).toContain('text/event-stream');
-    expect(res.headers.get('cache-control')).toContain('no-store');
+    // ?once=1 快照供前端轮询，带 60 秒边缘缓存（命中 Workers Cache 不执行 Worker）
+    expect(res.headers.get('cache-control')).toContain('public, max-age=60');
 
     const text = await res.text();
     expect(text).toContain('retry: 15000');
@@ -153,6 +154,14 @@ describe('SSE 接口', () => {
     const text = await res.text();
     const dataLine = text.split('\n').find((line) => line.startsWith('data: '))!;
     expect(JSON.parse(dataLine.slice(6))).toEqual({ updatedAt: '', events: [] });
+  });
+
+  it('SSE 模式（不带 once）保持 no-store 不缓存', async () => {
+    const env = createEnv();
+    const res = await worker.fetch(new Request('https://api.kodao.site/api/stream'), env, ctx);
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    // 主动取消响应体：SSE 流会保持 90 秒，读取完整响应体会拖慢测试
+    await res.body?.cancel();
   });
 });
 

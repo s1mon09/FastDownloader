@@ -246,7 +246,8 @@ report.get('/', async (c) => {
     })
     .sort((a, b) => b.count - a.count);
 
-  c.header('Cache-Control', NO_STORE);
+  // 公示数据为分钟级展示型信息：短边缘缓存吸收状态页刷新，命中时不执行 Worker
+  c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   return c.json({ data, threshold });
 });
 

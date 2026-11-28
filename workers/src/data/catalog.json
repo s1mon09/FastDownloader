@@ -3349,7 +3349,7 @@
     "versionSync": {
       "type": "text",
       "url": "https://www.sumatrapdfreader.org/download-free-pdf-viewer",
-      "regex": "SumatraPDF\\s+([0-9.]+)"
+      "regex": "SumatraPDF-([0-9.]+)-64-install\\.exe"
     }
   },
   {

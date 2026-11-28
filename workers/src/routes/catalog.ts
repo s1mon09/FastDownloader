@@ -5,6 +5,7 @@ import { scoreEntry } from '../../../shared/search';
 import localCatalog from '../data/catalog.json';
 import { getSyncedCatalog, normalizeVersion } from '../sync';
 import { getReportsForDisplay, reportHideThreshold, isReportActive } from '../reportStore';
+import { isGitHubLimited, noteGitHubResponse } from '../githubLimit';
 
 /**
  * 目录路由
@@ -71,20 +72,21 @@ async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
     return synced;
   }
 
-  // 2. 检查旧版 KV 缓存
+  // 2. 未配置上游时直接使用本地目录：本地 catalog.json 已随 Worker 打包，
+  //    再写入 KV 只会白白消耗每日写入额度（免费版仅 1000 次/日）。
+  if (!env.UPSTREAM_API) {
+    return localCatalog as SoftwareEntry[];
+  }
+
+  // 3. 旧版上游目录缓存（仅配置 UPSTREAM_API 时需要）
   const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(CACHE_KEY, 'json');
   if (cached) {
     return cached;
   }
 
-  // 3/4. 上游或本地
-  let entries: SoftwareEntry[];
-  if (env.UPSTREAM_API) {
-    const upstream = await fetchUpstream(env.UPSTREAM_API);
-    entries = upstream ?? (localCatalog as SoftwareEntry[]);
-  } else {
-    entries = localCatalog as SoftwareEntry[];
-  }
+  // 4. 上游拉取失败时回退本地目录
+  const upstream = await fetchUpstream(env.UPSTREAM_API);
+  const entries = upstream ?? (localCatalog as SoftwareEntry[]);
   // 5. 写入 KV 缓存（TTL 1 小时）
   try {
     await env.CATALOG_CACHE.put(CACHE_KEY, JSON.stringify(entries), {
@@ -206,10 +208,14 @@ async function fetchWithTimeout(
   timeoutMs = VERSIONS_TIMEOUT_MS,
   env?: Env,
 ): Promise<Response> {
+  const isGitHub = url.startsWith('https://api.github.com');
+  // 配额已耗尽：直接失败，让调用方立刻走 Atom 发布流，不再发起注定 403 的请求
+  if (isGitHub && isGitHubLimited()) {
+    throw new Error('GitHub API rate limit active');
+  }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const isGitHub = url.startsWith('https://api.github.com');
     const headers: Record<string, string> = {
       'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
     };
@@ -220,6 +226,7 @@ async function fetchWithTimeout(
       if (env?.GITHUB_TOKEN) headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
     }
     const resp = await fetch(url, { signal: controller.signal, headers });
+    if (isGitHub) noteGitHubResponse(resp);
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status} for ${url}`);
     }

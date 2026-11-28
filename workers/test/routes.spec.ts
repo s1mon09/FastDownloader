@@ -112,6 +112,9 @@ describe('健康检查与根路由', () => {
     expect(body.sync.healthy).toBe(false);
     expect(body.sync.lastBatchAt).toBeNull();
     expect(Array.isArray(body.sync.persistentFailures)).toBe(true);
+    // GitHub 配额诊断：未注入 GITHUB_TOKEN 时应明确暴露，便于排查 60/h 限流
+    expect(body.sync.github.tokenConfigured).toBe(false);
+    expect(typeof body.sync.github.rateLimited).toBe('boolean');
   });
 
   it('GET / 返回服务名与统一版本号', async () => {
@@ -2134,8 +2137,13 @@ describe('重定向目标选择 pickRedirectTarget', () => {
     expect(pickRedirectTarget(urls, CN_REDIRECT_HOSTS)).toBeNull();
   });
 
-  it('重定向名单仅含 Workers 出口可达的华为云与腾讯云（南大/TUNA/阿里云不作重定向目标）', () => {
-    expect(CN_REDIRECT_HOSTS).toEqual(['mirrors.huaweicloud.com', 'mirrors.cloud.tencent.com']);
+  it('重定向名单含华为云/腾讯云镜像与 GitHub 加速节点（南大/TUNA/阿里云不作重定向目标）', () => {
+    expect(CN_REDIRECT_HOSTS).toEqual([
+      'mirrors.huaweicloud.com',
+      'mirrors.cloud.tencent.com',
+      'gh-proxy.com',
+      'ghproxy.net',
+    ]);
     expect(CN_REDIRECT_HOSTS).not.toContain('mirror.nju.edu.cn');
     expect(CN_REDIRECT_HOSTS).not.toContain('mirrors.tuna.tsinghua.edu.cn');
     expect(CN_REDIRECT_HOSTS).not.toContain('mirrors.aliyun.com');

@@ -13,8 +13,8 @@ import { readIndexNowStatus } from '../indexnow';
 import { createWeakEtag, matchesEtag } from '../httpCache';
 
 const statusSummary = new Hono<{ Bindings: Env }>();
-const STALE_MS = 25 * 60 * 1000;
-const MIRROR_STALE_MS = 35 * 60 * 1000;
+const STALE_MS = 35 * 60 * 1000; // cron 每 15 分钟一次，超过 ~35 分钟未跑视为停滞
+const MIRROR_STALE_MS = 50 * 60 * 1000; // 镜像探测约每 30 分钟一次
 
 type StatusLevel = 'operational' | 'degraded' | 'outage' | 'unknown';
 

@@ -73,6 +73,12 @@ export default function CommandPalette({
     if (!fetchedRef.current) {
       fetchedRef.current = true;
       if (catalog.length === 0) {
+        // 优先复用首页写入的会话缓存，避免每次打开面板都打一次 /api/catalog
+        const cached = readCachedCatalog();
+        if (cached && cached.length > 0) {
+          setCatalog(cached);
+          return;
+        }
         getCatalog({})
           .then((data) => {
             setCatalog(data);

@@ -35,6 +35,7 @@ import {
   type SyncState,
 } from './syncState';
 import { SYNC_STORE_OBJECT_ID } from './syncStore';
+import { isGitHubLimited, noteGitHubResponse } from './githubLimit';
 
 export { replaceVars };
 export { derivePersistentFailures, SYNC_FAILURE_THRESHOLD } from './syncState';
@@ -103,11 +104,12 @@ export const DEFAULT_SYNC_BATCH = 10;
  * Cron 专用批次。单次 Worker 调用还会承担 IndexNow、KV 和部分条目的
  * 多次上游探测，因此比手动 API 的默认批次更保守。
  *
- * 取 5：目录约 140 个可自动同步条目，每 10 分钟一批，整轮约 5 小时转完
- * （取 3 时约 8 小时，新版本平均要等 4 小时才进目录）。最坏约 5×4=20 个
- * 上游子请求，加上 IndexNow 与 KV 仍明显低于单次调用的子请求上限。
+ * 取 8：目录约 140 个可自动同步条目，每 15 分钟一批，整轮约 4.5 小时转完
+ * （新版本平均要等 2 小时左右进目录）。最坏约 8×4=32 个上游子请求，
+ * 加上 IndexNow、镜像健康探测（每 30 分钟一次的 cron 约 +6）与 KV 读写，
+ * 仍低于 Cloudflare 单次调用 50 个子请求的上限。
  */
-export const CRON_SYNC_BATCH = 5;
+export const CRON_SYNC_BATCH = 8;
 /**
  * 单次调用可安全同步的条目数硬上限。
  *
@@ -212,7 +214,7 @@ async function commitSyncBatch(env: Env, commit: SyncBatchCommit): Promise<void>
       return;
     } catch (error) {
       // 回退 KV，避免状态丢失；读取路径也会回退到同一份数据。
-      // 只在提交失败时告警（cron 每 10 分钟一次，不会刷屏），便于发现 DO 异常。
+      // 只在提交失败时告警（cron 每 15 分钟一次，不会刷屏），便于发现 DO 异常。
       console.error(
         '[sync] sync store commit failed; falling back to KV:',
         error instanceof Error ? error.message : String(error),
@@ -361,12 +363,16 @@ async function fetchWithTimeout(
   extraHeaders: Record<string, string> = {},
   allowNotModified = false,
 ): Promise<Response> {
+  const isGitHub = url.startsWith(GITHUB_API);
   let lastError: unknown;
   for (let attempt = 0; attempt <= retries; attempt++) {
+    // 配额已耗尽：不再发起注定 403 的请求，交给调用方走 Atom / 旧缓存回退
+    if (isGitHub && isGitHubLimited()) {
+      throw new DeterministicFetchError(`GitHub API rate limit active; skipped ${url}`);
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const isGitHub = url.startsWith(GITHUB_API);
       const headers: Record<string, string> = {
         'User-Agent': 'MirrorDownloadStation/1.0 (https://github.com/mirror-download-station)',
         'Accept': isGitHub ? 'application/vnd.github+json' : '*/*',
@@ -377,9 +383,11 @@ async function fetchWithTimeout(
         headers['Authorization'] = `Bearer ${env.GITHUB_TOKEN}`;
       }
       const resp = await fetch(url, { signal: controller.signal, headers });
+      if (isGitHub) noteGitHubResponse(resp);
       if (allowNotModified && resp.status === 304) return resp;
       if (resp.ok) return resp;
-      if (!isRetryableStatus(resp.status)) {
+      // 限流 403/429 重试没有意义（reset 前配额不会恢复），直接失败以触发回退
+      if (!isRetryableStatus(resp.status) || (isGitHub && isGitHubLimited())) {
         throw new DeterministicFetchError(`HTTP ${resp.status} for ${url}`);
       }
       // 可重试的状态码：释放响应体后进入退避重试
@@ -1518,7 +1526,7 @@ function forgetSyncedCatalogCache(env: Env): void {
 async function getSyncedCatalogStrict(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
   // isolate 级内存缓存：目录/下载/状态等接口每次请求都会走到这里，
   // 直接读 KV 需要把 170KB+ 的快照 JSON 反复反序列化（数十毫秒），
-  // 而快照只在每 10 分钟的 cron 中更新。缓存 30 秒，同步写回时立即失效。
+  // 而快照只在每 15 分钟的 cron 中更新。缓存 30 秒，同步写回时立即失效。
   const cacheKey = syncedCacheKey(env);
   const memo = cacheKey ? syncedCatalogMemory.get(cacheKey) : undefined;
   if (memo && Date.now() - memo.at < SYNCED_MEMORY_TTL_MS) {
@@ -1769,7 +1777,7 @@ export async function syncBatch(
 
   if (canPersistSnapshot) {
     // 快照体积大，且大部分批次没有版本变化：仅在版本或下载链接发生变化时立即写回，
-    // 其余情况每小时刷新一次校验时间，避免每 10 分钟消耗一次 KV 写入。
+    // 其余情况每小时刷新一次校验时间，避免每 15 分钟消耗一次 KV 写入。
     // 链接变化也必须落盘：历史快照可能「版本已是新值、链接仍停在旧版本」，
     // 若只在版本变化时写入，这类修正会一直留在内存里，直到下一个整点窗口才持久化。
     const changedEntries = results.some((r) => {

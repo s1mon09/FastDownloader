@@ -90,7 +90,7 @@ sync.get('/', async (c) => {
   const cursor = state.cursor;
   // 同步健康度：最近一批结果与整轮完成时间；stale 表示定时同步可能已停滞
   const health = state.health;
-  const STALE_MS = 25 * 60 * 1000; // cron 每 10 分钟一次，超过 ~25 分钟未跑视为停滞
+  const STALE_MS = 35 * 60 * 1000; // cron 每 15 分钟一次，超过 ~35 分钟未跑视为停滞
   const stale =
     !health?.lastBatchAt || Date.now() - new Date(health.lastBatchAt).getTime() > STALE_MS;
   // 持续失效条目从连续失败记录实时派生（手动单条修复后立即反映）
@@ -108,6 +108,8 @@ sync.get('/', async (c) => {
 
   const etag = createWeakEtag([cursor, health?.lastBatchAt ?? null, syncedCount, persistentFailures, retries]);
   c.header('ETag', etag);
+  // 公开展示型数据：60s 边缘缓存 + ETag 协商，状态页高频刷新不再逐次唤醒 Worker
+  c.header('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
   if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
 
   return c.json({
