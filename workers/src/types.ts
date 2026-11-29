@@ -230,6 +230,14 @@ export interface SoftwareEntry {
    */
   versionSync?: VersionSync;
   /**
+   * 运行时下载地址解析器（可选）。
+   *
+   * 上游直链是一次性签名地址、无法写死进 catalog 时，按此标识在下载请求
+   * 现场换取真实地址（见 `downloadResolvers.ts`）。
+   * - `techpowerup-gpuz`：TechPowerUp GPU-Z（下载页表单两步换取）
+   */
+  downloadResolver?: 'techpowerup-gpuz';
+  /**
    * 是否提供历史版本选择，默认 true。
    *
    * 少数软件的下载 URL 无法被 `resolveVersionedPlatformUrl` 安全重建

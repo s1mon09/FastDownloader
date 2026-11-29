@@ -68,6 +68,20 @@ async function mapLimit(list, limit, fn) {
 }
 
 /**
+ * 硬超时兜底：个别主机的 TLS/响应体可能不响应 AbortSignal，导致 fetch 永久挂起。
+ * 这里与 fetch 自身的 AbortController 双重保险，超时直接返回兜底值，保证整批检查能结束。
+ */
+function withHardTimeout(promise, ms, fallback) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+    // 已完成的请求不应阻止进程退出
+    timer.unref?.();
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+/**
  * 探测单个 URL。
  *
  * HEAD 最省流量，但部分 CDN/WAF 会拒绝 HEAD（403/405/501）甚至直接断开；
@@ -174,7 +188,9 @@ async function fetchSourceVersion(entry, sync) {
       redirect: 'follow',
       headers: {
         'User-Agent': 'MirrorDownloadStation-CatalogCheck/1.0',
-        Accept: sync.type === 'json-api' ? 'application/json' : '*/*',
+        // 与 Worker 同步器一致：发送通配 Accept。部分源（如 zotero.org）对
+        // `Accept: application/json` 直接返回 406，通配值兼容性最好且不影响 JSON 解析。
+        Accept: '*/*',
       },
     });
     if (!resp.ok) return { error: `HTTP ${resp.status}` };
@@ -195,7 +211,9 @@ async function fetchSourceVersion(entry, sync) {
     }
     // json-api
     const data = await resp.json();
-    const root = sync.pick?.where ? pickFromArray(data, sync.pick.where) : data;
+    // pick.from 指定列表所在路径（如 releases / releases-index），缺省表示响应本身是数组
+    const listRoot = sync.pick?.from ? getByPath(data, sync.pick.from) : data;
+    const root = sync.pick?.where ? pickFromArray(listRoot, sync.pick.where) : listRoot;
     let version = getByPath(root, sync.jsonPath?.version);
     if (typeof version === 'string' && sync.pick?.extract) {
       const matched = new RegExp(sync.pick.extract).exec(version);
@@ -221,6 +239,8 @@ const consistency =
 const linkTargets = [];
 for (const entry of catalog) {
   if (ONLY.size > 0 && !ONLY.has(entry.id)) continue;
+  // 运行时解析条目由下方专用流程检查，静态模板必然 404，不参与常规探测
+  if (entry.downloadResolver) continue;
   for (const platform of PLATFORMS) {
     const template = entry.platformUrls?.[platform];
     if (!template) continue;
@@ -234,9 +254,99 @@ for (const entry of catalog) {
 }
 const linkResults = await mapLimit(linkTargets, CONCURRENCY, async (target) => {
   if (target.verdict === 'broken') return target;
-  const result = await probe(target.url);
+  const result = await withHardTimeout(
+    probe(target.url),
+    TIMEOUT + 2000,
+    { status: 0, verdict: 'unknown', error: 'hard timeout' },
+  );
   return { ...target, ...result };
 });
+
+// ---------- 2.5 运行时解析条目（直链为一次性签名，无法静态探测） ----------
+// 与 workers/src/downloadResolvers.ts 保持同一流程：下载页 → 选版本 → 选镜像服务器。
+const RESOLVER_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36';
+
+async function postForm(url, body) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT);
+  try {
+    return await fetch(url, {
+      method: 'POST',
+      body,
+      redirect: 'manual',
+      signal: controller.signal,
+      headers: {
+        'User-Agent': RESOLVER_UA,
+        Referer: url,
+        'Content-Type': 'application/x-www-form-urlencoded',
+      },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function probeTechPowerUpGpuZ(entry) {
+  const page = 'https://www.techpowerup.com/download/techpowerup-gpu-z/';
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT);
+    let html;
+    try {
+      const resp = await fetch(page, {
+        signal: controller.signal,
+        headers: { 'User-Agent': RESOLVER_UA, Accept: 'text/html' },
+      });
+      if (!resp.ok) return { status: resp.status, verdict: 'unknown', error: `page HTTP ${resp.status}` };
+      html = await resp.text();
+    } finally {
+      clearTimeout(timer);
+    }
+    // 与 Worker 解析器一致：按 <li class="file"> 块匹配文件名，再取块内隐藏 id
+    const expected = `GPU-Z.${entry.version}.exe`;
+    let id = null;
+    for (const block of html.matchAll(/<li class="file[\s\S]*?<\/li>/g)) {
+      const filename = /class="filename"[^>]*>([^<]+)</.exec(block[0])?.[1]?.trim();
+      if (filename === expected) {
+        id = /name="id"\s+value="(\d+)"/.exec(block[0])?.[1] ?? null;
+        break;
+      }
+    }
+    if (!id) {
+      return { status: 0, verdict: 'broken', error: `下载页未列出 ${expected}` };
+    }
+    const serverRes = await postForm(page, `id=${id}`);
+    if (!serverRes.ok) return { status: serverRes.status, verdict: 'unknown', error: 'server list unavailable' };
+    const serverHtml = await serverRes.text();
+    const serverIds = [...serverHtml.matchAll(/name="server_id"\s+value="(\d+)"/g)].map((m) => m[1]);
+    for (const serverId of serverIds.slice(0, 4)) {
+      const redirectRes = await postForm(page, `id=${id}&server_id=${serverId}`);
+      const location = redirectRes.headers.get('Location');
+      await redirectRes.body?.cancel().catch(() => {});
+      if (!location) continue;
+      if (!/^https:\/\/us\d+-dl\.techpowerup\.com\/files\/[^/]+\/\d+\//.test(location)) continue;
+      const result = await probe(location);
+      return { ...result, resolverUrl: location };
+    }
+    return { status: 0, verdict: 'unknown', error: 'no mirror server returned a file URL' };
+  } catch (e) {
+    return { status: 0, verdict: 'unknown', error: errText(e) };
+  }
+}
+
+const resolverTargets = catalog.filter((entry) => {
+  if (ONLY.size > 0 && !ONLY.has(entry.id)) return false;
+  return entry.downloadResolver === 'techpowerup-gpuz';
+});
+const resolverResults = (await mapLimit(resolverTargets, 2, async (entry) => {
+  const result = await withHardTimeout(
+    probeTechPowerUpGpuZ(entry),
+    TIMEOUT * 5,
+    { status: 0, verdict: 'unknown', error: 'hard timeout' },
+  );
+  return { id: entry.id, platform: entry.platforms?.[0] ?? 'windows', ...result };
+})).map((item) => ({ ...item, url: item.resolverUrl ?? 'resolver:techpowerup-gpuz' }));
 
 // ---------- 3. 版本源漂移（可选） ----------
 let versionResults = [];
@@ -247,7 +357,11 @@ if (CHECK_SYNC) {
     return sync && (sync.type === 'text' || sync.type === 'json-api') && sync.url;
   });
   versionResults = await mapLimit(syncTargets, CONCURRENCY, async (entry) => {
-    const fetched = await fetchSourceVersion(entry, entry.versionSync);
+    const fetched = await withHardTimeout(
+      fetchSourceVersion(entry, entry.versionSync),
+      TIMEOUT + 2000,
+      { error: 'hard timeout' },
+    );
     if (fetched.error) {
       return { id: entry.id, catalog: entry.version, error: fetched.error };
     }
@@ -262,9 +376,10 @@ if (CHECK_SYNC) {
 }
 
 // ---------- 4. 汇总 ----------
-const broken = linkResults.filter((r) => r.verdict === 'broken');
-const unknown = linkResults.filter((r) => r.verdict === 'unknown');
-const ok = linkResults.filter((r) => r.verdict === 'ok');
+const allLinkResults = [...linkResults, ...resolverResults];
+const broken = allLinkResults.filter((r) => r.verdict === 'broken');
+const unknown = allLinkResults.filter((r) => r.verdict === 'unknown');
+const ok = allLinkResults.filter((r) => r.verdict === 'ok');
 const staticEntries = catalog.filter((e) => !e.versionSync || e.versionSync.type === 'static');
 const syncedEntries = catalog.length - staticEntries.length;
 const drift = versionResults.filter((r) => r.drift === 'behind' || r.drift === 'ahead');
@@ -280,10 +395,11 @@ const report = {
     sharedConsistent: consistency.ok,
   },
   links: {
-    checked: linkResults.length,
+    checked: allLinkResults.length,
     ok: ok.length,
     unknown: unknown.length,
     broken: broken.length,
+    resolverEntries: resolverResults.length,
   },
   versions: CHECK_SYNC
     ? {
@@ -303,7 +419,10 @@ if (JSON_OUT) {
   console.log(JSON.stringify(report, null, 2));
 } else {
   console.log(`[catalog-check] 目录 ${catalog.length} 条：自动同步 ${syncedEntries} 条，static ${staticEntries.length} 条`);
-  console.log(`[catalog-check] 下载链接 ${linkResults.length} 个：ok ${ok.length}，unknown ${unknown.length}，broken ${broken.length}`);
+  console.log(`[catalog-check] 下载链接 ${allLinkResults.length} 个：ok ${ok.length}，unknown ${unknown.length}，broken ${broken.length}`);
+  if (resolverResults.length > 0) {
+    console.log(`[catalog-check] 运行时解析条目 ${resolverResults.length} 个：${resolverResults.map((r) => `${r.id}=${r.verdict}`).join(', ')}`);
+  }
   if (!consistency.ok) console.log(`[catalog-check] ✗ ${consistency.message}`);
   for (const item of broken) {
     console.log(`  BROKEN ${item.id} [${item.platform}] ${item.status || item.error || ''} ${item.url}`);

@@ -24,6 +24,7 @@ import {
 } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
+import { isTechPowerUpFileHost, resolveTechPowerUpGpuZ } from '../downloadResolvers';
 import { recordDownload } from '../statsStore';
 import { resolveHistoricalVersionUrl } from '../versionAssets';
 
@@ -121,7 +122,9 @@ function assertAllowedHost(url: string): void {
     throw new Error('unsafe_url');
   }
   const host = parsed.hostname;
-  if (!ALLOWED_DOWNLOAD_HOSTS.has(host)) {
+  // 一次性签名直链（TechPowerUp）的服务器编号不固定（us1-dl ~ us9-dl），
+  // 无法在构建期枚举，按主机名模式放行；协议/凭据/端口校验仍在上方统一生效。
+  if (!ALLOWED_DOWNLOAD_HOSTS.has(host) && !isTechPowerUpFileHost(host)) {
     throw new Error(`host_not_allowed:${host}`);
   }
 }
@@ -696,6 +699,25 @@ download.get('/:softwareId', async (c) => {
       );
     }
     downloadUrl = resolved;
+  }
+
+  // 2.5 一次性签名直链：上游不提供稳定地址，现场换取（如 TechPowerUp GPU-Z）。
+  //     失败时明确报错并给出官网，绝不把下载页 HTML 当作安装包下发。
+  if (software.downloadResolver === 'techpowerup-gpuz') {
+    const targetVersion = requestedVersion ?? software.version;
+    const resolvedUrl = await resolveTechPowerUpGpuZ(targetVersion);
+    if (!resolvedUrl) {
+      console.error(`[download] resolver failed: techpowerup-gpuz (software=${softwareId}, version=${targetVersion})`);
+      return c.json(
+        {
+          error: 'resolver_failed',
+          message: '上游未返回可用安装包，请稍后重试或前往官方网站下载。',
+          homepage: software.homepage,
+        },
+        502,
+      );
+    }
+    downloadUrl = resolvedUrl;
   }
 
   // 3. 域名白名单校验：防止 Worker 被用作开放代理访问任意 URL

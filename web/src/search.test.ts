@@ -24,6 +24,23 @@ describe('clientSearch', () => {
   it('完全无关的查询仍返回空数组，交由空状态引导申请收录', () => {
     expect(clientSearch(items, 'zzzzqqqq')).toEqual([]);
   });
+
+  it('按用途/俗称能检索到对应软件（记事本、电报、硬件检测、启动盘）', () => {
+    const catalog = [
+      { id: 'notepad-plus-plus-8.9.8.1', name: 'Notepad++' },
+      { id: 'telegram-desktop', name: 'Telegram Desktop' },
+      { id: 'cpu-z', name: 'CPU-Z' },
+      { id: 'gpu-z-2.72.0', name: 'GPU-Z' },
+      { id: 'rufus-4.15', name: 'Rufus' },
+      { id: 'obsidian', name: 'Obsidian' },
+    ] as SoftwareEntry[];
+    expect(clientSearch(catalog, '记事本').map((i) => i.name)).toContain('Notepad++');
+    expect(clientSearch(catalog, '电报').map((i) => i.name)).toContain('Telegram Desktop');
+    expect(clientSearch(catalog, '硬件检测').map((i) => i.name)).toContain('CPU-Z');
+    expect(clientSearch(catalog, '显卡检测').map((i) => i.name)).toContain('GPU-Z');
+    expect(clientSearch(catalog, '启动盘').map((i) => i.name)).toContain('Rufus');
+    expect(clientSearch(catalog, '笔记').map((i) => i.name)).toContain('Obsidian');
+  });
 });
 
 describe('findSimilarSoftware', () => {

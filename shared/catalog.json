@@ -988,10 +988,10 @@
     "name": "Docker Desktop",
     "description": "Docker 容器开发平台桌面版，集成 Docker Engine、Compose、Kubernetes。",
     "category": "tool",
-    "version": "4.67.0",
+    "version": "4.99.0",
     "originalUrl": "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe",
     "mirrorUrl": "/download/docker-desktop-4.67.0",
-    "size": 700000000,
+    "size": 623969712,
     "sha256": "",
     "platforms": [
       "windows",
@@ -1000,13 +1000,24 @@
     ],
     "vendor": "Docker Inc.",
     "homepage": "https://www.docker.com/products/docker-desktop/",
+    "releaseDate": "2026-11-09",
     "platformUrls": {
       "windows": "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe",
-      "macos": "https://desktop.docker.com/mac/main/amd64/Docker.dmg",
+      "macos": "https://desktop.docker.com/mac/main/arm64/Docker.dmg",
       "linux": "https://desktop.docker.com/linux/main/amd64/docker-desktop-amd64.deb"
     },
+    "architectureUrls": {
+      "macos": {
+        "arm64": "https://desktop.docker.com/mac/main/arm64/Docker.dmg",
+        "x64": "https://desktop.docker.com/mac/main/amd64/Docker.dmg"
+      }
+    },
+    "historicalVersions": false,
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://desktop.docker.com/win/main/amd64/appcast.xml",
+      "regex": "sparkle:shortVersionString=\"([\\d.]+)\"",
+      "releaseDateRegex": "<pubDate>([^<]+)</pubDate>"
     }
   },
   {
@@ -1071,13 +1082,14 @@
     "version": "2.72.0",
     "originalUrl": "https://us1-dl.techpowerup.com/files/GPU-Z.2.72.0.exe",
     "mirrorUrl": "/download/gpu-z-2.72.0",
-    "size": 13000000,
+    "size": 13037344,
     "sha256": "",
     "platforms": [
       "windows"
     ],
     "vendor": "TechPowerUp",
     "homepage": "https://www.techpowerup.com/gpuz/",
+    "downloadResolver": "techpowerup-gpuz",
     "platformUrls": {
       "windows": "https://us1-dl.techpowerup.com/files/GPU-Z.{version}.exe"
     },
@@ -5594,6 +5606,48 @@
       "url": "https://www.bandisoft.com/bandizip/",
       "regex": "\"softwareVersion\"\\s*:\\s*\"v?([\\d.]+)\"",
       "releaseDateRegex": "\"datePublished\"\\s*:\\s*\"([\\d-]+)\""
+    }
+  },
+  {
+    "id": "libreoffice-26.8.3",
+    "name": "LibreOffice",
+    "description": "免费开源的办公套件，包含文字处理、电子表格、演示文稿、绘图与数据库，兼容 Microsoft Office 文档格式。",
+    "category": "tool",
+    "version": "26.8.3",
+    "originalUrl": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi",
+    "mirrorUrl": "/download/libreoffice-26.8.3",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "The Document Foundation",
+    "homepage": "https://www.libreoffice.org/",
+    "platformUrls": {
+      "windows": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/win/x86_64/LibreOffice_{version}_Win_x86-64.msi",
+      "macos": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/mac/aarch64/LibreOffice_{version}_MacOS_aarch64.dmg",
+      "linux": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/deb/x86_64/LibreOffice_{version}_Linux_x86-64_deb.tar.gz"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/win/x86_64/LibreOffice_{version}_Win_x86-64.msi",
+        "x86": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/win/x86/LibreOffice_{version}_Win_x86.msi"
+      },
+      "macos": {
+        "arm64": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/mac/aarch64/LibreOffice_{version}_MacOS_aarch64.dmg",
+        "x64": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/mac/x86_64/LibreOffice_{version}_MacOS_x86-64.dmg"
+      },
+      "linux": {
+        "x64": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/{version}/deb/x86_64/LibreOffice_{version}_Linux_x86-64_deb.tar.gz"
+      }
+    },
+    "versionSync": {
+      "type": "text",
+      "url": "https://download.documentfoundation.org/libreoffice/stable/",
+      "regex": "href=\"(\\d+\\.\\d+\\.\\d+)/\"",
+      "highest": true
     }
   }
 ]

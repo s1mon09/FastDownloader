@@ -1426,6 +1426,12 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         const tpl = templates[plat] ?? entry.platformUrls?.[plat];
         if (!tpl) return;
         const candidate = replaceVars(tpl, newVersion);
+        // 运行时解析条目（如 GPU-Z）：catalog 中的模板只是占位，真实地址由
+        // downloadResolver 在下载时换取，模板本身必然 404，不能据此回退旧链接。
+        if (entry.downloadResolver) {
+          resolved[plat] = candidate;
+          return;
+        }
         // 版本一致性：链接中的版本号与目录版本对不上时，优先回退到上一版链接并记录告警。
         // 放在「链接未变化」短路之前，才能发现「模板已退化为具体旧地址」导致的静默陈旧链接。
         if (!urlVersionMatches(candidate, newVersion)) {
