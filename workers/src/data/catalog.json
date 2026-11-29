@@ -7527,5 +7527,55 @@
         "linux": "^FontForge-\\d{4}-\\d{2}-\\d{2}-Linux-x86_64\\.AppImage$"
       }
     }
+  },
+  {
+    "id": "dopamine-3.0.12",
+    "name": "Dopamine",
+    "description": "开源本地音乐播放器，适合日常听歌、听音乐与音乐库管理，支持播放列表、音效与多种音频格式。",
+    "category": "media",
+    "version": "3.0.12",
+    "releaseDate": "2026-11-07T22:35:46Z",
+    "originalUrl": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12.exe",
+    "mirrorUrl": "/download/dopamine",
+    "size": 134285495,
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Digimezzo",
+    "homepage": "https://github.com/digimezzo/dopamine",
+    "platformUrls": {
+      "windows": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12.exe",
+      "macos": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12-intel.dmg",
+      "linux": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12.AppImage"
+    },
+    "urlTemplates": {
+      "windows": "https://github.com/digimezzo/dopamine/releases/download/v{version}/Dopamine-{version}.exe",
+      "macos": "https://github.com/digimezzo/dopamine/releases/download/v{version}/Dopamine-{version}-intel.dmg",
+      "linux": "https://github.com/digimezzo/dopamine/releases/download/v{version}/Dopamine-{version}.AppImage"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12.exe"
+      },
+      "macos": {
+        "x64": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12-intel.dmg",
+        "arm64": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12-arm.dmg"
+      },
+      "linux": {
+        "x64": "https://github.com/digimezzo/dopamine/releases/download/v3.0.12/Dopamine-3.0.12.AppImage"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "digimezzo/dopamine",
+      "releaseTagExtract": "^v([\\d.]+)$",
+      "assetMatch": {
+        "windows": "^Dopamine-[\\d.]+\\.exe$",
+        "macos": "^Dopamine-[\\d.]+-intel\\.dmg$",
+        "linux": "^Dopamine-[\\d.]+\\.AppImage$"
+      }
+    }
   }
 ]
