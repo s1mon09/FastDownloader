@@ -5948,5 +5948,52 @@
         "version": "result.downloadVO.zoomX64.version"
       }
     }
+  },
+  {
+    "id": "snipaste-2.10.6",
+    "name": "Snipaste",
+    "description": "截图与贴图工具，支持截图标注、贴图置顶、取色，Windows 常用的效率小工具。",
+    "category": "tool",
+    "version": "2.11.3",
+    "originalUrl": "https://download.snipaste.com/archives/Snipaste-2.11.3-x64.zip",
+    "mirrorUrl": "/download/snipaste-2.10.6",
+    "size": 19484393,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Snipaste",
+    "homepage": "https://www.snipaste.com/",
+    "platformUrls": {
+      "windows": "https://download.snipaste.com/archives/Snipaste-{version}-x64.zip"
+    },
+    "versionSync": {
+      "type": "text",
+      "url": "https://www.snipaste.com/download.html",
+      "regex": "Snipaste-([0-9.]+)-x64\\.zip",
+      "highest": true
+    }
+  },
+  {
+    "id": "geek-uninstaller",
+    "name": "Geek Uninstaller",
+    "description": "轻量卸载工具，支持强制卸载、批量卸载与残留注册表清理，免安装。",
+    "category": "system",
+    "version": "latest",
+    "originalUrl": "https://geekuninstaller.com/geek.zip",
+    "mirrorUrl": "/download/geek-uninstaller",
+    "size": 4867870,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Geek Uninstaller",
+    "homepage": "https://geekuninstaller.com/",
+    "platformUrls": {
+      "windows": "https://geekuninstaller.com/geek.zip"
+    },
+    "versionSync": {
+      "type": "static"
+    }
   }
 ]
