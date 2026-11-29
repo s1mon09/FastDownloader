@@ -200,6 +200,49 @@ export async function getSoftwareById(id: string): Promise<SoftwareEntry> {
   return request<SoftwareEntry>(`/api/catalog/${encodeURIComponent(id)}`);
 }
 
+/** AI 自然语言搜索的单条结果（与 /api/ai/search 对齐） */
+export interface AiSearchItem {
+  id: string;
+  slug: string;
+  name: string;
+  version: string;
+  category: string;
+  description: string;
+  platforms: string[];
+  match: { score: number; reason: string };
+}
+
+/** AI 自然语言搜索的解析结果 */
+export interface AiSearchResponse {
+  apiVersion: number;
+  query: string;
+  interpreted: {
+    keywords: string[];
+    category: string | null;
+    categorySource: 'explicit' | 'detected' | 'none';
+    platform: string | null;
+    intents: string[];
+  };
+  total: number;
+  results: AiSearchItem[];
+  suggestions: Array<{ id: string; slug: string; name: string; category: string }>;
+}
+
+/**
+ * 自然语言搜索（AI 适配层）。
+ *
+ * 当本地关键词搜索无结果时作为兜底：服务端会把整句话拆成平台/类别/意图，
+ * 并返回命中原因，适合“免费的视频剪辑软件 windows”这类非精确查询。
+ */
+export async function aiSearch(
+  query: string,
+  limit = 6,
+  signal?: AbortSignal,
+): Promise<AiSearchResponse> {
+  const qs = new URLSearchParams({ q: query.trim(), limit: String(limit) });
+  return request<AiSearchResponse>(`/api/ai/search?${qs.toString()}`, { signal });
+}
+
 /** 构造镜像下载链接，直接用于 <a href> 或 window.open */
 export function getDownloadUrl(softwareId: string): string {
   return `${API_BASE}/download/${encodeURIComponent(softwareId)}`;

@@ -37,6 +37,7 @@ import type { DeviceArchitecture } from '../architecture';
 import { detectBrowserDeviceProfile } from '../deviceDetection';
 import PlatformAutoHint from './PlatformAutoHint';
 import CopyButton from './CopyButton';
+import DownloadInstallGuide from './DownloadInstallGuide';
 
 /**
  * 下载源选择弹窗
@@ -982,6 +983,11 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
               />
               <span className="dl-primary-tools-hint">可粘贴到 IDM、迅雷等下载工具</span>
             </div>
+            <DownloadInstallGuide
+              software={software}
+              platform={selectedPlatform}
+              downloadUrl={officialUrl ?? primarySource.url}
+            />
             {preferredSourceId && preferredSourceId !== 'platform' && (
               <p className="dl-pref-note">
                 已记住上次选择的下载源「{preferredSourceName}」。

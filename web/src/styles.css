@@ -356,6 +356,18 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .empty-related { margin-top: 20px; }
 .empty-related-title { color: var(--text-faint); font-size: var(--fs-sm); }
 .empty-related .recent-chips { justify-content: center; margin-top: 10px; }
+
+/* AI 兜底结果：本地关键词没命中时，展示语义解析后的候选与命中原因 */
+.empty-ai { width: 100%; max-width: 720px; margin-top: 20px; padding: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised); text-align: left; }
+.empty-ai-title { display: block; margin-bottom: 10px; color: var(--text-dim); font-size: var(--fs-sm); }
+.empty-ai-list { display: grid; gap: 8px; }
+.empty-ai-item { display: flex; align-items: baseline; gap: 10px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--bg-panel); transition: border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out); }
+.empty-ai-item:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--bg-panel)); }
+.empty-ai-name { flex: 0 0 auto; color: var(--text-main); font-size: var(--fs-sm); font-weight: 650; }
+.empty-ai-reason { min-width: 0; color: var(--text-faint); font-size: var(--fs-xs); overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .empty-ai-item { flex-direction: column; gap: 4px; }
+}
 .loading-wrap { min-height: 320px; }
 .skeleton-grid, .detail-skel-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
 .skeleton-card { overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--bg-panel); }

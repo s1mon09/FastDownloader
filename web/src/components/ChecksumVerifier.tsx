@@ -15,7 +15,7 @@ const PLATFORM_ORDER: Platform[] = ['windows', 'macos', 'linux'];
 const LARGE_FILE_BYTES = 512 * 1024 * 1024; // 512 MB
 
 /** 校验状态机 */
-type Status = 'idle' | 'hashing' | 'done' | 'error';
+type Status = 'idle' | 'hashing' | 'done' | 'error' | 'too-large';
 
 /** 读取文件并用 Web Crypto 计算 SHA256（小写十六进制） */
 async function sha256OfFile(file: File): Promise<string> {
@@ -37,6 +37,10 @@ function formatSize(bytes: number): string {
   return `${bytes} B`;
 }
 
+function quotePosix(value: string): string {
+  return "'" + value.replace(/'/g, "'\\''") + "'";
+}
+
 /** 规范化校验和：去掉可选前缀、空白与大小写差异，便于直接比对 */
 function normalizeHash(raw: string): string {
   return raw
@@ -54,7 +58,7 @@ function normalizeHash(raw: string): string {
  *
  * 说明：
  * - 计算在本地完成，文件不会上传到任何服务器。
- * - 大于 1 GB 的文件建议使用下方命令行方式，避免浏览器内存压力。
+ * - 大于 512 MB 的文件不自动读入内存，改用下方命令行方式，避免浏览器卡顿或内存不足。
  */
 export default function ChecksumVerifier() {
   const [catalog, setCatalog] = useState<SoftwareEntry[]>([]);
@@ -157,6 +161,12 @@ export default function ChecksumVerifier() {
     (f: File | null | undefined) => {
       if (!f) return;
       setFile(f);
+      setComputed('');
+      setErrorMsg('');
+      if (f.size > LARGE_FILE_BYTES) {
+        setStatus('too-large');
+        return;
+      }
       void runHash(f);
     },
     [runHash],
@@ -173,6 +183,12 @@ export default function ChecksumVerifier() {
     // 允许重复选择同一文件
     e.target.value = '';
   };
+
+  const cliFileName = file?.name || '文件名';
+  const powerShellPath = `.\\${cliFileName.replace(/'/g, "''")}`;
+  const powerShellCommand = `Get-FileHash '${powerShellPath}' -Algorithm SHA256`;
+  const cmdCommand = `certutil -hashfile "${cliFileName}" SHA256`;
+  const posixCommand = `shasum -a 256 ${quotePosix(`./${cliFileName}`)}`;
 
   return (
     <>
@@ -302,7 +318,7 @@ export default function ChecksumVerifier() {
           ) : (
             <>
               <span className="verify-drop-name">拖入文件或点击选择</span>
-              <span className="verify-drop-meta">支持任意文件；大于 1 GB 建议改用命令行校验</span>
+              <span className="verify-drop-meta">支持任意文件；大于 512 MB 自动改用命令行校验</span>
             </>
           )}
         </div>
@@ -313,12 +329,6 @@ export default function ChecksumVerifier() {
           onChange={onPick}
           aria-label="选择要校验的文件"
         />
-        {file && file.size > LARGE_FILE_BYTES && (
-          <div className="verify-hint">
-            文件较大（{formatSize(file.size)}），浏览器端计算可能较慢或占用较多内存，
-            推荐直接使用下方命令行方式。
-          </div>
-        )}
       </div>
 
       {/* 05. 校验结果 */}
@@ -331,6 +341,11 @@ export default function ChecksumVerifier() {
           <div className="verify-verdict fail">
             <span className="verify-verdict-badge">计算失败</span>
             <span className="verify-verdict-text">{errorMsg}</span>
+          </div>
+        )}
+        {status === 'too-large' && (
+          <div className="verify-hint" role="note">
+            文件超过 512 MB，已跳过浏览器端计算以避免内存不足。请使用下方命令行校验，并在命令中替换为实际文件名。
           </div>
         )}
         {status === 'done' && (
@@ -390,22 +405,22 @@ export default function ChecksumVerifier() {
             <code className="cmd-text cmd-comment"># Windows PowerShell</code>
           </div>
           <div className="cmd-output">
-            <code className="cmd-text">Get-FileHash .\文件名 -Algorithm SHA256</code>
-            <CopyButton text="Get-FileHash .\文件名 -Algorithm SHA256" />
+            <code className="cmd-text">{powerShellCommand}</code>
+            <CopyButton text={powerShellCommand} />
           </div>
           <div className="cmd-output">
             <code className="cmd-text cmd-comment"># Windows CMD</code>
           </div>
           <div className="cmd-output">
-            <code className="cmd-text">certutil -hashfile 文件名 SHA256</code>
-            <CopyButton text="certutil -hashfile 文件名 SHA256" />
+            <code className="cmd-text">{cmdCommand}</code>
+            <CopyButton text={cmdCommand} />
           </div>
           <div className="cmd-output">
             <code className="cmd-text cmd-comment"># macOS / Linux</code>
           </div>
           <div className="cmd-output">
-            <code className="cmd-text">shasum -a 256 文件名</code>
-            <CopyButton text="shasum -a 256 文件名" />
+            <code className="cmd-text">{posixCommand}</code>
+            <CopyButton text={posixCommand} />
           </div>
         </div>
       </div>

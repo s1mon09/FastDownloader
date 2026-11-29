@@ -332,6 +332,14 @@ export const SEARCH_ALIASES: Record<string, string> = {
   自动备份: 'duplicati',
   增量备份: 'duplicati',
   加密备份: 'duplicati',
+  // 图片编辑 / 绘画（此前搜索「修图」无结果）
+  修图: 'gimp',
+  修图软件: 'gimp',
+  照片编辑: 'gimp',
+  图像编辑: 'gimp',
+  图片编辑: 'gimp',
+  绘画: 'krita',
+  数字绘画: 'krita',
 };
 
 /**

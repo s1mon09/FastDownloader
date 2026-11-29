@@ -192,6 +192,14 @@ export function searchCatalog(entries: SoftwareEntry[], options: AiSearchOptions
     if (inCategory.length > 0) hits = inCategory;
   }
 
+  // 一个都没命中、但识别出了类别（如「杀毒」→ 安全）：退回该类别的全部条目，
+  // 让「AI 理解为某方向」有实际结果可给，而不是把用户直接丢进空白页。
+  if (hits.length === 0 && category) {
+    hits = visible
+      .filter((entry) => entry.category === category)
+      .map((entry, index) => ({ entry, score: 9000, index }));
+  }
+
   // 平台过滤：显式参数为硬过滤；自然语言识别出的平台在无结果时放宽
   if (platform) {
     const filtered = hits.filter((hit) => (hit.entry.platforms ?? []).includes(platform));
@@ -228,8 +236,10 @@ export function explainHit(entry: SoftwareEntry, keywords: string[]): string {
       reasons.push(`${explanation.label}命中「${explanation.term}」`);
     }
   }
+  // 关键词没有命中、靠类别兜底时明确说明，避免用户误以为命中了名称
+  if (reasons.length === 0) reasons.push('按类别推荐');
   if (entry.platforms?.length) {
     reasons.push(`支持 ${entry.platforms.join(' / ')}`);
   }
-  return reasons.length > 0 ? reasons.join('；') : '按类别推荐';
+  return reasons.join('；');
 }

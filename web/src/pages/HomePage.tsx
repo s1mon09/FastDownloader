@@ -2,8 +2,8 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS } from '../types';
-import { getCatalog, ApiError, getGlobalStats, getTopRanked } from '../api';
-import type { RankedItem } from '../api';
+import { getCatalog, ApiError, getGlobalStats, getTopRanked, aiSearch } from '../api';
+import type { RankedItem, AiSearchResponse } from '../api';
 import {
   clearPlatformPref,
   detectPlatform,
@@ -820,6 +820,30 @@ export default function HomePage() {
     return findSimilarSoftware(allItemsRef.current, debouncedQuery, 5);
   }, [loading, error, visibleItems.length, debouncedQuery, suggestionsVersion]);
 
+  /**
+   * AI 兜底：本地关键词一个都没命中时，把整句话交给 /api/ai/search，
+   * 由服务端识别平台/类别/意图后给出最接近的结果。只在空结果时触发一次，
+   * 请求随输入变化取消，避免额外流量与结果闪烁。
+   */
+  const [aiFallback, setAiFallback] = useState<AiSearchResponse | null>(null);
+  useEffect(() => {
+    const q = debouncedQuery.trim();
+    if (loading || error || visibleItems.length > 0 || q.length < 2) {
+      setAiFallback(null);
+      return;
+    }
+    const controller = new AbortController();
+    aiSearch(q, 6, controller.signal)
+      .then((res) => {
+        if (controller.signal.aborted) return;
+        setAiFallback(res.results.length > 0 ? res : null);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setAiFallback(null);
+      });
+    return () => controller.abort();
+  }, [loading, error, visibleItems.length, debouncedQuery]);
+
   // 搜索建议是否展开（combobox aria-expanded）
   const suggestionsExpanded = showSuggestionList || showHistory;
   // 当前激活选项的 id（用于 aria-activedescendant）
@@ -1203,6 +1227,13 @@ export default function HomePage() {
         <EmptyState
           query={debouncedQuery}
           related={relatedItems}
+          aiCategory={aiFallback?.interpreted.category ?? null}
+          aiResults={aiFallback?.results.map((item) => ({
+            id: item.id,
+            slug: item.slug,
+            name: item.name,
+            reason: item.match.reason,
+          }))}
           hint={
             onlyMyPlatform && currentPlatformKnown && items.length > 0
               ? `已过滤掉不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitectureKnown ? ` · ${currentArchitecture}` : ''} 的软件，可关闭筛选查看全部。`

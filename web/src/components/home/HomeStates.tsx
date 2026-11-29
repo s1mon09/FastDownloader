@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { RankedItem } from '../../api';
+import { CATEGORY_LABELS } from '../../types';
 import LoadingQuips from '../LoadingQuips';
 
 /** 热门下载排行 — 展示下载量 Top 5（仅统计有下载记录的软件） */
@@ -65,15 +66,22 @@ export function EmptyState({
   query,
   hint,
   related,
+  aiCategory,
+  aiResults,
   onReset,
 }: {
   query: string;
   hint?: string;
   /** 无结果时按拼写相似度推荐的软件 */
   related?: Array<{ id: string; name: string }>;
+  /** AI 从自然语言中识别出的类别 key（用于解释“为什么推荐这些”） */
+  aiCategory?: string | null;
+  /** AI 兜底搜索的结果；为空时不展示该区块 */
+  aiResults?: Array<{ id: string; slug: string; name: string; reason: string }>;
   /** 存在筛选条件时提供一键清除入口 */
   onReset?: () => void;
 }) {
+  const aiList = aiResults ?? [];
   // 收录申请直达 GitHub Issue 表单：用户搜不到想要的软件时，可以交给维护者适配
   const requestUrl = `https://github.com/s1mon09/FastDownloader/issues/new?template=software-request.yml${
     query.trim() ? `&title=${encodeURIComponent(`[软件申请] ${query.trim()}`)}` : ''
@@ -89,6 +97,28 @@ export function EmptyState({
             ? `没有与 "${query}" 匹配的结果，请尝试其他关键词或清除筛选条件。`
             : '当前筛选条件下暂无软件，请切换类别查看。'}
       </p>
+      {/* AI 兜底：本地关键词没命中时，用语义解析给出最接近的结果 */}
+      {aiList.length > 0 && (
+        <div className="empty-ai">
+          <span className="empty-ai-title">
+            AI 理解
+            {aiCategory && CATEGORY_LABELS[aiCategory] ? `为「${CATEGORY_LABELS[aiCategory]}」方向` : ''}
+            ，为你找到：
+          </span>
+          <div className="empty-ai-list">
+            {aiList.map((item) => (
+              <Link
+                key={item.id}
+                to={`/software/${encodeURIComponent(item.slug)}`}
+                className="empty-ai-item"
+              >
+                <span className="empty-ai-name">{item.name}</span>
+                <span className="empty-ai-reason">{item.reason}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
       {related && related.length > 0 && (
         <div className="empty-related">
           <span className="empty-related-title">你可能在找：</span>

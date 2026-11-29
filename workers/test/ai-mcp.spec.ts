@@ -86,6 +86,15 @@ describe('AI 自然语言搜索', () => {
     expect(body.suggestions.length).toBeGreaterThan(0);
   });
 
+  it('关键词无直接命中但识别出类别时，退回该类目并说明原因', async () => {
+    const res = await request('/api/ai/search?q=杀毒');
+    const body: any = await res.json();
+    expect(body.interpreted.category).toBe('security');
+    expect(body.total).toBeGreaterThan(0);
+    expect(body.results.every((item: any) => item.category === 'security')).toBe(true);
+    expect(body.results[0].match.reason).toContain('按类别推荐');
+  });
+
   it('空查询返回浏览列表', async () => {
     const res = await request('/api/ai/search');
     const body: any = await res.json();
