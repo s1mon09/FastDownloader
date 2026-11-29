@@ -5918,5 +5918,35 @@
         "windows": "^TrafficMonitor_V[\\d.]+_x64\\.zip$"
       }
     }
+  },
+  {
+    "id": "zoom-7.2.5",
+    "name": "Zoom",
+    "description": "视频会议与在线协作工具，支持会议、屏幕共享、录制与字幕。",
+    "category": "office",
+    "version": "7.2.5.51704",
+    "originalUrl": "https://zoom.us/client/latest/ZoomInstallerFull.exe",
+    "mirrorUrl": "/download/zoom-7.2.5",
+    "size": 118232360,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Zoom Communications, Inc.",
+    "homepage": "https://zoom.us/",
+    "platformUrls": {
+      "windows": "https://zoom.us/client/latest/ZoomInstallerFull.exe",
+      "macos": "https://zoom.us/client/latest/zoomusInstallerFull.pkg",
+      "linux": "https://zoom.us/client/latest/zoom_amd64.deb"
+    },
+    "versionSync": {
+      "type": "json-api",
+      "url": "https://zoom.us/rest/download?os=win&arch=x64",
+      "jsonPath": {
+        "version": "result.downloadVO.zoomX64.version"
+      }
+    }
   }
 ]
