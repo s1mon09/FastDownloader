@@ -135,26 +135,22 @@ describe('健康检查与根路由', () => {
 
 describe('新增软件目录完整性', () => {
   it('五款软件均有稳定 ID、版本源和可解析的三平台官方下载链接', () => {
-    const expectedVersions: Record<string, string> = {
-      'kotlin-compiler': '2.4.20',
-      kubectl: '1.37.1',
-      'aws-cli': '2.37.9',
-      zed: '1.22.0',
-      insomnia: '13.3.0',
-    };
+    // 只校验结构与可变性，不锁定具体版本号：目录会随自动同步更新
+    const ids = ['kotlin-compiler', 'kubectl', 'aws-cli', 'zed', 'insomnia'];
     expect(new Set(catalog.map((item) => item.id)).size).toBe(catalog.length);
 
-    for (const [id, version] of Object.entries(expectedVersions)) {
+    for (const id of ids) {
       const entry = catalog.find((item) => item.id === id);
       expect(entry, `${id} 应存在于 catalog`).toBeTruthy();
-      expect(entry?.version).toBe(version);
+      expect(entry?.version).toBeTruthy();
+      expect(entry?.version).not.toMatch(/\{/);
       expect(entry?.versionSync).toBeTruthy();
       for (const platform of ['windows', 'macos', 'linux'] as const) {
         const template = entry?.platformUrls?.[platform];
         expect(template, `${id} 缺少 ${platform} 官方链接`).toMatch(/^https:\/\//);
-        expect(replaceVars(template!, version)).not.toMatch(/\{[^}]+\}/);
+        expect(replaceVars(template!, entry!.version)).not.toMatch(/\{[^}]+\}/);
       }
-      expect(replaceVars(entry!.platformUrls!.windows!, version)).toBe(entry!.originalUrl);
+      expect(replaceVars(entry!.platformUrls!.windows!, entry!.version)).toBe(entry!.originalUrl);
     }
   });
 });

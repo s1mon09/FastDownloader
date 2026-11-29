@@ -11,6 +11,7 @@
     "test": "npm --prefix workers test",
     "check:catalog": "node scripts/check-catalog.mjs",
     "check:catalog:all": "node scripts/check-catalog.mjs --sync --github",
+    "refresh:catalog": "node scripts/refresh-catalog.mjs",
     "indexnow": "node scripts/indexnow.mjs",
     "typecheck:worker": "npm --prefix workers run typecheck",
     "typecheck:web": "npm --prefix web run build",

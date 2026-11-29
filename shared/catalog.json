@@ -4,8 +4,8 @@
     "name": "Python",
     "description": "Python 编程语言官方解释器（CPython），广泛用于 Web、数据科学、自动化、AI 等领域。",
     "category": "language",
-    "version": "3.14.8",
-    "originalUrl": "https://www.python.org/ftp/python/3.14.8/python-3.14.8-amd64.exe",
+    "version": "3.15.2",
+    "originalUrl": "https://www.python.org/ftp/python/3.15.2/python-3.15.2-amd64.exe",
     "mirrorUrl": "/download/python-3.14.6",
     "size": 30000000,
     "sha256": "",
@@ -17,9 +17,9 @@
     "vendor": "Python Software Foundation",
     "homepage": "https://www.python.org/",
     "platformUrls": {
-      "windows": "https://www.python.org/ftp/python/{version}/python-{version}-amd64.exe",
-      "macos": "https://www.python.org/ftp/python/{version}/python-{version}-macos11.pkg",
-      "linux": "https://www.python.org/ftp/python/{version}/Python-{version}.tgz"
+      "windows": "https://www.python.org/ftp/python/3.15.2/python-3.15.2-amd64.exe",
+      "macos": "https://www.python.org/ftp/python/3.15.2/python-3.15.2-macos11.pkg",
+      "linux": "https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tgz"
     },
     "versionSync": {
       "type": "json-api",
@@ -33,18 +33,24 @@
         "version": "latest"
       },
       "releaseDatePath": "latestReleaseDate"
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://www.python.org/ftp/python/{version}/python-{version}-amd64.exe",
+      "macos": "https://www.python.org/ftp/python/{version}/python-{version}-macos11.pkg",
+      "linux": "https://www.python.org/ftp/python/{version}/Python-{version}.tgz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "node-v24.18.0",
     "name": "Node.js",
     "description": "Node.js JavaScript 运行时 (LTS)，基于 V8 引擎，适用于服务端与前端工具链。",
     "category": "language",
-    "version": "24.18.0",
-    "originalUrl": "https://nodejs.org/dist/v24.18.0/node-v24.18.0-x64.msi",
+    "version": "26.13.1",
+    "originalUrl": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-x64.msi",
     "mirrorUrl": "/download/node-v24.18.0",
     "size": 33000000,
-    "sha256": "e30cd4ca15529583afe0efc978f1ae3ab3a93c2400c222d0752d17900552ebb3",
+    "sha256": "",
     "platforms": [
       "windows",
       "macos",
@@ -53,9 +59,9 @@
     "vendor": "OpenJS Foundation",
     "homepage": "https://nodejs.org/",
     "platformUrls": {
-      "windows": "https://nodejs.org/dist/{version_v}/node-{version_v}-x64.msi",
-      "macos": "https://nodejs.org/dist/{version_v}/node-{version_v}.pkg",
-      "linux": "https://nodejs.org/dist/{version_v}/node-{version_v}-linux-x64.tar.xz"
+      "windows": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-x64.msi",
+      "macos": "https://nodejs.org/dist/v26.13.1/node-v26.13.1.pkg",
+      "linux": "https://nodejs.org/dist/v26.13.1/node-v26.13.1-linux-x64.tar.xz"
     },
     "versionSync": {
       "type": "json-api",
@@ -78,11 +84,6 @@
         }
       }
     },
-    "checksums": {
-      "windows": "e30cd4ca15529583afe0efc978f1ae3ab3a93c2400c222d0752d17900552ebb3",
-      "macos": "e5a6701100066156d69da48878e4b95986733b0688e0b83afbe1093778e3fffd",
-      "linux": "55aa7153f9d88f28d765fcdad5ae6945b5c0f98a36881703817e4c450fa76742"
-    },
     "architectureUrls": {
       "windows": {
         "x64": "https://nodejs.org/dist/{version_v}/node-{version_v}-x64.msi",
@@ -95,15 +96,21 @@
         "x64": "https://nodejs.org/dist/{version_v}/node-{version_v}-linux-x64.tar.xz",
         "arm64": "https://nodejs.org/dist/{version_v}/node-{version_v}-linux-arm64.tar.xz"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://nodejs.org/dist/{version_v}/node-{version_v}-x64.msi",
+      "macos": "https://nodejs.org/dist/{version_v}/node-{version_v}.pkg",
+      "linux": "https://nodejs.org/dist/{version_v}/node-{version_v}-linux-x64.tar.xz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "go-1.24.4",
     "name": "Go",
     "description": "Go 编程语言工具包，提供编译器、标准库与工具链。",
     "category": "language",
-    "version": "go1.24.4",
-    "originalUrl": "https://go.dev/dl/go1.24.4.windows-amd64.msi",
+    "version": "go1.27.4",
+    "originalUrl": "https://go.dev/dl/go1.27.4.windows-amd64.msi",
     "mirrorUrl": "/download/go-1.24.4",
     "size": 90000000,
     "sha256": "",
@@ -115,9 +122,9 @@
     "vendor": "Google LLC",
     "homepage": "https://go.dev/",
     "platformUrls": {
-      "windows": "https://go.dev/dl/{version}.windows-amd64.msi",
-      "macos": "https://go.dev/dl/{version}.darwin-amd64.pkg",
-      "linux": "https://go.dev/dl/{version}.linux-amd64.tar.gz"
+      "windows": "https://go.dev/dl/go1.27.4.windows-amd64.msi",
+      "macos": "https://go.dev/dl/go1.27.4.darwin-amd64.pkg",
+      "linux": "https://go.dev/dl/go1.27.4.linux-amd64.tar.gz"
     },
     "versionSync": {
       "type": "json-api",
@@ -135,14 +142,20 @@
           "linux": "^go[\\d.]+\\.linux-amd64\\.tar\\.gz$"
         }
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://go.dev/dl/{version}.windows-amd64.msi",
+      "macos": "https://go.dev/dl/{version}.darwin-amd64.pkg",
+      "linux": "https://go.dev/dl/{version}.linux-amd64.tar.gz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "rust-latest",
     "name": "Rust",
     "description": "Rust 编程语言安装器 (rustup-init)，用于管理 Rust 工具链。",
     "category": "language",
-    "version": "latest",
+    "version": "1.100.1",
     "originalUrl": "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe",
     "mirrorUrl": "/download/rust-latest",
     "size": 15000000,
@@ -164,7 +177,13 @@
       "url": "https://static.rust-lang.org/dist/channel-rust-stable.toml",
       "regex": "\\[pkg\\.rust\\]\\s*version = \"([0-9.]+)",
       "releaseDateRegex": "^date\\s*=\\s*\"([0-9]{4}-[0-9]{2}-[0-9]{2})\""
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-msvc/rustup-init.exe",
+      "macos": "https://static.rust-lang.org/rustup/dist/x86_64-apple-darwin/rustup-init",
+      "linux": "https://static.rust-lang.org/rustup/dist/x86_64-unknown-linux-gnu/rustup-init"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "openjdk",
@@ -839,11 +858,11 @@
     "name": "Mozilla Firefox",
     "description": "Mozilla Firefox 浏览器离线安装包（中文版）。",
     "category": "browser",
-    "version": "150.0.3",
-    "originalUrl": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/150.0.3/win64/zh-CN/Firefox%20Setup%20150.0.3.exe",
+    "version": "161.0",
+    "originalUrl": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/161.0/win64/zh-CN/Firefox%20Setup%20161.0.exe",
     "mirrorUrl": "/download/firefox-150.0.3",
     "size": 60000000,
-    "sha256": "d0403cc6e9c8dca4be14e8ac605b3386b7a4d8ef9ff89c35916025eff2b8cc04",
+    "sha256": "",
     "platforms": [
       "windows",
       "macos",
@@ -852,9 +871,9 @@
     "vendor": "Mozilla Foundation",
     "homepage": "https://www.mozilla.org/firefox/",
     "platformUrls": {
-      "windows": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/win64/zh-CN/Firefox%20Setup%20{version}.exe",
-      "macos": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/mac/zh-CN/Firefox%20{version}.dmg",
-      "linux": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/linux-x86_64/zh-CN/firefox-{version}.tar.xz"
+      "windows": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/161.0/win64/zh-CN/Firefox%20Setup%20161.0.exe",
+      "macos": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/161.0/mac/zh-CN/Firefox%20161.0.dmg",
+      "linux": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/161.0/linux-x86_64/zh-CN/firefox-161.0.tar.xz"
     },
     "versionSync": {
       "type": "json-api",
@@ -871,19 +890,20 @@
         }
       }
     },
-    "checksums": {
-      "windows": "d0403cc6e9c8dca4be14e8ac605b3386b7a4d8ef9ff89c35916025eff2b8cc04",
-      "macos": "9d87f092b3763947aa2a3ac5921742c8f4fd1e20eda9a297b15593142a7c815c",
-      "linux": "6a9bd9c8c197826c1fccc8a5823ca6f81c04eb685d07fc65d3e494dad773d7bd"
-    }
+    "urlTemplates": {
+      "windows": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/win64/zh-CN/Firefox%20Setup%20{version}.exe",
+      "macos": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/mac/zh-CN/Firefox%20{version}.dmg",
+      "linux": "https://download-installer.cdn.mozilla.net/pub/firefox/releases/{version}/linux-x86_64/zh-CN/firefox-{version}.tar.xz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "vscode-1.127.0",
     "name": "Visual Studio Code",
     "description": "Microsoft 开源跨平台代码编辑器，支持丰富的扩展生态。",
     "category": "editor",
-    "version": "1.127.0",
-    "originalUrl": "https://update.code.visualstudio.com/1.127.0/win32-x64-user/stable",
+    "version": "1.148.0",
+    "originalUrl": "https://update.code.visualstudio.com/1.148.0/win32-x64-user/stable",
     "mirrorUrl": "/download/vscode-1.127.0",
     "size": 95000000,
     "sha256": "",
@@ -895,9 +915,9 @@
     "vendor": "Microsoft Corporation",
     "homepage": "https://code.visualstudio.com/",
     "platformUrls": {
-      "windows": "https://update.code.visualstudio.com/{version}/win32-x64-user/stable",
-      "macos": "https://update.code.visualstudio.com/{version}/darwin/stable",
-      "linux": "https://update.code.visualstudio.com/{version}/linux-x64/stable"
+      "windows": "https://update.code.visualstudio.com/1.148.0/win32-x64-user/stable",
+      "macos": "https://update.code.visualstudio.com/1.148.0/darwin/stable",
+      "linux": "https://update.code.visualstudio.com/1.148.0/linux-x64/stable"
     },
     "versionSync": {
       "type": "json-api",
@@ -919,15 +939,21 @@
         "x64": "https://update.code.visualstudio.com/{version}/linux-x64/stable",
         "arm64": "https://update.code.visualstudio.com/{version}/linux-arm64/stable"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://update.code.visualstudio.com/{version}/win32-x64-user/stable",
+      "macos": "https://update.code.visualstudio.com/{version}/darwin/stable",
+      "linux": "https://update.code.visualstudio.com/{version}/linux-x64/stable"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "jetbrains-toolbox-3.6.1",
     "name": "JetBrains Toolbox",
     "description": "JetBrains 全系列 IDE 安装与管理工具，一键安装 IntelliJ IDEA、PyCharm 等。",
     "category": "editor",
-    "version": "3.6.1.85592",
-    "originalUrl": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.6.1.85592.exe",
+    "version": "3.9.2.89815",
+    "originalUrl": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.9.2.89815.exe",
     "mirrorUrl": "/download/jetbrains-toolbox-3.6.1",
     "size": 159000000,
     "sha256": "",
@@ -939,9 +965,9 @@
     "vendor": "JetBrains s.r.o.",
     "homepage": "https://www.jetbrains.com/toolbox-app/",
     "platformUrls": {
-      "windows": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-{version}.exe",
-      "macos": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-{version}.dmg",
-      "linux": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-{version}.tar.gz"
+      "windows": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.9.2.89815.exe",
+      "macos": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.9.2.89815.dmg",
+      "linux": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-3.9.2.89815.tar.gz"
     },
     "versionSync": {
       "type": "json-api",
@@ -949,7 +975,13 @@
       "jsonPath": {
         "version": "TBA.0.build"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-{version}.exe",
+      "macos": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-{version}.dmg",
+      "linux": "https://download.jetbrains.com/toolbox/jetbrains-toolbox-{version}.tar.gz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "git-2.54.0",
@@ -1025,7 +1057,7 @@
     "name": "Postman",
     "description": "API 开发、测试与协作平台桌面客户端。",
     "category": "tool",
-    "version": "12.18.5",
+    "version": "12.38.6",
     "originalUrl": "https://dl.pstmn.io/download/latest/win64",
     "mirrorUrl": "/download/postman-12.18.5",
     "size": 220000000,
@@ -1048,7 +1080,13 @@
       "jsonPath": {
         "version": "version"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://dl.pstmn.io/download/latest/win64",
+      "macos": "https://dl.pstmn.io/download/latest/osx_64",
+      "linux": "https://dl.pstmn.io/download/latest/linux_64"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "7zip-26.02",
@@ -1190,8 +1228,8 @@
     "name": "MongoDB",
     "description": "MongoDB 面向文档的 NoSQL 数据库，适用于大规模数据存储与灵活查询。",
     "category": "database",
-    "version": "7.0.4",
-    "originalUrl": "https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-7.0.4.zip",
+    "version": "9.0.8",
+    "originalUrl": "https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-9.0.8.zip",
     "mirrorUrl": "/download/mongodb-7.0.4",
     "size": 280000000,
     "sha256": "",
@@ -1204,9 +1242,9 @@
     "homepage": "https://www.mongodb.com/",
     "unavailable": true,
     "platformUrls": {
-      "windows": "https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-{version}.zip",
-      "macos": "https://fastdl.mongodb.com/osx/mongodb-macos-x86_64-{version}.tgz",
-      "linux": "https://fastdl.mongodb.com/linux/mongodb-linux-x86_64-ubuntu2204-{version}.tgz"
+      "windows": "https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-9.0.8.zip",
+      "macos": "https://fastdl.mongodb.com/osx/mongodb-macos-x86_64-9.0.8.tgz",
+      "linux": "https://fastdl.mongodb.com/linux/mongodb-linux-x86_64-ubuntu2204-9.0.8.tgz"
     },
     "versionSync": {
       "type": "json-api",
@@ -1214,7 +1252,13 @@
       "jsonPath": {
         "version": "versions.0.version"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://fastdl.mongodb.com/windows/mongodb-windows-x86_64-{version}.zip",
+      "macos": "https://fastdl.mongodb.com/osx/mongodb-macos-x86_64-{version}.tgz",
+      "linux": "https://fastdl.mongodb.com/linux/mongodb-linux-x86_64-ubuntu2204-{version}.tgz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "dbeaver-23.3.0",
@@ -1423,8 +1467,8 @@
     "name": "Apache Maven",
     "description": "Apache Maven 项目管理与构建工具，基于 POM 模型管理 Java 项目依赖与生命周期。",
     "category": "tool",
-    "version": "3.9.6",
-    "originalUrl": "https://archive.apache.org/dist/maven/maven-3/3.9.6/binaries/apache-maven-3.9.6-bin.zip",
+    "version": "3.10.2",
+    "originalUrl": "https://archive.apache.org/dist/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.zip",
     "mirrorUrl": "/download/maven-3.9.6",
     "size": 10000000,
     "sha256": "",
@@ -1436,22 +1480,28 @@
     "vendor": "Apache Software Foundation",
     "homepage": "https://maven.apache.org/",
     "platformUrls": {
-      "windows": "https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.zip",
-      "macos": "https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.tar.gz",
-      "linux": "https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.tar.gz"
+      "windows": "https://archive.apache.org/dist/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.zip",
+      "macos": "https://archive.apache.org/dist/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.tar.gz",
+      "linux": "https://archive.apache.org/dist/maven/maven-3/3.10.2/binaries/apache-maven-3.10.2-bin.tar.gz"
     },
     "versionSync": {
       "type": "text",
       "url": "https://maven.apache.org/download.cgi",
       "regex": "apache-maven-([0-9.]+)-bin\\.zip"
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.zip",
+      "macos": "https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.tar.gz",
+      "linux": "https://archive.apache.org/dist/maven/maven-3/{version}/binaries/apache-maven-{version}-bin.tar.gz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "edge-120.0.2210.91",
     "name": "Microsoft Edge",
     "description": "Microsoft Edge 浏览器，基于 Chromium 内核，集成微软服务与 AI 功能。",
     "category": "browser",
-    "version": "120.0.2210.91",
+    "version": "158.0.4370.45",
     "originalUrl": "https://go.microsoft.com/fwlink/?linkid=2093437",
     "mirrorUrl": "/download/edge-120.0.2210.91",
     "size": 2000000,
@@ -1477,7 +1527,11 @@
       "jsonPath": {
         "version": "Releases.0.ProductVersion"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://go.microsoft.com/fwlink/?linkid=2093437"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "opera-106.0.4998.19",
@@ -3018,8 +3072,8 @@
     "name": "Element Desktop",
     "description": "基于 Matrix 协议的开源加密聊天客户端，支持自建服务器与端到端加密。",
     "category": "security",
-    "version": "1.12.30",
-    "originalUrl": "https://packages.element.io/desktop/install/win32/x64/Element%20Setup%201.12.30.exe",
+    "version": "1.12.36",
+    "originalUrl": "https://packages.element.io/desktop/install/win32/x64/Element%20Setup%201.12.36.exe",
     "mirrorUrl": "/download/element-desktop",
     "size": 200000000,
     "sha256": "",
@@ -3030,8 +3084,8 @@
     "vendor": "Element",
     "homepage": "https://element.io/",
     "platformUrls": {
-      "windows": "https://packages.element.io/desktop/install/win32/x64/Element%20Setup%20{version}.exe",
-      "macos": "https://packages.element.io/desktop/install/macos/Element-{version}-universal.dmg"
+      "windows": "https://packages.element.io/desktop/install/win32/x64/Element%20Setup%201.12.36.exe",
+      "macos": "https://packages.element.io/desktop/install/macos/Element-1.12.36-universal.dmg"
     },
     "versionSync": {
       "type": "json-api",
@@ -3039,15 +3093,20 @@
       "jsonPath": {
         "version": "currentRelease"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://packages.element.io/desktop/install/win32/x64/Element%20Setup%20{version}.exe",
+      "macos": "https://packages.element.io/desktop/install/macos/Element-{version}-universal.dmg"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "thunderbird",
     "name": "Thunderbird",
     "description": "Mozilla 出品的开源邮件客户端，支持多账号、日历、加密与 PGP。",
     "category": "security",
-    "version": "157.0.1",
-    "originalUrl": "https://download.mozilla.org/?product=thunderbird-157.0.1&os=win64&lang=en-US",
+    "version": "161.0",
+    "originalUrl": "https://download.mozilla.org/?product=thunderbird-161.0&os=win64&lang=en-US",
     "mirrorUrl": "/download/thunderbird",
     "size": 60000000,
     "sha256": "",
@@ -3059,9 +3118,9 @@
     "vendor": "MZLA Technologies",
     "homepage": "https://www.thunderbird.net/",
     "platformUrls": {
-      "windows": "https://download.mozilla.org/?product=thunderbird-{version}&os=win64&lang=en-US",
-      "macos": "https://download.mozilla.org/?product=thunderbird-{version}&os=osx&lang=en-US",
-      "linux": "https://download.mozilla.org/?product=thunderbird-{version}&os=linux64&lang=en-US"
+      "windows": "https://download.mozilla.org/?product=thunderbird-161.0&os=win64&lang=en-US",
+      "macos": "https://download.mozilla.org/?product=thunderbird-161.0&os=osx&lang=en-US",
+      "linux": "https://download.mozilla.org/?product=thunderbird-161.0&os=linux64&lang=en-US"
     },
     "versionSync": {
       "type": "json-api",
@@ -3069,7 +3128,13 @@
       "jsonPath": {
         "version": "LATEST_THUNDERBIRD_VERSION"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://download.mozilla.org/?product=thunderbird-{version}&os=win64&lang=en-US",
+      "macos": "https://download.mozilla.org/?product=thunderbird-{version}&os=osx&lang=en-US",
+      "linux": "https://download.mozilla.org/?product=thunderbird-{version}&os=linux64&lang=en-US"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "vlc",
@@ -3102,8 +3167,8 @@
     "name": "GIMP",
     "description": "开源图像处理软件，提供图层、抠图与插件体系，Photoshop 的免费替代。",
     "category": "media",
-    "version": "3.2.6",
-    "originalUrl": "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.6-setup.exe",
+    "version": "3.2.8",
+    "originalUrl": "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.8-setup.exe",
     "mirrorUrl": "/download/gimp",
     "size": 182000000,
     "sha256": "",
@@ -3115,9 +3180,9 @@
     "vendor": "GIMP Team",
     "homepage": "https://www.gimp.org/",
     "platformUrls": {
-      "windows": "https://download.gimp.org/gimp/v3.2/windows/gimp-{version}-setup.exe",
-      "macos": "https://download.gimp.org/gimp/v3.2/macos/gimp-{version}-x86_64.dmg",
-      "linux": "https://download.gimp.org/gimp/v3.2/linux/GIMP-{version}-x86_64.AppImage"
+      "windows": "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.8-setup.exe",
+      "macos": "https://download.gimp.org/gimp/v3.2/macos/gimp-3.2.8-x86_64.dmg",
+      "linux": "https://download.gimp.org/gimp/v3.2/linux/GIMP-3.2.8-x86_64.AppImage"
     },
     "versionSync": {
       "type": "json-api",
@@ -3125,15 +3190,21 @@
       "jsonPath": {
         "version": "STABLE.0.version"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://download.gimp.org/gimp/v3.2/windows/gimp-{version}-setup.exe",
+      "macos": "https://download.gimp.org/gimp/v3.2/macos/gimp-{version}-x86_64.dmg",
+      "linux": "https://download.gimp.org/gimp/v3.2/linux/GIMP-{version}-x86_64.AppImage"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "krita",
     "name": "Krita",
     "description": "专业开源数字绘画软件，内置丰富笔刷与绘画辅助工具。",
     "category": "media",
-    "version": "6.0.4",
-    "originalUrl": "https://download.kde.org/stable/krita/6.0.4/krita-x64-6.0.4-setup.exe",
+    "version": "6.0.5",
+    "originalUrl": "https://download.kde.org/stable/krita/6.0.5/krita-x64-6.0.5-setup.exe",
     "mirrorUrl": "/download/krita",
     "size": 250000000,
     "sha256": "",
@@ -3145,16 +3216,22 @@
     "vendor": "KDE",
     "homepage": "https://krita.org/",
     "platformUrls": {
-      "windows": "https://download.kde.org/stable/krita/{version}/krita-x64-{version}-setup.exe",
-      "macos": "https://download.kde.org/stable/krita/{version}/krita-{version}-signed.dmg",
-      "linux": "https://download.kde.org/stable/krita/{version}/krita-{version}-x86_64.AppImage"
+      "windows": "https://download.kde.org/stable/krita/6.0.5/krita-x64-6.0.5-setup.exe",
+      "macos": "https://download.kde.org/stable/krita/6.0.5/krita-6.0.5-signed.dmg",
+      "linux": "https://download.kde.org/stable/krita/6.0.5/krita-6.0.5-x86_64.AppImage"
     },
     "versionSync": {
       "type": "text",
       "url": "https://download.kde.org/stable/krita/",
       "regex": "(\\d+\\.\\d+\\.\\d+)/\"",
       "highest": true
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://download.kde.org/stable/krita/{version}/krita-x64-{version}-setup.exe",
+      "macos": "https://download.kde.org/stable/krita/{version}/krita-{version}-signed.dmg",
+      "linux": "https://download.kde.org/stable/krita/{version}/krita-{version}-x86_64.AppImage"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "audacity",
@@ -3193,8 +3270,8 @@
     "name": "Blender",
     "description": "开源三维创作套件，涵盖建模、渲染、动画、雕刻与视频剪辑。",
     "category": "media",
-    "version": "5.2.2",
-    "originalUrl": "https://download.blender.org/release/Blender5.2/blender-5.2.2-windows-x64.zip",
+    "version": "5.2.5",
+    "originalUrl": "https://download.blender.org/release/Blender5.2/blender-5.2.5-windows-x64.zip",
     "mirrorUrl": "/download/blender",
     "size": 400000000,
     "sha256": "",
@@ -3206,16 +3283,22 @@
     "vendor": "Blender Foundation",
     "homepage": "https://www.blender.org/",
     "platformUrls": {
-      "windows": "https://download.blender.org/release/Blender5.2/blender-{version}-windows-x64.zip",
-      "macos": "https://download.blender.org/release/Blender5.2/blender-{version}-macos-arm64.dmg",
-      "linux": "https://download.blender.org/release/Blender5.2/blender-{version}-linux-x64.tar.xz"
+      "windows": "https://download.blender.org/release/Blender5.2/blender-5.2.5-windows-x64.zip",
+      "macos": "https://download.blender.org/release/Blender5.2/blender-5.2.5-macos-arm64.dmg",
+      "linux": "https://download.blender.org/release/Blender5.2/blender-5.2.5-linux-x64.tar.xz"
     },
     "versionSync": {
       "type": "text",
       "url": "https://download.blender.org/release/Blender5.2/",
       "regex": "blender-(\\d+\\.\\d+\\.\\d+)-windows-x64\\.zip",
       "highest": true
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://download.blender.org/release/Blender5.2/blender-{version}-windows-x64.zip",
+      "macos": "https://download.blender.org/release/Blender5.2/blender-{version}-macos-arm64.dmg",
+      "linux": "https://download.blender.org/release/Blender5.2/blender-{version}-linux-x64.tar.xz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "shotcut",
@@ -3500,8 +3583,8 @@
     "name": "WinSCP",
     "description": "Windows 图形化 SFTP/SCP 客户端，支持拖拽传输与脚本自动化。",
     "category": "network",
-    "version": "6.5.7",
-    "originalUrl": "https://winscp.net/download/WinSCP-6.5.7-Setup.exe/download",
+    "version": "6.7.1",
+    "originalUrl": "https://winscp.net/download/WinSCP-6.7.1-Setup.exe/download",
     "mirrorUrl": "/download/winscp",
     "size": 12000000,
     "sha256": "",
@@ -3512,13 +3595,17 @@
     "homepage": "https://winscp.net/",
     "unavailable": true,
     "platformUrls": {
-      "windows": "https://winscp.net/download/WinSCP-{version}-Setup.exe/download"
+      "windows": "https://winscp.net/download/WinSCP-6.7.1-Setup.exe/download"
     },
     "versionSync": {
       "type": "text",
       "url": "https://winscp.net/eng/downloads.php",
       "regex": "WinSCP-([\\d.]+)-Setup\\.exe"
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://winscp.net/download/WinSCP-{version}-Setup.exe/download"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "putty",
@@ -3635,8 +3722,8 @@
     "name": "Flutter SDK",
     "description": "Google 跨平台 UI 框架，一套代码构建 Android、iOS 与桌面应用。",
     "category": "tool",
-    "version": "3.47.5",
-    "originalUrl": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.47.5-stable.zip",
+    "version": "3.50.1",
+    "originalUrl": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.1-stable.zip",
     "mirrorUrl": "/download/flutter",
     "size": 1100000000,
     "sha256": "",
@@ -3648,9 +3735,9 @@
     "vendor": "Google",
     "homepage": "https://flutter.dev/",
     "platformUrls": {
-      "windows": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_{version}-stable.zip",
-      "macos": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_{version}-stable.zip",
-      "linux": "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_{version}-stable.tar.xz"
+      "windows": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.1-stable.zip",
+      "macos": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_3.50.1-stable.zip",
+      "linux": "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.1-stable.tar.xz"
     },
     "versionSync": {
       "type": "json-api",
@@ -3664,15 +3751,21 @@
       "jsonPath": {
         "version": "version"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_{version}-stable.zip",
+      "macos": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_{version}-stable.zip",
+      "linux": "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_{version}-stable.tar.xz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "dotnet-sdk",
     "name": ".NET SDK",
     "description": "微软 .NET 开发工具包，包含运行时与命令行工具，用于构建 C#/F# 应用。",
     "category": "runtime",
-    "version": "10.0.401",
-    "originalUrl": "https://builds.dotnet.microsoft.com/dotnet/Sdk/10.0.401/dotnet-sdk-10.0.401-win-x64.exe",
+    "version": "11.0.100",
+    "originalUrl": "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-win-x64.exe",
     "mirrorUrl": "/download/dotnet-sdk",
     "size": 220000000,
     "sha256": "",
@@ -3684,9 +3777,9 @@
     "vendor": "Microsoft",
     "homepage": "https://dotnet.microsoft.com/",
     "platformUrls": {
-      "windows": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-win-x64.exe",
-      "macos": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-osx-x64.pkg",
-      "linux": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-linux-x64.tar.gz"
+      "windows": "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-win-x64.exe",
+      "macos": "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-osx-x64.pkg",
+      "linux": "https://builds.dotnet.microsoft.com/dotnet/Sdk/11.0.100/dotnet-sdk-11.0.100-linux-x64.tar.gz"
     },
     "versionSync": {
       "type": "json-api",
@@ -3700,7 +3793,13 @@
       "jsonPath": {
         "version": "latest-sdk"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-win-x64.exe",
+      "macos": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-osx-x64.pkg",
+      "linux": "https://builds.dotnet.microsoft.com/dotnet/Sdk/{version}/dotnet-sdk-{version}-linux-x64.tar.gz"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "github-desktop",
@@ -4111,7 +4210,7 @@
     "name": "AnyDesk",
     "description": "远程桌面控制软件，连接稳定、支持文件传输，个人使用免费。",
     "category": "network",
-    "version": "latest",
+    "version": "9.8.4",
     "originalUrl": "https://download.anydesk.com/AnyDesk.exe",
     "mirrorUrl": "/download/anydesk",
     "size": 7000000,
@@ -4128,7 +4227,11 @@
       "type": "text",
       "url": "https://download.anydesk.com/changelog.txt",
       "regex": "- ([\\d.]+) \\(Windows\\)"
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://download.anydesk.com/AnyDesk.exe"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "mobaxterm",
@@ -4207,8 +4310,8 @@
     "name": "Nmap",
     "description": "开源网络探测与安全审计工具，广泛用于端口扫描与服务识别。",
     "category": "security",
-    "version": "7.991",
-    "originalUrl": "https://nmap.org/dist/nmap-7.991-setup.exe",
+    "version": "7.993",
+    "originalUrl": "https://nmap.org/dist/nmap-7.993-setup.exe",
     "mirrorUrl": "/download/nmap",
     "size": 36000000,
     "sha256": "",
@@ -4220,15 +4323,21 @@
     "vendor": "Nmap Project",
     "homepage": "https://nmap.org/",
     "platformUrls": {
-      "windows": "https://nmap.org/dist/nmap-{version}-setup.exe",
-      "macos": "https://nmap.org/dist/nmap-{version}.dmg",
-      "linux": "https://nmap.org/dist/nmap-{version}.tar.bz2"
+      "windows": "https://nmap.org/dist/nmap-7.993-setup.exe",
+      "macos": "https://nmap.org/dist/nmap-7.993.dmg",
+      "linux": "https://nmap.org/dist/nmap-7.993.tar.bz2"
     },
     "versionSync": {
       "type": "text",
       "url": "https://nmap.org/dist/",
       "regex": "latest Nmap release is version (\\d+(?:\\.\\d+)+)"
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://nmap.org/dist/nmap-{version}-setup.exe",
+      "macos": "https://nmap.org/dist/nmap-{version}.dmg",
+      "linux": "https://nmap.org/dist/nmap-{version}.tar.bz2"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "openvpn",
@@ -4281,8 +4390,8 @@
     "name": "Gpg4win",
     "description": "Windows 上的 GnuPG 图形化套件，用于文件与邮件加密、数字签名。",
     "category": "security",
-    "version": "5.1.1",
-    "originalUrl": "https://files.gpg4win.org/gpg4win-5.1.1.exe",
+    "version": "5.1.2",
+    "originalUrl": "https://files.gpg4win.org/gpg4win-5.1.2.exe",
     "mirrorUrl": "/download/gpg4win",
     "size": 43000000,
     "sha256": "",
@@ -4292,13 +4401,17 @@
     "vendor": "Gpg4win",
     "homepage": "https://www.gpg4win.org/",
     "platformUrls": {
-      "windows": "https://files.gpg4win.org/gpg4win-{version}.exe"
+      "windows": "https://files.gpg4win.org/gpg4win-5.1.2.exe"
     },
     "versionSync": {
       "type": "text",
       "url": "https://www.gpg4win.org/download.html",
       "regex": "Gpg4win\\s+([\\d.]+)\\s*\\(Released"
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://files.gpg4win.org/gpg4win-{version}.exe"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "sandboxie-plus",
@@ -4385,8 +4498,8 @@
     "name": "kubectl",
     "description": "Kubernetes 官方命令行客户端，用于管理集群资源与部署；版本应与目标集群控制平面保持兼容。",
     "category": "devops",
-    "version": "1.37.1",
-    "originalUrl": "https://dl.k8s.io/release/v1.37.1/bin/windows/amd64/kubectl.exe",
+    "version": "1.37.3",
+    "originalUrl": "https://dl.k8s.io/release/v1.37.3/bin/windows/amd64/kubectl.exe",
     "mirrorUrl": "/download/kubectl",
     "size": 63456768,
     "sha256": "",
@@ -4398,9 +4511,9 @@
     "vendor": "Kubernetes",
     "homepage": "https://kubernetes.io/",
     "platformUrls": {
-      "windows": "https://dl.k8s.io/release/v{version}/bin/windows/amd64/kubectl.exe",
-      "macos": "https://dl.k8s.io/release/v{version}/bin/darwin/amd64/kubectl",
-      "linux": "https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl"
+      "windows": "https://dl.k8s.io/release/v1.37.3/bin/windows/amd64/kubectl.exe",
+      "macos": "https://dl.k8s.io/release/v1.37.3/bin/darwin/amd64/kubectl",
+      "linux": "https://dl.k8s.io/release/v1.37.3/bin/linux/amd64/kubectl"
     },
     "versionSync": {
       "type": "text",
@@ -4420,7 +4533,13 @@
         "x64": "https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl",
         "arm64": "https://dl.k8s.io/release/v{version}/bin/linux/arm64/kubectl"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://dl.k8s.io/release/v{version}/bin/windows/amd64/kubectl.exe",
+      "macos": "https://dl.k8s.io/release/v{version}/bin/darwin/amd64/kubectl",
+      "linux": "https://dl.k8s.io/release/v{version}/bin/linux/amd64/kubectl"
+    },
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
   },
   {
     "id": "aws-cli",
@@ -5785,33 +5904,6 @@
       "repo": "zhongyang219/TrafficMonitor",
       "assetMatch": {
         "windows": "^TrafficMonitor_V[\\d.]+_x64\\.zip$"
-      }
-    }
-  },
-  {
-    "id": "flow-launcher-2.1.4",
-    "name": "Flow Launcher",
-    "description": "Windows 快速启动器，快捷键唤起后搜索程序、文件、网页与插件命令，体验类似 macOS Spotlight / Alfred。",
-    "category": "system",
-    "version": "2.1.4",
-    "originalUrl": "https://github.com/Flow-Launcher/Flow.Launcher/releases/latest/download/Flow-Launcher-Setup.exe",
-    "mirrorUrl": "/download/flow-launcher-2.1.4",
-    "size": 101789184,
-    "sha256": "",
-    "platforms": [
-      "windows"
-    ],
-    "vendor": "Flow Launcher",
-    "homepage": "https://www.flowlauncher.com/",
-    "historicalVersions": false,
-    "platformUrls": {
-      "windows": "https://github.com/Flow-Launcher/Flow.Launcher/releases/latest/download/Flow-Launcher-Setup.exe"
-    },
-    "versionSync": {
-      "type": "github-releases",
-      "repo": "Flow-Launcher/Flow.Launcher",
-      "assetMatch": {
-        "windows": "^Flow-Launcher-Setup\\.exe$"
       }
     }
   }
