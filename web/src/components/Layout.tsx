@@ -20,13 +20,13 @@ const GITHUB_REPO = 'https://github.com/s1mon09/FastDownloader';
  * 页脚作者签名 — 默认只显示一行小字；点击展开「作者的话」、运行天数与站点统计。
  * 统计仅在首次展开时拉取，避免每次进站都请求接口。
  */
-function FooterSign() {
+function FooterSign({ allowApi }: { allowApi: boolean }) {
   const days = Math.max(1, Math.floor((Date.now() - LAUNCH_DATE.getTime()) / 86400000));
   const [stats, setStats] = useState<{ totalDownloads: number; uniqueSoftware: number } | null>(null);
   const [statsState, setStatsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
   const onToggle = (e: SyntheticEvent<HTMLDetailsElement>) => {
-    if (e.currentTarget.open && statsState === 'idle') {
+    if (allowApi && e.currentTarget.open && statsState === 'idle') {
       setStatsState('loading');
       getGlobalStats()
         .then((data) => {
@@ -39,6 +39,7 @@ function FooterSign() {
 
   /** 展开后统计尚未返回时给出明确状态，避免用户把占位符误读为「没有数据」 */
   const statsText = (value: number | undefined, format: (v: number) => string) => {
+    if (!allowApi) return '隐私页不查询';
     if (statsState === 'loading' || statsState === 'idle') return '加载中…';
     if (statsState === 'error' || value === undefined) return '暂不可用';
     return format(value);
@@ -166,6 +167,8 @@ const PAGE_LABELS: Record<string, string> = {
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const routePath = location.pathname.replace(/\/+$/, '') || '/';
+  const privacyMode = routePath === '/privacy-check';
   const [showTop, setShowTop] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -221,7 +224,7 @@ export default function Layout() {
   // 后端连接状态：真实探测 /api/health，定时轮询 + 恢复可见/网络时立即重测
   useEffect(() => {
     // 隐私自查页不需要后端状态徽标，避免本页触发额外 API 请求。
-    if (location.pathname === '/privacy-check') {
+    if (privacyMode) {
       setConn('checking');
       setApiVersion(null);
       return;
@@ -256,7 +259,7 @@ export default function Layout() {
       window.removeEventListener('online', probe);
       window.removeEventListener('offline', onOffline);
     };
-  }, [location.pathname]);
+  }, [location.pathname, privacyMode]);
 
   // 全局键盘快捷键
   useEffect(() => {
@@ -549,7 +552,7 @@ export default function Layout() {
           <a href="/feed.xml" type="application/atom+xml">更新订阅</a>
           <a href={`${GITHUB_REPO}#版本自动同步配置versionsync`} target="_blank" rel="noreferrer">适配指南</a>
         </nav>
-        <div className="container footer-sign"><FooterSign /></div>
+        <div className="container footer-sign"><FooterSign allowApi={!privacyMode} /></div>
       </footer>
       </div>
     </div>
