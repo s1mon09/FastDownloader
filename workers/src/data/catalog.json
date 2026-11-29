@@ -755,12 +755,23 @@
     "vendor": "Oracle / GraalVM",
     "homepage": "https://www.graalvm.org/",
     "platformUrls": {
-      "windows": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-21.0.2/graalvm-community-jdk-21.0.2_windows-x64_bin.zip",
-      "macos": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-21.0.2/graalvm-community-jdk-21.0.2_macos-x64_bin.tar.gz",
-      "linux": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-21.0.2/graalvm-community-jdk-21.0.2_linux-x64_bin.tar.gz"
+      "windows": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-{version}/graalvm-community-jdk-{version}_windows-x64_bin.zip",
+      "macos": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-{version}/graalvm-community-jdk-{version}_macos-x64_bin.tar.gz",
+      "linux": "https://github.com/graalvm/graalvm-ce-builds/releases/download/jdk-{version}/graalvm-community-jdk-{version}_linux-x64_bin.tar.gz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "json-api",
+      "url": "https://api.github.com/repos/graalvm/graalvm-ce-builds/releases?per_page=100",
+      "pick": {
+        "where": {
+          "tag_name": "^jdk-21\\."
+        },
+        "extract": "^jdk-([\\d.]+)"
+      },
+      "jsonPath": {
+        "version": "tag_name"
+      },
+      "releaseDatePath": "published_at"
     }
   },
   {
@@ -1198,8 +1209,8 @@
     "name": "DBeaver",
     "description": "DBeaver 通用数据库管理工具，支持 MySQL、PostgreSQL、Oracle 等多种数据库连接与管理。",
     "category": "tool",
-    "version": "23.3.0",
-    "originalUrl": "https://dbeaver.io/files/23.3.0/dbeaver-ce-23.3.0-x86_64-setup.exe",
+    "version": "26.2.5.2",
+    "originalUrl": "https://dbeaver.io/files/26.2.5.2/dbeaver-ce-26.2.5.2-windows-x86_64.exe",
     "mirrorUrl": "/download/dbeaver-23.3.0",
     "size": 90000000,
     "sha256": "",
@@ -1461,8 +1472,8 @@
     "name": "Opera",
     "description": "Opera 浏览器，内置 VPN 与广告拦截功能，支持快速网页浏览。",
     "category": "browser",
-    "version": "106.0.4998.19",
-    "originalUrl": "https://download3.operacdn.com/pub/opera/desktop/106.0.4998.19/win/Opera_106.0.4998.19_Setup_x64.exe",
+    "version": "141.0.6089.33",
+    "originalUrl": "https://download3.operacdn.com/pub/opera/desktop/141.0.6089.33/win/Opera_141.0.6089.33_Setup_x64.exe",
     "mirrorUrl": "/download/opera-106.0.4998.19",
     "size": 100000000,
     "sha256": "",
@@ -1479,7 +1490,10 @@
       "linux": "https://download3.operacdn.com/pub/opera/desktop/{version}/linux/opera-stable_{version}_amd64.deb"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://download3.operacdn.com/pub/opera/desktop/",
+      "regex": "href=\"(\\d+\\.\\d+\\.\\d+\\.\\d+)/\"",
+      "highest": true
     }
   },
   {
@@ -2214,8 +2228,8 @@
     "name": "Docker Compose",
     "description": "Docker Compose 单机多容器编排命令行工具（Compose V2），用 YAML 定义并运行多容器应用。",
     "category": "devops",
-    "version": "2.41.0",
-    "originalUrl": "https://github.com/docker/compose/releases/download/v2.41.0/docker-compose-windows-x86_64.exe",
+    "version": "5.8.1",
+    "originalUrl": "https://github.com/docker/compose/releases/download/v5.8.1/docker-compose-windows-x86_64.exe",
     "mirrorUrl": "/download/docker-compose-2.41.0",
     "size": 62000000,
     "sha256": "",
@@ -3422,8 +3436,8 @@
     "name": "Wireshark",
     "description": "世界主流网络协议分析器，可实时抓包并深度解析上百种协议。",
     "category": "network",
-    "version": "4.6.9",
-    "originalUrl": "https://www.wireshark.org/download/win64/Wireshark-4.6.9-x64.exe",
+    "version": "4.6.10",
+    "originalUrl": "https://2.na.dl.wireshark.org/win64/Wireshark-4.6.10-x64.exe",
     "mirrorUrl": "/download/wireshark",
     "size": 93000000,
     "sha256": "",
@@ -3434,8 +3448,8 @@
     "vendor": "Wireshark Foundation",
     "homepage": "https://www.wireshark.org/",
     "platformUrls": {
-      "windows": "https://www.wireshark.org/download/win64/Wireshark-{version}-x64.exe",
-      "macos": "https://www.wireshark.org/download/osx/Wireshark%20{version}.dmg"
+      "windows": "https://2.na.dl.wireshark.org/win64/Wireshark-{version}-x64.exe",
+      "macos": "https://2.na.dl.wireshark.org/osx/Wireshark%20{version}.dmg"
     },
     "versionSync": {
       "type": "text",
@@ -3831,7 +3845,7 @@
     "name": "XnView MP",
     "description": "免费图像浏览与批量转换工具，支持 500 多种格式，跨平台。",
     "category": "media",
-    "version": "1.11.2",
+    "version": "1.12.3",
     "originalUrl": "https://download.xnview.com/XnViewMP-win-x64.exe",
     "mirrorUrl": "/download/xnviewmp",
     "size": 73000000,
@@ -3849,7 +3863,9 @@
       "linux": "https://download.xnview.com/XnViewMP-linux-x64.tgz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://www.xnview.com/en/xnview/",
+      "regex": "XnView MP (\\d+\\.\\d+\\.\\d+)"
     }
   },
   {
