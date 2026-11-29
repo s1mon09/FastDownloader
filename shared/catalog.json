@@ -3696,10 +3696,10 @@
     "name": "Android Studio",
     "description": "Google 官方 Android 集成开发环境，自带 SDK 管理器与模拟器，国内下载经常超时。",
     "category": "editor",
-    "version": "2026.2.1.8",
-    "originalUrl": "https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-windows.exe",
+    "version": "2026.2.2.8",
+    "originalUrl": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.8/android-studio-rabbit2-windows.exe",
     "mirrorUrl": "/download/android-studio",
-    "size": 1300000000,
+    "size": 1531611648,
     "sha256": "",
     "platforms": [
       "windows",
@@ -3709,9 +3709,9 @@
     "vendor": "Google",
     "homepage": "https://developer.android.com/studio",
     "platformUrls": {
-      "windows": "https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-windows.exe",
-      "macos": "https://dl.google.com/android/studio/install/2026.2.1.8/android-studio-rabbit1-mac.dmg",
-      "linux": "https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.1.8/android-studio-rabbit1-linux.tar.gz"
+      "windows": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.8/android-studio-rabbit2-windows.exe",
+      "macos": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.8/android-studio-rabbit2-mac.dmg",
+      "linux": "https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.2.8/android-studio-rabbit2-linux.tar.gz"
     },
     "versionSync": {
       "type": "static"
