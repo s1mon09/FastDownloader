@@ -128,3 +128,10 @@ jobs:
 
       - name: Run post-deploy smoke checks
         run: node scripts/smoke-deploy.mjs
+
+      # 部署完成后主动推送最新 URL 给 IndexNow（Bing / Yandex / Naver / Seznam）。
+      # 脚本会先校验站点根目录的 key 文件，域名未就绪时自动跳过；
+      # 搜索引擎侧故障不应阻塞部署，故允许失败继续。
+      - name: Submit URLs to IndexNow
+        run: node scripts/indexnow.mjs
+        continue-on-error: true
