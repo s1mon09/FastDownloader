@@ -5,7 +5,7 @@
  *   缓存在 localStorage，用于服务端跨 IP 识别同一设备、降低误报。
  * - solveReportPow()：在提交上报前求出满足难度要求的 nonce（用户无感，默认约百毫秒）。
  */
-import { sha256Hex, solvePow, buildPowInput, DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
+import { sha256Hex, solvePow, buildPowInput, powTimeBucket, DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
 
 const DEVICE_KEY = 'fd:device:v1';
 
@@ -66,5 +66,5 @@ export function getDeviceId(): string {
  */
 export function solveReportPow(softwareId: string, deviceId: string, difficulty = DEFAULT_POW_DIFFICULTY): number {
   if (difficulty <= 0) return 0;
-  return solvePow(buildPowInput(softwareId, deviceId), difficulty);
+  return solvePow(buildPowInput(softwareId, deviceId, powTimeBucket()), difficulty);
 }

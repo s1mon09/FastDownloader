@@ -3,7 +3,14 @@ import type { Env, SoftwareEntry } from '../types';
 import catalogData from '../data/catalog.json';
 import { getSyncedCatalog } from '../sync';
 import { softwareSlug } from '../../../shared/constants';
-import { buildPowInput, sha256Hex, verifyPow, POW_VERSION, DEFAULT_POW_DIFFICULTY } from '../../../shared/pow';
+import {
+  buildPowInput,
+  sha256Hex,
+  verifyPow,
+  powTimeBucket,
+  POW_VERSION,
+  DEFAULT_POW_DIFFICULTY,
+} from '../../../shared/pow';
 import { getReportsForDisplay, recordFailureReport, reportHideThreshold, isReportActive } from '../reportStore';
 import { AggregateStoreError, getAggregateState } from '../aggregateStore';
 import { isOriginAllowed, resolveAllowedOrigins } from '../origins';
@@ -181,10 +188,19 @@ report.post('/:id', async (c) => {
     return c.json({ error: 'not_found', message: 'Software not found' }, 404);
   }
 
-  // 4) 工作量证明校验：必须在 softwareId+deviceId 上完成足量计算
+  // 4) 工作量证明校验：必须在 softwareId+deviceId+时间桶上完成足量计算。
+  // 接受当前时间桶及前后各一桶，容忍客户端时钟偏差；更早/更晚的 nonce 一律拒绝，
+  // 防止一次计算被长期复用或提前囤积。
   const difficulty = reportPowDifficulty(c.env);
-  if (difficulty > 0 && !verifyPow(buildPowInput(software.id, deviceId), Number(nonceRaw), difficulty)) {
-    return c.json({ error: 'pow_invalid', message: 'Proof-of-work verification failed' }, 400);
+  if (difficulty > 0) {
+    const bucket = powTimeBucket();
+    const nonce = Number(nonceRaw);
+    const powOk = [bucket - 1, bucket, bucket + 1].some((b) =>
+      verifyPow(buildPowInput(software.id, deviceId, b), nonce, difficulty),
+    );
+    if (!powOk) {
+      return c.json({ error: 'pow_invalid', message: 'Proof-of-work verification failed' }, 400);
+    }
   }
 
   // 5) 服务端复核：有源仍可访问时只记录上报者、不累加计数，避免误报压住可用软件

@@ -6,13 +6,23 @@
  *
  * 设计要点：
  * - 纯函数、零依赖、两端共用（前端求解 / Worker 校验），避免依赖与算法漂移。
- * - 不引入服务端状态与密钥：难题输入绑定 softwareId + deviceId，重复上报由
- *   reportStore 的去重兜底，因此无需签名与时间桶即可防重放。
+ * - 不引入服务端状态与密钥：难题输入绑定 softwareId + deviceId + 时间桶，
+ *   服务端只接受当前时间窗 ±1 个桶的解，nonce 最多约 30 分钟后失效，
+ *   避免一次计算被长期复用或提前囤积。
+ * - 重复上报仍由 reportStore 的设备/IP 去重兜底。
  * - 内置同步 SHA-256（工作量证明只需哈希原像，不涉及密钥等敏感材料）。
  */
 
 /** 工作量证明协议版本，改动输入格式时递增，避免新旧端混用出错 */
-export const POW_VERSION = 'v1';
+export const POW_VERSION = 'v2';
+
+/** 时间桶宽度：10 分钟；服务端接受当前桶及前后各一桶，容忍时钟偏差 */
+export const POW_WINDOW_MS = 10 * 60_000;
+
+/** 当前时间桶序号（客户端与服务端各自按本地时间计算） */
+export function powTimeBucket(now = Date.now()): number {
+  return Math.floor(now / POW_WINDOW_MS);
+}
 
 /** 默认难度（前导零比特数）：~2^15 次哈希，现代设备约 30–100ms，用户无感 */
 export const DEFAULT_POW_DIFFICULTY = 15;
@@ -128,9 +138,9 @@ export function countLeadingZeroBits(bytes: Uint8Array): number {
   return bits;
 }
 
-/** 构造难题输入：绑定软件与设备身份，使不同组合必须重新计算 */
-export function buildPowInput(softwareId: string, deviceId: string): string {
-  return `${POW_VERSION}:${softwareId}:${deviceId}`;
+/** 构造难题输入：绑定软件、设备身份与时间桶，使不同组合/时段的解互不复用 */
+export function buildPowInput(softwareId: string, deviceId: string, bucket: number): string {
+  return `${POW_VERSION}:${softwareId}:${deviceId}:${bucket}`;
 }
 
 /** 求解：返回满足难度要求的 nonce，失败（超过上限）返回 -1 */

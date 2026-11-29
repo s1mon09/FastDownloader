@@ -232,6 +232,9 @@ export function extractFilename(url: string): string {
  */
 export function sanitizeFilename(name: string): string {
   const cleaned = name
+    // 先移除双向控制符与零宽字符：否则可构造 `exe\u202Efdp.exe` 这类文件名，
+    // 在资源管理器中显示为 `exe.pdf`（扩展名伪装），诱导用户执行错误文件。
+    .replace(/[\u202A-\u202E\u2066-\u2069\u200B-\u200F\uFEFF]/g, '')
     .replace(/[\r\n\t\x00-\x1f"\\/]/g, '_')
     .replace(/\.\.+/g, '.')
     .trim()

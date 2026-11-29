@@ -26,7 +26,7 @@ import {
   CN_REDIRECT_HOSTS,
   softwareSlug,
 } from '../../shared/constants';
-import { buildPowInput, solvePow, DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
+import { buildPowInput, solvePow, powTimeBucket, DEFAULT_POW_DIFFICULTY } from '../../shared/pow';
 import {
   isUnsupportedMobilePlatform,
   normalizeDeviceArchitecture,
@@ -543,7 +543,7 @@ describe('下载失效上报 /api/report', () => {
   ): RequestInit {
     const deviceId = opts.deviceId ?? 'a'.repeat(32);
     const difficulty = opts.difficulty ?? DEFAULT_POW_DIFFICULTY;
-    const nonce = opts.nonce ?? solvePow(buildPowInput(softwareId, deviceId), difficulty);
+    const nonce = opts.nonce ?? solvePow(buildPowInput(softwareId, deviceId, powTimeBucket()), difficulty);
     const headers: Record<string, string> = {
       'X-Device-Id': deviceId,
       'X-Pow-Nonce': String(nonce),
