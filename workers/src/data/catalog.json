@@ -4154,8 +4154,8 @@
     "name": "Zotero",
     "description": "免费开源的文献管理工具，可自动抓取网页文献信息并生成参考文献。",
     "category": "tool",
-    "version": "10.0.5",
-    "originalUrl": "https://download.zotero.org/client/release/10.0.5/Zotero-10.0.5_x64_setup.exe",
+    "version": "10.0.8",
+    "originalUrl": "https://download.zotero.org/client/release/10.0.8/Zotero-10.0.8_x64_setup.exe",
     "mirrorUrl": "/download/zotero",
     "size": 60000000,
     "sha256": "",
@@ -4167,9 +4167,9 @@
     "vendor": "Corporation for Digital Scholarship",
     "homepage": "https://www.zotero.org/",
     "platformUrls": {
-      "windows": "https://download.zotero.org/client/release/{version}/Zotero-{version}_x64_setup.exe",
-      "macos": "https://download.zotero.org/client/release/{version}/Zotero-{version}.dmg",
-      "linux": "https://download.zotero.org/client/release/{version}/Zotero-{version}_linux-x86_64.tar.xz"
+      "windows": "https://download.zotero.org/client/release/10.0.8/Zotero-10.0.8_x64_setup.exe",
+      "macos": "https://download.zotero.org/client/release/10.0.8/Zotero-10.0.8.dmg",
+      "linux": "https://download.zotero.org/client/release/10.0.8/Zotero-10.0.8_linux-x86_64.tar.xz"
     },
     "versionSync": {
       "type": "json-api",
@@ -4177,7 +4177,13 @@
       "jsonPath": {
         "version": "win-x64"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://download.zotero.org/client/release/{version}/Zotero-{version}_x64_setup.exe",
+      "macos": "https://download.zotero.org/client/release/{version}/Zotero-{version}.dmg",
+      "linux": "https://download.zotero.org/client/release/{version}/Zotero-{version}_linux-x86_64.tar.xz"
+    },
+    "lastSyncedAt": "2026-11-29T10:06:38.745Z"
   },
   {
     "id": "lm-studio",
@@ -4607,8 +4613,8 @@
     "name": "Insomnia",
     "description": "Kong 出品的 API 设计与调试客户端；Linux 提供官方 Debian/Ubuntu .deb 安装包。",
     "category": "tool",
-    "version": "13.3.0",
-    "originalUrl": "https://github.com/Kong/insomnia/releases/download/core%4013.3.0/Insomnia.Core-nsis-13.3.0.exe",
+    "version": "13.5.0",
+    "originalUrl": "https://github.com/Kong/insomnia/releases/download/core%4013.5.0/Insomnia.Core-nsis-13.5.0.exe",
     "mirrorUrl": "/download/insomnia",
     "size": 524800768,
     "sha256": "",
@@ -4620,9 +4626,9 @@
     "vendor": "Kong",
     "homepage": "https://insomnia.rest/",
     "platformUrls": {
-      "windows": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-nsis-{version}.exe",
-      "macos": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.dmg",
-      "linux": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.deb"
+      "windows": "https://github.com/Kong/insomnia/releases/download/core%4013.5.0/Insomnia.Core-nsis-13.5.0.exe",
+      "macos": "https://github.com/Kong/insomnia/releases/download/core%4013.5.0/Insomnia.Core-13.5.0.dmg",
+      "linux": "https://github.com/Kong/insomnia/releases/download/core%4013.5.0/Insomnia.Core-13.5.0.deb"
     },
     "versionSync": {
       "type": "json-api",
@@ -4637,7 +4643,13 @@
       "jsonPath": {
         "version": "tag_name"
       }
-    }
+    },
+    "urlTemplates": {
+      "windows": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-nsis-{version}.exe",
+      "macos": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.dmg",
+      "linux": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.deb"
+    },
+    "lastSyncedAt": "2026-11-29T10:06:38.745Z"
   },
   {
     "id": "minikube-1.39.0",

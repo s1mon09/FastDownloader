@@ -7,7 +7,7 @@
  *
  * 默认检查：
  *   1. workers 与 shared 两份 catalog 是否一致（不一致会导致线上列表与预渲染 SEO 页面版本不同）；
- *   2. 每个条目各平台下载地址是否可达（HEAD，失败时用 Range GET 兜底）；
+ *   2. 每个条目各平台、各架构下载地址是否可达（HEAD，失败时用 Range GET 兜底）；
  *   3. 自动同步覆盖率（还有多少条目是 static）。
  *
  * 可选 `--sync`：逐个抓取 text / json-api 版本源，对比目录版本是否漂移。
@@ -318,6 +318,8 @@ for (const entry of catalog) {
   if (ONLY.size > 0 && !ONLY.has(entry.id)) continue;
   // 运行时解析条目由下方专用流程检查，静态模板必然 404，不参与常规探测
   if (entry.downloadResolver) continue;
+  /** 同一条目的同一地址只探测一次（平台默认地址常与某个架构地址相同） */
+  const seen = new Set();
   for (const platform of PLATFORMS) {
     const template = entry.platformUrls?.[platform];
     if (!template) continue;
@@ -326,7 +328,30 @@ for (const entry of catalog) {
       linkTargets.push({ id: entry.id, platform, url, status: 0, verdict: 'broken', error: 'unresolved template' });
       continue;
     }
+    seen.add(url);
     linkTargets.push({ id: entry.id, platform, url });
+  }
+  // 多架构链接单独探测：arm64/x86 安装包可能在新版本中缺失或改名
+  for (const [platform, assets] of Object.entries(entry.architectureUrls ?? {})) {
+    for (const [arch, template] of Object.entries(assets ?? {})) {
+      if (!template) continue;
+      const url = replaceVars(template, entry.version);
+      if (seen.has(url)) continue;
+      seen.add(url);
+      if (url.includes('{')) {
+        linkTargets.push({
+          id: entry.id,
+          platform,
+          arch,
+          url,
+          status: 0,
+          verdict: 'broken',
+          error: 'unresolved template',
+        });
+        continue;
+      }
+      linkTargets.push({ id: entry.id, platform, arch, url });
+    }
   }
 }
 const linkResults = await mapLimit(linkTargets, CONCURRENCY, async (target) => {
