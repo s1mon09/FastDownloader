@@ -1046,6 +1046,31 @@
     "historicalVersions": false
   },
   {
+    "id": "gpu-z-2.72.0",
+    "name": "GPU-Z",
+    "description": "显卡信息检测与监控工具，查看 GPU 型号、显存、温度、功耗与传感器数据。",
+    "category": "system",
+    "version": "2.72.0",
+    "originalUrl": "https://us1-dl.techpowerup.com/files/GPU-Z.2.72.0.exe",
+    "mirrorUrl": "/download/gpu-z-2.72.0",
+    "size": 13000000,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "TechPowerUp",
+    "homepage": "https://www.techpowerup.com/gpuz/",
+    "platformUrls": {
+      "windows": "https://us1-dl.techpowerup.com/files/GPU-Z.{version}.exe"
+    },
+    "versionSync": {
+      "type": "text",
+      "url": "https://www.techpowerup.com/download/techpowerup-gpu-z/",
+      "regex": "GPU-Z\\s+v?([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)"
+    },
+    "releaseDate": "2026-11-19"
+  },
+  {
     "id": "redis-7.2.3",
     "name": "Redis",
     "description": "Redis 高性能内存键值数据库（内存数据结构存储），支持字符串、哈希、列表、集合等数据类型。",
@@ -4996,10 +5021,10 @@
     "name": "CPU-Z",
     "description": "免费硬件信息工具，可查看处理器、主板、内存与系统信息。",
     "category": "system",
-    "version": "3.01",
-    "originalUrl": "https://download.cpuid.com/cpu-z/cpu-z_3.01-en.exe",
+    "version": "3.02",
+    "originalUrl": "https://download.cpuid.com/cpu-z/cpu-z_3.02-en.exe",
     "mirrorUrl": "/download/cpu-z",
-    "size": 4836472,
+    "size": 4860104,
     "sha256": "",
     "platforms": [
       "windows"
@@ -5007,10 +5032,12 @@
     "vendor": "CPUID",
     "homepage": "https://www.cpuid.com/softwares/cpu-z.html",
     "platformUrls": {
-      "windows": "https://download.cpuid.com/cpu-z/cpu-z_3.01-en.exe"
+      "windows": "https://download.cpuid.com/cpu-z/cpu-z_{version}-en.exe"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://www.cpuid.com/softwares/cpu-z.html",
+      "regex": "CPU-Z\\s+([0-9]+\\.[0-9]+(?:\\.[0-9]+)?)"
     },
     "historicalVersions": false
   },
