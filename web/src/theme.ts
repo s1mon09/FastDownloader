@@ -13,8 +13,8 @@ const STORAGE_KEY = 'ms_theme';
 
 /** 深浅主题对应的 <meta name="theme-color"> 底色（与 styles.css 的 --bg-base 对齐） */
 const THEME_COLOR: Record<'light' | 'dark', string> = {
-  light: '#f6f4ee',
-  dark: '#1b1917',
+  light: '#f5f7fb',
+  dark: '#0f172a',
 };
 
 /** 读取用户主题偏好，缺省为跟随系统 */

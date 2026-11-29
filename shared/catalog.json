@@ -7297,5 +7297,157 @@
         "windows": "^lively_setup_x86_full_v\\d+\\.exe$"
       }
     }
+  },
+  {
+    "id": "sunshine",
+    "name": "Sunshine",
+    "description": "开源游戏与桌面串流服务端，把电脑画面以低延迟串流到 Moonlight 客户端，支持硬件编码、HDR 与多显示器。",
+    "category": "network",
+    "version": "2026.914.233613",
+    "releaseDate": "2026-09-15T01:17:17Z",
+    "originalUrl": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-Windows-AMD64-installer.msi",
+    "mirrorUrl": "/download/sunshine",
+    "size": 33710080,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "SunshineStream",
+    "homepage": "https://docs.lizardbyte.dev/projects/sunshine/",
+    "platformUrls": {
+      "windows": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-Windows-AMD64-installer.msi",
+      "macos": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-macOS-arm64.dmg",
+      "linux": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine_2026.914.233613_x86_64.AppImage"
+    },
+    "urlTemplates": {
+      "windows": "https://github.com/SunshineStream/Sunshine/releases/download/v{version}/Sunshine-Windows-AMD64-installer.msi",
+      "macos": "https://github.com/SunshineStream/Sunshine/releases/download/v{version}/Sunshine-macOS-arm64.dmg",
+      "linux": "https://github.com/SunshineStream/Sunshine/releases/download/v{version}/Sunshine_{version}_x86_64.AppImage"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-Windows-AMD64-installer.msi",
+        "arm64": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-Windows-ARM64-installer.msi"
+      },
+      "macos": {
+        "arm64": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-macOS-arm64.dmg",
+        "x64": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-macOS-x86_64.dmg"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "SunshineStream/Sunshine",
+      "releaseTagExtract": "^v([\\d.]+)$",
+      "assetMatch": {
+        "windows": "^Sunshine-Windows-AMD64-installer\\.msi$",
+        "macos": "^Sunshine-macOS-arm64\\.dmg$",
+        "linux": "^Sunshine_[\\d.]+_x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "simplewall",
+    "name": "simplewall",
+    "description": "轻量级 Windows 防火墙管理工具，基于 Windows Filtering Platform 按程序控制联网，可拦截后台更新与遥测。",
+    "category": "security",
+    "version": "3.8.7",
+    "releaseDate": "2025-08-08T12:30:35Z",
+    "originalUrl": "https://github.com/henrypp/simplewall/releases/download/v.3.8.7/simplewall-3.8.7-setup.exe",
+    "mirrorUrl": "/download/simplewall",
+    "size": 1198999,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "henrypp",
+    "homepage": "https://github.com/henrypp/simplewall",
+    "platformUrls": {
+      "windows": "https://github.com/henrypp/simplewall/releases/download/v.3.8.7/simplewall-3.8.7-setup.exe"
+    },
+    "urlTemplates": {
+      "windows": "https://github.com/henrypp/simplewall/releases/download/v.{version}/simplewall-{version}-setup.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "henrypp/simplewall",
+      "releaseTagExtract": "^v\\.([\\d.]+)$",
+      "assetMatch": {
+        "windows": "^simplewall-[\\d.]+-setup\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "duplicati",
+    "name": "Duplicati",
+    "description": "开源备份工具，支持加密与增量备份，可备份到本地磁盘、NAS、S3、WebDAV、OneDrive 等目标，并带 Web 管理界面。",
+    "category": "tool",
+    "version": "2.4.1.1",
+    "releaseDate": "2026-11-25T16:32:57Z",
+    "originalUrl": "https://github.com/duplicati/duplicati/releases/download/v2.4.1.1_stable_2026-11-25/duplicati-2.4.1.1_stable_2026-11-25-win-x64-gui.msi",
+    "mirrorUrl": "/download/duplicati",
+    "size": 110167552,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Duplicati",
+    "homepage": "https://duplicati.com/",
+    "platformUrls": {
+      "windows": "https://github.com/duplicati/duplicati/releases/download/v2.4.1.1_stable_2026-11-25/duplicati-2.4.1.1_stable_2026-11-25-win-x64-gui.msi",
+      "macos": "https://github.com/duplicati/duplicati/releases/download/v2.4.1.1_stable_2026-11-25/duplicati-2.4.1.1_stable_2026-11-25-osx-arm64-gui.dmg",
+      "linux": "https://github.com/duplicati/duplicati/releases/download/v2.4.1.1_stable_2026-11-25/duplicati-2.4.1.1_stable_2026-11-25-linux-x64-gui.appimage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "duplicati/duplicati",
+      "releaseTagExtract": "^v([\\d.]+)_stable_",
+      "assetMatch": {
+        "windows": "^duplicati-.*-win-x64-gui\\.msi$",
+        "macos": "^duplicati-.*-osx-arm64-gui\\.dmg$",
+        "linux": "^duplicati-.*-linux-x64-gui\\.appimage$"
+      }
+    }
+  },
+  {
+    "id": "moonlight",
+    "name": "Moonlight",
+    "description": "开源 NVIDIA GameStream / Sunshine 串流客户端，在 Windows、macOS、Linux 与移动端低延迟接收电脑画面，支持 4K、HDR 与手柄。",
+    "category": "network",
+    "version": "6.2.0",
+    "releaseDate": "2026-10-04T00:44:48Z",
+    "originalUrl": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/MoonlightSetup-6.2.0.exe",
+    "mirrorUrl": "/download/moonlight",
+    "size": 55920336,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Moonlight Stream",
+    "homepage": "https://moonlight-stream.org/",
+    "platformUrls": {
+      "windows": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/MoonlightSetup-6.2.0.exe",
+      "macos": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0.dmg",
+      "linux": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/Moonlight-6.2.0-x86_64.AppImage"
+    },
+    "urlTemplates": {
+      "windows": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v{version}/MoonlightSetup-{version}.exe",
+      "macos": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v{version}/Moonlight-{version}.dmg",
+      "linux": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v{version}/Moonlight-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "moonlight-stream/moonlight-qt",
+      "assetMatch": {
+        "windows": "^MoonlightSetup-[\\d.]+\\.exe$",
+        "macos": "^Moonlight-[\\d.]+\\.dmg$",
+        "linux": "^Moonlight-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
   }
 ]

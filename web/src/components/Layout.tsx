@@ -124,17 +124,44 @@ function ThemeIcon({ pref }: { pref: ThemePref }) {
   );
 }
 
+function NavIcon({ name }: { name: 'catalog' | 'updates' | 'downloads' | 'github' | 'status' | 'privacy' }) {
+  const paths = {
+    catalog: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+    updates: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
+    downloads: <><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 19h16" /></>,
+    github: <><path d="M9 19c-4 1.5-4-2.5-6-3" /><path d="M15 22v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-6.8A5.3 5.3 0 0 0 19.3 5 4.9 4.9 0 0 0 19.2 1S18 0.6 15 2.5a13.4 13.4 0 0 0-7 0C5 .6 3.8 1 3.8 1a4.9 4.9 0 0 0-.1 4A5.3 5.3 0 0 0 2.7 8.7c0 5.3 3.2 6.5 6.2 6.8A3.4 3.4 0 0 0 8 18.1V22" /></>,
+    status: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
+    privacy: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></>,
+  };
+  return (
+    <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+}
+
+const NAV_ITEMS = [
+  { to: '/', label: '软件目录', icon: 'catalog' as const },
+  { to: '/updates', label: '最近更新', icon: 'updates' as const },
+  { to: '/downloads', label: '历史下载', icon: 'downloads' as const },
+  { to: '/github', label: 'GitHub 加速', icon: 'github' as const },
+  { to: '/status', label: '镜像状态', icon: 'status' as const },
+  { to: '/privacy-check', label: '隐私自查', icon: 'privacy' as const },
+];
+
+const PAGE_LABELS: Record<string, string> = {
+  '/': '软件目录',
+  '/updates': '最近更新',
+  '/downloads': '历史下载',
+  '/github': 'GitHub 加速',
+  '/status': '镜像状态',
+  '/privacy-check': '隐私自查',
+};
+
 /**
  * 页面布局组件
  *
- * 包含顶部导航栏（品牌标识 + 导航链接 + 连接状态）、
- * 页面内容出口（Outlet）与页脚。
- * 整体采用暗色赛博朋克终端风格。
- *
- * 功能增强：
- * - Ctrl+K 快捷键跳转首页搜索框
- * - 返回顶部浮动按钮
- * - 键盘快捷键帮助面板
+ * 桌面端侧栏默认自动收起为图标栏，悬停、聚焦或固定时展开；移动端切换为抽屉。
  */
 export default function Layout() {
   const navigate = useNavigate();
@@ -144,6 +171,13 @@ export default function Layout() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   // 移动端导航抽屉开关
   const [menuOpen, setMenuOpen] = useState(false);
+  const [sidebarPinned, setSidebarPinned] = useState(() => {
+    try {
+      return window.localStorage.getItem('ms_sidebar_pinned') === 'true';
+    } catch {
+      return false;
+    }
+  });
   // 后端真实连接状态（顶栏 ONLINE / OFFLINE 指示）
   const [conn, setConn] = useState<'checking' | 'online' | 'offline'>('checking');
   const [apiVersion, setApiVersion] = useState<string | null>(null);
@@ -168,6 +202,14 @@ export default function Layout() {
     window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
     setMenuOpen(false);
   }, [location.pathname]);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('ms_sidebar_pinned', String(sidebarPinned));
+    } catch {
+      // 隐私模式或存储被禁用时，仅保留当前会话的侧栏状态。
+    }
+  }, [sidebarPinned]);
 
   // 滚动监听：控制返回顶部按钮显隐
   useEffect(() => {
@@ -260,103 +302,155 @@ export default function Layout() {
   }, []);
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell${sidebarPinned ? ' sidebar-pinned' : ''}`}>
       {/* 无障碍：跳到主内容（键盘用户） */}
       <a href="#main-content" className="skip-link">跳到主内容</a>
 
-      {/* 顶部导航栏 */}
-      <header className="topbar">
-        <div className="container topbar-inner">
+      {menuOpen && (
+        <button
+          type="button"
+          className="sidebar-scrim"
+          aria-label="关闭导航菜单"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+
+      <aside id="app-sidebar" className={`app-sidebar${menuOpen ? ' open' : ''}`} aria-label="应用侧边栏">
+        <div className="sidebar-brand-row">
           <Link to="/" className="brand" aria-label="返回首页">
-            <span className="brand-mark">{'>'}_</span>
-            <span className="brand-name">
-              <b>MIRROR</b>
-              <span className="dim">_STATION</span>
+            <span className="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 3v12" />
+                <path d="m7 10 5 5 5-5" />
+                <path d="M5 21h14" />
+              </svg>
+            </span>
+            <span className="brand-copy">
+              <strong>FastDownloader</strong>
+              <small>镜像下载加速平台</small>
             </span>
           </Link>
-
           <button
-            className="nav-toggle"
-            onClick={() => setMenuOpen((v) => !v)}
-            aria-label={menuOpen ? '关闭导航菜单' : '打开导航菜单'}
-            aria-expanded={menuOpen}
-            aria-controls="main-nav"
+            type="button"
+            className="sidebar-pin"
+            onClick={() => setSidebarPinned((value) => !value)}
+            aria-label={sidebarPinned ? '取消固定并自动隐藏侧边栏' : '固定展开侧边栏'}
+            aria-pressed={sidebarPinned}
+            title={sidebarPinned ? '取消固定，恢复自动隐藏' : '固定展开侧边栏'}
           >
-            <span className="nav-toggle-icon" aria-hidden="true">{menuOpen ? '\u2715' : '\u2630'}</span>
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5Z" />
+              <path d="M12 14v7" />
+            </svg>
           </button>
-
-          <nav
-            id="main-nav"
-            className={`nav-links${menuOpen ? ' open' : ''}`}
-            aria-label="主导航"
-            onClick={() => setMenuOpen(false)}
-          >
-            <NavLink to="/" end className="nav-link">
-              软件目录
-            </NavLink>
-            <NavLink to="/updates" className="nav-link">
-              最近更新
-            </NavLink>
-            <NavLink to="/downloads" className="nav-link">
-              历史下载
-            </NavLink>
-            <NavLink to="/github" className="nav-link">
-              GitHub 加速
-            </NavLink>
-            <NavLink to="/status" className="nav-link">
-              镜像状态
-            </NavLink>
-            <NavLink to="/privacy-check" className="nav-link">
-              隐私自查
-            </NavLink>
-          </nav>
-
-          <div className="topbar-status">
-            <button
-              className="cmd-trigger"
-              onClick={() => setPaletteOpen(true)}
-              title="搜索软件 / 快速跳转 (Ctrl+K)"
-              aria-label="打开命令面板"
-            >
-              <span className="cmd-trigger-icon" aria-hidden="true">{'\u2315'}</span>
-              <span className="cmd-trigger-label">搜索</span>
-              <kbd>Ctrl</kbd>
-              <kbd>K</kbd>
-            </button>
-            <button
-              className="kbd-hint-btn"
-              onClick={() => setShowHelp(true)}
-              title="键盘快捷键 (?)"
-              aria-label="键盘快捷键"
-            >
-              <kbd>?</kbd>
-            </button>
-            <InstallPrompt />
-            <button
-              className="theme-toggle"
-              onClick={cycleTheme}
-              title={THEME_LABEL[themePref]}
-              aria-label={THEME_LABEL[themePref]}
-            >
-              <ThemeIcon pref={themePref} />
-            </button>
-            <span
-              className={`status-dot status-${conn}`}
-              title={
-                conn === 'online'
-                  ? `后端服务正常${apiVersion ? ` · ${apiVersion}` : ''}`
-                  : conn === 'offline'
-                    ? `无法连接后端服务 (${getBackendHost()})`
-                    : '正在检测后端连接…'
-              }
-            >
-              <span className="dot" />
-              {conn === 'online' ? 'ONLINE' : conn === 'offline' ? 'OFFLINE' : 'CHECKING'}
-            </span>
-            <span className="sys">{APP_VERSION}</span>
-          </div>
+          <button type="button" className="sidebar-close" onClick={() => setMenuOpen(false)} aria-label="关闭导航菜单">×</button>
         </div>
-      </header>
+
+        <div className="sidebar-section-label">工作台</div>
+        <nav id="main-nav" className="nav-links" aria-label="主导航" onClick={() => setMenuOpen(false)}>
+          {NAV_ITEMS.map((item) => (
+            <NavLink key={item.to} to={item.to} end={item.to === '/'} className="nav-link" aria-label={item.label} title={item.label}>
+              <NavIcon name={item.icon} />
+              <span>{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="sidebar-spacer" />
+
+        <div className={`sidebar-service status-${conn}`} title={conn === 'online' ? `服务运行正常 · ${apiVersion ?? 'API 已连接'}` : conn === 'offline' ? `服务连接中断 · ${getBackendHost()}` : '正在检测服务'}>
+          <span className="sidebar-service-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M4 7h16M4 12h16M4 17h16" />
+              <circle cx="7" cy="7" r="1" /><circle cx="12" cy="12" r="1" /><circle cx="17" cy="17" r="1" />
+            </svg>
+          </span>
+          <div>
+            <strong>{conn === 'online' ? '服务运行正常' : conn === 'offline' ? '服务连接中断' : '正在检测服务'}</strong>
+            <span>{conn === 'online' ? apiVersion ?? 'API 已连接' : getBackendHost()}</span>
+          </div>
+          <span className="status-dot-mark" data-ok={conn === 'online' ? 'true' : 'false'} data-fail={conn === 'offline' ? 'true' : 'false'} />
+        </div>
+
+        <div className="sidebar-footer">
+          <span>{APP_VERSION}</span>
+          <a href={GITHUB_REPO} target="_blank" rel="noreferrer">开源项目 ↗</a>
+        </div>
+      </aside>
+
+      <div className="app-frame">
+        <header className="topbar">
+          <div className="container topbar-inner">
+            <button
+              type="button"
+              className="sidebar-toggle"
+              onClick={() => setSidebarPinned((value) => !value)}
+              aria-label={sidebarPinned ? '取消固定并自动隐藏侧边栏' : '固定展开侧边栏'}
+              aria-expanded={sidebarPinned}
+              aria-controls="app-sidebar"
+              title={sidebarPinned ? '取消固定，恢复自动隐藏' : '固定展开侧边栏（悬停可临时展开）'}
+            >
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="16" rx="2" />
+                <path d="M9 4v16" />
+              </svg>
+            </button>
+            <button
+              className="nav-toggle"
+              onClick={() => setMenuOpen((value) => !value)}
+              aria-label={menuOpen ? '关闭导航菜单' : '打开导航菜单'}
+              aria-expanded={menuOpen}
+              aria-controls="app-sidebar"
+            >
+              <span className="nav-toggle-icon" aria-hidden="true">{menuOpen ? '\u2715' : '\u2630'}</span>
+            </button>
+
+            <Link to="/" className="mobile-brand" aria-label="返回首页">
+              <span className="brand-mark" aria-hidden="true">{'>'}_</span>
+              <strong>FastDownloader</strong>
+            </Link>
+
+            <div className="topbar-context">
+              <span className="topbar-context-label">当前页面</span>
+              <strong>{location.pathname.startsWith('/software/') ? '软件详情' : location.pathname.startsWith('/category/') ? '分类目录' : PAGE_LABELS[location.pathname] ?? 'FastDownloader'}</strong>
+            </div>
+
+            <div className="topbar-status">
+              <button
+                className="cmd-trigger"
+                onClick={() => setPaletteOpen(true)}
+                title="搜索软件 / 快速跳转 (Ctrl+K)"
+                aria-label="打开命令面板"
+              >
+                <span className="cmd-trigger-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                    <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
+                  </svg>
+                </span>
+                <span className="cmd-trigger-label">搜索软件或页面</span>
+                <kbd>Ctrl</kbd><kbd>K</kbd>
+              </button>
+              <button className="kbd-hint-btn" onClick={() => setShowHelp(true)} title="键盘快捷键 (?)" aria-label="键盘快捷键"><kbd>?</kbd></button>
+              <InstallPrompt />
+              <button className="theme-toggle" onClick={cycleTheme} title={THEME_LABEL[themePref]} aria-label={THEME_LABEL[themePref]}>
+                <ThemeIcon pref={themePref} />
+              </button>
+              <span
+                className={`status-dot status-${conn}`}
+                title={
+                  conn === 'online'
+                    ? `后端服务正常${apiVersion ? ` · ${apiVersion}` : ''}`
+                    : conn === 'offline'
+                      ? `无法连接后端服务 (${getBackendHost()})`
+                      : '正在检测后端连接…'
+                }
+              >
+                <span className="dot" />
+                <span className="status-dot-label">{conn === 'online' ? '在线' : conn === 'offline' ? '离线' : '检测中'}</span>
+              </span>
+            </div>
+          </div>
+        </header>
 
       {/* 页面内容 */}
       <main className="main" id="main-content" tabIndex={-1}>
@@ -439,37 +533,25 @@ export default function Layout() {
       {/* 页脚 */}
       <footer className="footer">
         <div className="container footer-inner">
-          <div className="left">
-            <span className="brand-mark" style={{ width: 18, height: 18, fontSize: 10 }}>
-              {'>'}_
-            </span>
-            <span>MIRROR_STATION // 镜像下载加速平台</span>
+          <div className="footer-brand">
+            <span className="brand-mark" aria-hidden="true">{'>'}_</span>
+            <div>
+              <strong>FastDownloader</strong>
+              <span>官方原版 · 国内镜像 · 免费加速</span>
+            </div>
           </div>
-          <span className="sys">
-            backend: <b>{getBackendHost()}</b> · 提供国内加速镜像下载
-          </span>
+          <span className="footer-backend">backend: <b>{getBackendHost()}</b></span>
         </div>
         <nav className="container footer-cats" aria-label="软件分类">
           {CATEGORY_META.filter((item) => item.key).map((item) => (
-            <Link key={item.key} to={`/category/${item.key}`}>
-              {item.label}
-            </Link>
+            <Link key={item.key} to={`/category/${item.key}`}>{item.label}</Link>
           ))}
-          <a href="/feed.xml" type="application/atom+xml">
-            更新订阅
-          </a>
-          <a
-            href={`${GITHUB_REPO}#版本自动同步配置versionsync`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            适配指南
-          </a>
+          <a href="/feed.xml" type="application/atom+xml">更新订阅</a>
+          <a href={`${GITHUB_REPO}#版本自动同步配置versionsync`} target="_blank" rel="noreferrer">适配指南</a>
         </nav>
-        <div className="container footer-sign">
-          <FooterSign />
-        </div>
+        <div className="container footer-sign"><FooterSign /></div>
       </footer>
+      </div>
     </div>
   );
 }

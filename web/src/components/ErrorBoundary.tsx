@@ -50,7 +50,7 @@ export default class ErrorBoundary extends Component<
                 <p style={{ maxWidth: 520 }}>
                   {this.state.error?.message || '未知错误'}
                 </p>
-                <p style={{ color: 'var(--text-faint)', fontSize: 12, marginTop: 8 }}>
+                <p style={{ color: 'var(--text-faint)', fontSize: 'var(--fs-sm)', marginTop: 8 }}>
                   请尝试刷新页面或清除浏览器缓存后重试。
                 </p>
                 <button

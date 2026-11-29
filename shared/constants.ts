@@ -317,6 +317,21 @@ export const SEARCH_ALIASES: Record<string, string> = {
   ftp: 'filezilla',
   建站: 'caddy',
   网盘: 'rclone',
+  // 游戏串流 / 防火墙 / 备份
+  串流: 'sunshine',
+  游戏串流: 'sunshine',
+  远程串流: 'sunshine',
+  串流服务端: 'sunshine',
+  串流客户端: 'moonlight',
+  串流播放: 'moonlight',
+  防火墙: 'simplewall',
+  网络防火墙: 'simplewall',
+  出站防火墙: 'simplewall',
+  备份: 'duplicati',
+  文件备份: 'duplicati',
+  自动备份: 'duplicati',
+  增量备份: 'duplicati',
+  加密备份: 'duplicati',
 };
 
 /**

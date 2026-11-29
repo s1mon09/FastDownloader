@@ -24,6 +24,16 @@ import DeveloperPanel from '../components/DeveloperPanel';
 /** 站点规范域名（与 robots.txt / sitemap / 预渲染页保持一致） */
 const SITE_ORIGIN = 'https://kodao.site';
 
+/** 版本证据的可信度文案 */
+const EVIDENCE_CONFIDENCE_LABEL = { high: '高', medium: '中', low: '低' } as const;
+/** 版本证据的新鲜度文案 */
+const FRESHNESS_LABEL = {
+  fresh: '近期已核对',
+  aging: '一段时间未核对',
+  stale: '数据可能过期',
+  unknown: '缺少核对时间',
+} as const;
+
 /**
  * 「为什么用国内镜像下载」文案（需与 scripts/prerender-seo.mjs 的 mirrorIntro 保持一致，
  * 保证预渲染静态正文与 React 渲染版本内容一致，避免首屏内容跳变）
@@ -41,19 +51,19 @@ function DetailLoading({ info }: { info?: SoftwareEntry | null }) {
     const platforms = info.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ');
     return (
       <main className="seo-prerender" style={{ maxWidth: 920, margin: '0 auto', padding: '24px 16px', lineHeight: 1.7 }}>
-        <p style={{ fontSize: 13, color: 'var(--text-dim)' }}>
+        <p style={{ fontSize: 'var(--fs-base)', color: 'var(--text-dim)' }}>
           <Link to="/">首页</Link> / {info.name}
         </p>
-        <h1 style={{ fontSize: 26, margin: '12px 0 8px' }}>{info.name} {info.version} 下载</h1>
+        <h1 style={{ fontSize: 'var(--fs-xl)', margin: '12px 0 8px' }}>{info.name} {info.version} 下载</h1>
         <p>
           {info.name} {info.version} 官方原版 · 支持 {platforms} · {formatFileSize(info.size)} · 国内镜像加速，免费下载。
         </p>
         <p>
           <a className="btn btn-cyan" href={getDownloadUrl(info.id)}>立即下载 {info.name}</a>
         </p>
-        <h2 style={{ fontSize: 18, margin: '20px 0 8px' }}>关于 {info.name}</h2>
+        <h2 style={{ fontSize: 'var(--fs-lg)', margin: '20px 0 8px' }}>关于 {info.name}</h2>
         <p>{info.description}</p>
-        <h2 style={{ fontSize: 18, margin: '20px 0 8px' }}>为什么用国内镜像下载</h2>
+        <h2 style={{ fontSize: 'var(--fs-lg)', margin: '20px 0 8px' }}>为什么用国内镜像下载</h2>
         <p>{mirrorIntro(info.name)}</p>
       </main>
     );
@@ -642,6 +652,51 @@ export default function SoftwareDetailPage() {
               {' '}· <b>CMD：</b><code>certutil -hashfile "文件名" SHA256</code>
             </div>
           </div>
+
+          {/* 版本依据：用可核实的事实说明「当前版本是否可视为最新」 */}
+          {software.versionEvidence && (
+            <details className="version-evidence">
+              <summary>
+                <span className="ve-title">版本依据</span>
+                <span className={`ve-badge ve-${software.versionEvidence.confidence}`}>
+                  可信度 {EVIDENCE_CONFIDENCE_LABEL[software.versionEvidence.confidence]}
+                </span>
+                <span className="ve-freshness">
+                  {FRESHNESS_LABEL[software.versionEvidence.freshness]}
+                </span>
+              </summary>
+              <div className="ve-body">
+                <p className="ve-summary">{software.versionEvidence.summary}</p>
+                <ul className="ve-signals">
+                  {software.versionEvidence.signals.map((signal) => (
+                    <li key={signal.key} className={signal.ok ? 've-ok' : 've-warn'}>
+                      <span className="ve-mark" aria-hidden="true">{signal.ok ? '\u2713' : '\u0021'}</span>
+                      <span className="ve-label">{signal.label}</span>
+                      <span className="ve-detail">{signal.detail}</span>
+                    </li>
+                  ))}
+                </ul>
+                {software.versionEvidence.source.url && (
+                  <p className="ve-source">
+                    可打开上游来源自行核对：
+                    <a
+                      href={software.versionEvidence.source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {software.versionEvidence.source.description}
+                    </a>
+                  </p>
+                )}
+                {software.versionEvidence.syncFailure && (
+                  <p className="ve-failure">
+                    最近一次同步失败（连续 {software.versionEvidence.syncFailure.count} 次）：
+                    {software.versionEvidence.syncFailure.error}
+                  </p>
+                )}
+              </div>
+            </details>
+          )}
 
           {/* 失效反馈：下载失败或文件不可用时告知站长，累计达阈值后自动置底标注 */}
           <div className="detail-report-row">

@@ -98,6 +98,69 @@ export function keywordScore(entry: SearchableEntry, keyword: string): number {
   return best;
 }
 
+/** 参与匹配的字段（顺序与 keywordScore 的权重一致，0 为最高） */
+export type MatchField = 'name' | 'id' | 'category' | 'vendor' | 'platform' | 'description';
+
+const FIELD_ORDER: MatchField[] = ['name', 'id', 'category', 'vendor', 'platform', 'description'];
+
+const FIELD_LABELS: Record<MatchField, string> = {
+  name: '名称',
+  id: '标识',
+  category: '类别',
+  vendor: '厂商',
+  platform: '平台',
+  description: '描述',
+};
+
+/** 单个关键词的命中解释：命中了哪个字段、匹配质量、实际参与匹配的词 */
+export interface MatchExplanation {
+  field: MatchField;
+  quality: number;
+  term: string;
+  label: string;
+}
+
+/**
+ * 解释单个关键词对条目的最佳命中位置，供 AI 搜索给出「为什么是它」。
+ * 与 keywordScore 使用完全相同的字段权重与别名规则，结论可直接对照排序结果。
+ */
+export function explainEntryMatch(
+  entry: SearchableEntry,
+  keyword: string,
+): MatchExplanation | null {
+  const alias = SEARCH_ALIASES[keyword];
+  const terms = alias ? [keyword, alias] : [keyword];
+
+  const fields: string[] = [
+    entry.name,
+    entry.id,
+    CATEGORY_SEARCH_LABELS[entry.category ?? ''] ?? entry.category ?? '',
+    entry.vendor ?? '',
+    (entry.platforms ?? []).join(' '),
+    entry.description ?? '',
+  ];
+
+  let bestScore = -1;
+  let best: MatchExplanation | null = null;
+
+  for (let i = 0; i < fields.length; i++) {
+    const text = fields[i];
+    if (!text) continue;
+    for (const term of terms) {
+      const quality = matchQuality(text, term);
+      if (quality < 0) continue;
+      const score = i * FIELD_SCALE + quality;
+      if (bestScore < 0 || score < bestScore) {
+        bestScore = score;
+        const field = FIELD_ORDER[i];
+        best = { field, quality, term, label: FIELD_LABELS[field] };
+      }
+    }
+  }
+
+  return best;
+}
+
 /**
  * 搜索意图词：用户常跟在软件名后的修饰词（下载 / 安装 / 官网 …）。
  * 它们本身不区分软件，参与匹配只会把「python下载」这类查询判成无结果。

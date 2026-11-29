@@ -58,6 +58,18 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
           <a href={metadataUrl} target="_blank" rel="noopener noreferrer">
             查看 JSON
           </a>
+          <a href={`${API_BASE}/api/software/${slug}/version-evidence`} target="_blank" rel="noopener noreferrer">
+            版本依据
+          </a>
+          <a href={`${API_BASE}/api/ai/search?q=${encodeURIComponent(software.name)}`} target="_blank" rel="noopener noreferrer">
+            AI 搜索
+          </a>
+          <a href={`${API_BASE}/mcp`} target="_blank" rel="noopener noreferrer">
+            MCP 服务
+          </a>
+          <a href={`${API_BASE}/llms.txt`} target="_blank" rel="noopener noreferrer">
+            llms.txt
+          </a>
           <a href={`${API_BASE}/feed.xml`} target="_blank" rel="noopener noreferrer">
             RSS 订阅
           </a>
@@ -71,7 +83,9 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
 
         <p className="oneline-hint">
           元数据包含版本、各平台成品下载地址、按架构拆分链接、下载/校验命令、SHA256 与相关端点；
-          订阅源按更新时间倒序输出全站最新 50 条版本更新；OpenAPI 规范可直接用于生成 SDK 或导入接口工具。
+          「版本依据」返回最近核对时间、上游来源与可信度，可直接判断是否最新。
+          AI 搜索支持自然语言（如“免费的视频剪辑软件 windows”），MCP 服务可供 Claude/Cursor 等客户端直接调用；
+          OpenAPI 规范可直接用于生成 SDK 或导入接口工具。
         </p>
       </div>
     </article>

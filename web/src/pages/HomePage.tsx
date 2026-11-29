@@ -839,8 +839,9 @@ export default function HomePage() {
 
       {/* 首页首屏：标题、搜索、设备推荐与常用操作按实际使用顺序呈现 */}
       <div className="hero-block">
+        <div className="hero-primary">
         <section className="hero">
-          <div className="hero-eyebrow">MIRROR_STATION {APP_VERSION}</div>
+          <div className="hero-eyebrow"><span className="live-dot" aria-hidden="true" /> MIRROR_STATION {APP_VERSION}</div>
           <h1 className="hero-title">
             镜像下载<span className="accent">加速站</span>
           </h1>
@@ -1009,7 +1010,9 @@ export default function HomePage() {
             ))}
           </div>
         )}
+        </div>
 
+        <div className="hero-secondary">
         <section className="home-device-disclosure" aria-label="设备适配设置">
           <button
             type="button"
@@ -1059,6 +1062,7 @@ export default function HomePage() {
           onToggleBatch={handleToggleSelectMode}
           onDiscover={handleDiscoverSoftware}
         />
+        </div>
       </div>
 
       {/* 搜索结果计数（屏幕阅读器实时播报） */}

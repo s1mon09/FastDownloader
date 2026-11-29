@@ -20,6 +20,8 @@ import rum from './routes/rum';
 import streamRoute from './routes/stream';
 import indexnowRoute from './routes/indexnow';
 import storageRoute from './routes/storage';
+import aiRoute from './routes/ai';
+import mcpRoute from './routes/mcp';
 import { syncBatch, CRON_SYNC_BATCH } from './sync';
 import { submitChangedSoftware, submitNewCatalogEntries } from './indexnow';
 import { recordUpdateStream } from './updateStream';
@@ -47,6 +49,9 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
  *   GET /feed.xml              软件更新订阅（RSS 2.0）
  *   GET /feed.json             软件更新订阅（JSON Feed 1.1）
  *   GET /openapi.json          OpenAPI 3.1 规范（供 SDK / 代码生成消费）
+ *   GET /llms.txt              面向大模型的站点与接口说明
+ *   GET /api/ai/search         自然语言搜索（自动识别平台/类别 + 版本证据）
+ *   GET|POST /mcp              MCP 服务（工具：搜索/详情/版本证据/下载信息）
  *   POST /api/rum              前端 RUM 指标上报（Core Web Vitals）
  *   GET /api/sync              获取同步状态
  *   GET /api/sync/:id          获取单个软件的重试状态
@@ -128,6 +133,8 @@ app.route('/api/stream', streamRoute);
 app.route('/api/indexnow', indexnowRoute);
 app.route('/', feedRoute);
 app.route('/', openapiRoute);
+app.route('/', aiRoute);
+app.route('/', mcpRoute);
 app.route('/api/rum', rum);
 app.route('/download', download);
 app.route('/api/gh', ghproxy);
@@ -152,6 +159,11 @@ app.get('/', (c) => {
       'GET /feed.xml',
       'GET /feed.json',
       'GET /openapi.json',
+      'GET /llms.txt',
+      'GET /api/ai',
+      'GET /api/ai/search',
+      'GET /mcp',
+      'POST /mcp',
       'GET /api/stats',
       'GET /api/stats/:id',
       'GET /api/stats/top/ranked',

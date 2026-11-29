@@ -21,7 +21,8 @@ import {
   resolveArchitectureUrl,
 } from '../../../shared/constants';
 import localCatalog from '../data/catalog.json';
-import { getSyncedCatalog } from '../sync';
+import { getSyncedCatalog, getSyncFailures } from '../sync';
+import { buildVersionEvidence } from '../versionEvidence';
 
 const software = new Hono<{ Bindings: Env }>();
 
@@ -172,6 +173,10 @@ software.get('/:id', async (c) => {
       ),
     }));
 
+  // 版本新鲜度证据：说明「当前版本是否可视为最新」的事实依据
+  const failures = await getSyncFailures(c.env);
+  const versionEvidence = buildVersionEvidence(entry, failures[entry.id]);
+
   const body = {
     apiVersion: 1,
     id: entry.id,
@@ -204,6 +209,7 @@ software.get('/:id', async (c) => {
     },
     platforms,
     ...(variants.length > 0 ? { variants } : {}),
+    versionEvidence,
     endpoints: {
       download: `${origin}/download/${slug}`,
       metadata: `${origin}/api/software/${slug}`,
@@ -211,12 +217,44 @@ software.get('/:id', async (c) => {
       sources: `${origin}/api/sources/${slug}`,
       catalog: `${origin}/api/catalog`,
       feed: `${origin}/feed.xml`,
+      versionEvidence: `${origin}/api/software/${slug}/version-evidence`,
     },
     generatedAt: new Date().toISOString(),
   };
 
   c.header('Cache-Control', CACHE_CONTROL);
   return c.json(body);
+});
+
+/**
+ * GET /api/software/:id/version-evidence
+ *
+ * 只返回「版本是否最新」的判断依据，供 AI / 监控脚本单独查询：
+ * 最近核对时间、新鲜度、上游来源地址、校验和覆盖、同步失败信息与可信度。
+ */
+software.get('/:id/version-evidence', async (c) => {
+  const rawId = c.req.param('id').replace(/\.json$/i, '');
+  const entries = await getSyncedCatalog(c.env, localCatalog as SoftwareEntry[]);
+  const entry = findSoftware(entries, rawId);
+  if (!entry) {
+    return c.json({ error: 'not_found', message: `软件不存在: ${rawId}` }, 404);
+  }
+
+  const failures = await getSyncFailures(c.env);
+  const evidence = buildVersionEvidence(entry, failures[entry.id]);
+  const origin = new URL(c.req.url).origin;
+  const slug = softwareSlug(entry.id);
+
+  c.header('Cache-Control', CACHE_CONTROL);
+  return c.json({
+    apiVersion: 1,
+    ...evidence,
+    endpoints: {
+      metadata: `${origin}/api/software/${slug}`,
+      download: `${origin}/download/${slug}`,
+      versions: `${origin}/api/catalog/${encodeURIComponent(entry.id)}/versions`,
+    },
+  });
 });
 
 export default software;

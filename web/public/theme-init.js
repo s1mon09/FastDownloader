@@ -29,6 +29,10 @@
     var root = document.documentElement;
     root.dataset.theme = resolved;
     root.style.colorScheme = resolved;
+    var themeMeta = document.querySelector('meta[name="theme-color"]');
+    if (themeMeta) {
+      themeMeta.setAttribute('content', resolved === 'dark' ? '#0f172a' : '#f5f7fb');
+    }
   } catch (err) {
     // 任何异常都不阻塞页面渲染
   }

@@ -44,8 +44,8 @@ export default defineConfig(({ mode }) => {
           short_name: 'MIRROR_STATION',
           id: '/',
           description: '汇集主流编程语言、浏览器、编辑器与开发工具的国内加速镜像下载',
-        theme_color: '#f6f4ee',
-        background_color: '#f6f4ee',
+        theme_color: '#f5f7fb',
+        background_color: '#f5f7fb',
           display: 'standalone',
           display_override: ['window-controls-overlay', 'standalone', 'minimal-ui'],
           orientation: 'any',
@@ -130,7 +130,7 @@ export default defineConfig(({ mode }) => {
         target: 'http://localhost:8787',
         changeOrigin: true,
       },
-      '/download': {
+      '^/download(?:/|$)': {
         target: 'http://localhost:8787',
         changeOrigin: true,
       },

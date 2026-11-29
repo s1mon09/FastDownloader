@@ -68,6 +68,7 @@ function buildSpec(origin: string) {
       { name: 'stats', description: '下载统计' },
       { name: 'feed', description: '版本更新订阅' },
       { name: 'status', description: '服务状态' },
+      { name: 'ai', description: '面向 AI / 大模型的搜索与 MCP' },
     ],
     paths: {
       '/api/health': {
@@ -195,7 +196,7 @@ function buildSpec(origin: string) {
           summary: '获取面向脚本的机器可读元数据',
           description:
             '仅暴露对外承诺的字段：版本、各平台成品下载地址、按架构拆分链接、'
-            + '下载与校验命令、SHA256 及相关端点。字段稳定，可直接被脚本消费。',
+            + '下载与校验命令、SHA256、版本新鲜度证据及相关端点。字段稳定，可直接被脚本消费。',
           parameters: [pathParam('id', '版本化 id、版本无关 slug，可带 .json 后缀')],
           responses: {
             200: {
@@ -205,6 +206,122 @@ function buildSpec(origin: string) {
               },
             },
             404: ERROR_RESPONSE,
+          },
+        },
+      },
+      '/api/software/{id}/version-evidence': {
+        get: {
+          tags: ['software', 'ai'],
+          summary: '获取版本新鲜度证据',
+          description:
+            '只返回「版本是否最新」的判断依据：最近核对时间、新鲜度、上游来源地址、'
+            + '校验和覆盖、同步失败信息与可信度（confidence）。',
+          parameters: [pathParam('id', '版本化 id 或版本无关 slug')],
+          responses: {
+            200: {
+              description: '版本证据',
+              content: {
+                'application/json': { schema: { $ref: '#/components/schemas/VersionEvidence' } },
+              },
+            },
+            404: ERROR_RESPONSE,
+          },
+        },
+      },
+      '/api/ai/search': {
+        get: {
+          tags: ['ai'],
+          summary: '自然语言搜索（面向 AI）',
+          description:
+            '自动识别查询里的平台与类别，返回排序结果、每条命中的原因（match.reason）'
+            + '以及版本新鲜度证据（versionEvidence）。排序与网站搜索框共用同一套规则。',
+          parameters: [
+            queryParam('q', '自然语言或关键词，例如“免费的视频剪辑软件 windows”'),
+            queryParam('category', '可选类别 key，优先级高于自动识别'),
+            queryParam('platform', '可选平台', { type: 'string', enum: ['windows', 'macos', 'linux'] }),
+            queryParam('limit', '返回数量，默认 10，最大 30', { type: 'integer', minimum: 1, maximum: 30 }),
+          ],
+          responses: {
+            200: {
+              description: '搜索结果、解析结果与建议',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    properties: {
+                      apiVersion: { type: 'integer', const: 1 },
+                      query: { type: 'string' },
+                      interpreted: {
+                        type: 'object',
+                        properties: {
+                          keywords: { type: 'array', items: { type: 'string' } },
+                          category: { type: ['string', 'null'] },
+                          categorySource: { type: 'string', enum: ['explicit', 'detected', 'none'] },
+                          platform: { type: ['string', 'null'] },
+                          intents: { type: 'array', items: { type: 'string' } },
+                        },
+                      },
+                      total: { type: 'integer' },
+                      returned: { type: 'integer' },
+                      results: {
+                        type: 'array',
+                        items: { $ref: '#/components/schemas/AiSearchResult' },
+                      },
+                      suggestions: {
+                        type: 'array',
+                        items: {
+                          type: 'object',
+                          properties: {
+                            id: { type: 'string' },
+                            slug: { type: 'string' },
+                            name: { type: 'string' },
+                            category: { type: 'string' },
+                          },
+                        },
+                      },
+                    },
+                    required: ['apiVersion', 'query', 'interpreted', 'total', 'results'],
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      '/llms.txt': {
+        get: {
+          tags: ['ai'],
+          summary: '面向大模型的站点与接口说明',
+          responses: {
+            200: {
+              description: '纯文本说明',
+              content: { 'text/plain': { schema: { type: 'string' } } },
+            },
+          },
+        },
+      },
+      '/mcp': {
+        get: {
+          tags: ['ai'],
+          summary: 'MCP 服务说明',
+          description: '返回 MCP 服务名、协议版本、传输方式与工具清单。',
+          responses: { 200: { description: '服务说明' } },
+        },
+        post: {
+          tags: ['ai'],
+          summary: 'MCP JSON-RPC 2.0 端点',
+          description:
+            '支持 initialize / ping / tools/list / tools/call 等方法，'
+            + '工具包括 search_software、get_software、list_software、list_categories、'
+            + 'check_latest_version、get_download_info。',
+          requestBody: {
+            required: true,
+            content: { 'application/json': { schema: { type: 'object' } } },
+          },
+          responses: {
+            200: { description: 'JSON-RPC 响应' },
+            202: { description: '通知已接收（无响应体）' },
+            400: ERROR_RESPONSE,
           },
         },
       },
@@ -590,6 +707,7 @@ function buildSpec(origin: string) {
               type: 'object',
               additionalProperties: { $ref: '#/components/schemas/PlatformManifest' },
             },
+            versionEvidence: { $ref: '#/components/schemas/VersionEvidence' },
             endpoints: {
               type: 'object',
               properties: {
@@ -599,11 +717,107 @@ function buildSpec(origin: string) {
                 sources: { type: 'string', format: 'uri' },
                 catalog: { type: 'string', format: 'uri' },
                 feed: { type: 'string', format: 'uri' },
+                versionEvidence: { type: 'string', format: 'uri' },
               },
             },
             generatedAt: { type: 'string', format: 'date-time' },
           },
           required: ['apiVersion', 'id', 'slug', 'name', 'version', 'platforms', 'endpoints'],
+        },
+        VersionEvidence: {
+          type: 'object',
+          description: '版本新鲜度证据：用于判断当前收录版本是否可视为最新。',
+          properties: {
+            id: { type: 'string' },
+            slug: { type: 'string' },
+            version: { type: 'string' },
+            releaseDate: { type: ['string', 'null'], format: 'date' },
+            lastCheckedAt: { type: ['string', 'null'], format: 'date-time' },
+            ageHours: { type: ['number', 'null'] },
+            freshness: { type: 'string', enum: ['fresh', 'aging', 'stale', 'unknown'] },
+            confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+            source: {
+              type: 'object',
+              properties: {
+                type: { type: 'string' },
+                description: { type: 'string' },
+                url: { type: ['string', 'null'], format: 'uri' },
+                repo: { type: ['string', 'null'] },
+              },
+            },
+            checksum: {
+              type: 'object',
+              properties: {
+                provided: { type: 'boolean' },
+                platforms: { type: 'array', items: { type: 'string' } },
+                source: { type: 'string', enum: ['release-asset', 'checksum-file', 'inline-json', 'none'] },
+              },
+            },
+            signals: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  key: { type: 'string' },
+                  ok: { type: 'boolean' },
+                  label: { type: 'string' },
+                  detail: { type: 'string' },
+                },
+              },
+            },
+            syncFailure: {
+              type: ['object', 'null'],
+              properties: {
+                count: { type: 'integer' },
+                error: { type: 'string' },
+                lastFailAt: { type: 'string' },
+              },
+            },
+            summary: { type: 'string' },
+          },
+          required: ['version', 'freshness', 'confidence', 'signals', 'summary'],
+        },
+        AiSearchResult: {
+          type: 'object',
+          properties: {
+            id: { type: 'string' },
+            slug: { type: 'string' },
+            name: { type: 'string' },
+            version: { type: 'string' },
+            category: { type: 'string' },
+            description: { type: 'string' },
+            vendor: { type: 'string' },
+            platforms: { type: 'array', items: { type: 'string' } },
+            releaseDate: { type: ['string', 'null'], format: 'date' },
+            match: {
+              type: 'object',
+              properties: {
+                score: { type: 'number' },
+                reason: { type: 'string' },
+              },
+            },
+            versionEvidence: {
+              type: 'object',
+              properties: {
+                lastCheckedAt: { type: ['string', 'null'] },
+                ageHours: { type: ['number', 'null'] },
+                freshness: { type: 'string' },
+                confidence: { type: 'string' },
+                checksum: { type: 'boolean' },
+                sourceUrl: { type: ['string', 'null'] },
+              },
+            },
+            download: {
+              type: 'object',
+              properties: {
+                page: { type: 'string', format: 'uri' },
+                api: { type: 'string', format: 'uri' },
+                metadata: { type: 'string', format: 'uri' },
+                byPlatform: { type: 'object', additionalProperties: { type: 'string' } },
+              },
+            },
+          },
+          required: ['id', 'slug', 'name', 'version', 'platforms', 'match', 'download'],
         },
         SourceHealth: {
           type: 'object',

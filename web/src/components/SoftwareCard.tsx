@@ -144,11 +144,12 @@ function SoftwareCardInner({
 
   return (
     <article className={`card${supportsCurrent ? '' : ' card-unsupported'}${software.unavailable ? ' card-unavailable' : ''}`} style={catStyle}>
-      {/* 终端式标题栏 */}
       <div className="card-head">
-        <span className="tl" />
-        <span className="tl" />
-        <span className="tl" />
+        <span className="card-monogram" aria-hidden="true">{software.name.trim().slice(0, 1).toUpperCase()}</span>
+        <span className="card-head-copy">
+          <span className="card-category">{CATEGORY_LABELS[software.category] ?? software.category}</span>
+          <span className="fname" title={`${software.id} · 当前版本 ${software.version}`}>{softwareSlug(software.id)}</span>
+        </span>
         {selectable && (
           <input
             type="checkbox"
@@ -159,11 +160,6 @@ function SoftwareCardInner({
             title={selected ? '取消选择' : '加入批量下载'}
           />
         )}
-        {/* 标题栏展示版本无关 slug：catalog id 内嵌的是首次收录版本（如 python-3.14.6），
-            实际版本会随同步更新（如 3.15.2），直接展示 id 会让人误以为版本没更新 */}
-        <span className="fname" title={`${software.id} · 当前版本 ${software.version}`}>
-          {softwareSlug(software.id)}
-        </span>
         <button
           type="button"
           className={`fav-star${favorited ? ' active' : ''}`}
@@ -177,21 +173,23 @@ function SoftwareCardInner({
       </div>
 
       <div className="card-body">
+        <div className="card-title-row">
+          <h3 className="card-name">
+            {nameHtml ? (
+              <Link
+                to={`/software/${encodeURIComponent(software.id)}`}
+                dangerouslySetInnerHTML={{ __html: nameHtml }}
+              />
+            ) : (
+              <Link to={`/software/${encodeURIComponent(software.id)}`}>{software.name}</Link>
+            )}
+          </h3>
+          <span className="card-version">v{software.version}</span>
+        </div>
+
+        <p className="card-desc" title={software.description}>{software.description}</p>
+
         <div className="card-tag-row">
-          <span className="tag" style={{ background: 'var(--bg-raised)' }}>
-            <span
-              aria-hidden="true"
-              style={{
-                width: 7,
-                height: 7,
-                borderRadius: '50%',
-                background: theme.color,
-                marginRight: 6,
-                flexShrink: 0,
-              }}
-            />
-            {CATEGORY_LABELS[software.category] ?? software.category}
-          </span>
           <span className="card-platforms" title={`支持平台：${software.platforms.map((p) => PLATFORM_LABELS[p]).join(' / ')}`}>
             {software.platforms.map((p) => (
               <span
@@ -203,26 +201,17 @@ function SoftwareCardInner({
             ))}
           </span>
           {isFamily && (
-            <span
-              className="card-family-badge"
-              title={`含 ${software.members?.length} 个可下载版本，点击可进入详情页选择`}
-            >
-              多版本 · {software.members?.length} 个版本
+            <span className="card-family-badge" title={`含 ${software.members?.length} 个可下载版本，点击可进入详情页选择`}>
+              多版本 · {software.members?.length}
             </span>
           )}
           {hasUpdate && downloadedVersion && (
-            <span
-              className="swap-tag tag-yellow"
-              title={`你上次下载的是 v${downloadedVersion}，当前最新为 v${software.version}`}
-            >
+            <span className="swap-tag tag-yellow" title={`你上次下载的是 v${downloadedVersion}，当前最新为 v${software.version}`}>
               有新版本
             </span>
           )}
           {!supportsCurrent && currentPlatform && (
-            <span
-              className="card-unsupported-badge"
-              title={`目录暂未标注该软件支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitecture ? ` · ${currentArchitecture}` : ''}，请核对官方下载要求`}
-            >
+            <span className="card-unsupported-badge" title={`目录暂未标注该软件支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitecture ? ` · ${currentArchitecture}` : ''}，请核对官方下载要求`}>
               暂无本机版本
             </span>
           )}
@@ -232,14 +221,7 @@ function SoftwareCardInner({
             </span>
           )}
           {software.unavailable && (
-            <span
-              className="card-unavailable-badge"
-              title={
-                software.reportCount
-                  ? `已收到 ${software.reportCount} 次下载失效反馈，镜像可能已失效，请谨慎下载`
-                  : '上游未提供可直连的安装包，请前往官方网站下载'
-              }
-            >
+            <span className="card-unavailable-badge" title={software.reportCount ? `已收到 ${software.reportCount} 次下载失效反馈，镜像可能已失效，请谨慎下载` : '上游未提供可直连的安装包，请前往官方网站下载'}>
               暂不可用
             </span>
           )}
@@ -251,39 +233,10 @@ function SoftwareCardInner({
           </span>
         </div>
 
-        <div className="card-title-row">
-          <h3 className="card-name">
-            {nameHtml ? (
-              <Link
-                to={`/software/${encodeURIComponent(software.id)}`}
-                dangerouslySetInnerHTML={{ __html: nameHtml }}
-              />
-            ) : (
-              <Link to={`/software/${encodeURIComponent(software.id)}`}>
-                {software.name}
-              </Link>
-            )}
-          </h3>
-          <span className="card-version">{software.version}</span>
-        </div>
-
-        <p className="card-desc" title={software.description}>{software.description}</p>
-
         <div className="card-meta">
-          <span>
-            <span className="k">包体积:</span>
-            <span className="v">{cardSizeLabel}</span>
-          </span>
-          <span>
-            <span className="k">厂商:</span>
-            <span className="v">{software.vendor}</span>
-          </span>
-          {syncLabel && (
-            <span title={`目录同步时间：${software.lastSyncedAt}`}>
-              <span className="k">更新:</span>
-              <span className="v">{syncLabel}</span>
-            </span>
-          )}
+          <span><span className="k">包体积</span><span className="v">{cardSizeLabel}</span></span>
+          <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
+          {syncLabel && <span title={`目录同步时间：${software.lastSyncedAt}`}><span className="k">更新</span><span className="v">{syncLabel}</span></span>}
         </div>
       </div>
 

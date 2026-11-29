@@ -3,7 +3,8 @@ import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse }
 import { softwareSlug } from '../../../shared/constants';
 import { scoreEntry } from '../../../shared/search';
 import localCatalog from '../data/catalog.json';
-import { getSyncedCatalog, normalizeVersion } from '../sync';
+import { getSyncedCatalog, normalizeVersion, getSyncFailures } from '../sync';
+import { buildVersionEvidence } from '../versionEvidence';
 import { getReportsForDisplay, reportHideThreshold, isReportActive } from '../reportStore';
 import { isGitHubLimited, noteGitHubResponse } from '../githubLimit';
 
@@ -196,7 +197,10 @@ catalog.get('/:id', async (c) => {
 
   c.header('Cache-Control', CATALOG_CACHE_CONTROL);
   const [withStatus] = await withReportStatus(c.env, [payload]);
-  return c.json(withStatus satisfies SoftwareEntry);
+  // 详情页附带版本新鲜度证据：说明「当前版本是否可视为最新」以及依据
+  const failures = await getSyncFailures(c.env);
+  const versionEvidence = buildVersionEvidence(payload, failures[payload.id]);
+  return c.json({ ...withStatus, versionEvidence });
 });
 
 /**

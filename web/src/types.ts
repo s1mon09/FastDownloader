@@ -105,6 +105,32 @@ export interface SoftwareEntry {
   memberEntries?: SoftwareEntry[];
   /** 是否为长期支持（LTS）版本；仅具备该概念的软件（如 OpenJDK / Node.js）设置 */
   lts?: boolean;
+  /** 版本新鲜度证据（仅详情接口返回），说明「当前版本是否可视为最新」 */
+  versionEvidence?: VersionEvidence;
+}
+
+/** 版本新鲜度证据（与服务端 /api/catalog/:id、/api/software/:id 对齐） */
+export interface VersionEvidence {
+  version: string;
+  releaseDate: string | null;
+  lastCheckedAt: string | null;
+  ageHours: number | null;
+  freshness: 'fresh' | 'aging' | 'stale' | 'unknown';
+  confidence: 'high' | 'medium' | 'low';
+  source: {
+    type: string;
+    description: string;
+    url: string | null;
+    repo: string | null;
+  };
+  checksum: {
+    provided: boolean;
+    platforms: string[];
+    source: 'release-asset' | 'checksum-file' | 'inline-json' | 'none';
+  };
+  signals: Array<{ key: string; ok: boolean; label: string; detail: string }>;
+  syncFailure: { count: number; error: string; lastFailAt: string } | null;
+  summary: string;
 }
 
 /** 类别标签的中英文映射 */
