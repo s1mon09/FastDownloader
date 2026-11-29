@@ -458,6 +458,13 @@ export default function Layout() {
           <a href="/feed.xml" type="application/atom+xml">
             更新订阅
           </a>
+          <a
+            href={`${GITHUB_REPO}#版本自动同步配置versionsync`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            适配指南
+          </a>
         </nav>
         <div className="container footer-sign">
           <FooterSign />
