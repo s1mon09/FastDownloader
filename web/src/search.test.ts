@@ -41,6 +41,20 @@ describe('clientSearch', () => {
     expect(clientSearch(catalog, '压缩图片').map((i) => i.name)).toEqual(['Caesium']);
   });
 
+  it('在线工具按用途与中文俗称命中（图片加密 / QQ音乐解密 / 在线PS / 二维码）', () => {
+    const catalog = [
+      { id: 'web-hiddenpix', name: 'hiddenPix 图片加密', description: '把照片打乱或隐藏在普通图片中', category: 'web' },
+      { id: 'web-unlock-music', name: 'Unlock Music 音乐解锁', description: '解锁 qmc/ncm 等加密音乐格式', category: 'web' },
+      { id: 'web-photopea', name: 'Photopea 在线 PS', description: '浏览器里修图', category: 'web' },
+      { id: 'web-cli-im', name: '草料二维码', description: '二维码生成', category: 'web' },
+      { id: 'caesium-2.8.5', name: 'Caesium', description: '图片压缩工具' },
+    ] as SoftwareEntry[];
+    expect(clientSearch(catalog, '图片加密').map((i) => i.name)).toEqual(['hiddenPix 图片加密']);
+    expect(clientSearch(catalog, 'qq音乐解密').map((i) => i.name)).toEqual(['Unlock Music 音乐解锁']);
+    expect(clientSearch(catalog, '在线ps').map((i) => i.name)).toEqual(['Photopea 在线 PS']);
+    expect(clientSearch(catalog, '二维码').map((i) => i.name)).toEqual(['草料二维码']);
+  });
+
   it('「镜像制作」按 ISO 处理，不会被当成镜像站意图词', () => {
     expect(parseKeywords('镜像制作')).toEqual(['iso']);
   });

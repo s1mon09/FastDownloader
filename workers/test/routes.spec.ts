@@ -432,7 +432,8 @@ describe('目录接口 /api/catalog', () => {
   it('每个条目都已 enrich：platformUrls 覆盖其声明的所有平台', () => {
     for (const entry of catalog) {
       // 家族父条目仅作入口聚合，无自身下载链接（下载由所选成员提供）
-      if (entry.family) continue;
+      // 在线工具没有安装包，platformUrls 天然为空（前端展示「打开网站」）
+      if (entry.family || entry.webTool) continue;
       const urls = entry.platformUrls ?? {};
       for (const platform of entry.platforms) {
         expect(
@@ -440,6 +441,18 @@ describe('目录接口 /api/catalog', () => {
           `${entry.id} 缺少 ${platform} 的 platformUrls`,
         ).toBeTruthy();
       }
+    }
+  });
+
+  it('在线工具没有安装包字段，且提供可访问的官网入口', () => {
+    const webTools = catalog.filter((entry) => entry.webTool);
+    expect(webTools.length).toBeGreaterThan(0);
+    for (const entry of webTools) {
+      expect(entry.category, `${entry.id} 应归入 web 类别`).toBe('web');
+      expect(entry.size, `${entry.id} 不应声明安装包体积`).toBe(0);
+      expect(entry.sha256, `${entry.id} 不应声明校验和`).toBe('');
+      expect(entry.homepage, `${entry.id} 需要官网地址`).toMatch(/^https:\/\//);
+      expect(entry.mirrorUrl, `${entry.id} 不应有镜像下载路径`).toBe('');
     }
   });
 });

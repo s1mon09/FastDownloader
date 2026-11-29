@@ -635,6 +635,18 @@ download.get('/:softwareId', async (c) => {
     return c.json({ error: 'not_found', message: 'Software not found' }, 404);
   }
 
+  // 在线工具：没有安装包，/download 不是有效入口，直接引导用户到官方网站使用。
+  if (software.webTool) {
+    return c.json(
+      {
+        error: 'web_tool',
+        message: '该条目是在线工具，没有安装包，请直接访问官方网站使用。',
+        homepage: software.homepage,
+      },
+      410,
+    );
+  }
+
   // 静态标记为不可用（目录 `unavailable: true`）：上游已不再提供可直连的安装包，
   // 直接返回 410 并引导到官网，避免每次下载都发起多源竞争后返回 502。
   // 注意：由用户失效上报推导的 unavailable 只在目录接口注入，不会出现在这里。

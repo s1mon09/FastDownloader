@@ -42,6 +42,11 @@ function mirrorIntro(name: string): string {
   return `本站把 ${name} 的官方安装包接入国内镜像，缓解直连官方源缓慢或超时的问题。下载后建议先校验文件完整性，再完成安装；大文件可优先尝试官方直链。`;
 }
 
+/** 在线工具说明文案（与 scripts/prerender-seo.mjs 的 webToolIntro 保持一致） */
+function webToolIntro(name: string): string {
+  return `${name} 是浏览器内直接使用的在线工具，无需下载安装。打开官方网站即可使用；上传文件前请确认该站点的隐私政策，敏感资料建议改用本地软件处理。`;
+}
+
 // 预渲染注入的详情页数据由入口 main.tsx 在 React 首次渲染前读取并缓存
 // （render 会清空 #root 内静态正文），这里取缓存用于首屏直出；客户端路由跳转时为空。
 
@@ -49,22 +54,35 @@ function mirrorIntro(name: string): string {
 function DetailLoading({ info }: { info?: SoftwareEntry | null }) {
   if (info) {
     const platforms = info.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ');
+    const isWeb = Boolean(info.webTool);
     return (
       <main className="seo-prerender" style={{ maxWidth: 920, margin: '0 auto', padding: '24px 16px', lineHeight: 1.7 }}>
         <p style={{ fontSize: 'var(--fs-base)', color: 'var(--text-dim)' }}>
           <Link to="/">首页</Link> / {info.name}
         </p>
-        <h1 style={{ fontSize: 'var(--fs-xl)', margin: '12px 0 8px' }}>{info.name} {info.version} 下载</h1>
+        <h1 style={{ fontSize: 'var(--fs-xl)', margin: '12px 0 8px' }}>
+          {isWeb ? `${info.name} · 在线使用` : `${info.name} ${info.version} 下载`}
+        </h1>
         <p>
-          {info.name} {info.version} 官方原版 · 支持 {platforms} · {formatFileSize(info.size)} · 国内镜像加速，免费下载。
+          {isWeb
+            ? `${info.name} 在线工具 · 浏览器打开即用 · 免安装、免费。`
+            : `${info.name} ${info.version} 官方原版 · 支持 ${platforms} · ${formatFileSize(info.size)} · 国内镜像加速，免费下载。`}
         </p>
         <p>
-          <a className="btn btn-cyan" href={getDownloadUrl(info.id)}>立即下载 {info.name}</a>
+          {isWeb ? (
+            <a className="btn btn-cyan" href={info.homepage} target="_blank" rel="noopener noreferrer">
+              打开 {info.name}
+            </a>
+          ) : (
+            <a className="btn btn-cyan" href={getDownloadUrl(info.id)}>立即下载 {info.name}</a>
+          )}
         </p>
         <h2 style={{ fontSize: 'var(--fs-lg)', margin: '20px 0 8px' }}>关于 {info.name}</h2>
         <p>{info.description}</p>
-        <h2 style={{ fontSize: 'var(--fs-lg)', margin: '20px 0 8px' }}>为什么用国内镜像下载</h2>
-        <p>{mirrorIntro(info.name)}</p>
+        <h2 style={{ fontSize: 'var(--fs-lg)', margin: '20px 0 8px' }}>
+          {isWeb ? '使用提示' : '为什么用国内镜像下载'}
+        </h2>
+        <p>{isWeb ? webToolIntro(info.name) : mirrorIntro(info.name)}</p>
       </main>
     );
   }
@@ -173,7 +191,8 @@ export default function SoftwareDetailPage() {
           addRecentView({ id: data.id, name: data.name, category: data.category });
         }
         // 带 ?version= 的深链：数据就绪后自动打开下载弹窗，由弹窗预选该版本
-        if (new URLSearchParams(window.location.search).get('version')) {
+        // （在线工具没有版本与安装包，忽略该参数）
+        if (new URLSearchParams(window.location.search).get('version') && !data.webTool) {
           setDlDialogOpen(true);
         }
       })
@@ -211,6 +230,9 @@ export default function SoftwareDetailPage() {
     },
     [family],
   );
+
+  // 在线工具：无安装包，页面主操作改为「打开网站」
+  const isWebTool = Boolean(software?.webTool);
 
   // 当前软件可用的镜像源数量（与下载对话框一致）
   const mirrorCount = useMemo(() => {
@@ -251,10 +273,14 @@ export default function SoftwareDetailPage() {
     const canonical = `${SITE_ORIGIN}/software/${seoEntry.id}/`;
     const newTitle = family
       ? `${family.name} 全部版本下载 · 国内镜像加速 | MIRROR_STATION`
-      : `${software.name} ${software.version} 下载 · 国内镜像加速 | MIRROR_STATION`;
+      : isWebTool
+        ? `${software.name} · 免安装网页工具 | MIRROR_STATION`
+        : `${software.name} ${software.version} 下载 · 国内镜像加速 | MIRROR_STATION`;
     const newDesc = family
       ? `${family.name}（${family.version}）国内加速镜像下载：${family.description} 支持多平台与历史版本。`
-      : `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}${software.sha256 ? '，附 SHA-256 校验。' : '；下载后请按官网信息核对文件。'}`;
+      : isWebTool
+        ? `${software.name}：浏览器打开即用的在线工具，无需下载安装。${software.description}`
+        : `${software.name} ${software.version} 国内加速镜像下载，支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} 平台，文件大小 ${formatFileSize(software.size)}${software.sha256 ? '，附 SHA-256 校验。' : '；下载后请按官网信息核对文件。'}`;
     document.title = newTitle;
     if (descMeta) descMeta.setAttribute('content', newDesc);
     if (ogTitleMeta) ogTitleMeta.setAttribute('content', newTitle);
@@ -271,11 +297,12 @@ export default function SoftwareDetailPage() {
       ld.dataset.dynamicSeo = 'software';
       ld.textContent = JSON.stringify({
         '@context': 'https://schema.org',
-        '@type': 'SoftwareApplication',
+        // 在线工具按 WebApplication 描述，避免被当成需要下载安装的软件
+        '@type': isWebTool ? 'WebApplication' : 'SoftwareApplication',
         name: seoEntry.name,
-        softwareVersion: software.version,
+        ...(isWebTool ? {} : { softwareVersion: software.version }),
         operatingSystem: 'Windows, macOS, Linux',
-        applicationCategory: 'DeveloperApplication',
+        applicationCategory: isWebTool ? 'UtilitiesApplication' : 'DeveloperApplication',
         description: seoEntry.description,
         url: canonical,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
@@ -412,7 +439,7 @@ export default function SoftwareDetailPage() {
             {CATEGORY_LABELS[software.category] ?? software.category}
           </Link>
           <span className="sep">/</span>
-          <span className="current">{software.name} v{software.version}</span>
+          <span className="current">{isWebTool ? software.name : `${software.name} v${software.version}`}</span>
         </nav>
       </div>
 
@@ -426,15 +453,25 @@ export default function SoftwareDetailPage() {
         </div>
       )}
 
-      {/* 步骤指引条 */}
-      <StepsStrip
-        steps={[
-          { n: 1, label: '查看软件信息' },
-          { n: 2, label: '点下载按钮选源' },
-          { n: 3, label: '开始下载' },
-          { n: 4, label: '校验文件完整性' },
-        ]}
-      />
+      {/* 步骤指引条：在线工具没有下载与校验环节，改为「打开即用」三步 */}
+      {isWebTool ? (
+        <StepsStrip
+          steps={[
+            { n: 1, label: '查看工具说明' },
+            { n: 2, label: '打开官方网站' },
+            { n: 3, label: '在浏览器中使用' },
+          ]}
+        />
+      ) : (
+        <StepsStrip
+          steps={[
+            { n: 1, label: '查看软件信息' },
+            { n: 2, label: '点下载按钮选源' },
+            { n: 3, label: '开始下载' },
+            { n: 4, label: '校验文件完整性' },
+          ]}
+        />
+      )}
 
       {usingPrerenderFallback && (
         <div className="detail-unavailable-notice" role="status">
@@ -456,7 +493,7 @@ export default function SoftwareDetailPage() {
         <div className="panel-body detail-header">
           <h1 className="detail-title">
             {software.name}
-            <span className="ver">v{software.version}</span>
+            <span className="ver">{isWebTool ? '在线' : `v${software.version}`}</span>
             <button
               type="button"
               className={`fav-star fav-star-lg${favorited ? ' active' : ''}`}
@@ -472,20 +509,26 @@ export default function SoftwareDetailPage() {
             <span className="tag" style={catStyle}>
               {CATEGORY_LABELS[software.category] ?? software.category}
             </span>
-            {software.platforms.map((p) => (
+            {isWebTool ? (
+              <span className="pf-tag" title="无需安装，浏览器打开即用">网页</span>
+            ) : (
+              software.platforms.map((p) => (
+                <span
+                  key={p}
+                  className={`pf-tag ${PLATFORM_META[p]?.tagClass ?? ''}${p === currentPlatform ? ' pf-cur' : ''}`}
+                >
+                  {PLATFORM_META[p]?.label ?? p}
+                </span>
+              ))
+            )}
+            {!isWebTool && (
               <span
-                key={p}
-                className={`pf-tag ${PLATFORM_META[p]?.tagClass ?? ''}${p === currentPlatform ? ' pf-cur' : ''}`}
+                className={`detail-verification-badge ${checksumEntries.length > 0 ? 'verified' : 'unverified'}`}
+                title={checksumEntries.length > 0 ? '当前目录至少提供一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，安装前请到官网核对签名'}
               >
-                {PLATFORM_META[p]?.label ?? p}
+                {checksumEntries.length > 0 ? 'SHA256 已提供' : '未验证'}
               </span>
-            ))}
-            <span
-              className={`detail-verification-badge ${checksumEntries.length > 0 ? 'verified' : 'unverified'}`}
-              title={checksumEntries.length > 0 ? '当前目录至少提供一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，安装前请到官网核对签名'}
-            >
-              {checksumEntries.length > 0 ? 'SHA256 已提供' : '未验证'}
-            </span>
+            )}
             {!supportsCurrent && (
               <span
                 className="card-unsupported-badge"
@@ -512,13 +555,17 @@ export default function SoftwareDetailPage() {
       )}
 
       {/* 下载与镜像源 — 固定始终可见区域（不在选项里） */}
-      <section className="panel reveal download-zone" style={{ ...catStyle, animationDelay: '120ms' }} aria-label="下载与镜像源">
+      <section
+        className="panel reveal download-zone"
+        style={{ ...catStyle, animationDelay: '120ms' }}
+        aria-label={isWebTool ? '在线使用入口' : '下载与镜像源'}
+      >
         <div className="panel-head">
-          <span className="label">download_and_mirrors</span>
-          <span className="panel-head-hint">{mirrorCount} 个镜像源</span>
+          <span className="label">{isWebTool ? 'use_online' : 'download_and_mirrors'}</span>
+          <span className="panel-head-hint">{isWebTool ? '免安装 · 浏览器打开' : `${mirrorCount} 个镜像源`}</span>
         </div>
         <div className="panel-body">
-          {software.unavailable && (
+          {!isWebTool && software.unavailable && (
             <div className="detail-unavailable-notice" role="note">
               <span className="detail-unavailable-icon" aria-hidden="true">!</span>
               <div className="detail-unavailable-body">
@@ -537,19 +584,26 @@ export default function SoftwareDetailPage() {
           {/* 意图对齐标题：明确本页提供「<软件名> 下载」，既是可见正文（利于 SEO），
               也让搜索引擎来客一眼确认落地页与「xxx下载」查询相符 */}
           <div className="dl-intent">
-            <h2 className="dl-intent-title">下载 {software.name}</h2>
+            <h2 className="dl-intent-title">{isWebTool ? `在线使用 ${software.name}` : `下载 ${software.name}`}</h2>
             <p className="dl-intent-sub">
-              {software.name} {software.version} 官方原版 · 支持{' '}
-              {software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} ·{' '}
-              {formatFileSize(software.size)} · 国内镜像加速，免费下载
+              {isWebTool
+                ? `${software.name} 在线工具 · 无需下载安装 · 浏览器打开即用 · 免费`
+                : `${software.name} ${software.version} 官方原版 · 支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} · ${formatFileSize(software.size)} · 国内镜像加速，免费下载`}
             </p>
           </div>
-          <Explainer variant="info" noMargin>
-            点击「下载」会打开下载弹窗，主按钮由本平台镜像加速（服务端自动在官方源与国内镜像间挑选可用源）。
-            需要换源时可展开「下载失败？换个下载源」，部分软件还提供华为云、南京大学等国内镜像直链。
-          </Explainer>
+          {isWebTool ? (
+            <Explainer variant="info" noMargin>
+              这是在线工具，点击下方按钮会在新标签页打开官方网站。上传与处理行为由该站点负责，请先确认其隐私政策；
+              敏感文件建议改用本地软件处理。
+            </Explainer>
+          ) : (
+            <Explainer variant="info" noMargin>
+              点击「下载」会打开下载弹窗，主按钮由本平台镜像加速（服务端自动在官方源与国内镜像间挑选可用源）。
+              需要换源时可展开「下载失败？换个下载源」，部分软件还提供华为云、南京大学等国内镜像直链。
+            </Explainer>
+          )}
           {/* 新版本提醒：上次下载版本低于当前目录版本时提示，并复用下方弹窗提供下载入口 */}
-          {hasUpdate && downloadedVersion && (
+          {!isWebTool && hasUpdate && downloadedVersion && (
             <Explainer variant="warn" noMargin>
               你上次下载的是 <b>v{downloadedVersion}</b>，当前最新为 <b>v{software.version}</b>。
               <button
@@ -562,7 +616,16 @@ export default function SoftwareDetailPage() {
               </button>
             </Explainer>
           )}
-          {officiallyUnavailable ? (
+          {isWebTool ? (
+            <a
+              className="dl-main-btn"
+              href={software.homepage}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              打开官方网站 <span className="arrow">{'\u2197'}</span>
+            </a>
+          ) : officiallyUnavailable ? (
             <a
               className="dl-main-btn"
               href={software.homepage}
@@ -581,36 +644,51 @@ export default function SoftwareDetailPage() {
             </button>
           )}
           <div className="detail-meta-grid">
-            <div className="detail-meta-item">
-              <span className="k">文件大小</span>
-              <span className="v">{formatFileSize(software.size)}</span>
-            </div>
-            {releaseDateLabel && software.releaseDate && (
-              <div className="detail-meta-item">
-                <span className="k">发行时间</span>
-                <time className="v" dateTime={software.releaseDate} title={`上游原始时间：${software.releaseDate}`}>
-                  {releaseDateLabel}
-                </time>
-              </div>
+            {isWebTool ? (
+              <>
+                <div className="detail-meta-item">
+                  <span className="k">使用方式</span>
+                  <span className="v">浏览器打开，无需安装</span>
+                </div>
+                <div className="detail-meta-item">
+                  <span className="k">支持平台</span>
+                  <span className="v">Windows / macOS / Linux（浏览器）</span>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="detail-meta-item">
+                  <span className="k">文件大小</span>
+                  <span className="v">{formatFileSize(software.size)}</span>
+                </div>
+                {releaseDateLabel && software.releaseDate && (
+                  <div className="detail-meta-item">
+                    <span className="k">发行时间</span>
+                    <time className="v" dateTime={software.releaseDate} title={`上游原始时间：${software.releaseDate}`}>
+                      {releaseDateLabel}
+                    </time>
+                  </div>
+                )}
+                {syncDateLabel && software.lastSyncedAt && (
+                  <div className="detail-meta-item">
+                    <span className="k">数据同步</span>
+                    <time
+                      className="v"
+                      dateTime={software.lastSyncedAt}
+                      title={`目录版本数据的上游同步时间：${software.lastSyncedAt}`}
+                    >
+                      {syncDateLabel}
+                    </time>
+                  </div>
+                )}
+                <div className="detail-meta-item">
+                  <span className="k">支持平台</span>
+                  <span className="v">
+                    {software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')}
+                  </span>
+                </div>
+              </>
             )}
-            {syncDateLabel && software.lastSyncedAt && (
-              <div className="detail-meta-item">
-                <span className="k">数据同步</span>
-                <time
-                  className="v"
-                  dateTime={software.lastSyncedAt}
-                  title={`目录版本数据的上游同步时间：${software.lastSyncedAt}`}
-                >
-                  {syncDateLabel}
-                </time>
-              </div>
-            )}
-            <div className="detail-meta-item">
-              <span className="k">支持平台</span>
-              <span className="v">
-                {software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')}
-              </span>
-            </div>
             <div className="detail-meta-item">
               <span className="k">厂商</span>
               <span className="v">{software.vendor}</span>
@@ -624,6 +702,7 @@ export default function SoftwareDetailPage() {
               </span>
             </div>
           </div>
+          {!isWebTool && (
           <div className="sha-block">
             <div className="sha-head">
               <span className="sha-label">SHA256 校验和</span>
@@ -667,9 +746,10 @@ export default function SoftwareDetailPage() {
               {' '}· <b>CMD：</b><code>certutil -hashfile "文件名" SHA256</code>
             </div>
           </div>
+          )}
 
           {/* 版本依据：用可核实的事实说明「当前版本是否可视为最新」 */}
-          {software.versionEvidence && (
+          {!isWebTool && software.versionEvidence && (
             <details className="version-evidence">
               <summary>
                 <span className="ve-title">版本依据</span>
@@ -714,6 +794,7 @@ export default function SoftwareDetailPage() {
           )}
 
           {/* 失效反馈：下载失败或文件不可用时告知站长，累计达阈值后自动置底标注 */}
+          {!isWebTool && (
           <div className="detail-report-row">
             <span className="detail-report-hint">
               下载失败或文件无法使用？反馈后我们将核实并下线失效镜像。
@@ -738,13 +819,16 @@ export default function SoftwareDetailPage() {
               </button>
             )}
           </div>
+          )}
         </div>
       </section>
 
-      {/* 一条命令安装 — 已识别系统对应包管理器的一行安装命令 */}
-      <section className="reveal" style={{ animationDelay: '135ms' }}>
-        <OneLineInstall software={software} />
-      </section>
+      {/* 一条命令安装 — 在线工具无安装包，不展示 */}
+      {!isWebTool && (
+        <section className="reveal" style={{ animationDelay: '135ms' }}>
+          <OneLineInstall software={software} />
+        </section>
+      )}
 
       {/* 开发者接口 — 元数据 API 与更新订阅，服务脚本 / CI 自动化 */}
       <section className="reveal" style={{ animationDelay: '142ms' }}>
@@ -757,11 +841,13 @@ export default function SoftwareDetailPage() {
           <header className="content-card-head">
             <h2 className="content-card-title">
               <span className="cc-icon">{'\u2139'}</span>
-              为什么用国内镜像下载 {software.name}
+              {isWebTool ? `关于在线工具 ${software.name}` : `为什么用国内镜像下载 ${software.name}`}
             </h2>
           </header>
           <div className="content-card-body">
-            <p className="mirror-intro-text">{mirrorIntro(software.name)}</p>
+            <p className="mirror-intro-text">
+              {isWebTool ? webToolIntro(software.name) : mirrorIntro(software.name)}
+            </p>
           </div>
         </article>
       </section>
@@ -777,7 +863,7 @@ export default function SoftwareDetailPage() {
                 <span className="content-card-count">{related.length} 个</span>
               </h2>
               <p className="content-card-sub">
-                同类别（{CATEGORY_LABELS[software.category] ?? software.category}）的其他软件，点击可查看详情与下载。
+                同类别（{CATEGORY_LABELS[software.category] ?? software.category}）的其他工具，点击可查看详情。
               </p>
             </header>
             <div className="content-card-body">
@@ -787,7 +873,7 @@ export default function SoftwareDetailPage() {
                     <div className="related-info">
                       <div className="related-name-row">
                         <span className="related-name">{s.name}</span>
-                        <span className="related-ver">v{s.version}</span>
+                        <span className="related-ver">{s.webTool ? '在线' : `v${s.version}`}</span>
                       </div>
                       <div className="related-desc">{s.description}</div>
                     </div>
@@ -801,7 +887,8 @@ export default function SoftwareDetailPage() {
       )}
 
 
-      {/* 历史版本 — 平铺展示，始终可见 */}
+      {/* 历史版本 — 平铺展示，始终可见；在线工具没有版本归档 */}
+      {!isWebTool && (
       <section className="reveal" style={{ animationDelay: '240ms' }}>
         <article className="content-card">
           <header className="content-card-head">
@@ -820,14 +907,17 @@ export default function SoftwareDetailPage() {
           </div>
         </article>
       </section>
+      )}
 
-      {/* 下载源选择弹窗 */}
-      <DownloadDialog
-        software={software}
-        open={dlDialogOpen}
-        onClose={() => setDlDialogOpen(false)}
-        initialVersion={initialVersion}
-      />
+      {/* 下载源选择弹窗（在线工具不需要） */}
+      {!isWebTool && (
+        <DownloadDialog
+          software={software}
+          open={dlDialogOpen}
+          onClose={() => setDlDialogOpen(false)}
+          initialVersion={initialVersion}
+        />
+      )}
     </>
   );
 }

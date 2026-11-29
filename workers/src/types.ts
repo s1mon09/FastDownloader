@@ -20,7 +20,8 @@ export type SoftwareCategory =
   | 'security'
   | 'media'
   | 'network'
-  | 'system';
+  | 'system'
+  | 'web';
 
 /** 支持的平台标识 */
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -251,6 +252,8 @@ export interface SoftwareEntry {
   vendor: string;
   /** 官方主页 */
   homepage: string;
+  /** 在线工具：无安装包，直接在网页使用；size 为 0、mirrorUrl 为空，/download 拒绝代理 */
+  webTool?: boolean;
   /**
    * 各平台下载 URL 模板（支持 {version} / {version_no_v} / {version_v} 变量）
    * 同步器会替换变量并覆盖 originalUrl。

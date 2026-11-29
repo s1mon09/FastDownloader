@@ -44,11 +44,15 @@ ai.get('/api/ai/search', async (c) => {
     const evidence = buildVersionEvidence(hit.entry, failures[hit.entry.id]);
     const slug = softwareSlug(hit.entry.id);
 
-    // 只给出实际可下载的平台入口，避免把不存在平台的链接塞给调用方
+    // 只给出实际可下载的平台入口，避免把不存在平台的链接塞给调用方；
+    // 在线工具没有安装包，改为给出站点地址
+    const isWebTool = Boolean(hit.entry.webTool);
     const byPlatform: Record<string, string> = {};
-    for (const platform of ['windows', 'macos', 'linux'] as const) {
-      if (resolvePlatformUrl(hit.entry, platform)) {
-        byPlatform[platform] = `${origin}/download/${slug}?platform=${platform}`;
+    if (!isWebTool) {
+      for (const platform of ['windows', 'macos', 'linux'] as const) {
+        if (resolvePlatformUrl(hit.entry, platform)) {
+          byPlatform[platform] = `${origin}/download/${slug}?platform=${platform}`;
+        }
       }
     }
 
@@ -67,9 +71,10 @@ ai.get('/api/ai/search', async (c) => {
         reason: explainHit(hit.entry, outcome.interpreted.keywords),
       },
       versionEvidence: compactVersionEvidence(evidence),
+      ...(isWebTool ? { webTool: true, useUrl: hit.entry.homepage } : {}),
       download: {
         page: `${SITE_ORIGIN}/software/${slug}`,
-        api: `${origin}/download/${slug}`,
+        api: isWebTool ? hit.entry.homepage : `${origin}/download/${slug}`,
         metadata: `${origin}/api/software/${slug}`,
         byPlatform,
       },

@@ -19,7 +19,8 @@ export type SoftwareCategory =
   | 'security'
   | 'media'
   | 'network'
-  | 'system';
+  | 'system'
+  | 'web';
 
 /** 支持的目标平台 */
 export type Platform = 'windows' | 'macos' | 'linux';
@@ -105,6 +106,8 @@ export interface SoftwareEntry {
   memberEntries?: SoftwareEntry[];
   /** 是否为长期支持（LTS）版本；仅具备该概念的软件（如 OpenJDK / Node.js）设置 */
   lts?: boolean;
+  /** 在线工具：无安装包，直接在网页使用；展示「打开网站」而非下载入口 */
+  webTool?: boolean;
   /** 版本新鲜度证据（仅详情接口返回），说明「当前版本是否可视为最新」 */
   versionEvidence?: VersionEvidence;
 }
@@ -149,6 +152,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   media: '多媒体',
   network: '网络工具',
   system: '系统工具',
+  web: '在线工具',
 };
 
 /** 平台标签的中英文映射 */

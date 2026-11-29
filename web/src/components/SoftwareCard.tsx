@@ -81,6 +81,8 @@ function SoftwareCardInner({
 
   // 家族父条目（多版本合一）：无自身下载地址，需进入详情页选择具体版本
   const isFamily = Boolean(software.family && software.members?.length);
+  // 在线工具：无安装包，主操作改为「打开网站」
+  const isWebTool = Boolean(software.webTool);
 
   // 下载源选择弹窗
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
@@ -148,9 +150,9 @@ function SoftwareCardInner({
         <span className="card-monogram" aria-hidden="true">{software.name.trim().slice(0, 1).toUpperCase()}</span>
         <span className="card-head-copy">
           <span className="card-category">{CATEGORY_LABELS[software.category] ?? software.category}</span>
-          <span className="fname" title={`${software.id} · 当前版本 ${software.version}`}>{softwareSlug(software.id)}</span>
+          <span className="fname" title={isWebTool ? `${software.id} · 在线工具` : `${software.id} · 当前版本 ${software.version}`}>{softwareSlug(software.id)}</span>
         </span>
-        {selectable && (
+        {selectable && !isWebTool && (
           <input
             type="checkbox"
             className="card-select-input"
@@ -184,22 +186,28 @@ function SoftwareCardInner({
               <Link to={`/software/${encodeURIComponent(software.id)}`}>{software.name}</Link>
             )}
           </h3>
-          <span className="card-version">v{software.version}</span>
+          <span className="card-version">{isWebTool ? '在线' : `v${software.version}`}</span>
         </div>
 
         <p className="card-desc" title={software.description}>{software.description}</p>
 
         <div className="card-tag-row">
-          <span className="card-platforms" title={`支持平台：${software.platforms.map((p) => PLATFORM_LABELS[p]).join(' / ')}`}>
-            {software.platforms.map((p) => (
-              <span
-                key={p}
-                className={`pf-tag pf-${p === 'windows' ? 'win' : p === 'macos' ? 'mac' : 'linux'}${p === currentPlatform ? ' pf-cur' : ''}`}
-              >
-                {PF_SHORT[p] ?? p}
-              </span>
-            ))}
-          </span>
+          {isWebTool ? (
+            <span className="card-platforms" title="无需安装，浏览器打开即用">
+              <span className="pf-tag">网页</span>
+            </span>
+          ) : (
+            <span className="card-platforms" title={`支持平台：${software.platforms.map((p) => PLATFORM_LABELS[p]).join(' / ')}`}>
+              {software.platforms.map((p) => (
+                <span
+                  key={p}
+                  className={`pf-tag pf-${p === 'windows' ? 'win' : p === 'macos' ? 'mac' : 'linux'}${p === currentPlatform ? ' pf-cur' : ''}`}
+                >
+                  {PF_SHORT[p] ?? p}
+                </span>
+              ))}
+            </span>
+          )}
           {isFamily && (
             <span className="card-family-badge" title={`含 ${software.members?.length} 个可下载版本，点击可进入详情页选择`}>
               多版本 · {software.members?.length}
@@ -225,23 +233,35 @@ function SoftwareCardInner({
               暂不可用
             </span>
           )}
-          <span
-            className={`card-verification-badge ${hasChecksum ? 'verified' : 'unverified'}`}
-            title={hasChecksum ? '目录提供了至少一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，下载后请到官网核对签名'}
-          >
-            {hasChecksum ? 'SHA256 已提供' : '未验证'}
-          </span>
+          {!isWebTool && (
+            <span
+              className={`card-verification-badge ${hasChecksum ? 'verified' : 'unverified'}`}
+              title={hasChecksum ? '目录提供了至少一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，下载后请到官网核对签名'}
+            >
+              {hasChecksum ? 'SHA256 已提供' : '未验证'}
+            </span>
+          )}
         </div>
 
         <div className="card-meta">
-          <span><span className="k">包体积</span><span className="v">{cardSizeLabel}</span></span>
+          <span><span className="k">{isWebTool ? '使用方式' : '包体积'}</span><span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span></span>
           <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
           {syncLabel && <span title={`目录同步时间：${software.lastSyncedAt}`}><span className="k">更新</span><span className="v">{syncLabel}</span></span>}
         </div>
       </div>
 
       <div className="card-foot">
-        {isFamily ? (
+        {isWebTool ? (
+          <a
+            className="btn btn-primary grow"
+            href={software.homepage}
+            target="_blank"
+            rel="noopener noreferrer"
+            title={`在浏览器中打开 ${software.name}`}
+          >
+            <span className="arrow">{'\u2197'}</span> 打开网站
+          </a>
+        ) : isFamily ? (
           <Link
             className="btn btn-primary grow"
             to={`/software/${encodeURIComponent(software.id)}`}
@@ -274,7 +294,7 @@ function SoftwareCardInner({
 
       {/* 下载源选择弹窗（家族父条目无自身下载地址，不渲染）：
           首次打开后才挂载并加载独立 chunk，关闭后保留实例以便再次打开时秒开 */}
-      {!isFamily && dlDialogMounted && (
+      {!isFamily && !isWebTool && dlDialogMounted && (
         <Suspense fallback={null}>
           <DownloadDialog
             software={software}

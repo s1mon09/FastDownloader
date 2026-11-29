@@ -179,7 +179,10 @@ async function callTool(
         description: hit.entry.description,
         platforms: hit.entry.platforms,
         reason: explainHit(hit.entry, outcome.interpreted.keywords),
-        download: `${origin}/download/${softwareSlug(hit.entry.id)}`,
+        // 在线工具没有安装包，直接给出站点地址；普通软件给出镜像下载入口
+        ...(hit.entry.webTool
+          ? { webTool: true, url: hit.entry.homepage }
+          : { download: `${origin}/download/${softwareSlug(hit.entry.id)}` }),
         metadata: `${origin}/api/software/${softwareSlug(hit.entry.id)}`,
       }));
       const data = {
@@ -224,8 +227,9 @@ async function callTool(
           linux: entry.checksums?.linux ?? null,
         },
         versionEvidence: buildVersionEvidence(entry, failures[entry.id]),
+        ...(entry.webTool ? { webTool: true, useUrl: entry.homepage } : {}),
         download: {
-          api: `${origin}/download/${slug}`,
+          api: entry.webTool ? entry.homepage : `${origin}/download/${slug}`,
           metadata: `${origin}/api/software/${slug}`,
           versions: `${origin}/api/catalog/${encodeURIComponent(entry.id)}/versions`,
         },
@@ -233,7 +237,8 @@ async function callTool(
       return toolResult(
         data,
         `${entry.name} ${entry.version}（${entry.category}）：${entry.description}\n`
-          + `下载：${data.download.api}\n版本证据：${data.versionEvidence.summary}`,
+          + (entry.webTool ? `在线使用：${entry.homepage}\n` : `下载：${data.download.api}\n`)
+          + `版本证据：${data.versionEvidence.summary}`,
       );
     }
 
@@ -253,6 +258,7 @@ async function callTool(
           version: entry.version,
           category: entry.category,
           platforms: entry.platforms,
+          ...(entry.webTool ? { webTool: true, url: entry.homepage } : {}),
         }));
       return toolResult(
         { total: items.length, items },
@@ -298,6 +304,14 @@ async function callTool(
       if (!id) return toolResult({ error: 'missing_argument', message: '缺少 id' }, '缺少 id 参数', true);
       const entry = findEntry(entries, id);
       if (!entry) return toolResult({ error: 'not_found', message: `软件不存在: ${id}` }, `软件不存在: ${id}`, true);
+
+      // 在线工具没有平台安装包，返回站点地址而不是伪造的下载链接
+      if (entry.webTool) {
+        return toolResult(
+          { id: entry.id, name: entry.name, webTool: true, url: entry.homepage },
+          `${entry.name} 是在线工具，无需下载，请直接访问：${entry.homepage}`,
+        );
+      }
 
       const platform = (asString(args.platform) ?? 'windows') as UrlPlatform;
       if (!PLATFORMS.includes(platform)) {

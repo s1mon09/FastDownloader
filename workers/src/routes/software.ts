@@ -119,7 +119,8 @@ software.get('/', async (c) => {
         releaseDate: entry.releaseDate ?? null,
         size: entry.size,
         lts: entry.lts ?? false,
-        platforms,
+        ...(entry.webTool ? { webTool: true, useUrl: entry.homepage } : {}),
+        platforms: entry.webTool ? ['windows', 'macos', 'linux'] : platforms,
         sha256: entry.checksums?.windows ?? entry.sha256 ?? null,
         endpoints: {
           download: `${origin}/download/${slug}`,
@@ -189,6 +190,7 @@ software.get('/:id', async (c) => {
     homepage: entry.homepage,
     description: entry.description,
     lts: entry.lts ?? false,
+    ...(entry.webTool ? { webTool: true, useUrl: entry.homepage } : {}),
     installerType: entry.installerType ?? 'offline',
     historicalVersions: entry.historicalVersions !== false,
     updatedAt: entry.lastSyncedAt ?? null,

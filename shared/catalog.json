@@ -7685,5 +7685,555 @@
       "url": "https://www.cgsecurity.org/wiki/TestDisk_Download",
       "regex": "testdisk-([\\d.]+)\\.win\\.zip"
     }
+  },
+  {
+    "id": "web-photopea",
+    "name": "Photopea 在线 PS",
+    "description": "浏览器里的 Photoshop，可直接打开 PSD、XCF、Sketch、AI 等文件，支持图层、蒙版、抠图、滤镜与导出，免安装、免注册即可在线修图。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.photopea.com/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Photopea",
+    "homepage": "https://www.photopea.com/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-squoosh",
+    "name": "Squoosh 在线图片压缩",
+    "description": "Google 出品的在线图片压缩工具，支持 PNG、JPEG、WebP、AVIF 格式与压缩前后画质对比，压缩在浏览器本地完成、不上传服务器。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://squoosh.app/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Google",
+    "homepage": "https://squoosh.app/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-tinypng",
+    "name": "TinyPNG 图片压缩",
+    "description": "老牌在线图片压缩服务，智能压缩 PNG、JPEG、WebP 与 AVIF，支持批量上传并保留透明背景，适合网页素材瘦身。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://tinypng.com/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "TinyPNG",
+    "homepage": "https://tinypng.com/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-removebg",
+    "name": "remove.bg 在线抠图",
+    "description": "AI 一键抠图去背景，上传照片自动识别人像、商品与宠物，导出透明 PNG，也支持更换背景与批量处理。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.remove.bg/zh",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "remove.bg (Kaleido AI)",
+    "homepage": "https://www.remove.bg/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-iloveimg",
+    "name": "iLoveIMG 在线图片编辑",
+    "description": "在线图片处理工具箱：批量压缩、裁剪、改尺寸、格式转换、加水印与 GIF 制作，无需安装即可处理多张图片。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.iloveimg.com/zh-cn",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "iLoveIMG",
+    "homepage": "https://www.iloveimg.com/zh-cn",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-bigjpg",
+    "name": "Bigjpg AI 图片放大",
+    "description": "基于深度学习的图片无损放大工具，支持照片与动漫插画放大 2~16 倍并降噪补全线条，适合修复低分辨率素材。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://bigjpg.com/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Bigjpg",
+    "homepage": "https://bigjpg.com/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-hiddenpix",
+    "name": "hiddenPix 图片加密",
+    "description": "在线图片加密工具：把照片打乱成不可读的像素图，或把私密图片隐藏在普通照片中，并生成分享链接，适合私密图片传递。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.hiddenpix.org/zh",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "hiddenPix",
+    "homepage": "https://www.hiddenpix.org/zh",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-svgomg",
+    "name": "SVGOMG SVG 压缩",
+    "description": "基于 SVGO 的 SVG 在线压缩与优化工具，可调整数值精度、合并路径、移除冗余节点，并实时对比压缩前后的体积与效果。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://jakearchibald.github.io/svgomg/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "SVGO / Jake Archibald",
+    "homepage": "https://jakearchibald.github.io/svgomg/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-excalidraw",
+    "name": "Excalidraw 在线白板",
+    "description": "开源在线白板，手绘风格画流程图、架构图、思维导图与草图，支持多人实时协作，可导出 PNG、SVG 与源文件。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://excalidraw.com/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Excalidraw",
+    "homepage": "https://excalidraw.com/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-carbon",
+    "name": "Carbon 代码截图",
+    "description": "把源代码生成精美截图，支持多种主题、语法高亮、窗口样式与行号显示，适合制作教程配图、社交媒体分享与文档插图。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://carbon.now.sh/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Carbon",
+    "homepage": "https://carbon.now.sh/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-processon",
+    "name": "ProcessOn 在线流程图",
+    "description": "在线流程图与思维导图工具，提供大量模板，支持多人实时协作与版本历史，可导出 PNG、PDF 与 Visio 文件。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.processon.com/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "ProcessOn",
+    "homepage": "https://www.processon.com/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-json-cn",
+    "name": "JSON.cn JSON 格式化",
+    "description": "JSON 在线解析与格式化工具，支持语法高亮、折叠、压缩、转义、校验与 JSON 转 XML/YAML，中文界面开箱即用。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.json.cn/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "JSON.cn",
+    "homepage": "https://www.json.cn/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-regex101",
+    "name": "regex101 正则测试",
+    "description": "正则表达式在线测试与调试器，实时高亮匹配、解释每个分组的含义，支持 PCRE、JavaScript、Python、Go、Java 等语法。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://regex101.com/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "regex101",
+    "homepage": "https://regex101.com/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-base64-image",
+    "name": "Base64 Image 图片转码",
+    "description": "在线图片转 Base64 编码工具，支持拖拽上传、压缩后生成 Data URI，方便嵌入 CSS、HTML 或邮件模板。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://base64-image.de/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "base64-image.de",
+    "homepage": "https://base64-image.de/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-convertio",
+    "name": "Convertio 在线格式转换",
+    "description": "在线文件格式转换器，支持文档、图片、音频、视频、电子书等数百种格式互转，可直接从网盘或链接导入文件。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://convertio.co/zh/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Convertio",
+    "homepage": "https://convertio.co/zh/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-ilovepdf",
+    "name": "iLovePDF 在线 PDF",
+    "description": "PDF 在线处理工具箱：合并、拆分、压缩、PDF 转 Word/Excel/PPT、加水印、签名与 OCR，浏览器内即可完成。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.ilovepdf.com/zh-cn",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "iLovePDF",
+    "homepage": "https://www.ilovepdf.com/zh-cn",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-pdf24",
+    "name": "PDF24 免费 PDF 工具",
+    "description": "免费 PDF 工具箱，提供合并、拆分、压缩、旋转、加密解密、OCR 与 PDF 转图片等常用功能，无需注册。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://tools.pdf24.org/zh/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "PDF24",
+    "homepage": "https://tools.pdf24.org/zh/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-cli-im",
+    "name": "草料二维码",
+    "description": "国内常用的二维码生成与管理平台，支持网址、文本、文件、名片、表单等活码，可批量生成、美化并统计扫码数据。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://cli.im/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "草料二维码",
+    "homepage": "https://cli.im/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-tool-lu",
+    "name": "tool.lu 在线工具",
+    "description": "中文在线工具箱，涵盖时间戳转换、Base64、URL 编解码、JSON 格式化、正则测试、颜色转换、二维码等上百个小工具。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://tool.lu/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "tool.lu",
+    "homepage": "https://tool.lu/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-it-tools",
+    "name": "IT Tools 开发者工具箱",
+    "description": "开源的开发者在线工具箱，集成 JSON、Base64、哈希、JWT、正则、时间戳、UUID、颜色、网络等数百种实用工具，也支持自部署。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://it-tools.tech/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "IT Tools (开源)",
+    "homepage": "https://it-tools.tech/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-transform",
+    "name": "Transform 格式互转",
+    "description": "代码与数据格式在线互转工具，支持 JSON、YAML、XML、CSV、TypeScript、GraphQL、SVG 等格式之间快速转换。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://transform.tools/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Transform",
+    "homepage": "https://transform.tools/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-wenshushu",
+    "name": "文叔叔 文件传输",
+    "description": "国内大文件传输服务，上传后生成分享链接与提取码，传输不限速，适合临时给同事或客户发送大文件。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.wenshushu.cn/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "文叔叔",
+    "homepage": "https://www.wenshushu.cn/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-wormhole",
+    "name": "Wormhole 加密文件分享",
+    "description": "端到端加密的临时文件分享，文件在浏览器内加密后上传，链接自带密钥，可设置有效期与下载次数，适合传递敏感文件。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://wormhole.app/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Wormhole",
+    "homepage": "https://wormhole.app/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-unlock-music",
+    "name": "Unlock Music 音乐解锁",
+    "description": "在线解锁 QQ 音乐（qmc/mflac/mgg）、网易云音乐（ncm）、酷狗（kgm）等加密音乐格式，转换为可播放的 MP3/FLAC。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://www.yinyuejiesuo.com/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Unlock Music 社区",
+    "homepage": "https://www.yinyuejiesuo.com/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
+  },
+  {
+    "id": "web-ossinsight",
+    "name": "OSSInsight GitHub 洞察",
+    "description": "GitHub 开源数据洞察平台，可按语言与类别查看热门项目排行、贡献者与趋势，帮助发现值得关注的开源软件与仓库。",
+    "category": "web",
+    "version": "在线",
+    "originalUrl": "https://ossinsight.io/",
+    "mirrorUrl": "",
+    "size": 0,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "OSSInsight (PingCAP)",
+    "homepage": "https://ossinsight.io/",
+    "webTool": true,
+    "versionSync": {
+      "type": "static"
+    }
   }
 ]

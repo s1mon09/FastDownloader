@@ -56,6 +56,7 @@ const SCHEMA_CATEGORY = {
   office: 'BusinessApplication',
   media: 'MultimediaApplication',
   security: 'SecurityApplication',
+  web: 'UtilitiesApplication',
 };
 
 /** 按条目实际支持的平台生成 operatingSystem，避免仅 Windows 的软件标成三平台 */
@@ -188,6 +189,11 @@ function mirrorIntro(name) {
   return `本站把 ${name} 的官方安装包接入国内镜像，缓解直连官方源缓慢或超时的问题。下载后建议先校验文件完整性，再完成安装；大文件可优先尝试官方直链。`;
 }
 
+/** 在线工具说明（需与 web/src/pages/SoftwareDetailPage.tsx 的 webToolIntro 保持一致） */
+function webToolIntro(name) {
+  return `${name} 是浏览器内直接使用的在线工具，无需下载安装。打开官方网站即可使用；上传文件前请确认该站点的隐私政策，敏感资料建议改用本地软件处理。`;
+}
+
 /**
  * 详情页首屏静态正文。
  * 不执行 JS 的爬虫此前只能看到空 <body>，这里写入可见的标题、描述、下载入口与说明文字，
@@ -197,18 +203,27 @@ function mirrorIntro(name) {
 function detailBodyHtml(entry) {
   const platforms = (entry.platforms ?? []).map((p) => PLATFORM_LABELS[p] ?? p).join(' / ');
   const downloadUrl = `${API}/download/${entry.id}`;
+  const isWeb = Boolean(entry.webTool);
   // 防止描述中出现 </script> 导致数据脚本被提前闭合
   const dataJson = JSON.stringify(entry).replace(/<\//g, '<\\/');
   return [
     '<main class="seo-prerender" style="max-width:920px;margin:0 auto;padding:24px 16px;line-height:1.7">',
     `  <p style="font-size:13px;color:#6b6b6b"><a href="/">首页</a> / ${esc(entry.name)}</p>`,
-    `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(entry.name)} ${esc(entry.version)} 下载</h1>`,
-    `  <p>${esc(entry.name)} ${esc(entry.version)} 官方原版 · 支持 ${esc(platforms) || '多平台'} · ${esc(formatSize(entry.size))} · 国内镜像加速，免费下载。</p>`,
-    `  <p><a href="${downloadUrl}">立即下载 ${esc(entry.name)}</a></p>`,
+    isWeb
+      ? `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(entry.name)} · 在线使用</h1>`
+      : `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(entry.name)} ${esc(entry.version)} 下载</h1>`,
+    isWeb
+      ? `  <p>${esc(entry.name)} 在线工具 · 浏览器打开即用 · 免安装、免费。</p>`
+      : `  <p>${esc(entry.name)} ${esc(entry.version)} 官方原版 · 支持 ${esc(platforms) || '多平台'} · ${esc(formatSize(entry.size))} · 国内镜像加速，免费下载。</p>`,
+    isWeb
+      ? `  <p><a href="${esc(entry.homepage)}">打开 ${esc(entry.name)}</a></p>`
+      : `  <p><a href="${downloadUrl}">立即下载 ${esc(entry.name)}</a></p>`,
     `  <h2 style="font-size:18px;margin:20px 0 8px">关于 ${esc(entry.name)}</h2>`,
     `  <p>${esc(entry.description ?? '')}</p>`,
-    '  <h2 style="font-size:18px;margin:20px 0 8px">为什么用国内镜像下载</h2>',
-    `  <p>${esc(mirrorIntro(entry.name))}</p>`,
+    isWeb
+      ? '  <h2 style="font-size:18px;margin:20px 0 8px">使用提示</h2>'
+      : '  <h2 style="font-size:18px;margin:20px 0 8px">为什么用国内镜像下载</h2>',
+    `  <p>${esc(isWeb ? webToolIntro(entry.name) : mirrorIntro(entry.name))}</p>`,
     '</main>',
     `<script id="prerender-data" type="application/json">${dataJson}</script>`,
   ].join('\n');
@@ -216,17 +231,20 @@ function detailBodyHtml(entry) {
 
 /** 分类落地页首屏正文：标题 + 分类说明 + 全部软件链接，供不执行 JS 的爬虫抓取 */
 function categoryBodyHtml(meta, entries) {
+  const isWeb = meta.key === 'web';
   const items = entries
     .map(
       (entry) =>
-        `    <li><a href="/software/${entry.id}/">${esc(entry.name)} ${esc(entry.version)}</a> —— ${esc(entry.description ?? '')}</li>`,
+        `    <li><a href="/software/${entry.id}/">${esc(entry.name)}${isWeb ? '' : ` ${esc(entry.version)}`}</a> —— ${esc(entry.description ?? '')}</li>`,
     )
     .join('\n');
   return [
     '<main class="seo-prerender" style="max-width:920px;margin:0 auto;padding:24px 16px;line-height:1.7">',
     `  <p style="font-size:13px;color:#6b6b6b"><a href="/">首页</a> / ${esc(meta.label)}</p>`,
-    `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(meta.label)}下载</h1>`,
-    `  <p>${esc(meta.desc)}。共收录 ${entries.length} 款软件，均提供官方原版与国内镜像加速下载。</p>`,
+    `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(meta.label)}${isWeb ? '' : '下载'}</h1>`,
+    isWeb
+      ? `  <p>${esc(meta.desc)}。共收录 ${entries.length} 款在线工具，免费、免登录，打开网站即可使用。</p>`
+      : `  <p>${esc(meta.desc)}。共收录 ${entries.length} 款软件，均提供官方原版与国内镜像加速下载。</p>`,
     '  <ul>',
     items,
     '  </ul>',
@@ -260,30 +278,35 @@ function buildDetailPage(entry, canonical) {
   const platforms = (entry.platforms ?? [])
     .map((p) => PLATFORM_LABELS[p] ?? p)
     .join('/');
-  const title = `${entry.name} ${entry.version} 下载 · 国内镜像加速 | MIRROR_STATION`;
+  const isWeb = Boolean(entry.webTool);
+  const title = isWeb
+    ? `${entry.name} · 免安装网页工具 | MIRROR_STATION`
+    : `${entry.name} ${entry.version} 下载 · 国内镜像加速 | MIRROR_STATION`;
   // 只对确有校验值的条目承诺 SHA-256，避免搜索结果里给出无法兑现的信息
   const hasChecksum =
     Boolean(entry.sha256) || Object.values(entry.checksums ?? {}).some(Boolean);
   const integrityNote = hasChecksum ? '提供官方 SHA-256 校验值与官方直链' : '提供官方直链与版本信息';
   // 描述长度控制在 150-160 字符：Bing 站点扫描会把更短的描述标记为「过短」而降低收录质量评分
-  const description = `${entry.name} ${entry.version} 官方原版安装包国内加速下载。支持 ${
-    platforms || '多平台'
-  } 平台，文件大小约 ${formatSize(
-    entry.size,
-  )}，${integrityNote}，并接入多个国内镜像可自动测速择优，缓解官方源下载缓慢、超时、断流问题；免费、免登录、无捆绑插件，下载支持断点续传与多源重试，并提供历史版本切换，适合开发者快速搭建本地环境。`;
+  const description = isWeb
+    ? `${entry.name}：浏览器打开即用的在线工具，无需下载安装。${entry.description}`
+    : `${entry.name} ${entry.version} 官方原版安装包国内加速下载。支持 ${
+      platforms || '多平台'
+    } 平台，文件大小约 ${formatSize(
+      entry.size,
+    )}，${integrityNote}，并接入多个国内镜像可自动测速择优，缓解官方源下载缓慢、超时、断流问题；免费、免登录、无捆绑插件，下载支持断点续传与多源重试，并提供历史版本切换，适合开发者快速搭建本地环境。`;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
       {
-        '@type': 'SoftwareApplication',
+        '@type': isWeb ? 'WebApplication' : 'SoftwareApplication',
         name: entry.name,
-        softwareVersion: entry.version,
+        ...(isWeb ? {} : { softwareVersion: entry.version }),
         operatingSystem: formatOperatingSystems(entry.platforms),
         applicationCategory: SCHEMA_CATEGORY[entry.category] ?? 'UtilitiesApplication',
         description: entry.description,
         inLanguage: 'zh-CN',
         url: canonical,
-        downloadUrl: `${API}/download/${entry.id}`,
+        downloadUrl: isWeb ? entry.homepage : `${API}/download/${entry.id}`,
         // 版本/同步时间作为内容更新时间，向搜索引擎提供比「构建时间」更真实的信号
         dateModified: entry.releaseDate ?? entry.lastSyncedAt ?? BUILD_DATE,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
@@ -295,7 +318,7 @@ function buildDetailPage(entry, canonical) {
           { '@type': 'ListItem', position: 2, name: entry.name, item: canonical },
         ],
       },
-      ...downloadFaqJsonLd(entry),
+      ...(isWeb ? [] : downloadFaqJsonLd(entry)),
     ],
   };
   return renderPage({
@@ -342,8 +365,13 @@ for (const meta of CATEGORY_META) {
   const entries = catalog.filter((entry) => entry.category === meta.key);
   if (entries.length === 0) continue;
   const canonical = `${SITE}/category/${meta.key}/`;
-  const title = `${meta.label}下载 · 国内镜像加速 | MIRROR_STATION`;
-  const description = `${meta.desc}。共收录 ${entries.length} 款${meta.label}软件，提供官方原版安装包与国内镜像加速下载，免费、免登录，支持断点续传与历史版本切换，缓解官方源下载缓慢、超时与断流问题。`;
+  const isWeb = meta.key === 'web';
+  const title = isWeb
+    ? `${meta.label} · 免安装在线使用 | MIRROR_STATION`
+    : `${meta.label}下载 · 国内镜像加速 | MIRROR_STATION`;
+  const description = isWeb
+    ? `${meta.desc}。共收录 ${entries.length} 款在线工具，免费、免登录，打开网站即可使用。`
+    : `${meta.desc}。共收录 ${entries.length} 款${meta.label}软件，提供官方原版安装包与国内镜像加速下载，免费、免登录，支持断点续传与历史版本切换，缓解官方源下载缓慢、超时与断流问题。`;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [
@@ -360,7 +388,7 @@ for (const meta of CATEGORY_META) {
         itemListElement: entries.map((entry, index) => ({
           '@type': 'ListItem',
           position: index + 1,
-          name: `${entry.name} ${entry.version}`,
+          name: entry.webTool ? entry.name : `${entry.name} ${entry.version}`,
           url: `${SITE}/software/${entry.id}/`,
         })),
       },
@@ -470,7 +498,7 @@ const itemList = {
   itemListElement: catalog.map((entry, i) => ({
     '@type': 'ListItem',
     position: i + 1,
-    name: `${entry.name} ${entry.version}`,
+    name: entry.webTool ? entry.name : `${entry.name} ${entry.version}`,
     url: `${SITE}/software/${entry.id}/`,
   })),
 };

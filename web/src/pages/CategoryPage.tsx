@@ -51,10 +51,15 @@ export default function CategoryPage() {
     const canonicalEl = document.querySelector('link[rel="canonical"]');
     const prevCanonical = canonicalEl?.getAttribute('href') ?? '';
     const count = items.length > 0 ? `共收录 ${items.length} 款，` : '';
-    document.title = `${meta.label}下载 · 国内镜像加速 | MIRROR_STATION`;
+    const isWeb = meta.key === 'web';
+    document.title = isWeb
+      ? `${meta.label} · 免安装在线使用 | MIRROR_STATION`
+      : `${meta.label}下载 · 国内镜像加速 | MIRROR_STATION`;
     descEl?.setAttribute(
       'content',
-      `${meta.desc}。${count}提供官方原版安装包与国内镜像加速下载，免费、免登录，支持断点续传与历史版本。`,
+      isWeb
+        ? `${meta.desc}。${count}免费、免登录，打开网站即可使用。`
+        : `${meta.desc}。${count}提供官方原版安装包与国内镜像加速下载，免费、免登录，支持断点续传与历史版本。`,
     );
     canonicalEl?.setAttribute('href', `${SITE_ORIGIN}/category/${meta.key}/`);
     return () => {
@@ -93,7 +98,7 @@ export default function CategoryPage() {
         <div className="page-eyebrow">CATEGORY // {meta.key.toUpperCase()}</div>
         <h1 className="page-title">
           {meta.label}
-          <span className="accent">.download</span>
+          <span className="accent">{meta.key === 'web' ? '.online' : '.download'}</span>
         </h1>
         <p className="page-sub">
           {meta.desc}

@@ -796,6 +796,8 @@ export default function HomePage() {
     setSelectedIds((prev) => {
       const merged = [...prev];
       for (const sw of visibleItems) {
+        // 在线工具没有安装包，不参与批量下载
+        if (sw.webTool) continue;
         if (!merged.includes(sw.id)) merged.push(sw.id);
       }
       return merged;
@@ -806,7 +808,7 @@ export default function HomePage() {
   const handleStartBatch = () => {
     const chosen = selectedIds
       .map((id) => allItemsRef.current.find((s) => s.id === id) ?? items.find((s) => s.id === id))
-      .filter((s): s is SoftwareEntry => Boolean(s));
+      .filter((s): s is SoftwareEntry => Boolean(s && !s.webTool));
     if (chosen.length === 0) return;
     setBatchItems(chosen);
     setBatchOpen(true);
