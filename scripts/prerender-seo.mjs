@@ -64,7 +64,10 @@ function formatOperatingSystems(platforms) {
 }
 
 // 版本无关 slug 生成：直接复用 shared/constants.ts 的 softwareSlug，保证与 Worker / 前端单一可信源
-const { softwareSlug } = await import(pathToFileURL(join(root, 'shared', 'constants.ts')).href);
+// 分类元信息同样复用，避免分类落地页与前端侧边栏/筛选出现两套名称
+const { softwareSlug, CATEGORY_META } = await import(
+  pathToFileURL(join(root, 'shared', 'constants.ts')).href
+);
 
 /** 下载相关的 FAQPage 结构化数据（校验与下载失败处理） */
 function downloadFaqJsonLd(entry) {
@@ -210,6 +213,26 @@ function detailBodyHtml(entry) {
   ].join('\n');
 }
 
+/** 分类落地页首屏正文：标题 + 分类说明 + 全部软件链接，供不执行 JS 的爬虫抓取 */
+function categoryBodyHtml(meta, entries) {
+  const items = entries
+    .map(
+      (entry) =>
+        `    <li><a href="/software/${entry.id}/">${esc(entry.name)} ${esc(entry.version)}</a> —— ${esc(entry.description ?? '')}</li>`,
+    )
+    .join('\n');
+  return [
+    '<main class="seo-prerender" style="max-width:920px;margin:0 auto;padding:24px 16px;line-height:1.7">',
+    `  <p style="font-size:13px;color:#6b6b6b"><a href="/">首页</a> / ${esc(meta.label)}</p>`,
+    `  <h1 style="font-size:26px;margin:12px 0 8px">${esc(meta.label)}下载</h1>`,
+    `  <p>${esc(meta.desc)}。共收录 ${entries.length} 款软件，均提供官方原版与国内镜像加速下载。</p>`,
+    '  <ul>',
+    items,
+    '  </ul>',
+    '</main>',
+  ].join('\n');
+}
+
 /**
  * 静态路由页首屏正文：与详情页同理，为不执行 JS 的爬虫提供可见的标题与要点，
  * 避免这些页面只有 <head> 而没有正文。
@@ -308,6 +331,62 @@ for (const entry of catalog) {
   aliasCount++;
 }
 
+// ---------- 1c. 分类落地页 ----------
+// 用户常按「浏览器下载」「办公软件下载」这类类别词搜索；为每个有内容的分类生成
+// /category/<key>/ 静态页，正文直接列出所属软件，向搜索引擎提供可抓取的分类入口。
+let categoryCount = 0;
+const categoryPages = [];
+for (const meta of CATEGORY_META) {
+  if (!meta.key) continue;
+  const entries = catalog.filter((entry) => entry.category === meta.key);
+  if (entries.length === 0) continue;
+  const canonical = `${SITE}/category/${meta.key}/`;
+  const title = `${meta.label}下载 · 国内镜像加速 | MIRROR_STATION`;
+  const description = `${meta.desc}。共收录 ${entries.length} 款${meta.label}软件，提供官方原版安装包与国内镜像加速下载，免费、免登录，支持断点续传与历史版本切换，缓解官方源下载缓慢、超时与断流问题。`;
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@graph': [
+      {
+        '@type': 'CollectionPage',
+        name: title,
+        description,
+        url: canonical,
+        inLanguage: 'zh-CN',
+      },
+      {
+        '@type': 'ItemList',
+        numberOfItems: entries.length,
+        itemListElement: entries.map((entry, index) => ({
+          '@type': 'ListItem',
+          position: index + 1,
+          name: `${entry.name} ${entry.version}`,
+          url: `${SITE}/software/${entry.id}/`,
+        })),
+      },
+      {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: '首页', item: `${SITE}/` },
+          { '@type': 'ListItem', position: 2, name: meta.label, item: canonical },
+        ],
+      },
+    ],
+  };
+  writeDist(
+    join('category', meta.key, 'index.html'),
+    renderPage({
+      title,
+      description,
+      canonical,
+      jsonLd,
+      seoType: 'category',
+      bodyHtml: categoryBodyHtml(meta, entries),
+    }),
+  );
+  categoryPages.push({ loc: canonical, changefreq: 'weekly', priority: '0.8' });
+  categoryCount++;
+}
+
 // ---------- 2. 静态路由页（各自拥有正确的 canonical，避免被判为首页重复） ----------
 
 const STATIC_ROUTES = [
@@ -397,6 +476,7 @@ writeFileSync(templatePath, homepage, 'utf-8');
 
 const urlEntries = [
   { loc: `${SITE}/`, changefreq: 'daily', priority: '1.0' },
+  ...categoryPages,
   ...STATIC_ROUTES.filter((r) => !r.noindex).map((r) => ({
     loc: `${SITE}${r.path}`,
     changefreq: 'weekly',
@@ -425,5 +505,5 @@ ${urlEntries
 writeDist('sitemap.xml', sitemap);
 
 console.log(
-  `✓ prerender-seo: ${detailCount} 个详情页 + ${aliasCount} 个 slug 别名页 + ${STATIC_ROUTES.length} 个静态页 + sitemap(${urlEntries.length} 条) + 首页 ItemList(${catalog.length} 项)`,
+  `✓ prerender-seo: ${detailCount} 个详情页 + ${aliasCount} 个 slug 别名页 + ${categoryCount} 个分类页 + ${STATIC_ROUTES.length} 个静态页 + sitemap(${urlEntries.length} 条) + 首页 ItemList(${catalog.length} 项)`,
 );

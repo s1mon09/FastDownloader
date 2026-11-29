@@ -5,6 +5,7 @@ import { API_BASE, checkHealth, getGlobalStats } from '../api';
 import { getThemePref, setThemePref, applyTheme, watchSystemTheme, type ThemePref } from '../theme';
 import CommandPalette from './CommandPalette';
 import InstallPrompt from './InstallPrompt';
+import { CATEGORY_META } from '../../../shared/constants';
 import webPackage from '../../package.json';
 
 /** 应用版本号（统一管理，避免多处硬编码不一致） */
@@ -448,6 +449,13 @@ export default function Layout() {
             backend: <b>{getBackendHost()}</b> · 提供国内加速镜像下载
           </span>
         </div>
+        <nav className="container footer-cats" aria-label="软件分类">
+          {CATEGORY_META.filter((item) => item.key).map((item) => (
+            <Link key={item.key} to={`/category/${item.key}`}>
+              {item.label}
+            </Link>
+          ))}
+        </nav>
         <div className="container footer-sign">
           <FooterSign />
         </div>

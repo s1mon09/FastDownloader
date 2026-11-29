@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage';
 
 /* 路由级懒加载：减小首屏 bundle 体积 */
 const SoftwareDetailPage = lazy(() => import('./pages/SoftwareDetailPage'));
+const CategoryPage = lazy(() => import('./pages/CategoryPage'));
 const GithubPage = lazy(() => import('./pages/GithubPage'));
 const MirrorStatusPage = lazy(() => import('./pages/MirrorStatusPage'));
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage'));
@@ -48,6 +49,14 @@ export default function App() {
           element={
             <Suspense fallback={<PageSkeleton />}>
               <SoftwareDetailPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/category/:key"
+          element={
+            <Suspense fallback={<PageSkeleton />}>
+              <CategoryPage />
             </Suspense>
           }
         />

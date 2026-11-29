@@ -40,26 +40,30 @@ const STATION_PATHS = ['/', '/github/', '/status/', '/updates/'];
 const GSC_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru'];
 
 /**
- * 从后端目录 API 拉取全部软件 id，用于生成 /software/<id> 详情页 URL。
- * 失败时降级为只提交固定页面，不阻断整体流程。
+ * 从后端目录 API 拉取全部软件 id 与分类，用于生成 /software/<id> 详情页
+ * 与 /category/<key>/ 分类落地页 URL。失败时降级为只提交固定页面。
  */
-async function fetchCatalogIds() {
+async function fetchCatalog() {
     try {
         const res = await fetch(CATALOG_API, { headers: { Accept: 'application/json' } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const items = await res.json();
-        return items.map((it) => it.id).filter(Boolean);
+        return {
+            ids: items.map((it) => it.id).filter(Boolean),
+            categories: [...new Set(items.map((it) => it.category).filter(Boolean))],
+        };
     } catch (err) {
         console.warn(`  ! 拉取软件目录失败（${err.message}），本次仅提交固定页面`);
-        return [];
+        return { ids: [], categories: [] };
     }
 }
 
 /** 下载站 URL（kodao.site / www.kodao.site 同源同内容） */
-async function stationUrls(host, ids) {
+async function stationUrls(host, catalog) {
     return [
         ...STATION_PATHS.map((p) => `https://${host}${p}`),
-        ...ids.map((id) => `https://${host}/software/${id}/`),
+        ...catalog.categories.map((key) => `https://${host}/category/${key}/`),
+        ...catalog.ids.map((id) => `https://${host}/software/${id}/`),
     ];
 }
 
@@ -127,11 +131,11 @@ async function main() {
     }
 
     const needsCatalog = sites.some((s) => s.needsCatalog);
-    const ids = needsCatalog ? await fetchCatalogIds() : [];
+    const catalog = needsCatalog ? await fetchCatalog() : { ids: [], categories: [] };
 
     let okCount = 0;
     for (const site of sites) {
-        const urls = await site.build(site.host, ids);
+        const urls = await site.build(site.host, catalog);
         console.log(`\n[${site.host}] ${urls.length} 个 URL`);
 
         if (!skipVerify) {
