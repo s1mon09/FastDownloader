@@ -10,12 +10,16 @@
  *   2. 每个条目各平台下载地址是否可达（HEAD，失败时用 Range GET 兜底）；
  *   3. 自动同步覆盖率（还有多少条目是 static）。
  *
- * 可选 `--sync`：逐个抓取 text / json-api 版本源，对比目录版本是否漂移
- * （GitHub Releases 条目跳过，避免匿名 60/h 配额被本脚本打满）。
+ * 可选 `--sync`：逐个抓取 text / json-api 版本源，对比目录版本是否漂移。
+ * 可选 `--github`（需配合 `--sync`）：额外检查 github-releases 条目的最新 tag
+ * 与资产名（assetMatch），能发现「版本更新但安装包改名」导致的自动更新静默失效。
+ * GitHub API 匿名配额仅 60 次/小时，条目较多时请设置环境变量 `GITHUB_TOKEN`。
  *
  * 用法：
  *   node scripts/check-catalog.mjs
  *   node scripts/check-catalog.mjs --sync
+ *   node scripts/check-catalog.mjs --sync --github
+ *   $env:GITHUB_TOKEN="ghp_xxx"; node scripts/check-catalog.mjs --sync --github
  *   node scripts/check-catalog.mjs --only=wechat,bandizip,opera-106.0.4998.19
  *   node scripts/check-catalog.mjs --json > report.json
  *
@@ -37,6 +41,8 @@ for (const arg of process.argv.slice(2)) {
 const TIMEOUT = Number(args.get('timeout') ?? 10000);
 const CONCURRENCY = Math.max(1, Number(args.get('concurrency') ?? 10));
 const CHECK_SYNC = args.has('sync');
+const CHECK_GITHUB = args.has('github');
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN ?? '';
 const JSON_OUT = args.has('json');
 const STRICT = args.has('strict');
 const ONLY = new Set(
@@ -229,6 +235,77 @@ async function fetchSourceVersion(entry, sync) {
   }
 }
 
+/**
+ * 读取 GitHub 最新正式版 tag 与资产名，用于检查 github-releases 条目。
+ *
+ * 匿名调用受 60 次/小时限制；未配置 GITHUB_TOKEN 时会提前提示，
+ * 建议在 CI / 本地导出 token 后再启用 `--github`。
+ */
+async function fetchGitHubRelease(entry) {
+  const repo = entry.versionSync?.repo;
+  if (!repo) return { error: 'missing repo' };
+  const headers = {
+    'User-Agent': 'MirrorDownloadStation-CatalogCheck/1.0',
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  if (GITHUB_TOKEN) headers.Authorization = `Bearer ${GITHUB_TOKEN}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT);
+  try {
+    const resp = await fetch(`https://api.github.com/repos/${repo}/releases/latest`, {
+      headers,
+      signal: controller.signal,
+    });
+    if (!resp.ok) {
+      const hint = resp.status === 403 || resp.status === 429 ? '（可能触发匿名配额限制）' : '';
+      return { error: `HTTP ${resp.status}${hint}` };
+    }
+    const data = await resp.json();
+    const rawTag = String(data.tag_name ?? '');
+    let version = rawTag;
+    if (entry.versionSync.releaseTagExtract) {
+      const matched = new RegExp(entry.versionSync.releaseTagExtract).exec(rawTag);
+      if (!matched) return { error: 'releaseTagExtract did not match' };
+      version = matched[1] ?? matched[0];
+    }
+    // 与 Worker 的 normalizeVersion 保持一致：剥离产品名前缀（jdk-/VeraCrypt_/bun-v）与 v 前缀
+    version = version
+      .trim()
+      .replace(/^[A-Za-z]+[-_](?=v?\d)/, '')
+      .replace(/^v(?=\d)/i, '');
+    if (!version) return { error: 'empty tag' };
+    const assets = Array.isArray(data.assets)
+      ? data.assets.map((asset) => String(asset?.name ?? ''))
+      : [];
+    return { version, assets };
+  } catch (e) {
+    return { error: errText(e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 用 assetMatch 规则检查最新 release 是否仍包含各平台安装包 */
+function findMissingAssets(entry, assets) {
+  const patterns = entry.versionSync?.assetMatch;
+  if (!patterns || assets.length === 0) return [];
+  const missing = [];
+  for (const [platform, pattern] of Object.entries(patterns)) {
+    if (!pattern) continue;
+    let re;
+    try {
+      re = new RegExp(pattern);
+    } catch {
+      missing.push(`${platform}(invalid pattern)`);
+      continue;
+    }
+    if (!assets.some((name) => re.test(name))) missing.push(platform);
+  }
+  return missing;
+}
+
 // ---------- 1. 两份 catalog 一致性 ----------
 const consistency =
   JSON.stringify(workerCatalog) === JSON.stringify(sharedCatalog)
@@ -373,6 +450,37 @@ if (CHECK_SYNC) {
       drift: delta === 0 ? 'match' : delta > 0 ? 'behind' : 'ahead',
     };
   });
+
+  // GitHub Releases 条目：匿名配额 60/h，故仅在显式 --github 时检查。
+  // 除版本漂移外，还核对最新 release 是否仍包含 assetMatch 命中的安装包，
+  // 能提前发现「版本更新了但资产改名」这类会让自动更新静默失效的问题。
+  if (CHECK_GITHUB) {
+    const ghTargets = catalog.filter((entry) => {
+      if (ONLY.size > 0 && !ONLY.has(entry.id)) return false;
+      const sync = entry.versionSync;
+      return sync?.type === 'github-releases' && sync.repo;
+    });
+    const ghResults = await mapLimit(ghTargets, 3, async (entry) => {
+      const fetched = await withHardTimeout(
+        fetchGitHubRelease(entry),
+        TIMEOUT + 4000,
+        { error: 'hard timeout' },
+      );
+      if (fetched.error) {
+        return { id: entry.id, catalog: entry.version, error: fetched.error };
+      }
+      const delta = compareVersions(fetched.version, entry.version);
+      const assetMissing = findMissingAssets(entry, fetched.assets ?? []);
+      return {
+        id: entry.id,
+        catalog: entry.version,
+        source: fetched.version,
+        drift: delta === 0 ? 'match' : delta > 0 ? 'behind' : 'ahead',
+        ...(assetMissing.length > 0 ? { assetMissing } : {}),
+      };
+    });
+    versionResults = [...versionResults, ...ghResults];
+  }
 }
 
 // ---------- 4. 汇总 ----------
@@ -384,6 +492,7 @@ const staticEntries = catalog.filter((e) => !e.versionSync || e.versionSync.type
 const syncedEntries = catalog.length - staticEntries.length;
 const drift = versionResults.filter((r) => r.drift === 'behind' || r.drift === 'ahead');
 const sourceFailures = versionResults.filter((r) => r.error);
+const assetIssues = versionResults.filter((r) => Array.isArray(r.assetMissing) && r.assetMissing.length > 0);
 
 const report = {
   generatedAt: new Date().toISOString(),
@@ -407,6 +516,8 @@ const report = {
         match: versionResults.filter((r) => r.drift === 'match').length,
         drift: drift.length,
         failed: sourceFailures.length,
+        assetIssues: assetIssues.length,
+        githubChecked: CHECK_GITHUB,
         details: versionResults,
       }
     : null,
@@ -434,13 +545,19 @@ if (JSON_OUT) {
   }
   if (CHECK_SYNC) {
     console.log(
-      `[catalog-check] 版本源 ${versionResults.length} 个：match ${report.versions.match}，drift ${drift.length}，failed ${sourceFailures.length}`,
+      `[catalog-check] 版本源 ${versionResults.length} 个：match ${report.versions.match}，drift ${drift.length}，failed ${sourceFailures.length}，asset-missing ${assetIssues.length}`,
     );
+    if (CHECK_GITHUB && !GITHUB_TOKEN) {
+      console.log('[catalog-check] 提示：GitHub 条目使用匿名配额（60 次/小时），检查较多条目时请设置 GITHUB_TOKEN');
+    }
     for (const item of drift) {
       console.log(`  DRIFT ${item.id}: 目录 ${item.catalog} → 源 ${item.source} (${item.drift})`);
     }
     for (const item of sourceFailures) {
       console.log(`  SOURCE-FAIL ${item.id}: ${item.error}`);
+    }
+    for (const item of assetIssues) {
+      console.log(`  ASSET-MISSING ${item.id}: ${item.assetMissing.join(', ')}`);
     }
   }
   if (staticEntries.length > 0) {
@@ -451,5 +568,5 @@ if (JSON_OUT) {
 const failed =
   !consistency.ok ||
   broken.length > 0 ||
-  (STRICT && (unknown.length > 0 || drift.length > 0 || sourceFailures.length > 0));
+  (STRICT && (unknown.length > 0 || drift.length > 0 || sourceFailures.length > 0 || assetIssues.length > 0));
 process.exit(failed ? 1 : 0);
