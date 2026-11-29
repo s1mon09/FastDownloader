@@ -39,6 +39,29 @@ const template = readFileSync(templatePath, 'utf-8');
 
 const PLATFORM_LABELS = { windows: 'Windows', macos: 'macOS', linux: 'Linux' };
 
+/** category → schema.org applicationCategory，避免所有软件都被标成 DeveloperApplication */
+const SCHEMA_CATEGORY = {
+  language: 'DeveloperApplication',
+  browser: 'BrowserApplication',
+  editor: 'DeveloperApplication',
+  database: 'DeveloperApplication',
+  runtime: 'DeveloperApplication',
+  cli: 'DeveloperApplication',
+  devops: 'DeveloperApplication',
+  ai: 'UtilitiesApplication',
+  network: 'UtilitiesApplication',
+  system: 'UtilitiesApplication',
+  tool: 'UtilitiesApplication',
+  media: 'MultimediaApplication',
+  security: 'SecurityApplication',
+};
+
+/** 按条目实际支持的平台生成 operatingSystem，避免仅 Windows 的软件标成三平台 */
+function formatOperatingSystems(platforms) {
+  const labels = (platforms ?? []).map((p) => PLATFORM_LABELS[p]).filter(Boolean);
+  return labels.length > 0 ? labels.join(', ') : 'Windows, macOS, Linux';
+}
+
 // 版本无关 slug 生成：直接复用 shared/constants.ts 的 softwareSlug，保证与 Worker / 前端单一可信源
 const { softwareSlug } = await import(pathToFileURL(join(root, 'shared', 'constants.ts')).href);
 
@@ -226,9 +249,10 @@ function buildDetailPage(entry, canonical) {
         '@type': 'SoftwareApplication',
         name: entry.name,
         softwareVersion: entry.version,
-        operatingSystem: 'Windows, macOS, Linux',
-        applicationCategory: 'DeveloperApplication',
+        operatingSystem: formatOperatingSystems(entry.platforms),
+        applicationCategory: SCHEMA_CATEGORY[entry.category] ?? 'UtilitiesApplication',
         description: entry.description,
+        inLanguage: 'zh-CN',
         url: canonical,
         downloadUrl: `${API}/download/${entry.id}`,
         // 版本/同步时间作为内容更新时间，向搜索引擎提供比「构建时间」更真实的信号
