@@ -1362,10 +1362,10 @@
     "name": "Miniconda",
     "description": "Miniconda Python 环境管理工具（Conda 精简版），用于创建和管理独立的 Python 虚拟环境。",
     "category": "runtime",
-    "version": "23.1.0",
-    "originalUrl": "https://repo.anaconda.com/miniconda/Miniconda3-py310_23.1.0-1-Windows-x86_64.exe",
+    "version": "26.9.4-1",
+    "originalUrl": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.9.4-1-Windows-x86_64.exe",
     "mirrorUrl": "/download/miniconda-23.1.0",
-    "size": 80000000,
+    "size": 154875984,
     "sha256": "",
     "platforms": [
       "windows",
@@ -1375,14 +1375,14 @@
     "vendor": "Anaconda, Inc.",
     "homepage": "https://docs.conda.io/en/latest/miniconda.html",
     "platformUrls": {
-      "windows": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Windows-x86_64.exe",
-      "macos": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-MacOSX-x86_64.pkg",
-      "linux": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Linux-x86_64.sh"
+      "windows": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-Windows-x86_64.exe",
+      "macos": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-MacOSX-arm64.pkg",
+      "linux": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-Linux-x86_64.sh"
     },
     "versionSync": {
       "type": "text",
       "url": "https://repo.anaconda.com/miniconda/",
-      "regex": "Miniconda3-py310_([0-9][0-9.]*)-1-Windows-x86_64\\.exe"
+      "regex": "Miniconda3-py310_([0-9][0-9.]*-[0-9]+)-Windows-x86_64\\.exe"
     }
   },
   {
@@ -1468,10 +1468,10 @@
     "name": "Gradle",
     "description": "Gradle 灵活的构建自动化工具，广泛用于 Java、Kotlin 与 Android 项目构建。",
     "category": "tool",
-    "version": "8.5",
-    "originalUrl": "https://services.gradle.org/distributions/gradle-8.5-bin.zip",
+    "version": "9.9.3",
+    "originalUrl": "https://services.gradle.org/distributions/gradle-9.9.3-bin.zip",
     "mirrorUrl": "/download/gradle-8.5",
-    "size": 140000000,
+    "size": 134970743,
     "sha256": "",
     "platforms": [
       "windows",
@@ -3439,10 +3439,10 @@
     "name": "BitComet",
     "description": "老牌免费 BT 下载客户端，支持磁力链接、长效做种与边下边播。",
     "category": "network",
-    "version": "2.22.0",
-    "originalUrl": "https://download.bitcomet.com/mac/BitComet_2.22.0.dmg",
+    "version": "2.23.1",
+    "originalUrl": "https://download.bitcomet.com/mac/BitComet_2.23.1.dmg",
     "mirrorUrl": "/download/bitcomet",
-    "size": 33767000,
+    "size": 33901708,
     "sha256": "",
     "platforms": [
       "macos",
@@ -3457,7 +3457,7 @@
     "versionSync": {
       "type": "text",
       "url": "https://www.bitcomet.com/en",
-      "regex": "data-version=\"([\\d.]+)\""
+      "regex": "data-mac-version=\"([\\d.]+)\""
     }
   },
   {
@@ -4429,7 +4429,7 @@
     "name": "WireGuard",
     "description": "现代轻量 VPN 协议官方 Windows 客户端，配置简单、速度快。",
     "category": "security",
-    "version": "latest",
+    "version": "1.1.1",
     "originalUrl": "https://download.wireguard.com/windows-client/wireguard-installer.exe",
     "mirrorUrl": "/download/wireguard",
     "size": 4000000,
@@ -4445,7 +4445,8 @@
     "versionSync": {
       "type": "text",
       "url": "https://git.zx2c4.com/wireguard-windows/refs/tags",
-      "regex": "wireguard-windows-([\\d.]+)\\.tar\\.xz"
+      "regex": "wireguard-windows-([\\d.]+)\\.tar\\.xz",
+      "highest": true
     }
   },
   {
@@ -4609,10 +4610,10 @@
     "name": "AWS CLI v2",
     "description": "Amazon Web Services 官方命令行工具，用于配置凭证并管理 AWS 云资源与服务。",
     "category": "cli",
-    "version": "2.37.9",
+    "version": "2.42.5",
     "originalUrl": "https://awscli.amazonaws.com/AWSCLIV2.msi",
     "mirrorUrl": "/download/aws-cli",
-    "size": 50057216,
+    "size": 51691520,
     "sha256": "",
     "platforms": [
       "windows",
