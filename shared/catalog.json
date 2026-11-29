@@ -5787,5 +5787,32 @@
         "windows": "^TrafficMonitor_V[\\d.]+_x64\\.zip$"
       }
     }
+  },
+  {
+    "id": "flow-launcher-2.1.4",
+    "name": "Flow Launcher",
+    "description": "Windows 快速启动器，快捷键唤起后搜索程序、文件、网页与插件命令，体验类似 macOS Spotlight / Alfred。",
+    "category": "system",
+    "version": "2.1.4",
+    "originalUrl": "https://github.com/Flow-Launcher/Flow.Launcher/releases/latest/download/Flow-Launcher-Setup.exe",
+    "mirrorUrl": "/download/flow-launcher-2.1.4",
+    "size": 101789184,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Flow Launcher",
+    "homepage": "https://www.flowlauncher.com/",
+    "historicalVersions": false,
+    "platformUrls": {
+      "windows": "https://github.com/Flow-Launcher/Flow.Launcher/releases/latest/download/Flow-Launcher-Setup.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Flow-Launcher/Flow.Launcher",
+      "assetMatch": {
+        "windows": "^Flow-Launcher-Setup\\.exe$"
+      }
+    }
   }
 ]

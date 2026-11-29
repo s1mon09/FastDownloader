@@ -37,6 +37,7 @@ describe('clientSearch', () => {
       { id: 'winmerge-2.16.60.2', name: 'WinMerge' },
       { id: 'trafficmonitor-1.86', name: 'TrafficMonitor' },
       { id: 'quicklook-4.5.0', name: 'QuickLook' },
+      { id: 'flow-launcher-2.1.4', name: 'Flow Launcher' },
     ] as SoftwareEntry[];
     expect(clientSearch(catalog, '记事本').map((i) => i.name)).toContain('Notepad++');
     expect(clientSearch(catalog, '电报').map((i) => i.name)).toContain('Telegram Desktop');
@@ -49,6 +50,7 @@ describe('clientSearch', () => {
     expect(clientSearch(catalog, '文件对比').map((i) => i.name)).toContain('WinMerge');
     expect(clientSearch(catalog, '网速').map((i) => i.name)).toContain('TrafficMonitor');
     expect(clientSearch(catalog, '空格预览').map((i) => i.name)).toContain('QuickLook');
+    expect(clientSearch(catalog, '启动器').map((i) => i.name)).toContain('Flow Launcher');
   });
 });
 

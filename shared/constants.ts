@@ -195,6 +195,13 @@ export const SEARCH_ALIASES: Record<string, string> = {
   流量监控: 'trafficmonitor',
   网络监控: 'trafficmonitor',
   任务栏网速: 'trafficmonitor',
+  // 快速启动器
+  启动器: 'flow launcher',
+  快速启动: 'flow launcher',
+  快捷启动: 'flow launcher',
+  launcher: 'flow launcher',
+  spotlight: 'flow launcher',
+  alfred: 'flow launcher',
 };
 
 /**
