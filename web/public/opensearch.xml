@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  浏览器 OpenSearch 描述：让用户把本站添加为浏览器搜索栏里的搜索引擎，
+  直接把「想找的软件」当关键词搜索，而不必先记住站点地址。
+-->
+<OpenSearchDescription xmlns="http://a9.com/-/spec/opensearch/1.1/">
+  <ShortName>MIRROR_STATION</ShortName>
+  <Description>搜索并下载 Python、Node.js、Chrome、微信等常用软件</Description>
+  <InputEncoding>UTF-8</InputEncoding>
+  <OutputEncoding>UTF-8</OutputEncoding>
+  <Language>zh-CN</Language>
+  <Image width="16" height="16" type="image/svg+xml">https://kodao.site/favicon.svg</Image>
+  <Url type="text/html" method="get" template="https://kodao.site/?q={searchTerms}" />
+  <Url type="application/opensearchdescription+xml" rel="self" template="https://kodao.site/opensearch.xml" />
+</OpenSearchDescription>
