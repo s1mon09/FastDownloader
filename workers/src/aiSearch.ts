@@ -198,18 +198,18 @@ export function searchCatalog(entries: SoftwareEntry[], options: AiSearchOptions
     if (inCategory.length > 0) hits = inCategory;
   }
 
-  // 一个都没命中、但识别出了类别（如「杀毒」→ 安全）：退回该类别的全部条目，
+  // 一个都没命中、但识别出了类别（如「杀毒」→ 安全）：退回该类别的条目，
   // 让「AI 理解为某方向」有实际结果可给，而不是把用户直接丢进空白页。
-  // 同时按触发词（如「解压」）优先排序，避免同类里完全无关的工具排在前面。
+  // 若触发词（如「解压」）能在该类目里命中部分条目，则只返回这部分，
+  // 避免把同类里完全无关的工具排在后面稀释结果。
   if (hits.length === 0 && category) {
     const trigger = detectedCategoryDetail?.word ?? '';
-    hits = visible
-      .filter((entry) => entry.category === category)
-      .map((entry, index) => {
-        const text = `${entry.name} ${entry.id} ${entry.description ?? ''}`.toLowerCase();
-        const relevance = trigger && text.includes(trigger) ? 0 : 1;
-        return { entry, score: 9000 + relevance, index };
-      });
+    const inCategory = visible.filter((entry) => entry.category === category);
+    const textOf = (entry: (typeof inCategory)[number]) =>
+      `${entry.name} ${entry.id} ${entry.description ?? ''}`.toLowerCase();
+    const matched = trigger ? inCategory.filter((entry) => textOf(entry).includes(trigger)) : [];
+    const pool = matched.length > 0 ? matched : inCategory;
+    hits = pool.map((entry, index) => ({ entry, score: 9000, index }));
   }
 
   // 平台过滤：显式参数为硬过滤；自然语言识别出的平台在无结果时放宽
