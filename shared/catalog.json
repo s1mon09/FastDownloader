@@ -7449,5 +7449,83 @@
         "linux": "^Moonlight-[\\d.]+-x86_64\\.AppImage$"
       }
     }
+  },
+  {
+    "id": "clamav-1.5.5",
+    "name": "ClamAV",
+    "description": "开源反病毒引擎，支持命令行扫描、邮件网关与实时检测，提供 Windows / macOS / Linux 官方安装包。",
+    "category": "security",
+    "version": "1.5.5",
+    "releaseDate": "2026-11-18T16:09:58Z",
+    "originalUrl": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.x64.msi",
+    "mirrorUrl": "/download/clamav",
+    "size": 224510215,
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Cisco Talos",
+    "homepage": "https://www.clamav.net/",
+    "platformUrls": {
+      "windows": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.x64.msi",
+      "macos": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.macos.universal.pkg",
+      "linux": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.linux.x86_64.deb"
+    },
+    "urlTemplates": {
+      "windows": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-{version}/clamav-{version}.win.x64.msi",
+      "macos": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-{version}/clamav-{version}.macos.universal.pkg",
+      "linux": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-{version}/clamav-{version}.linux.x86_64.deb"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.x64.msi",
+        "arm64": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.arm64.msi",
+        "x86": "https://github.com/Cisco-Talos/clamav/releases/download/clamav-1.5.5/clamav-1.5.5.win.win32.msi"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Cisco-Talos/clamav",
+      "releaseTagExtract": "^clamav-([\\d.]+)$",
+      "assetMatch": {
+        "windows": "^clamav-[\\d.]+\\.win\\.x64\\.msi$",
+        "macos": "^clamav-[\\d.]+\\.macos\\.universal\\.pkg$",
+        "linux": "^clamav-[\\d.]+\\.linux\\.x86_64\\.deb$"
+      }
+    }
+  },
+  {
+    "id": "fontforge-2025-10-09",
+    "name": "FontForge",
+    "description": "开源字体编辑器，支持创建与修改 OpenType / TTF / OTF 字体，可进行字形设计、字体转换与批量处理。",
+    "category": "media",
+    "version": "2025-10-09",
+    "releaseDate": "2025-10-09T19:23:52Z",
+    "originalUrl": "https://github.com/fontforge/fontforge/releases/download/20251009/FontForge-2025-10-09-Windows-x64.exe",
+    "mirrorUrl": "/download/fontforge",
+    "size": 31722882,
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "FontForge",
+    "homepage": "https://fontforge.org/",
+    "platformUrls": {
+      "windows": "https://github.com/fontforge/fontforge/releases/download/20251009/FontForge-2025-10-09-Windows-x64.exe",
+      "macos": "https://github.com/fontforge/fontforge/releases/download/20251009/FontForge-2025-10-09-MacOS.app.dmg",
+      "linux": "https://github.com/fontforge/fontforge/releases/download/20251009/FontForge-2025-10-09-Linux-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "fontforge/fontforge",
+      "versionRegex": "FontForge-(\\d{4}-\\d{2}-\\d{2})-Windows-x64\\.exe",
+      "assetMatch": {
+        "windows": "^FontForge-\\d{4}-\\d{2}-\\d{2}-Windows-x64\\.exe$",
+        "macos": "^FontForge-\\d{4}-\\d{2}-\\d{2}-MacOS\\.app\\.dmg$",
+        "linux": "^FontForge-\\d{4}-\\d{2}-\\d{2}-Linux-x86_64\\.AppImage$"
+      }
+    }
   }
 ]

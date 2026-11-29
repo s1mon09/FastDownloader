@@ -340,6 +340,18 @@ export const SEARCH_ALIASES: Record<string, string> = {
   图片编辑: 'gimp',
   绘画: 'krita',
   数字绘画: 'krita',
+  // 安全 / 字体（此前搜索「杀毒」「字体」无结果）
+  杀毒: 'clamav',
+  杀毒软件: 'clamav',
+  反病毒: 'clamav',
+  病毒扫描: 'clamav',
+  病毒检测: 'clamav',
+  antivirus: 'clamav',
+  字体: 'fontforge',
+  字体编辑: 'fontforge',
+  字体设计: 'fontforge',
+  造字: 'fontforge',
+  字形编辑: 'fontforge',
 };
 
 /**
@@ -870,7 +882,9 @@ export function hostFromUrl(url: string): string {
  * 下载路由同时接受 id 与 slug，旧链接保持可用。
  */
 export function softwareSlug(id: string): string {
-  return id.replace(/-v?\d[\w.]*$/, '') || id;
+  // 日期版本（如 FontForge 的 2025-10-09）需整段剥离，否则会只去掉末尾的日，
+  // 得到 fontforge-2025-10 这种错误 slug；随后再处理常规版本后缀。
+  return id.replace(/-\d{4}-\d{2}-\d{2}$/, '').replace(/-v?\d[\w.]*$/, '') || id;
 }
 
 /**

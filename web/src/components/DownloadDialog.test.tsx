@@ -153,6 +153,17 @@ describe('DownloadDialog user flows', () => {
     expect(screen.getByRole('button', { name: /复制此版本链接/ })).toBeTruthy();
   });
 
+  it('shows contextual installation steps next to the download action', async () => {
+    localStorage.setItem('ms_platform_pref', 'windows');
+    localStorage.setItem('ms_architecture_pref', 'x64');
+    const user = userEvent.setup();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    await user.click(await screen.findByRole('button', { name: /下载后怎么安装/ }));
+    expect(screen.getByText(/双击下载的 EXE 安装程序/)).toBeTruthy();
+    expect(screen.getByText(/SmartScreen/)).toBeTruthy();
+  });
+
   it('remembers the last manually chosen source and can clear it', async () => {
     setLinuxArm64Profile();
     const user = userEvent.setup();

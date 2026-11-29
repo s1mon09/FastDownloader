@@ -577,17 +577,23 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
     setLatencies(initial);
     if (toProbe.length === 0) return;
     let cancelled = false;
-    for (const url of toProbe) {
-      testMirrorLatency(url, 4000)
-        .then((latency) => {
+    let nextIndex = 0;
+    const probeNext = async () => {
+      while (!cancelled && nextIndex < toProbe.length) {
+        const url = toProbe[nextIndex++];
+        try {
+          const latency = await testMirrorLatency(url, 4000);
           if (cancelled) return;
           writeLatencyCache(url, latency);
           setLatencies((prev) => ({ ...prev, [url]: latency }));
-        })
-        .catch(() => {
+        } catch {
           /* testMirrorLatency 自身已收敛为 -1，这里仅兜底 */
-        });
-    }
+        }
+      }
+    };
+    void Promise.all(
+      Array.from({ length: Math.min(3, toProbe.length) }, () => probeNext()),
+    );
     return () => {
       cancelled = true;
     };

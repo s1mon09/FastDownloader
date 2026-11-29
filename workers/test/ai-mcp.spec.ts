@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import worker from '../src/index';
-import type { Env } from '../src/types';
+import type { Env, SoftwareEntry } from '../src/types';
+import { explainHit, searchCatalog } from '../src/aiSearch';
 
 /** 内存版 KV mock（与其他路由测试保持一致的最小实现） */
 function createKvMock() {
@@ -86,13 +87,27 @@ describe('AI 自然语言搜索', () => {
     expect(body.suggestions.length).toBeGreaterThan(0);
   });
 
-  it('关键词无直接命中但识别出类别时，退回该类目并说明原因', async () => {
+  it('识别出类别并直接命中对应软件（杀毒 → ClamAV）', async () => {
     const res = await request('/api/ai/search?q=杀毒');
     const body: any = await res.json();
     expect(body.interpreted.category).toBe('security');
     expect(body.total).toBeGreaterThan(0);
-    expect(body.results.every((item: any) => item.category === 'security')).toBe(true);
-    expect(body.results[0].match.reason).toContain('按类别推荐');
+    expect(body.results[0].name).toBe('ClamAV');
+    expect(body.results[0].category).toBe('security');
+    expect(body.results[0].match.reason).toContain('名称命中');
+  });
+
+  it('关键词无任何命中、但识别出类别时，退回该类目并标注按类别推荐', () => {
+    // 用最小目录验证兜底路径：条目文本不含「杀毒」，仅靠类别识别应能返回安全类条目
+    const entries = [
+      { id: 'alpha', name: 'Alpha', category: 'security', description: '示例安全工具', platforms: ['windows'] },
+      { id: 'beta', name: 'Beta', category: 'browser', description: '示例浏览器', platforms: ['windows'] },
+    ] as unknown as SoftwareEntry[];
+    const outcome = searchCatalog(entries, { query: '杀毒' });
+    expect(outcome.interpreted.category).toBe('security');
+    expect(outcome.total).toBe(1);
+    expect(outcome.hits[0].entry.name).toBe('Alpha');
+    expect(explainHit(outcome.hits[0].entry, outcome.interpreted.keywords)).toContain('按类别推荐');
   });
 
   it('空查询返回浏览列表', async () => {

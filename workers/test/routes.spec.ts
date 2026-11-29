@@ -1328,6 +1328,7 @@ describe('版本无关 slug softwareSlug', () => {
     expect(softwareSlug('sublime-text-4.4169')).toBe('sublime-text');
     expect(softwareSlug('7zip-26.02')).toBe('7zip');
     expect(softwareSlug('redis-insight-2.56.0')).toBe('redis-insight');
+    expect(softwareSlug('fontforge-2025-10-09')).toBe('fontforge');
   });
 
   it('无版本段时保持原样', () => {
