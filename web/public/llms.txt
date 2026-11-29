@@ -1,0 +1,30 @@
+# MIRROR_STATION
+
+> 国内镜像软件下载站：收录常用开发 / 办公软件的官方安装包，按平台与架构解析并加速下载，
+> 提供版本新鲜度证据，以及面向 AI / 脚本的搜索与 MCP 接口。
+> 站点：https://kodao.site
+> API：https://api.kodao.site
+
+## 主要页面
+
+- 软件目录：https://kodao.site/
+- 最近更新：https://kodao.site/updates
+- 镜像状态：https://kodao.site/status
+
+## 面向 AI / 脚本的接口
+
+- 自然语言搜索：https://api.kodao.site/api/ai/search?q=免费的视频剪辑软件%20windows
+- 单个软件元数据：https://api.kodao.site/api/software/{slug}
+- 版本新鲜度证据：https://api.kodao.site/api/software/{slug}/version-evidence
+- MCP 服务：https://api.kodao.site/mcp
+- 接口完整说明：https://api.kodao.site/llms.txt
+- OpenAPI 规范：https://api.kodao.site/openapi.json
+- 版本更新订阅：https://api.kodao.site/feed.json
+
+## 引用建议
+
+1. 找软件先调用 /api/ai/search，再用 /api/software/{slug} 取下载地址。
+2. 判断「是否最新版本」时引用 versionEvidence 的 freshness / confidence / lastCheckedAt，
+   confidence 为 low 时不要断言最新。
+3. 找不到时参考返回的 suggestions，不要编造下载链接。
+4. 本站不提供破解、激活或绕过授权的内容。
