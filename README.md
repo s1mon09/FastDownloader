@@ -134,6 +134,45 @@ npm run build:web           # 前端类型检查 + 构建
 node scripts/enrich-catalog.mjs
 ```
 
+### 版本自动同步配置（versionSync）
+
+每个条目通过 `versionSync` 声明版本来源，Worker 定时同步后更新版本号与各平台下载地址：
+
+| type | 适用场景 | 关键字段 |
+| --- | --- | --- |
+| `github-releases` | 安装包挂在 GitHub Releases 的开源项目 | `repo`、`assetMatch`（各平台资产正则） |
+| `json-api` | 提供 JSON 版本接口 | `url`、`jsonPath.version`、`pick`；一次返回多平台时用 `platformPick` |
+| `text` | 页面/文本中可直接匹配版本号 | `url`、`regex`、`highest` |
+| `html-assets` | 官网只有下载页，文件名含构建号/日期，无法由版本号推导 | `url`、`versionRegex`、`assets`（各平台的页面与链接正则） |
+| `redirect` | 下载链接永远指向 latest，跳转目标地址含版本号 | `url`、`versionRegex` |
+| `static` | 没有稳定版本源，目录人工维护 | — |
+
+例如官网把 Linux 下载单独放在另一页时，`html-assets` 可为单个平台指定页面：
+
+```json
+{
+  "type": "html-assets",
+  "url": "https://www.virtualbox.org/wiki/Downloads",
+  "versionRegex": "VirtualBox\\s+(\\d+\\.\\d+\\.\\d+)",
+  "assets": {
+    "windows": { "regex": "https://download\\.virtualbox\\.org/virtualbox/[^\"']+-Win\\.exe" },
+    "linux": {
+      "url": "https://www.virtualbox.org/wiki/Linux_Downloads",
+      "regex": "https://download\\.virtualbox\\.org/virtualbox/[^\"']+-Linux_amd64\\.run"
+    }
+  }
+}
+```
+
+新增或修改条目后建议依次执行：
+
+```powershell
+npm run validate:catalog --prefix workers
+npm run check:catalog -- --only=<id> --sync
+npm test
+npm run build:web
+```
+
 ## 版本
 
 前后端按组件独立发布，避免将前端版本误当作 API 版本：
