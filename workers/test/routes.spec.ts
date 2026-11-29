@@ -317,7 +317,14 @@ describe('目录接口 /api/catalog', () => {
 
     const status = await request('/api/status-summary', undefined, env);
     expect(status.status).toBe(200);
-    expect((await readJson(status)).health.ok).toBe(true);
+    const statusBody = await readJson<{
+      health: { ok: boolean };
+      sync: { staticCount: number; staticIds: string[] };
+    }>(status);
+    expect(statusBody.health.ok).toBe(true);
+    // 维护者可以从状态接口直接看到仍需人工适配版本源的条目
+    expect(statusBody.sync.staticCount).toBeGreaterThan(0);
+    expect(statusBody.sync.staticIds).toHaveLength(statusBody.sync.staticCount);
 
     // compact 模式：只给汇总数字，逐镜像样本、7 日趋势、事件流与反馈明细全部省略
     const compact = await request('/api/status-summary?compact=1', undefined, env);

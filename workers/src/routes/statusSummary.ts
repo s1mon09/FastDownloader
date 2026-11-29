@@ -75,7 +75,13 @@ statusSummary.get('/', async (c) => {
 
   const persistentFailures = derivePersistentFailures(syncFailures);
   const synced = syncedCatalog.filter((item) => item.lastSyncedAt).length;
-  const autoSyncable = syncedCatalog.filter((item) => item.versionSync?.type !== 'static').length;
+  const autoSyncable = syncedCatalog.filter(
+    (item) => item.versionSync && item.versionSync.type !== 'static',
+  ).length;
+  // 无机器可读版本源的条目：供维护者查看还需要人工适配哪些软件
+  const staticEntries = syncedCatalog.filter(
+    (item) => !item.versionSync || item.versionSync.type === 'static',
+  );
   const syncLastBatchAt = syncHealth?.lastBatchAt ? Date.parse(syncHealth.lastBatchAt) : Number.NaN;
   const syncStale = !Number.isFinite(syncLastBatchAt)
     || syncLastBatchAt > now
@@ -177,6 +183,7 @@ statusSummary.get('/', async (c) => {
     confirmedReports.length,
     indexnow.stats.lastAt,
     indexnow.pendingCount,
+    staticEntries.length,
     compact,
   ]);
   c.header('ETag', etag);
@@ -213,6 +220,8 @@ statusSummary.get('/', async (c) => {
       health: syncHealth,
       persistentFailures,
       retries,
+      staticCount: staticEntries.length,
+      staticIds: staticEntries.map((item) => item.id),
     },
     mirrors: {
       updatedAt: mirror24.updatedAt,

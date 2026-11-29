@@ -313,6 +313,10 @@ export interface StatusSummaryResponse {
     health: SyncHealthInfo | null;
     persistentFailures: SyncPersistentFailure[];
     retries: SyncRetryStatus[];
+    /** 无机器可读版本源、需人工适配的条目数 */
+    staticCount: number;
+    /** 对应的软件 id，供维护者排查 */
+    staticIds: string[];
   };
   mirrors: {
     updatedAt: string | null;
