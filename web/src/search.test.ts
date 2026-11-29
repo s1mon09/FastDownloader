@@ -26,6 +26,13 @@ describe('clientSearch', () => {
     expect(clientSearch(items, 'zzzzqqqq')).toEqual([]);
   });
 
+  it('中文查询不会靠前缀硬凑相近结果（磁盘分区 ≠ 磁盘空间）', () => {
+    const catalog = [
+      { id: 'windirstat-1.1.2', name: 'WinDirStat', description: '磁盘占用统计' },
+    ] as SoftwareEntry[];
+    expect(clientSearch(catalog, '磁盘分区')).toEqual([]);
+  });
+
   it('「压缩图片」通过别名命中 Caesium，而不是压缩包工具', () => {
     const catalog = [
       { id: 'caesium-2.8.5', name: 'Caesium', description: '图片压缩工具' },

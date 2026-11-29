@@ -30,7 +30,6 @@ export const SEARCH_ALIASES: Record<string, string> = {
   谷歌: 'google chrome',
   火狐: 'firefox',
   微软浏览器: 'microsoft edge',
-  代码编辑器: 'editor',
   // 新增软件的俗称映射
   视频下载: 'yt-dlp',
   下载视频: 'yt-dlp',
@@ -170,6 +169,7 @@ export const SEARCH_ALIASES: Record<string, string> = {
   搜索文件: 'everything',
   终端: 'windows terminal',
   进程管理: 'sysinternals',
+  加密: 'veracrypt',
   磁盘加密: 'veracrypt',
   文件加密: 'cryptomator',
   加密软件: 'veracrypt',
@@ -368,7 +368,7 @@ export const SEARCH_ALIASES: Record<string, string> = {
 export const CATEGORY_SEARCH_LABELS: Record<string, string> = {
   language: '编程语言 语言',
   browser: '浏览器',
-  editor: '编辑器 代码',
+  editor: '编辑器 代码 代码编辑器 文本编辑器',
   tool: '开发工具 工具',
   office: '办公 办公软件 办公套件 文档 表格 演示 协作 会议',
   cli: '命令行 终端 CLI 命令 开发工具',
