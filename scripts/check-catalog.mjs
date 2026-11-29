@@ -357,6 +357,21 @@ async function fetchGitHubRelease(entry) {
     const assets = Array.isArray(data.assets)
       ? data.assets.map((asset) => String(asset?.name ?? ''))
       : [];
+    // 与 Worker 一致：tag 只描述发行渠道时，从 assetMatch 命中的资产文件名提取版本
+    if (entry.versionSync.versionRegex) {
+      const patterns = entry.versionSync.assetMatch ?? {};
+      const matchedName = ['windows', 'macos', 'linux']
+        .map((platform) => {
+          const pattern = patterns[platform];
+          if (!pattern) return undefined;
+          return assets.find((name) => new RegExp(pattern).test(name));
+        })
+        .find(Boolean);
+      if (!matchedName) return { error: 'versionRegex 需要至少一个 assetMatch 命中' };
+      const matched = new RegExp(entry.versionSync.versionRegex).exec(matchedName);
+      if (!matched) return { error: 'versionRegex did not match asset name' };
+      version = matched[1] ?? matched[0];
+    }
     return { version, assets };
   } catch (e) {
     return { error: errText(e) };

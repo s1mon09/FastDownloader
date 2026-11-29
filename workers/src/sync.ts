@@ -1006,6 +1006,7 @@ async function fetchGitHubLatest(
   assetMatch?: VersionSync['assetMatch'],
   checksumMatch?: VersionSync['checksumMatch'],
   releaseTagExtract?: VersionSync['releaseTagExtract'],
+  versionRegex?: VersionSync['versionRegex'],
 ): Promise<{
   version: string;
   releaseDate?: string;
@@ -1070,6 +1071,23 @@ async function fetchGitHubLatest(
       throw new Error(`Release tag "${data.tag_name}" did not match releaseTagExtract "${releaseTagExtract}"`);
     }
     version = match[1];
+  }
+  // 部分仓库的 tag 只描述发行渠道（如 Dragonwell 的
+  // dragonwell-extended-21.0.13.1.14+2_jdk-21.0.13.1-ga），与安装包内版本号
+  // 不一致；此时从已匹配的资产文件名中提取真实版本号。
+  if (versionRegex) {
+    const byUrl = new Map(assets.map((a) => [a.browser_download_url, a.name]));
+    const assetName = (['windows', 'macos', 'linux'] as const)
+      .map((p) => (assetUrls?.[p] ? byUrl.get(assetUrls[p] as string) : undefined))
+      .find((name): name is string => Boolean(name));
+    if (!assetName) {
+      throw new Error('versionRegex requires at least one assetMatch hit');
+    }
+    const matched = new RegExp(versionRegex).exec(assetName);
+    if (!matched) {
+      throw new Error(`Asset "${assetName}" did not match versionRegex "${versionRegex}"`);
+    }
+    version = matched[1] ?? matched[0];
   }
   return {
     version,
@@ -1451,6 +1469,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         sync.assetMatch,
         sync.checksumMatch,
         sync.releaseTagExtract,
+        sync.versionRegex,
       );
       newVersion = normalizeVersion(result.version);
       releaseDate = result.releaseDate;

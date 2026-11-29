@@ -140,7 +140,7 @@ node scripts/enrich-catalog.mjs
 
 | type | 适用场景 | 关键字段 |
 | --- | --- | --- |
-| `github-releases` | 安装包挂在 GitHub Releases 的开源项目 | `repo`、`assetMatch`（各平台资产正则） |
+| `github-releases` | 安装包挂在 GitHub Releases 的开源项目 | `repo`、`assetMatch`（各平台资产正则）；tag 与二进制版本不一致时用 `versionRegex` 从资产名提取 |
 | `json-api` | 提供 JSON 版本接口 | `url`、`jsonPath.version`、`pick`；一次返回多平台时用 `platformPick` |
 | `text` | 页面/文本中可直接匹配版本号 | `url`、`regex`、`highest` |
 | `html-assets` | 官网只有下载页，文件名含构建号/日期，无法由版本号推导 | `url`、`versionRegex`、`assets`（各平台的页面与链接正则） |
@@ -161,6 +161,21 @@ node scripts/enrich-catalog.mjs
       "regex": "https://download\\.virtualbox\\.org/virtualbox/[^\"']+-Linux_amd64\\.run"
     }
   }
+}
+```
+
+部分仓库的 tag 只描述发行渠道、与安装包内版本号不一致（如 Dragonwell 的
+`dragonwell-extended-21.0.13.1.14+2_jdk-21.0.13.1-ga`），此时用 `versionRegex`
+从 `assetMatch` 命中的资产文件名中提取真实版本：
+
+```json
+{
+  "type": "github-releases",
+  "repo": "dragonwell-project/dragonwell21",
+  "assetMatch": {
+    "windows": "^Alibaba_Dragonwell_Extended_[\\d.]+_x64_windows\\.zip$"
+  },
+  "versionRegex": "Alibaba_Dragonwell_Extended_([\\d.]+)_x64_windows\\.zip$"
 }
 ```
 

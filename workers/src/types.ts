@@ -121,9 +121,11 @@ export interface VersionSync {
     }>
   >;
   /**
-   * 版本提取正则（type=html-assets / redirect 时使用）
+   * 版本提取正则（type=html-assets / redirect / github-releases 时使用）
    *
    * html-assets 对页面文本执行，redirect 对最终跳转地址执行；
+   * github-releases 对 assetMatch 命中的资产文件名执行（适用于 tag 只描述
+   * 发行渠道、与安装包内版本号不一致的仓库，如 Dragonwell）。
    * 取「第 1 个捕获组」作为版本号（无捕获组时取整个匹配）。
    */
   versionRegex?: string;

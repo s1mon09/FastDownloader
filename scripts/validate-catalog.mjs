@@ -106,6 +106,9 @@ function validateSync(entry) {
         }
       }
     }
+    if (sync.versionRegex !== undefined) {
+      validateRegex(sync.versionRegex, id, 'versionSync.versionRegex');
+    }
   } else {
     validateHttpsUrl(sync.url, id, 'versionSync.url');
     if (sync.type === 'json-api') {
