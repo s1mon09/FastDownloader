@@ -100,16 +100,26 @@ export function findSimilarSoftware(
     const names = [nameLower, idLower, ...aliases];
     let best = Number.POSITIVE_INFINITY;
     for (const token of tokens) {
+      // 编辑距离只用于英文/数字的漏字错拼（pythn、gti）；
+      // 中文查询若走编辑距离，2 个汉字很容易和 go/uv 这类短名称「相似」，
+      // 从而在完全无匹配时返回毫不相关的结果。
+      const asciiToken = /^[a-z0-9._+-]+$/i.test(token);
+      const allowPrefix = !asciiToken || token.length >= 2;
+      const allowEditDistance = asciiToken && token.length >= 3;
       for (const hay of names) {
         if (hay.includes(token)) {
           best = 0;
           break;
         }
-        const head = token.slice(0, Math.max(2, Math.ceil(token.length / 2)));
-        if (hay.includes(head)) {
-          best = Math.min(best, 1);
+        if (allowPrefix) {
+          const head = token.slice(0, Math.max(2, Math.ceil(token.length / 2)));
+          if (hay.includes(head)) {
+            best = Math.min(best, 1);
+          }
         }
-        best = Math.min(best, boundedEditDistance(token, hay, MAX_DISTANCE));
+        if (allowEditDistance) {
+          best = Math.min(best, boundedEditDistance(token, hay, MAX_DISTANCE));
+        }
       }
       if (best === 0) break;
     }

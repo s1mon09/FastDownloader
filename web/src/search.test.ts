@@ -68,6 +68,18 @@ describe('findSimilarSoftware', () => {
     expect(findSimilarSoftware(items, 'zzzzqqqq')).toEqual([]);
   });
 
+  it('中文查询无对应软件时，不把 go/uv 这类短名称误判为相近结果', () => {
+    const catalog = [
+      ...items,
+      { id: 'go-1.24.4', name: 'Go' },
+      { id: 'uv-0.10.0', name: 'uv' },
+    ] as SoftwareEntry[];
+    expect(findSimilarSoftware(catalog, '卸载')).toEqual([]);
+    expect(findSimilarSoftware(catalog, '杀毒')).toEqual([]);
+    // 中文子串命中仍然保留，避免误伤正常检索
+    expect(findSimilarSoftware(catalog, '解压').map((i) => i.name)).toContain('Bandizip');
+  });
+
   it('空查询返回空数组', () => {
     expect(findSimilarSoftware(items, '   ')).toEqual([]);
   });
