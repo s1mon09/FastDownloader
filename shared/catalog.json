@@ -4248,7 +4248,7 @@
     "description": "Windows 全能终端工具，集成 SSH、X11、RDP、VNC 与文件传输。",
     "category": "network",
     "version": "26.6",
-    "originalUrl": "https://download.mobatek.net/2662026100713843/MobaXterm_Installer_v26.6.zip",
+    "originalUrl": "https://download.mobatek.net/latest/MobaXterm_Installer_v26.6.zip",
     "mirrorUrl": "/download/mobaxterm",
     "size": 45669657,
     "sha256": "",
@@ -4258,10 +4258,13 @@
     "vendor": "Mobatek",
     "homepage": "https://mobaxterm.mobatek.net/",
     "platformUrls": {
-      "windows": "https://download.mobatek.net/2662026100713843/MobaXterm_Installer_v26.6.zip"
+      "windows": "https://download.mobatek.net/latest/MobaXterm_Installer_v{version}.zip"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://mobaxterm.mobatek.net/download-home-edition.html",
+      "regex": "MobaXterm_Installer_v([0-9.]+)\\.zip",
+      "highest": true
     }
   },
   {
