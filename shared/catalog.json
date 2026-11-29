@@ -3747,10 +3747,10 @@
     "name": "Android Studio",
     "description": "Google 官方 Android 集成开发环境，自带 SDK 管理器与模拟器，国内下载经常超时。",
     "category": "editor",
-    "version": "2026.2.2.8",
-    "originalUrl": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.8/android-studio-rabbit2-windows.exe",
+    "version": "2026.2.2.11",
+    "originalUrl": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.11/android-studio-rabbit2-patch3-windows.exe",
     "mirrorUrl": "/download/android-studio",
-    "size": 1531611648,
+    "size": 1531680208,
     "sha256": "",
     "platforms": [
       "windows",
@@ -3760,12 +3760,42 @@
     "vendor": "Google",
     "homepage": "https://developer.android.com/studio",
     "platformUrls": {
-      "windows": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.8/android-studio-rabbit2-windows.exe",
-      "macos": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.8/android-studio-rabbit2-mac.dmg",
-      "linux": "https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.2.8/android-studio-rabbit2-linux.tar.gz"
+      "windows": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.11/android-studio-rabbit2-patch3-windows.exe",
+      "macos": "https://edgedl.me.gvt1.com/android/studio/install/2026.2.2.11/android-studio-rabbit2-patch3-mac.dmg",
+      "linux": "https://edgedl.me.gvt1.com/android/studio/ide-zips/2026.2.2.11/android-studio-rabbit2-patch3-linux.tar.gz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "json-api",
+      "url": "https://jb.gg/android-studio-releases-list.json",
+      "pick": {
+        "from": "content.item",
+        "where": {
+          "channel": "^(Release|Patch)$"
+        }
+      },
+      "jsonPath": {
+        "version": "version"
+      },
+      "platformPick": {
+        "windows": {
+          "where": {
+            "channel": "^(Release|Patch)$"
+          },
+          "urlPath": "download.3.link"
+        },
+        "macos": {
+          "where": {
+            "channel": "^(Release|Patch)$"
+          },
+          "urlPath": "download.2.link"
+        },
+        "linux": {
+          "where": {
+            "channel": "^(Release|Patch)$"
+          },
+          "urlPath": "download.4.link"
+        }
+      }
     }
   },
   {
@@ -6037,7 +6067,7 @@
     "name": "Geek Uninstaller",
     "description": "轻量卸载工具，支持强制卸载、批量卸载与残留注册表清理，免安装。",
     "category": "system",
-    "version": "latest",
+    "version": "1.6.0.200",
     "originalUrl": "https://geekuninstaller.com/geek.zip",
     "mirrorUrl": "/download/geek-uninstaller",
     "size": 4867870,
@@ -6051,7 +6081,10 @@
       "windows": "https://geekuninstaller.com/geek.zip"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://geekuninstaller.com/download",
+      "regex": "(\\d+\\.\\d+\\.\\d+\\.\\d+)",
+      "highest": true
     }
   },
   {
