@@ -697,6 +697,17 @@ export default function MirrorStatusPage() {
                     <span className="status-retry-toggle" aria-hidden="true" />
                   </summary>
                   <div className="status-retry-list">
+                    <div className="status-reports-note">
+                      这些软件暂无机器可读版本源，需要维护者手动更新。
+                      <a
+                        className="request-software-link"
+                        href={`https://github.com/s1mon09/FastDownloader/issues/new?template=software-request.yml&title=${encodeURIComponent('[适配] 补充自动更新源')}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        申请适配 →
+                      </a>
+                    </div>
                     {staticItems.map((item) => (
                       <Link
                         key={`sync-static-${item.id}`}
