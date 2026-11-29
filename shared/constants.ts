@@ -352,6 +352,11 @@ export const SEARCH_ALIASES: Record<string, string> = {
   字体设计: 'fontforge',
   造字: 'fontforge',
   字形编辑: 'fontforge',
+  压缩图片: 'caesium',
+  批量压缩: 'caesium',
+  数据恢复: 'testdisk',
+  误删恢复: 'testdisk',
+  分区修复: 'testdisk',
 };
 
 /**

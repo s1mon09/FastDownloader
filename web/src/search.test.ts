@@ -26,6 +26,14 @@ describe('clientSearch', () => {
     expect(clientSearch(items, 'zzzzqqqq')).toEqual([]);
   });
 
+  it('「压缩图片」通过别名命中 Caesium，而不是压缩包工具', () => {
+    const catalog = [
+      { id: 'caesium-2.8.5', name: 'Caesium', description: '图片压缩工具' },
+      { id: '7zip-1.0.0', name: '7-Zip', description: '压缩解压工具' },
+    ] as SoftwareEntry[];
+    expect(clientSearch(catalog, '压缩图片').map((i) => i.name)).toEqual(['Caesium']);
+  });
+
   it('「镜像制作」按 ISO 处理，不会被当成镜像站意图词', () => {
     expect(parseKeywords('镜像制作')).toEqual(['iso']);
   });
