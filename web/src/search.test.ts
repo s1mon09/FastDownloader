@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { highlight, findSimilarSoftware, clientSearch } from './search';
+import { parseKeywords, matchQuality } from '../../shared/search';
 import type { SoftwareEntry } from './types';
 
 const items = [
@@ -23,6 +24,22 @@ describe('clientSearch', () => {
 
   it('完全无关的查询仍返回空数组，交由空状态引导申请收录', () => {
     expect(clientSearch(items, 'zzzzqqqq')).toEqual([]);
+  });
+
+  it('「镜像制作」按 ISO 处理，不会被当成镜像站意图词', () => {
+    expect(parseKeywords('镜像制作')).toEqual(['iso']);
+  });
+
+  it('3 字符以内的短词不做子序列匹配，避免 iso 命中 insomnia', () => {
+    expect(matchQuality('Insomnia', 'iso')).toBe(-1);
+    expect(matchQuality('windows linux', 'iso')).toBe(-1);
+    expect(matchQuality('支持 ISO 镜像写入', 'iso')).toBeGreaterThanOrEqual(0);
+  });
+
+  it('3 字符以内的英文词必须落在词首，避免厂商名偶然子串命中', () => {
+    expect(matchQuality('Bandisoft', 'iso')).toBe(-1);
+    expect(matchQuality('dandavison', 'iso')).toBe(-1);
+    expect(matchQuality('ISO 镜像', 'iso')).toBe(1);
   });
 
   it('中文平台口语归一后参与筛选（电脑 → windows，苹果电脑 → macos）', () => {

@@ -2873,7 +2873,7 @@
   {
     "id": "rufus-4.15",
     "name": "Rufus",
-    "description": "Rufus 小巧的 U 盘启动盘制作工具，快速写入 Windows/Linux 安装镜像。",
+    "description": "Rufus 小巧的 U 盘启动盘制作工具，支持 ISO 镜像制作与 Windows/Linux 安装镜像快速写入。",
     "category": "system",
     "version": "4.15",
     "originalUrl": "https://github.com/pbatard/rufus/releases/download/v4.15/rufus-4.15.exe",
@@ -2928,7 +2928,7 @@
   {
     "id": "handbrake-1.11.2",
     "name": "HandBrake",
-    "description": "HandBrake 开源视频转码工具，内置丰富预设，可将视频压缩为多设备兼容格式。",
+    "description": "HandBrake 开源视频转码/转换工具，内置丰富预设，可将视频压缩为多设备兼容格式。",
     "category": "media",
     "version": "1.11.2",
     "originalUrl": "https://github.com/HandBrake/HandBrake/releases/download/1.11.2/HandBrake-1.11.2-x86_64-Win_GUI.exe",
@@ -7583,6 +7583,40 @@
         "windows": "^SHA256SUMS\\.txt$",
         "macos": "^SHA256SUMS\\.txt$",
         "linux": "^SHA256SUMS\\.txt$"
+      }
+    }
+  },
+  {
+    "id": "czkawka-12.0.2",
+    "name": "Czkawka",
+    "description": "开源磁盘清理工具：查找重复文件、相似图片、大文件、空文件夹与失效快捷方式，扫描快、占用低。",
+    "category": "system",
+    "version": "12.0.2",
+    "releaseDate": "2026-09-09T19:48:14Z",
+    "originalUrl": "https://github.com/qarmin/czkawka/releases/download/12.0.2/windows_czkawka_gui_gtk_412.zip",
+    "mirrorUrl": "/download/czkawka",
+    "size": 88805585,
+    "platforms": [
+      "windows",
+      "linux"
+    ],
+    "vendor": "Rafał Mikrut",
+    "homepage": "https://github.com/qarmin/czkawka",
+    "platformUrls": {
+      "windows": "https://github.com/qarmin/czkawka/releases/download/12.0.2/windows_czkawka_gui_gtk_412.zip",
+      "linux": "https://github.com/qarmin/czkawka/releases/download/12.0.2/linux_czkawka_gui_x86_64"
+    },
+    "urlTemplates": {
+      "windows": "https://github.com/qarmin/czkawka/releases/download/{version}/windows_czkawka_gui_gtk_412.zip",
+      "linux": "https://github.com/qarmin/czkawka/releases/download/{version}/linux_czkawka_gui_x86_64"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "qarmin/czkawka",
+      "releaseTagExtract": "^([\\d.]+)$",
+      "assetMatch": {
+        "windows": "^windows_czkawka_gui_gtk_412\\.zip$",
+        "linux": "^linux_czkawka_gui_x86_64$"
       }
     }
   }

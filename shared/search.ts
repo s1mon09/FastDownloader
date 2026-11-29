@@ -47,8 +47,15 @@ export function matchQuality(text: string, term: string): number {
   if (idx > 0) {
     // 词首匹配（前一个字符是分隔符）优于词中匹配：
     // 查 "code" 时 name "Visual Studio Code" 应胜过 id 里的 "unicode"
-    return /[\s\-_./]/.test(t[idx - 1]) ? 2 : 3;
+    if (/[\s\-_./]/.test(t[idx - 1])) return 2;
+    // 3 字符以内的英文词必须落在词首：iso 不应命中 Bandisoft / dandavison 这类偶然子串
+    if (/^[a-z0-9]+$/i.test(q) && q.length <= 3) return -1;
+    return 3;
   }
+
+  // 短词（1~3 字符）不做子序列匹配：间隔太小，容易把 iso 匹配到 insomnia、
+  // 把 aio 匹配到任意含这三个字母的长名称，噪声远大于收益。错拼由相似度回退兜底。
+  if (q.length < 4) return -1;
 
   // 子序列匹配：逐字符命中，按累计间隔惩罚
   let qi = 0;
@@ -194,7 +201,10 @@ function normalizePlatformWords(text: string): string {
 
 export function parseKeywords(query: string): string[] {
   // 全角空格 / 不换行空格按普通空格处理（中文输入法下常见）
+  // 「镜像制作」是具体工具需求，需在剔除「镜像」意图词之前先归一为 ISO，
+  // 否则会被切成「制作」而误命中 GIF 制作类软件。
   const raw = normalizePlatformWords(query.replace(/[\u3000\u00a0]/g, ' ').trim().toLowerCase())
+    .replace(/镜像制作/g, ' iso ')
     .replace(/\s+/g, ' ')
     .trim();
   if (!raw) return [];
