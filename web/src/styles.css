@@ -9253,6 +9253,39 @@ mark.hl {
   font-size: 18px;
 }
 
+/* 首页热门搜索：搜索框为空时给出「可以搜什么」的入口，点击直接出结果 */
+.popular-searches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 720px;
+  margin: -18px auto 30px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.popular-searches-label {
+  margin-right: 2px;
+}
+.popular-search-chip {
+  padding: 4px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+.popular-search-chip:hover,
+.popular-search-chip:focus-visible {
+  border-color: var(--neon-cyan);
+  color: var(--text);
+  background: var(--bg-panel);
+}
+
 /* ===== 首页两栏布局：左侧分类侧栏 + 右侧结果区 ===== */
 .home-layout {
   display: grid;

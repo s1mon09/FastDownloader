@@ -79,6 +79,12 @@ const HOME_DEFAULT_TITLE = '镜像下载加速平台 | 国内镜像一键加速�
 const CARD_BATCH = 24;
 
 /**
+ * 首页热门搜索：覆盖最常见的中英文软件名与用途词。
+ * 搜索框为空时展示，让「不知道该搜什么」的用户一键进入结果页。
+ */
+const POPULAR_SEARCHES = ['python', 'vscode', 'chrome', '微信', '解压', '数据库', '虚拟机', '流程图'];
+
+/**
  * 读取 URL 上的搜索参数：?q=（来自搜索引擎站内搜索框 / 分享链接）、
  * ?category=（来自详情页面包屑）。使直达链接一进站即进入对应筛选结果。
  */
@@ -623,6 +629,16 @@ export default function HomePage() {
     searchInputRef.current?.focus();
   };
 
+  // 热门搜索：直接填入关键词并立即检索，不打开建议浮层（结果列表本身就是反馈）
+  const handlePopularSearch = (term: string) => {
+    setQuery(term);
+    setDebouncedQuery(term);
+    addSearchHistory(term);
+    setSearchHistory(getSearchHistory());
+    setShowSuggestions(false);
+    setActiveSuggestion(-1);
+  };
+
   // 清空搜索时清除历史
   const handleClearHistory = () => {
     clearSearchHistory();
@@ -917,6 +933,22 @@ export default function HomePage() {
             </div>
           )}
         </div>
+
+        {!query && !category && (
+          <div className="popular-searches" aria-label="热门搜索">
+            <span className="popular-searches-label">大家都在搜</span>
+            {POPULAR_SEARCHES.map((term) => (
+              <button
+                key={term}
+                type="button"
+                className="popular-search-chip"
+                onClick={() => handlePopularSearch(term)}
+              >
+                {term}
+              </button>
+            ))}
+          </div>
+        )}
 
         <section className="home-device-disclosure" aria-label="设备适配设置">
           <button
