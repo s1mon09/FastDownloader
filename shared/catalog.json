@@ -4351,7 +4351,7 @@
   {
     "id": "powertoys",
     "name": "Microsoft PowerToys",
-    "description": "微软官方 Windows 效率增强工具集，含窗口管理、快捷启动、颜色选取等。",
+    "description": "微软官方 Windows 效率增强工具集：窗口布局与管理（FancyZones）、批量重命名（PowerRename）、取色、OCR 文本提取与快捷启动等。",
     "category": "system",
     "version": "0.100.2",
     "originalUrl": "https://github.com/microsoft/PowerToys/releases/download/v0.100.2/PowerToysUserSetup-0.100.2-x64.exe",
