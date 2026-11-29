@@ -39,15 +39,15 @@ export function detectPlatform(query: string): Platform | null {
 const EXTRA_CATEGORY_WORDS: Record<string, string[]> = {
   language: ['编程语言', '编译器', '解释器'],
   runtime: ['运行时', '运行环境', 'jdk', 'jre'],
-  editor: ['编辑器', '代码编辑', 'ide'],
+  editor: ['编辑器', '代码编辑', 'ide', '写代码', '编程', '敲代码'],
   cli: ['命令行', '终端', 'shell', 'cli'],
   tool: ['开发工具', '构建工具', '调试'],
-  office: ['办公', '文档', '表格', '演示', 'pdf', '笔记'],
+  office: ['办公', '文档', '表格', '演示', 'pdf', '笔记', '流程图', '图表', '思维导图'],
   devops: ['运维', '容器', 'docker', 'kubernetes', '部署'],
   database: ['数据库', 'mysql', 'redis', 'mongodb', 'postgres'],
   browser: ['浏览器'],
   network: ['网络', '抓包', '代理', '远程', '传输', 'vpn', 'ftp', 'ssh'],
-  system: ['系统工具', '磁盘', '清理', '卸载', '截图'],
+  system: ['系统工具', '磁盘', '清理', '卸载', '截图', '解压', '压缩', '解压缩', '压缩包'],
   security: ['安全', '隐私', '加密', '密码', '杀毒', '防火墙'],
   media: ['视频', '音频', '图像', '图片', '剪辑', '播放器', '录屏', '转码', '字幕'],
   ai: ['人工智能', '大模型', '机器学习', 'llm'],
@@ -66,9 +66,10 @@ const CATEGORY_WORDS: Array<{ key: string; words: string[] }> = CATEGORY_META
       .filter(Boolean),
   }));
 
-export function detectCategory(query: string): string | null {
+/** 类别识别详情：同时返回命中的类别与触发词，便于兜底结果按触发词排序 */
+export function detectCategoryDetail(query: string): { key: string; word: string } | null {
   const s = query.toLowerCase();
-  let best: { key: string; length: number } | null = null;
+  let best: { key: string; word: string; length: number } | null = null;
   for (const { key, words } of CATEGORY_WORDS) {
     for (const word of words) {
       if (!word) continue;
@@ -76,10 +77,14 @@ export function detectCategory(query: string): string | null {
       const hit = /^[a-z0-9 ]+$/.test(word)
         ? new RegExp(`(^|[^a-z])${word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z]|$)`).test(s)
         : s.includes(word);
-      if (hit && (!best || word.length > best.length)) best = { key, length: word.length };
+      if (hit && (!best || word.length > best.length)) best = { key, word, length: word.length };
     }
   }
-  return best?.key ?? null;
+  return best ? { key: best.key, word: best.word } : null;
+}
+
+export function detectCategory(query: string): string | null {
+  return detectCategoryDetail(query)?.key ?? null;
 }
 
 /** 意图识别：便于调用方理解用户到底想要什么 */
@@ -163,7 +168,8 @@ export function searchCatalog(entries: SoftwareEntry[], options: AiSearchOptions
 
   const detectedPlatform = detectPlatform(rawQuery);
   const { platform, strict } = resolvePlatformParam(options.platform, detectedPlatform);
-  const detectedCategory = detectCategory(rawQuery);
+  const detectedCategoryDetail = detectCategoryDetail(rawQuery);
+  const detectedCategory = detectedCategoryDetail?.key ?? null;
   const explicitCategory = (options.category ?? '').trim() || null;
   const category = explicitCategory ?? detectedCategory;
 
@@ -194,10 +200,16 @@ export function searchCatalog(entries: SoftwareEntry[], options: AiSearchOptions
 
   // 一个都没命中、但识别出了类别（如「杀毒」→ 安全）：退回该类别的全部条目，
   // 让「AI 理解为某方向」有实际结果可给，而不是把用户直接丢进空白页。
+  // 同时按触发词（如「解压」）优先排序，避免同类里完全无关的工具排在前面。
   if (hits.length === 0 && category) {
+    const trigger = detectedCategoryDetail?.word ?? '';
     hits = visible
       .filter((entry) => entry.category === category)
-      .map((entry, index) => ({ entry, score: 9000, index }));
+      .map((entry, index) => {
+        const text = `${entry.name} ${entry.id} ${entry.description ?? ''}`.toLowerCase();
+        const relevance = trigger && text.includes(trigger) ? 0 : 1;
+        return { entry, score: 9000 + relevance, index };
+      });
   }
 
   // 平台过滤：显式参数为硬过滤；自然语言识别出的平台在无结果时放宽

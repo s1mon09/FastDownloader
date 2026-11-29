@@ -79,6 +79,9 @@ function setLinuxArm64Profile(): void {
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  clearLatencyCache();
+  vi.clearAllMocks();
+  vi.mocked(testMirrorLatency).mockReset().mockResolvedValue(42);
 });
 
 describe('DownloadDialog user flows', () => {
@@ -164,6 +167,53 @@ describe('DownloadDialog user flows', () => {
     await user.click(await screen.findByRole('button', { name: /下载后怎么安装/ }));
     expect(screen.getByText(/双击下载的 EXE 安装程序/)).toBeTruthy();
     expect(screen.getByText(/SmartScreen/)).toBeTruthy();
+  });
+
+  it('limits mirror latency probes to three concurrent requests', async () => {
+    localStorage.setItem('ms_platform_pref', 'windows');
+    localStorage.setItem('ms_architecture_pref', 'x64');
+    const nodeSoftware = {
+      ...software,
+      id: 'node-sample',
+      name: 'Node.js',
+      originalUrl: 'https://nodejs.org/dist/v2.0.0/node-v2.0.0-x64.msi',
+      platformUrls: {
+        windows: 'https://nodejs.org/dist/v2.0.0/node-v2.0.0-x64.msi',
+        linux: 'https://nodejs.org/dist/v2.0.0/node-v2.0.0-linux-x64.tar.gz',
+      },
+      architectureUrls: undefined,
+      historicalVersions: false,
+    } as SoftwareEntry;
+    const pending: Array<() => void> = [];
+    let active = 0;
+    let maxActive = 0;
+    vi.mocked(testMirrorLatency).mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          active += 1;
+          maxActive = Math.max(maxActive, active);
+          pending.push(() => {
+            active -= 1;
+            resolve(42);
+          });
+        }),
+    );
+    const user = userEvent.setup();
+    render(<DownloadDialog software={nodeSoftware} open onClose={() => {}} />);
+
+    await user.click(await screen.findByRole('button', { name: /下载失败？换个下载源/ }));
+    await waitFor(() => expect(testMirrorLatency).toHaveBeenCalledTimes(3));
+    expect(maxActive).toBe(3);
+
+    for (let completed = 0; completed < 9; completed += 1) {
+      await waitFor(() => expect(pending.length).toBeGreaterThan(0));
+      await act(async () => {
+        pending.shift()?.();
+      });
+    }
+
+    await waitFor(() => expect(testMirrorLatency).toHaveBeenCalledTimes(9));
+    expect(maxActive).toBe(3);
   });
 
   it('remembers the last manually chosen source and can clear it', async () => {

@@ -167,7 +167,7 @@ export function explainEntryMatch(
  * 中文词常与软件名粘连（python下载），需在整串上剔除；
  * 英文词是独立 token（python download），在分词后过滤。
  */
-const INTENT_WORDS_ZH = /(下载|安装包|安装|官网|官方|免费|加速|镜像|中文版|中文|最新版|最新|客户端|软件)/g;
+const INTENT_WORDS_ZH = /(我想|想找|找个|一个|用来|用什么|怎么用|怎么|如何|需要|可以|帮我|帮忙|请|下载|安装包|安装|官网|官方|免费|加速|镜像|中文版|中文|最新版|最新|客户端|软件)/g;
 const INTENT_WORDS_EN = new Set([
   'download', 'downloads', 'install', 'installer', 'setup',
   'free', 'official', 'latest', 'mirror',

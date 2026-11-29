@@ -97,6 +97,18 @@ describe('AI 自然语言搜索', () => {
     expect(body.results[0].match.reason).toContain('名称命中');
   });
 
+  it('类别兜底时按触发词优先排序（解压 → 压缩工具）', async () => {
+    const body: any = await (await request(`/api/ai/search?q=${encodeURIComponent('买一个解压软件')}`)).json();
+    expect(body.interpreted.category).toBe('system');
+    expect(['7-Zip', 'Bandizip']).toContain(body.results[0].name);
+  });
+
+  it('流程图归入办公类，draw.io 优先', async () => {
+    const body: any = await (await request(`/api/ai/search?q=${encodeURIComponent('画流程图')}`)).json();
+    expect(body.interpreted.category).toBe('office');
+    expect(body.results[0].name).toContain('draw.io');
+  });
+
   it('关键词无任何命中、但识别出类别时，退回该类目并标注按类别推荐', () => {
     // 用最小目录验证兜底路径：条目文本不含「杀毒」，仅靠类别识别应能返回安全类条目
     const entries = [
