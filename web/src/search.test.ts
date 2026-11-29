@@ -34,6 +34,9 @@ describe('clientSearch', () => {
       { id: 'rufus-4.15', name: 'Rufus' },
       { id: 'obsidian', name: 'Obsidian' },
       { id: 'drawio-desktop-32.7.4', name: 'draw.io Desktop' },
+      { id: 'winmerge-2.16.60.2', name: 'WinMerge' },
+      { id: 'trafficmonitor-1.86', name: 'TrafficMonitor' },
+      { id: 'quicklook-4.5.0', name: 'QuickLook' },
     ] as SoftwareEntry[];
     expect(clientSearch(catalog, '记事本').map((i) => i.name)).toContain('Notepad++');
     expect(clientSearch(catalog, '电报').map((i) => i.name)).toContain('Telegram Desktop');
@@ -43,6 +46,9 @@ describe('clientSearch', () => {
     expect(clientSearch(catalog, '笔记').map((i) => i.name)).toContain('Obsidian');
     expect(clientSearch(catalog, '流程图').map((i) => i.name)).toContain('draw.io Desktop');
     expect(clientSearch(catalog, 'drawio').map((i) => i.name)).toContain('draw.io Desktop');
+    expect(clientSearch(catalog, '文件对比').map((i) => i.name)).toContain('WinMerge');
+    expect(clientSearch(catalog, '网速').map((i) => i.name)).toContain('TrafficMonitor');
+    expect(clientSearch(catalog, '空格预览').map((i) => i.name)).toContain('QuickLook');
   });
 });
 

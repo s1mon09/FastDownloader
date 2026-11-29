@@ -183,6 +183,18 @@ export const SEARCH_ALIASES: Record<string, string> = {
   图表: 'draw.io desktop',
   drawio: 'draw.io desktop',
   diagram: 'draw.io desktop',
+  // 文件对比 / 快速预览 / 网速监控
+  文件对比: 'winmerge',
+  对比工具: 'winmerge',
+  合并工具: 'winmerge',
+  快速预览: 'quicklook',
+  空格预览: 'quicklook',
+  预览工具: 'quicklook',
+  网速: 'trafficmonitor',
+  网速监控: 'trafficmonitor',
+  流量监控: 'trafficmonitor',
+  网络监控: 'trafficmonitor',
+  任务栏网速: 'trafficmonitor',
 };
 
 /**

@@ -5696,5 +5696,96 @@
         "linux": "^drawio-amd64-.*\\.deb$"
       }
     }
+  },
+  {
+    "id": "quicklook-4.5.0",
+    "name": "QuickLook",
+    "description": "按下空格键即可快速预览图片、文档、视频、压缩包等文件的 Windows 工具，体验类似 macOS 的快速查看。",
+    "category": "system",
+    "version": "4.5.0",
+    "originalUrl": "https://github.com/QL-Win/QuickLook/releases/download/4.5.0/QuickLook-4.5.0.msi",
+    "mirrorUrl": "/download/quicklook-4.5.0",
+    "size": 94425456,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "QL-Win",
+    "homepage": "https://github.com/QL-Win/QuickLook",
+    "platformUrls": {
+      "windows": "https://github.com/QL-Win/QuickLook/releases/download/{version}/QuickLook-{version}.msi"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "QL-Win/QuickLook",
+      "assetMatch": {
+        "windows": "^QuickLook-.*\\.msi$"
+      }
+    }
+  },
+  {
+    "id": "winmerge-2.16.60.2",
+    "name": "WinMerge",
+    "description": "开源的文件与文件夹对比、合并工具，支持文本差异高亮、三方合并、目录同步与补丁生成。",
+    "category": "tool",
+    "version": "2.16.60.2",
+    "originalUrl": "https://github.com/WinMerge/winmerge/releases/download/v2.16.60.2/WinMerge-2.16.60.2-x64-Setup.exe",
+    "mirrorUrl": "/download/winmerge-2.16.60.2",
+    "size": 18728120,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "WinMerge Team",
+    "homepage": "https://winmerge.org/",
+    "platformUrls": {
+      "windows": "https://github.com/WinMerge/winmerge/releases/download/v{version}/WinMerge-{version}-x64-Setup.exe"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://github.com/WinMerge/winmerge/releases/download/v{version}/WinMerge-{version}-x64-Setup.exe",
+        "arm64": "https://github.com/WinMerge/winmerge/releases/download/v{version}/WinMerge-{version}-ARM64-Setup.exe"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "WinMerge/winmerge",
+      "assetMatch": {
+        "windows": "^WinMerge-[\\d.]+-x64-Setup\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "trafficmonitor-1.86",
+    "name": "TrafficMonitor",
+    "description": "轻量的 Windows 任务栏网速与硬件监控工具，实时显示上传/下载速度、CPU 与内存占用。",
+    "category": "system",
+    "version": "1.86",
+    "originalUrl": "https://github.com/zhongyang219/TrafficMonitor/releases/download/V1.86/TrafficMonitor_V1.86_x64.zip",
+    "mirrorUrl": "/download/trafficmonitor-1.86",
+    "size": 1471133,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "zhongyang219",
+    "homepage": "https://github.com/zhongyang219/TrafficMonitor",
+    "platformUrls": {
+      "windows": "https://github.com/zhongyang219/TrafficMonitor/releases/download/V{version}/TrafficMonitor_V{version}_x64.zip"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://github.com/zhongyang219/TrafficMonitor/releases/download/V{version}/TrafficMonitor_V{version}_x64.zip",
+        "arm64": "https://github.com/zhongyang219/TrafficMonitor/releases/download/V{version}/TrafficMonitor_V{version}_arm64ec.zip",
+        "x86": "https://github.com/zhongyang219/TrafficMonitor/releases/download/V{version}/TrafficMonitor_V{version}_x86.zip"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "zhongyang219/TrafficMonitor",
+      "assetMatch": {
+        "windows": "^TrafficMonitor_V[\\d.]+_x64\\.zip$"
+      }
+    }
   }
 ]
