@@ -178,9 +178,25 @@ const INTENT_WORDS_EN = new Set([
  * 两端共用，保证 "vs code" 被当作整体别名而非拆成 vs / code 两词，
  * 同时让「python下载」「python download」「下载 python」都能命中 Python。
  */
+/**
+ * 中文平台口语归一化
+ *
+ * 用户常用「电脑 / 苹果电脑 / mac 版」而不是 windows / macos。
+ * 统一替换成条目 platforms 字段里的英文值，关键词才能与平台字段匹配；
+ * 「苹果电脑」必须先于「电脑」处理，避免被误判成 Windows。
+ */
+function normalizePlatformWords(text: string): string {
+  return text
+    .replace(/苹果电脑|苹果|macos版|mac版/g, ' macos ')
+    .replace(/电脑版|电脑|windows版|win版|微软/g, ' windows ')
+    .replace(/乌班图|优麒麟|麒麟|统信|linux版/g, ' linux ');
+}
+
 export function parseKeywords(query: string): string[] {
   // 全角空格 / 不换行空格按普通空格处理（中文输入法下常见）
-  const raw = query.replace(/[\u3000\u00a0]/g, ' ').trim().toLowerCase();
+  const raw = normalizePlatformWords(query.replace(/[\u3000\u00a0]/g, ' ').trim().toLowerCase())
+    .replace(/\s+/g, ' ')
+    .trim();
   if (!raw) return [];
   if (SEARCH_ALIASES[raw]) return [raw];
 

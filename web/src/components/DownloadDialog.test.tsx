@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { SoftwareEntry } from '../types';
+import { testMirrorLatency } from '../api';
+import { clearLatencyCache } from '../mirrorLatency';
 import DownloadDialog from './DownloadDialog';
 
 vi.mock('../api', () => ({

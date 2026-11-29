@@ -25,6 +25,16 @@ describe('clientSearch', () => {
     expect(clientSearch(items, 'zzzzqqqq')).toEqual([]);
   });
 
+  it('中文平台口语归一后参与筛选（电脑 → windows，苹果电脑 → macos）', () => {
+    const catalog = [
+      { id: 'win-editor-1.0.0', name: 'WinEditor', category: 'editor', description: '视频剪辑 工具', platforms: ['windows'] },
+      { id: 'mac-editor-1.0.0', name: 'MacEditor', category: 'editor', description: '视频剪辑 工具', platforms: ['macos'] },
+    ] as unknown as SoftwareEntry[];
+    expect(clientSearch(catalog, '电脑 视频剪辑').map((i) => i.name)).toEqual(['WinEditor']);
+    expect(clientSearch(catalog, '苹果电脑 视频剪辑').map((i) => i.name)).toEqual(['MacEditor']);
+    expect(clientSearch(catalog, 'mac版 视频剪辑').map((i) => i.name)).toEqual(['MacEditor']);
+  });
+
   it('按用途/俗称能检索到对应软件（记事本、电报、硬件检测、启动盘）', () => {
     const catalog = [
       { id: 'notepad-plus-plus-8.9.8.1', name: 'Notepad++' },

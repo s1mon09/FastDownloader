@@ -124,14 +124,14 @@ export default function SoftwareDetailPage() {
     const cached = getPrerenderEntry();
     return cached && (cached.id === id || softwareSlug(cached.id) === id) ? cached : null;
   }, [id]);
-  const [software, setSoftware] = useState<SoftwareEntry | null>(null);
+  const [software, setSoftware] = useState<SoftwareEntry | null>(() => prerenderEntry);
   // 家族父条目（「多版本合一」条目）与其当前选中的成员 id；非家族时为 null
   const [family, setFamily] = useState<SoftwareEntry | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !prerenderEntry);
   const [error, setError] = useState<string | null>(null);
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
-  const [favorited, setFavorited] = useState(false);
+  const [favorited, setFavorited] = useState(() => prerenderEntry ? isFavorite(prerenderEntry.id) : false);
   // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
   const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
   const [related, setRelated] = useState<SoftwareEntry[]>([]);
@@ -151,7 +151,7 @@ export default function SoftwareDetailPage() {
       return;
     }
     let cancelled = false;
-    setLoading(true);
+    if (!prerenderEntry) setLoading(true);
     setError(null);
     getSoftwareById(id)
       .then((data) => {
@@ -189,7 +189,7 @@ export default function SoftwareDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, prerenderEntry]);
 
   useEffect(() => {
     const cleanup = fetchDetail();
@@ -337,7 +337,7 @@ export default function SoftwareDetailPage() {
 
   if (loading) return <DetailLoading info={prerenderEntry} />;
 
-  if (error || !software) {
+  if (!software) {
     return (
       <div className="state error">
         <div className="empty-mark">[404]</div>
@@ -350,6 +350,9 @@ export default function SoftwareDetailPage() {
     );
   }
 
+  const usingPrerenderFallback = Boolean(
+    error && prerenderEntry && (software.id === prerenderEntry.id || softwareSlug(software.id) === id),
+  );
   const theme = categoryTheme(software.category);
   const catStyle = {
     '--cat-color': theme.color,
@@ -432,6 +435,18 @@ export default function SoftwareDetailPage() {
           { n: 4, label: '校验文件完整性' },
         ]}
       />
+
+      {usingPrerenderFallback && (
+        <div className="detail-unavailable-notice" role="status">
+          <span className="detail-unavailable-icon" aria-hidden="true">!</span>
+          <div className="detail-unavailable-body">
+            <span className="detail-unavailable-title">当前显示预渲染内容</span>
+            <span className="detail-unavailable-text">
+              暂时无法连接目录服务，已保留本页预渲染的软件信息。你仍可查看下载入口与校验和；恢复网络后刷新页面即可获取最新版本。
+            </span>
+          </div>
+        </div>
+      )}
 
       {/* 软件信息卡 */}
       <section className="panel reveal detail-header-panel" style={{ ...catStyle, animationDelay: '60ms' }}>
