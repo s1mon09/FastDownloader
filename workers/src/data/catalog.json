@@ -7144,5 +7144,38 @@
         "linux": "^upscayl-[\\d.]+-linux\\.AppImage$"
       }
     }
+  },
+  {
+    "id": "openrgb",
+    "name": "OpenRGB",
+    "description": "开源 RGB 灯效统一控制工具，支持主板、内存、显卡、键盘、风扇等多品牌设备，无需安装各家厂商软件。",
+    "category": "tool",
+    "version": "1.1",
+    "releaseDate": "2026-10-16T23:12:34Z",
+    "originalUrl": "https://github.com/CalcProgrammer1/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_Windows_64_8e16de2.msi",
+    "mirrorUrl": "/download/openrgb",
+    "size": 23345664,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "CalcProgrammer1",
+    "homepage": "https://openrgb.org/",
+    "platformUrls": {
+      "windows": "https://github.com/CalcProgrammer1/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_Windows_64_8e16de2.msi",
+      "macos": "https://github.com/CalcProgrammer1/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_MacOS_Intel_8e16de2.zip",
+      "linux": "https://github.com/CalcProgrammer1/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_x86_64_8e16de2.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "CalcProgrammer1/OpenRGB",
+      "assetMatch": {
+        "windows": "^OpenRGB_[\\d.]+_Windows_64_[0-9a-f]+\\.msi$",
+        "macos": "^OpenRGB_[\\d.]+_MacOS_Intel_[0-9a-f]+\\.zip$",
+        "linux": "^OpenRGB_[\\d.]+_x86_64_[0-9a-f]+\\.AppImage$"
+      }
+    }
   }
 ]

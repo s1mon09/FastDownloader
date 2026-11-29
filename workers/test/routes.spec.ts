@@ -2487,6 +2487,55 @@ describe('json-api 平台资产选择 platformPick（无网络，stub fetch）',
       }),
     ).rejects.toThrow(/No item matched/);
   });
+
+  it('支持 pick.from 定位嵌套列表，并按数组下标取下载地址（Android Studio 结构）', async () => {
+    const where = { channel: '^(Release|Patch)$' };
+    stubJson({
+      content: {
+        item: [
+          {
+            channel: 'Canary',
+            version: '2026.3.1.4',
+            download: [{ link: 'https://cdn.example/canary-cros.deb' }],
+          },
+          {
+            channel: 'Patch',
+            version: '2026.2.2.11',
+            download: [
+              { link: 'https://cdn.example/patch-cros.deb' },
+              { link: 'https://cdn.example/patch-mac_arm.dmg' },
+              { link: 'https://cdn.example/patch-mac.dmg' },
+              { link: 'https://cdn.example/patch-win.exe' },
+              { link: 'https://cdn.example/patch-linux.tar.gz' },
+            ],
+          },
+        ],
+      },
+    });
+
+    const metadata = await fetchJsonApiMetadata(
+      'https://api.example/releases.json',
+      'version',
+      {} as Env,
+      { from: 'content.item', where },
+      undefined,
+      {
+        platformPicks: {
+          windows: { where, urlPath: 'download.3.link' },
+          macos: { where, urlPath: 'download.2.link' },
+          linux: { where, urlPath: 'download.4.link' },
+        },
+      },
+    );
+
+    // 跳过 Canary，取最新的 Release/Patch 条目
+    expect(metadata.version).toBe('2026.2.2.11');
+    expect(metadata.assetUrls).toEqual({
+      windows: 'https://cdn.example/patch-win.exe',
+      macos: 'https://cdn.example/patch-mac.dmg',
+      linux: 'https://cdn.example/patch-linux.tar.gz',
+    });
+  });
 });
 
 describe('redirect 跳转地址版本提取（无网络，stub fetch）', () => {

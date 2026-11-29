@@ -284,6 +284,20 @@ export const SEARCH_ALIASES: Record<string, string> = {
   launcher: 'flow launcher',
   spotlight: 'flow launcher',
   alfred: 'flow launcher',
+  // 图片放大 / 超分辨率
+  图片放大: 'upscayl',
+  放大图片: 'upscayl',
+  无损放大: 'upscayl',
+  图片增强: 'upscayl',
+  超分: 'upscayl',
+  upscaler: 'upscayl',
+  // RGB 灯效控制
+  灯控: 'openrgb',
+  灯效: 'openrgb',
+  rgb: 'openrgb',
+  键盘灯: 'openrgb',
+  主板灯: 'openrgb',
+  风扇灯: 'openrgb',
 };
 
 /**
