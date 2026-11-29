@@ -666,10 +666,10 @@
     "name": "Azul Zulu 21",
     "description": "Azul 出品的商业级 OpenJDK 发行版，多平台多架构覆盖，提供 LTS 长期支持，适合企业级应用。",
     "category": "language",
-    "version": "21.0.12.1",
-    "originalUrl": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-win_x64.zip",
+    "version": "21.0.13.1",
+    "originalUrl": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-win_x64.zip",
     "mirrorUrl": "/download/zulu-21.0.12.1",
-    "size": 210640739,
+    "size": 211168365,
     "sha256": "",
     "platforms": [
       "windows",
@@ -679,9 +679,9 @@
     "vendor": "Azul Systems",
     "homepage": "https://www.azul.com/downloads/",
     "platformUrls": {
-      "windows": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-win_x64.zip",
-      "macos": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-macosx_x64.tar.gz",
-      "linux": "https://cdn.azul.com/zulu/bin/zulu21.52.203-ca-jdk21.0.12.1-linux_x64.tar.gz"
+      "windows": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-win_x64.zip",
+      "macos": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-macosx_x64.tar.gz",
+      "linux": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-linux_x64.tar.gz"
     },
     "versionSync": {
       "type": "static"
