@@ -7177,5 +7177,125 @@
         "linux": "^OpenRGB_[\\d.]+_x86_64_[0-9a-f]+\\.AppImage$"
       }
     }
+  },
+  {
+    "id": "picgo",
+    "name": "PicGo",
+    "description": "开源图床客户端，支持 SM.MS、阿里云 OSS、腾讯云 COS、GitHub、S3 等常见图床，拖拽上传后自动复制 Markdown 链接。",
+    "category": "tool",
+    "version": "3.0.4",
+    "releaseDate": "2026-11-13T07:47:31Z",
+    "originalUrl": "https://github.com/Molunerfinn/PicGo/releases/download/v3.0.4/PicGo-3.0.4-x64.exe",
+    "mirrorUrl": "/download/picgo",
+    "size": 124975736,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Molunerfinn",
+    "homepage": "https://picgo.github.io/PicGo-Doc/",
+    "platformUrls": {
+      "windows": "https://github.com/Molunerfinn/PicGo/releases/download/v{version}/PicGo-{version}-x64.exe",
+      "macos": "https://github.com/Molunerfinn/PicGo/releases/download/v{version}/PicGo-{version}-x64.dmg",
+      "linux": "https://github.com/Molunerfinn/PicGo/releases/download/v{version}/PicGo-{version}-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Molunerfinn/PicGo",
+      "assetMatch": {
+        "windows": "^PicGo-[\\d.]+-x64\\.exe$",
+        "macos": "^PicGo-[\\d.]+-x64\\.dmg$",
+        "linux": "^PicGo-[\\d.]+-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "pot",
+    "name": "Pot",
+    "description": "跨平台划词翻译与 OCR 文字识别工具，支持离线词典和多家翻译接口，Windows / macOS / Linux 均可用。",
+    "category": "tool",
+    "version": "3.0.7",
+    "releaseDate": "2025-05-10T01:25:11Z",
+    "originalUrl": "https://github.com/pot-app/pot-desktop/releases/download/3.0.7/pot_3.0.7_x64-setup.exe",
+    "mirrorUrl": "/download/pot",
+    "size": 34105974,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Pot App",
+    "homepage": "https://pot-app.com/",
+    "platformUrls": {
+      "windows": "https://github.com/pot-app/pot-desktop/releases/download/{version}/pot_{version}_x64-setup.exe",
+      "macos": "https://github.com/pot-app/pot-desktop/releases/download/{version}/pot_{version}_x64.dmg",
+      "linux": "https://github.com/pot-app/pot-desktop/releases/download/{version}/pot_{version}_amd64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "pot-app/pot-desktop",
+      "assetMatch": {
+        "windows": "^pot_[\\d.]+_x64-setup\\.exe$",
+        "macos": "^pot_[\\d.]+_x64\\.dmg$",
+        "linux": "^pot_[\\d.]+_amd64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "rime-weasel",
+    "name": "Rime 小狼毫",
+    "description": "基于 Rime 引擎的 Windows 中文输入法，支持拼音、双拼、五笔等方案与自定义词库，完全离线、无广告。",
+    "category": "system",
+    "version": "0.17.4",
+    "releaseDate": "2025-06-04T04:49:33Z",
+    "originalUrl": "https://github.com/rime/weasel/releases/download/0.17.4/weasel-0.17.4.0-installer.exe",
+    "mirrorUrl": "/download/rime-weasel",
+    "size": 12431118,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Rime",
+    "homepage": "https://rime.im/",
+    "platformUrls": {
+      "windows": "https://github.com/rime/weasel/releases/download/{version}/weasel-{version}.0-installer.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "rime/weasel",
+      "assetMatch": {
+        "windows": "^weasel-[\\d.]+-installer\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "lively",
+    "name": "Lively Wallpaper",
+    "description": "开源动态壁纸工具，支持视频、网页、GIF 与 3D 应用作为桌面壁纸，可多屏显示并按前台程序自动暂停。",
+    "category": "tool",
+    "version": "2.2.1.0",
+    "releaseDate": "2025-09-18T15:14:39Z",
+    "originalUrl": "https://github.com/lively-community/lively/releases/download/v2.2.1.0/lively_setup_x86_full_v2210.exe",
+    "mirrorUrl": "/download/lively",
+    "size": 218063717,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Lively",
+    "homepage": "https://www.rocksdanister.com/lively/",
+    "platformUrls": {
+      "windows": "https://github.com/lively-community/lively/releases/download/v2.2.1.0/lively_setup_x86_full_v2210.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "lively-community/lively",
+      "assetMatch": {
+        "windows": "^lively_setup_x86_full_v\\d+\\.exe$"
+      }
+    }
   }
 ]

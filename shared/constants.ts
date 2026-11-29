@@ -298,6 +298,25 @@ export const SEARCH_ALIASES: Record<string, string> = {
   键盘灯: 'openrgb',
   主板灯: 'openrgb',
   风扇灯: 'openrgb',
+  // 图床 / 翻译 / 输入法 / 壁纸
+  图床: 'picgo',
+  图片上传: 'picgo',
+  翻译: 'pot',
+  划词翻译: 'pot',
+  文字识别: 'pot',
+  ocr: 'pot',
+  输入法: 'weasel',
+  小狼毫: 'weasel',
+  rime: 'weasel',
+  壁纸: 'lively',
+  动态壁纸: 'lively',
+  // 常用系统与运维意图
+  磁盘分析: 'windirstat',
+  ssh: 'putty',
+  sftp: 'filezilla',
+  ftp: 'filezilla',
+  建站: 'caddy',
+  网盘: 'rclone',
 };
 
 /**
