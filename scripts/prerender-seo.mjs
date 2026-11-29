@@ -17,7 +17,8 @@
  *
  * 运行：node scripts/prerender-seo.mjs（已挂在 web 的 build 脚本末尾）
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
 
@@ -478,6 +479,22 @@ const homepage = template.replace(
   `<script type="application/ld+json">\n${JSON.stringify(itemList, null, 2)}\n    </script>`,
 );
 writeFileSync(templatePath, homepage, 'utf-8');
+
+// Workbox 在预渲染前生成 SW；首页改写后必须同步 revision，否则离线导航仍会拿到旧壳。
+const serviceWorkerPath = join(distDir, 'sw.js');
+if (existsSync(serviceWorkerPath)) {
+  const serviceWorker = readFileSync(serviceWorkerPath, 'utf-8');
+  const revision = createHash('md5').update(homepage).digest('hex');
+  const entryPattern = /\{url:"index\.html",revision:"[^"]*"\}/;
+  if (!entryPattern.test(serviceWorker)) {
+    throw new Error('无法同步 Service Worker 首页缓存 revision');
+  }
+  writeFileSync(
+    serviceWorkerPath,
+    serviceWorker.replace(entryPattern, `{url:"index.html",revision:"${revision}"}`),
+    'utf-8',
+  );
+}
 
 // ---------- 4. 由 catalog 生成 sitemap.xml ----------
 
