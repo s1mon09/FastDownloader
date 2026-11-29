@@ -1604,7 +1604,7 @@
     "name": "Windsurf",
     "description": "Windsurf AI 驱动的代码编辑器，提供智能编程助手与代码补全功能。",
     "category": "editor",
-    "version": "1.0.0",
+    "version": "latest",
     "originalUrl": "https://windsurf.com/api/windsurf/download-redirect?build=win32-x64-user&isNext=false",
     "mirrorUrl": "/download/windsurf-1.0.0",
     "size": 100000000,
@@ -4190,10 +4190,10 @@
     "name": "LM Studio",
     "description": "在本地运行大语言模型的桌面应用，一键下载并管理开源模型。",
     "category": "ai",
-    "version": "0.4.25-1",
-    "originalUrl": "https://installers.lmstudio.ai/win32/x64/0.4.25-1/LM-Studio-0.4.25-1-x64.exe",
+    "version": "0.4.29-2",
+    "originalUrl": "https://installers.lmstudio.ai/win32/x64/0.4.29-2/LM-Studio-0.4.29-2-x64.exe",
     "mirrorUrl": "/download/lm-studio",
-    "size": 600000000,
+    "size": 654595456,
     "sha256": "",
     "platforms": [
       "windows",
@@ -4203,9 +4203,9 @@
     "vendor": "LM Studio",
     "homepage": "https://lmstudio.ai/",
     "platformUrls": {
-      "windows": "https://installers.lmstudio.ai/win32/x64/{version}/LM-Studio-{version}-x64.exe",
-      "macos": "https://installers.lmstudio.ai/darwin/arm64/{version}/LM-Studio-{version}-arm64.dmg",
-      "linux": "https://installers.lmstudio.ai/linux/x64/{version}/LM-Studio-{version}-x64.AppImage"
+      "windows": "https://installers.lmstudio.ai/win32/x64/0.4.29-2/LM-Studio-0.4.29-2-x64.exe",
+      "macos": "https://installers.lmstudio.ai/darwin/arm64/0.4.29-2/LM-Studio-0.4.29-2-arm64.dmg",
+      "linux": "https://installers.lmstudio.ai/linux/x64/0.4.29-2/LM-Studio-0.4.29-2-x64.AppImage"
     },
     "versionSync": {
       "type": "static"
@@ -4244,10 +4244,10 @@
     "name": "MobaXterm",
     "description": "Windows 全能终端工具，集成 SSH、X11、RDP、VNC 与文件传输。",
     "category": "network",
-    "version": "26.5",
-    "originalUrl": "https://download.mobatek.net/2652026082870834/MobaXterm_Installer_v26.5.zip",
+    "version": "26.6",
+    "originalUrl": "https://download.mobatek.net/2662026100713843/MobaXterm_Installer_v26.6.zip",
     "mirrorUrl": "/download/mobaxterm",
-    "size": 50000000,
+    "size": 45669657,
     "sha256": "",
     "platforms": [
       "windows"
@@ -4255,7 +4255,7 @@
     "vendor": "Mobatek",
     "homepage": "https://mobaxterm.mobatek.net/",
     "platformUrls": {
-      "windows": "https://download.mobatek.net/2652026082870834/MobaXterm_Installer_v26.5.zip"
+      "windows": "https://download.mobatek.net/2662026100713843/MobaXterm_Installer_v26.6.zip"
     },
     "versionSync": {
       "type": "static"
