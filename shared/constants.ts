@@ -174,6 +174,15 @@ export const SEARCH_ALIASES: Record<string, string> = {
   ppt: 'libreoffice',
   docx: 'libreoffice',
   xlsx: 'libreoffice',
+  // 流程图 / 图表
+  流程图: 'draw.io desktop',
+  思维导图: 'draw.io desktop',
+  架构图: 'draw.io desktop',
+  白板: 'draw.io desktop',
+  画图: 'draw.io desktop',
+  图表: 'draw.io desktop',
+  drawio: 'draw.io desktop',
+  diagram: 'draw.io desktop',
 };
 
 /**

@@ -5649,5 +5649,52 @@
       "regex": "href=\"(\\d+\\.\\d+\\.\\d+)/\"",
       "highest": true
     }
+  },
+  {
+    "id": "drawio-desktop-32.7.4",
+    "name": "draw.io Desktop",
+    "description": "开源免费的流程图与图表绘制工具桌面版，支持流程图、思维导图、UML、泳道图与架构图，可离线使用。",
+    "category": "tool",
+    "version": "32.7.4",
+    "originalUrl": "https://github.com/jgraph/drawio-desktop/releases/download/v32.7.4/draw.io-32.7.4-windows-installer.exe",
+    "mirrorUrl": "/download/drawio-desktop-32.7.4",
+    "size": 144178400,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "JGraph Ltd",
+    "homepage": "https://www.drawio.com/",
+    "platformUrls": {
+      "windows": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/draw.io-{version}-windows-installer.exe",
+      "macos": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/draw.io-universal-{version}.dmg",
+      "linux": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/drawio-amd64-{version}.deb"
+    },
+    "architectureUrls": {
+      "windows": {
+        "x64": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/draw.io-{version}-windows-installer.exe",
+        "arm64": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/draw.io-arm64-{version}-windows-arm64-installer.exe"
+      },
+      "macos": {
+        "universal": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/draw.io-universal-{version}.dmg",
+        "arm64": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/draw.io-arm64-{version}.dmg",
+        "x64": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/draw.io-x64-{version}.dmg"
+      },
+      "linux": {
+        "x64": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/drawio-amd64-{version}.deb",
+        "arm64": "https://github.com/jgraph/drawio-desktop/releases/download/v{version}/drawio-arm64-{version}.deb"
+      }
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "jgraph/drawio-desktop",
+      "assetMatch": {
+        "windows": "^draw\\.io-\\d+\\.\\d+\\.\\d+-windows-installer\\.exe$",
+        "macos": "^draw\\.io-universal-.*\\.dmg$",
+        "linux": "^drawio-amd64-.*\\.deb$"
+      }
+    }
   }
 ]

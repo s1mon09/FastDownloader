@@ -33,6 +33,7 @@ describe('clientSearch', () => {
       { id: 'gpu-z-2.72.0', name: 'GPU-Z' },
       { id: 'rufus-4.15', name: 'Rufus' },
       { id: 'obsidian', name: 'Obsidian' },
+      { id: 'drawio-desktop-32.7.4', name: 'draw.io Desktop' },
     ] as SoftwareEntry[];
     expect(clientSearch(catalog, '记事本').map((i) => i.name)).toContain('Notepad++');
     expect(clientSearch(catalog, '电报').map((i) => i.name)).toContain('Telegram Desktop');
@@ -40,6 +41,8 @@ describe('clientSearch', () => {
     expect(clientSearch(catalog, '显卡检测').map((i) => i.name)).toContain('GPU-Z');
     expect(clientSearch(catalog, '启动盘').map((i) => i.name)).toContain('Rufus');
     expect(clientSearch(catalog, '笔记').map((i) => i.name)).toContain('Obsidian');
+    expect(clientSearch(catalog, '流程图').map((i) => i.name)).toContain('draw.io Desktop');
+    expect(clientSearch(catalog, 'drawio').map((i) => i.name)).toContain('draw.io Desktop');
   });
 });
 
