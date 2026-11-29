@@ -31,6 +31,8 @@ const templatePath = join(distDir, 'index.html');
 const SITE = 'https://kodao.site';
 /** 后端 API 域名：真实下载入口在此（kodao.site/download/* 无对应页面，会落到 SPA 404） */
 const API = 'https://api.kodao.site';
+/** 构建日期：作为缺少发布时间的条目的 lastmod / dateModified 兜底 */
+const BUILD_DATE = new Date().toISOString().slice(0, 10);
 
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf-8'));
 const template = readFileSync(templatePath, 'utf-8');
@@ -229,6 +231,8 @@ function buildDetailPage(entry, canonical) {
         description: entry.description,
         url: canonical,
         downloadUrl: `${API}/download/${entry.id}`,
+        // 版本/同步时间作为内容更新时间，向搜索引擎提供比「构建时间」更真实的信号
+        dateModified: entry.releaseDate ?? entry.lastSyncedAt ?? BUILD_DATE,
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'CNY' },
       },
       {
@@ -371,18 +375,20 @@ const urlEntries = [
   })),
   ...catalog.map((entry) => ({
     loc: `${SITE}/software/${entry.id}/`,
+    // 每条软件用自身的发布时间/同步时间，避免所有页面共用构建日期而弱化新鲜度信号
+    lastmod: entry.releaseDate ?? entry.lastSyncedAt,
     changefreq: 'weekly',
     priority: '0.9',
   })),
 ];
-// lastmod 用构建日期：内容随每日版本同步更新，向爬虫提供明确的「新鲜度」信号
-const LAST_MOD = new Date().toISOString().slice(0, 10);
+// 缺少发布/同步时间的条目（静态维护、无 releaseDate）回退到构建日期
+const LAST_MOD = BUILD_DATE;
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urlEntries
   .map(
     (u) =>
-      `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${LAST_MOD}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
+      `  <url>\n    <loc>${u.loc}</loc>\n    <lastmod>${u.lastmod ?? LAST_MOD}</lastmod>\n    <changefreq>${u.changefreq}</changefreq>\n    <priority>${u.priority}</priority>\n  </url>`,
   )
   .join('\n')}
 </urlset>

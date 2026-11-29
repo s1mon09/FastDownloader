@@ -74,6 +74,10 @@ export function EmptyState({
   /** 存在筛选条件时提供一键清除入口 */
   onReset?: () => void;
 }) {
+  // 收录申请直达 GitHub Issue 表单：用户搜不到想要的软件时，可以交给维护者适配
+  const requestUrl = `https://github.com/s1mon09/FastDownloader/issues/new?template=software-request.yml${
+    query.trim() ? `&title=${encodeURIComponent(`[软件申请] ${query.trim()}`)}` : ''
+  }`;
   return (
     <div className="state">
       <div className="empty-mark">{'\u00d7'}</div>
@@ -101,11 +105,16 @@ export function EmptyState({
           </div>
         </div>
       )}
-      {onReset && (
-        <button className="btn btn-cyan" style={{ marginTop: 18 }} type="button" onClick={onReset}>
-          清除全部筛选
-        </button>
-      )}
+      <div className="empty-actions">
+        <a className="btn btn-ghost" href={requestUrl} target="_blank" rel="noreferrer">
+          没找到？申请收录这款软件
+        </a>
+        {onReset && (
+          <button className="btn btn-cyan" type="button" onClick={onReset}>
+            清除全部筛选
+          </button>
+        )}
+      </div>
     </div>
   );
 }

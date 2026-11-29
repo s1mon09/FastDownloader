@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { highlight, findSimilarSoftware } from './search';
+import { highlight, findSimilarSoftware, clientSearch } from './search';
 import type { SoftwareEntry } from './types';
 
 const items = [
@@ -7,7 +7,24 @@ const items = [
   { id: 'node-v24.18.0', name: 'Node.js' },
   { id: 'vscode-1.105.0', name: 'Visual Studio Code' },
   { id: 'git-2.51.0', name: 'Git' },
+  { id: 'wechat', name: 'WeChat' },
+  { id: 'bandizip', name: 'Bandizip' },
 ] as SoftwareEntry[];
+
+describe('clientSearch', () => {
+  it('拼写错误时直接回退到相近结果（pythn → Python）', () => {
+    expect(clientSearch(items, 'pythn').map((i) => i.name)).toEqual(['Python']);
+  });
+
+  it('支持中文拼音/俗称别名（weixin → WeChat，解压 → Bandizip）', () => {
+    expect(clientSearch(items, 'weixin').map((i) => i.name)).toContain('WeChat');
+    expect(clientSearch(items, '解压').map((i) => i.name)).toContain('Bandizip');
+  });
+
+  it('完全无关的查询仍返回空数组，交由空状态引导申请收录', () => {
+    expect(clientSearch(items, 'zzzzqqqq')).toEqual([]);
+  });
+});
 
 describe('findSimilarSoftware', () => {
   it('拼写有误时仍能推荐相近软件（pythn → Python）', () => {

@@ -8295,6 +8295,28 @@ mark.hl {
   justify-content: center;
 }
 
+/* 空结果操作区：申请收录 + 清除筛选并排，窄屏自动换行 */
+.empty-actions {
+  margin-top: 18px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+/* 目录标题旁的收录入口，保持低调不抢主操作 */
+.request-software-link {
+  font-size: var(--fs-xs);
+  color: var(--text-faint);
+  text-decoration: none;
+  border-bottom: 1px dashed var(--line);
+  white-space: nowrap;
+}
+.request-software-link:hover {
+  color: var(--neon-cyan);
+  border-bottom-color: var(--neon-cyan);
+}
+
 /* 失效反馈处理进度 */
 .status-reports {
   margin-top: var(--sp-4);
@@ -10800,6 +10822,13 @@ mark.hl {
   background: var(--bg-raised);
   border: 1px solid var(--line);
   border-radius: 999px;
+}
+.home-catalog-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex: 0 0 auto;
 }
 .home-status-wrap {
   margin-top: 34px;

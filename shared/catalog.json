@@ -195,7 +195,10 @@
       "openjdk16",
       "openjdk11",
       "openjdk8"
-    ]
+    ],
+    "versionSync": {
+      "type": "static"
+    }
   },
   {
     "id": "openjdk-25.0.3",
@@ -795,8 +798,8 @@
     "name": "ChromeDriver",
     "description": "Chrome 浏览器自动化驱动（Chrome for Testing 官方发布），供 Selenium 等框架控制 Chrome。注意：驱动主版本需与本机 Chrome 主版本一致。",
     "category": "tool",
-    "version": "154.0.8037.92",
-    "originalUrl": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/win64/chromedriver-win64.zip",
+    "version": "158.0.8127.88",
+    "originalUrl": "https://storage.googleapis.com/chrome-for-testing-public/158.0.8127.88/win64/chromedriver-win64.zip",
     "mirrorUrl": "/download/chromedriver-154.0.8037.92",
     "size": 9400000,
     "sha256": "",
@@ -808,12 +811,16 @@
     "vendor": "Google LLC (Chrome for Testing)",
     "homepage": "https://googlechromelabs.github.io/chrome-for-testing/",
     "platformUrls": {
-      "windows": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/win64/chromedriver-win64.zip",
-      "macos": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/mac-x64/chromedriver-mac-x64.zip",
-      "linux": "https://storage.googleapis.com/chrome-for-testing-public/154.0.8037.92/linux64/chromedriver-linux64.zip"
+      "windows": "https://storage.googleapis.com/chrome-for-testing-public/{version}/win64/chromedriver-win64.zip",
+      "macos": "https://storage.googleapis.com/chrome-for-testing-public/{version}/mac-x64/chromedriver-mac-x64.zip",
+      "linux": "https://storage.googleapis.com/chrome-for-testing-public/{version}/linux64/chromedriver-linux64.zip"
     },
     "versionSync": {
-      "type": "static"
+      "type": "json-api",
+      "url": "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json",
+      "jsonPath": {
+        "version": "channels.Stable.version"
+      }
     }
   },
   {
@@ -1131,8 +1138,8 @@
     "name": "PostgreSQL",
     "description": "PostgreSQL 功能强大的开源关系型数据库系统，支持复杂查询和扩展。",
     "category": "database",
-    "version": "16.1",
-    "originalUrl": "https://get.enterprisedb.com/postgresql/postgresql-16.1-1-windows-x64.exe",
+    "version": "19.0",
+    "originalUrl": "https://get.enterprisedb.com/postgresql/postgresql-19.0-1-windows-x64.exe",
     "mirrorUrl": "/download/postgresql-16.1",
     "size": 300000000,
     "sha256": "",
@@ -1149,7 +1156,10 @@
       "linux": "https://ftp.postgresql.org/pub/source/v{version}/postgresql-{version}.tar.gz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://ftp.postgresql.org/pub/source/",
+      "regex": "href=\"v(\\d+\\.\\d+(?:\\.\\d+)?)/\"",
+      "highest": true
     }
   },
   {
@@ -1540,8 +1550,8 @@
     "name": "Cursor",
     "description": "Cursor 基于 AI 的代码编辑器，内置智能代码生成与重构功能。",
     "category": "editor",
-    "version": "3.5",
-    "originalUrl": "https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/3.5",
+    "version": "3.32.10",
+    "originalUrl": "https://www.cursor.com/api/download?platform=win32-x64&releaseTrack=stable",
     "mirrorUrl": "/download/cursor-0.42.0",
     "size": 90000000,
     "sha256": "",
@@ -1553,12 +1563,16 @@
     "vendor": "Anysphere Inc.",
     "homepage": "https://www.cursor.com/",
     "platformUrls": {
-      "windows": "https://api2.cursor.sh/updates/download/golden/win32-x64-user/cursor/3.5",
-      "macos": "https://api2.cursor.sh/updates/download/golden/darwin-universal/cursor/3.5",
-      "linux": "https://api2.cursor.sh/updates/download/golden/linux-x64/cursor/3.5"
+      "windows": "https://www.cursor.com/api/download?platform=win32-x64&releaseTrack=stable",
+      "macos": "https://www.cursor.com/api/download?platform=darwin-universal&releaseTrack=stable",
+      "linux": "https://www.cursor.com/api/download?platform=linux-x64&releaseTrack=stable"
     },
     "versionSync": {
-      "type": "static"
+      "type": "json-api",
+      "url": "https://www.cursor.com/api/download?platform=win32-x64&releaseTrack=stable",
+      "jsonPath": {
+        "version": "version"
+      }
     }
   },
   {
@@ -1566,8 +1580,8 @@
     "name": "Sublime Text",
     "description": "Sublime Text 轻量级高性能代码编辑器，支持多光标编辑与丰富插件生态。",
     "category": "editor",
-    "version": "4.4169",
-    "originalUrl": "https://download.sublimetext.com/sublime_text_build_4169_x64_setup.exe",
+    "version": "4215",
+    "originalUrl": "https://download.sublimetext.com/sublime_text_build_4215_x64_setup.exe",
     "mirrorUrl": "/download/sublime-text-4.4169",
     "size": 20000000,
     "sha256": "",
@@ -1579,12 +1593,14 @@
     "vendor": "Sublime HQ Pty Ltd",
     "homepage": "https://www.sublimetext.com/",
     "platformUrls": {
-      "windows": "https://download.sublimetext.com/sublime_text_build_4169_x64_setup.exe",
-      "macos": "https://download.sublimetext.com/sublime_text_build_4169_mac.zip",
-      "linux": "https://download.sublimetext.com/sublime_text_build_4169_x64.tar.xz"
+      "windows": "https://download.sublimetext.com/sublime_text_build_{version}_x64_setup.exe",
+      "macos": "https://download.sublimetext.com/sublime_text_build_{version}_mac.zip",
+      "linux": "https://download.sublimetext.com/sublime_text_build_{version}_x64.tar.xz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://www.sublimetext.com/download",
+      "regex": "Build\\s*(\\d{4})"
     }
   },
   {
@@ -3704,7 +3720,10 @@
       "windows": "https://download.tortoisegit.org/tgit/{version}/TortoiseGit-{version}-64bit.msi"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://download.tortoisegit.org/tgit/",
+      "regex": "href=\"?(\\d+\\.\\d+\\.\\d+\\.\\d+)/?",
+      "highest": true
     }
   },
   {
@@ -3712,7 +3731,7 @@
     "name": "Android SDK Platform Tools",
     "description": "Google 官方 Android 平台工具（adb、fastboot 等），刷机、调试与投屏必备。",
     "category": "tool",
-    "version": "latest",
+    "version": "37.0.3",
     "originalUrl": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
     "mirrorUrl": "/download/android-platform-tools",
     "size": 8000000,
@@ -3730,7 +3749,9 @@
       "linux": "https://dl.google.com/android/repository/platform-tools-latest-linux.zip"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://dl.google.com/android/repository/repository2-3.xml",
+      "regex": "platform-tools_r(\\d+\\.\\d+\\.\\d+)"
     }
   },
   {
@@ -3762,7 +3783,7 @@
     "name": "FFmpeg",
     "description": "最强大的音视频处理命令行工具，广泛用于转码、剪辑与流媒体处理。",
     "category": "media",
-    "version": "latest",
+    "version": "9.1",
     "originalUrl": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
     "mirrorUrl": "/download/ffmpeg",
     "size": 130000000,
@@ -3778,7 +3799,9 @@
       "linux": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-linux64-gpl.tar.xz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://www.gyan.dev/ffmpeg/builds/release-version",
+      "regex": "^(\\d+\\.\\d+(?:\\.\\d+)?)"
     }
   },
   {
@@ -4132,8 +4155,8 @@
     "name": "FileZilla Client",
     "description": "经典开源 FTP/SFTP 传输客户端，注意避开带有捆绑推广的衍生安装包。",
     "category": "network",
-    "version": "3.71.1",
-    "originalUrl": "https://download.filezilla-project.org/client/FileZilla_3.71.1_win64_sponsored2-setup.exe",
+    "version": "3.72.1",
+    "originalUrl": "https://download.filezilla-project.org/client/FileZilla_3.72.1_win64_sponsored2-setup.exe",
     "mirrorUrl": "/download/filezilla",
     "size": 11000000,
     "sha256": "",
@@ -4146,7 +4169,9 @@
       "windows": "https://download.filezilla-project.org/client/FileZilla_{version}_win64_sponsored2-setup.exe"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://filezilla-project.org/download.php?type=client",
+      "regex": "FileZilla Client ([\\d.]+)"
     }
   },
   {
@@ -5057,10 +5082,12 @@
     "vendor": "CPUID",
     "homepage": "https://www.cpuid.com/softwares/hwmonitor.html",
     "platformUrls": {
-      "windows": "https://download.cpuid.com/hwmonitor/hwmonitor_1.68.zip"
+      "windows": "https://download.cpuid.com/hwmonitor/hwmonitor_{version}.zip"
     },
     "versionSync": {
-      "type": "static"
+      "type": "text",
+      "url": "https://www.cpuid.com/softwares/hwmonitor.html",
+      "regex": "HWMonitor\\s*(\\d+\\.\\d+(?:\\.\\d+)?)"
     },
     "historicalVersions": false
   },
@@ -5500,6 +5527,57 @@
       "assetMatch": {
         "windows": "^Flow-Launcher-Setup\\.exe$"
       }
+    }
+  },
+  {
+    "id": "wechat",
+    "name": "微信 (WeChat)",
+    "description": "腾讯官方微信 Windows / macOS 客户端，支持聊天、文件传输、视频通话与小程序，国内日常沟通必备。",
+    "category": "tool",
+    "version": "4.2.1",
+    "originalUrl": "https://dldir1v6.qq.com/weixin/Universal/Windows/WeChatWin_4.2.1.exe",
+    "mirrorUrl": "/download/wechat",
+    "size": 269963808,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "腾讯 (Tencent)",
+    "homepage": "https://weixin.qq.com/",
+    "platformUrls": {
+      "windows": "https://dldir1v6.qq.com/weixin/Universal/Windows/WeChatWin_{version}.exe",
+      "macos": "https://dldir1v6.qq.com/weixin/Universal/Mac/WeChatMac_{version}.dmg"
+    },
+    "versionSync": {
+      "type": "text",
+      "url": "https://weixin.qq.com/",
+      "regex": "WeChatWin_(\\d+\\.\\d+\\.\\d+)\\.exe"
+    }
+  },
+  {
+    "id": "bandizip",
+    "name": "Bandizip",
+    "description": "轻量好用的压缩解压工具，支持 ZIP、7Z、RAR 等格式与中文编码，Windows 装机常用。",
+    "category": "system",
+    "version": "7.47",
+    "originalUrl": "https://dl.bandisoft.com/bandizip/BANDIZIP-SETUP.EXE",
+    "mirrorUrl": "/download/bandizip",
+    "size": 6539936,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Bandisoft",
+    "homepage": "https://www.bandisoft.com/bandizip/",
+    "platformUrls": {
+      "windows": "https://dl.bandisoft.com/bandizip/BANDIZIP-SETUP.EXE"
+    },
+    "versionSync": {
+      "type": "text",
+      "url": "https://www.bandisoft.com/bandizip/",
+      "regex": "\"softwareVersion\"\\s*:\\s*\"v?([\\d.]+)\"",
+      "releaseDateRegex": "\"datePublished\"\\s*:\\s*\"([\\d-]+)\""
     }
   }
 ]

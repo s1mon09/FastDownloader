@@ -32,6 +32,10 @@ export function clientSearch(
     .filter((r): r is { item: SoftwareEntry; score: number } => r.score >= 0)
     .sort((a, b) => a.score - b.score);
 
+  // 搜索引擎式容错：完全没有命中时，按拼写相似度返回候选，
+  // 让「pythn」「gti」这类漏字/错拼也能直接出结果，而不是给一个空页面。
+  if (results.length === 0) return findSimilarSoftware(items, query, 8);
+
   return results.map((r) => r.item);
 }
 

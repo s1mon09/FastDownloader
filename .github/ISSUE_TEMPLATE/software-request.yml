@@ -1,0 +1,57 @@
+name: 软件收录申请
+description: 申请收录新软件或某个平台的安装包，维护者会评估自动版本同步与镜像下载的可行性
+title: "[软件申请] "
+labels: ["software-request"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈！请尽量填写官方下载页，便于确认版本来源与可自动同步性。
+  - type: input
+    id: software-name
+    attributes:
+      label: 软件名称
+      placeholder: 例如：微信 / Bandizip / 某个行业工具
+    validations:
+      required: true
+  - type: input
+    id: homepage
+    attributes:
+      label: 官网或官方下载页
+      placeholder: https://
+    validations:
+      required: true
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: 需要的平台
+      multiple: true
+      options:
+        - Windows
+        - macOS
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: purpose
+    attributes:
+      label: 用途与使用场景
+      description: 说明你用它做什么，便于判断收录优先级
+      placeholder: 我主要用它……
+    validations:
+      required: false
+  - type: textarea
+    id: version-source
+    attributes:
+      label: 版本号来源（可选）
+      description: 如果知道官网页面上哪里显示最新版本，或提供 GitHub Releases / JSON 接口地址，请写在这里
+      placeholder: 例如：下载页标题里显示版本号；或 https://api.github.com/repos/owner/repo/releases
+    validations:
+      required: false
+  - type: checkboxes
+    id: help-verify
+    attributes:
+      label: 是否愿意协助验证
+      options:
+        - label: 我可以帮忙验证下载链接与版本同步是否正常
+          required: false

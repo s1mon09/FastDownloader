@@ -818,7 +818,7 @@ export default function HomePage() {
             aria-autocomplete="list"
             aria-controls="sg-listbox"
             aria-activedescendant={activeOptionId}
-            placeholder="搜索软件名称、描述或厂商，例如 python / vscode / git ..."
+            placeholder="搜索软件名或用途：python / 微信 / weixin / 解压 ..."
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -983,13 +983,23 @@ export default function HomePage() {
           <h2>软件目录</h2>
           <p>按类别筛选，或直接搜索；可批量下载、查看校验信息和可用来源。</p>
         </div>
-        <span className="home-catalog-count">
-          {items.length > 0
-            ? visibleItems.length !== items.length
-              ? `筛选后 ${visibleItems.length} / 共 ${items.length} 款`
-              : `${items.length} 款软件`
-            : '正在加载目录…'}
-        </span>
+        <div className="home-catalog-side">
+          <span className="home-catalog-count">
+            {items.length > 0
+              ? visibleItems.length !== items.length
+                ? `筛选后 ${visibleItems.length} / 共 ${items.length} 款`
+                : `${items.length} 款软件`
+              : '正在加载目录…'}
+          </span>
+          <a
+            className="request-software-link"
+            href="https://github.com/s1mon09/FastDownloader/issues/new?template=software-request.yml"
+            target="_blank"
+            rel="noreferrer"
+          >
+            没找到想要的软件？申请收录 →
+          </a>
+        </div>
       </div>
 
       {/* 两栏布局：左侧分类侧栏 + 右侧结果区 */}
