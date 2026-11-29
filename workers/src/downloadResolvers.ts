@@ -27,7 +27,12 @@ const GPUZ_PAGE = 'https://www.techpowerup.com/download/techpowerup-gpu-z/';
 const TECH_POWER_UP_FILE_URL = /^https:\/\/us\d+-dl\.techpowerup\.com\/files\/[^/]+\/\d+\//;
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const DEFAULT_TIMEOUT_MS = 8000;
+/** 单次解析的总时间预算：页面 + 服务器列表 + 镜像选择共用一个截止时间 */
+const DEFAULT_TIMEOUT_MS = 12000;
+/** 单个请求最长等待时间，避免一次慢响应吃光全部预算 */
+const MAX_REQUEST_MS = 6000;
+/** 预算耗尽时仍允许的最小尝试时间 */
+const MIN_REQUEST_MS = 1500;
 
 const resolveCache = new Map<string, { url: string; exp: number }>();
 
@@ -41,9 +46,10 @@ export function isTechPowerUpFileHost(host: string): boolean {
   return /^us\d+-dl\.techpowerup\.com$/.test(host);
 }
 
-function withTimeout(deps: ResolverDeps): { signal: AbortSignal; done: () => void } {
+function withTimeout(deadline: number, now: () => number): { signal: AbortSignal; done: () => void } {
+  const remaining = Math.min(MAX_REQUEST_MS, Math.max(MIN_REQUEST_MS, deadline - now()));
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), remaining);
   return { signal: controller.signal, done: () => clearTimeout(timer) };
 }
 
@@ -83,8 +89,11 @@ export async function resolveTechPowerUpGpuZ(
   if (cached && cached.exp > now) return cached.url;
 
   const fetchImpl = deps.fetchImpl ?? fetch;
+  const nowFn = deps.now ?? Date.now;
+  const deadline = now + (deps.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const request = async (url: string, init: RequestInit): Promise<Response | null> => {
-    const { signal, done } = withTimeout(deps);
+    if (nowFn() >= deadline) return null;
+    const { signal, done } = withTimeout(deadline, nowFn);
     try {
       return await fetchImpl(url, {
         ...init,
