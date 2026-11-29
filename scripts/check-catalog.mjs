@@ -607,8 +607,12 @@ const allLinkResults = [...linkResults, ...resolverResults];
 const broken = allLinkResults.filter((r) => r.verdict === 'broken');
 const unknown = allLinkResults.filter((r) => r.verdict === 'unknown');
 const ok = allLinkResults.filter((r) => r.verdict === 'ok');
-const staticEntries = catalog.filter((e) => !e.versionSync || e.versionSync.type === 'static');
-const syncedEntries = catalog.length - staticEntries.length;
+// 在线工具没有安装包与版本源，单列统计，避免混进「static 条目需人工维护」清单
+const webToolEntries = catalog.filter((e) => e.webTool);
+const staticEntries = catalog.filter(
+  (e) => !e.webTool && (!e.versionSync || e.versionSync.type === 'static'),
+);
+const syncedEntries = catalog.filter((e) => e.versionSync && e.versionSync.type !== 'static').length;
 const drift = versionResults.filter((r) => r.drift === 'behind' || r.drift === 'ahead');
 const sourceFailures = versionResults.filter((r) => r.error);
 const assetIssues = versionResults.filter((r) => Array.isArray(r.assetMissing) && r.assetMissing.length > 0);
@@ -620,6 +624,8 @@ const report = {
     autoSync: syncedEntries,
     static: staticEntries.length,
     staticIds: staticEntries.map((e) => e.id),
+    webTools: webToolEntries.length,
+    webToolIds: webToolEntries.map((e) => e.id),
     sharedConsistent: consistency.ok,
   },
   links: {
@@ -648,7 +654,7 @@ const report = {
 if (JSON_OUT) {
   console.log(JSON.stringify(report, null, 2));
 } else {
-  console.log(`[catalog-check] 目录 ${catalog.length} 条：自动同步 ${syncedEntries} 条，static ${staticEntries.length} 条`);
+  console.log(`[catalog-check] 目录 ${catalog.length} 条：自动同步 ${syncedEntries} 条，static ${staticEntries.length} 条，在线工具 ${webToolEntries.length} 条`);
   console.log(`[catalog-check] 下载链接 ${allLinkResults.length} 个：ok ${ok.length}，unknown ${unknown.length}，broken ${broken.length}`);
   if (resolverResults.length > 0) {
     console.log(`[catalog-check] 运行时解析条目 ${resolverResults.length} 个：${resolverResults.map((r) => `${r.id}=${r.verdict}`).join(', ')}`);
