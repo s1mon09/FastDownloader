@@ -6727,5 +6727,74 @@
         "macos": "^mpv-v[\\d.]+-macos-\\d+-arm\\.zip$"
       }
     }
+  },
+  {
+    "id": "feishu-8.8.7",
+    "name": "飞书",
+    "description": "字节跳动出品的企业协作平台，集成即时消息、云文档、日历、视频会议与审批，支持多端同步。",
+    "category": "office",
+    "version": "8.8.7",
+    "releaseDate": "2026-11-25",
+    "originalUrl": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/540b9346/Feishu-win32_x64-8.8.7-signed.exe",
+    "mirrorUrl": "/download/feishu-8.8.7",
+    "size": 514890128,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "字节跳动（ByteDance）",
+    "homepage": "https://www.feishu.cn/",
+    "platformUrls": {
+      "windows": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/540b9346/Feishu-win32_x64-8.8.7-signed.exe",
+      "macos": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/3fa8fa84/Feishu-darwin_arm64-8.8.7-signed.dmg",
+      "linux": "https://sf3-cn.feishucdn.com/obj/ee-appcenter/fc38d53a/Feishu-linux_x64-7.72.23.deb"
+    },
+    "versionSync": {
+      "type": "html-assets",
+      "url": "https://www.feishu.cn/api/downloads",
+      "versionRegex": "\"Windows@V([\\d.]+)\"",
+      "assets": {
+        "windows": {
+          "regex": "https://sf3-cn\\.feishucdn\\.com/[^\"]*Feishu-win32_x64-[\\d.]+-signed\\.exe"
+        },
+        "macos": {
+          "regex": "https://sf3-cn\\.feishucdn\\.com/[^\"]*Feishu-darwin_arm64-[\\d.]+-signed\\.dmg"
+        },
+        "linux": {
+          "regex": "https://sf3-cn\\.feishucdn\\.com/[^\"]*Feishu-linux_x64-[\\d.]+\\.deb"
+        }
+      }
+    }
+  },
+  {
+    "id": "dingtalk-8.2.0.260119001",
+    "name": "钉钉",
+    "description": "阿里巴巴出品的企业协同办公平台，支持即时通讯、视频会议、考勤审批、云文档与低代码应用。",
+    "category": "office",
+    "version": "8.2.0.260119001",
+    "originalUrl": "https://dtapp-cast.dingtalk.com/202908242023/4090273bee39319286ee77436ca0b845/dingtalk-desktop/win_installer/Release/DingTalk_v8.2.0.260119001.exe",
+    "mirrorUrl": "/download/dingtalk-8.2.0.260119001",
+    "size": 460186048,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "阿里巴巴（Alibaba）",
+    "homepage": "https://www.dingtalk.com/",
+    "platformUrls": {
+      "windows": "https://dtapp-cast.dingtalk.com/202908242023/4090273bee39319286ee77436ca0b845/dingtalk-desktop/win_installer/Release/DingTalk_v8.2.0.260119001.exe"
+    },
+    "versionSync": {
+      "type": "html-assets",
+      "url": "https://www.dingtalk.com/download",
+      "versionRegex": "DingTalk_v([\\d.]+)\\.exe",
+      "assets": {
+        "windows": {
+          "regex": "https://[^\"']*DingTalk_v[\\d.]+\\.exe"
+        }
+      }
+    }
   }
 ]

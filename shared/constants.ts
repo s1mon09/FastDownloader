@@ -191,6 +191,12 @@ export const SEARCH_ALIASES: Record<string, string> = {
   onlyoffice: 'onlyoffice',
   在线办公: 'onlyoffice',
   协同办公: 'onlyoffice',
+  飞书: 'feishu',
+  lark: 'feishu',
+  feishu: 'feishu',
+  钉钉: 'dingtalk',
+  dingtalk: 'dingtalk',
+  阿里办公: 'dingtalk',
   // 电子书 / 学习记忆 / 大纲笔记
   电子书: 'calibre',
   电子书管理: 'calibre',
