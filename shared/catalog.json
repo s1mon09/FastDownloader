@@ -5397,11 +5397,11 @@
     "name": "LocalSend",
     "description": "开源局域网文件互传工具，同一 Wi-Fi 下的手机、平板与电脑可直接互发文件，无需联网或云端中转，跨 Windows / macOS / Linux / Android / iOS。",
     "category": "network",
-    "version": "1.18.2",
-    "releaseDate": "2026-08-21T14:02:01Z",
-    "originalUrl": "https://github.com/localsend/localsend/releases/download/v1.18.2/LocalSend-1.18.2-windows-x86-64.exe",
+    "version": "1.19.0",
+    "releaseDate": "2026-11-23T17:51:05Z",
+    "originalUrl": "https://github.com/localsend/localsend/releases/download/v1.19.0/LocalSend-1.19.0-windows-x86-64.exe",
     "mirrorUrl": "/download/localsend",
-    "size": 19901144,
+    "size": 19907936,
     "sha256": "",
     "platforms": [
       "windows",
@@ -7109,6 +7109,39 @@
       "repo": "lwouis/alt-tab-macos",
       "assetMatch": {
         "macos": "^AltTab-[\\d.]+\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "upscayl",
+    "name": "Upscayl",
+    "description": "开源 AI 图片放大工具，基于 Real-ESRGAN 等模型在本地提升图片分辨率，支持批量处理，无需上传图片。",
+    "category": "media",
+    "version": "2.15.0",
+    "releaseDate": "2024-12-25T16:52:59Z",
+    "originalUrl": "https://github.com/upscayl/upscayl/releases/download/v2.15.0/upscayl-2.15.0-win.exe",
+    "mirrorUrl": "/download/upscayl",
+    "size": 260912662,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Upscayl",
+    "homepage": "https://upscayl.org/",
+    "platformUrls": {
+      "windows": "https://github.com/upscayl/upscayl/releases/download/v{version}/upscayl-{version}-win.exe",
+      "macos": "https://github.com/upscayl/upscayl/releases/download/v{version}/upscayl-{version}-mac.dmg",
+      "linux": "https://github.com/upscayl/upscayl/releases/download/v{version}/upscayl-{version}-linux.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "upscayl/upscayl",
+      "assetMatch": {
+        "windows": "^upscayl-[\\d.]+-win\\.exe$",
+        "macos": "^upscayl-[\\d.]+-mac\\.dmg$",
+        "linux": "^upscayl-[\\d.]+-linux\\.AppImage$"
       }
     }
   }
