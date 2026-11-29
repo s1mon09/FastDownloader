@@ -6796,5 +6796,275 @@
         }
       }
     }
+  },
+  {
+    "id": "translucenttb-2026.4",
+    "name": "TranslucentTB",
+    "description": "让 Windows 10/11 任务栏透明或亚克力的轻量工具，支持多种动态效果，占用极低。",
+    "category": "system",
+    "version": "2026.4",
+    "originalUrl": "https://github.com/TranslucentTB/TranslucentTB/releases/download/2026.4/TranslucentTB-portable-x64.zip",
+    "mirrorUrl": "/download/translucenttb-2026.4",
+    "size": 1814061,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "TranslucentTB",
+    "homepage": "https://github.com/TranslucentTB/TranslucentTB",
+    "platformUrls": {
+      "windows": "https://github.com/TranslucentTB/TranslucentTB/releases/download/2026.4/TranslucentTB-portable-x64.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "TranslucentTB/TranslucentTB",
+      "assetMatch": {
+        "windows": "^TranslucentTB-portable-x64\\.zip$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "everythingtoolbar-3.5.1",
+    "name": "EverythingToolbar",
+    "description": "把 Everything 的文件搜索整合进 Windows 任务栏搜索框，毫秒级定位本机文件（需先安装 Everything）。",
+    "category": "system",
+    "version": "3.5.1",
+    "originalUrl": "https://github.com/srwi/EverythingToolbar/releases/download/3.5.1/EverythingToolbar-3.5.1-x64.exe",
+    "mirrorUrl": "/download/everythingtoolbar-3.5.1",
+    "size": 18961536,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Stephan Rumswinkel",
+    "homepage": "https://github.com/srwi/EverythingToolbar",
+    "platformUrls": {
+      "windows": "https://github.com/srwi/EverythingToolbar/releases/download/3.5.1/EverythingToolbar-3.5.1-x64.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "srwi/EverythingToolbar",
+      "assetMatch": {
+        "windows": "^EverythingToolbar-[\\d.]+-x64\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "ditto-3.25.113.0",
+    "name": "Ditto",
+    "description": "开源剪贴板管理器，保存复制历史，支持搜索、固定常用片段与多设备同步。",
+    "category": "system",
+    "version": "3.25.113.0",
+    "originalUrl": "https://github.com/sabrogden/Ditto/releases/download/3.25.113.0/DittoSetup_3_25_113_0.exe",
+    "mirrorUrl": "/download/ditto-3.25.113.0",
+    "size": 5773896,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Scott Brogden",
+    "homepage": "https://ditto-cp.sourceforge.io/",
+    "platformUrls": {
+      "windows": "https://github.com/sabrogden/Ditto/releases/download/3.25.113.0/DittoSetup_3_25_113_0.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "sabrogden/Ditto",
+      "assetMatch": {
+        "windows": "^DittoSetup_.*\\.exe$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "peazip-11.4.0",
+    "name": "PeaZip",
+    "description": "开源压缩解压工具，支持 7z、ZIP、RAR 等 180 多种格式，可加密与分卷压缩。",
+    "category": "tool",
+    "version": "11.4.0",
+    "originalUrl": "https://github.com/peazip/PeaZip/releases/download/11.4.0/peazip-11.4.0.WIN64.exe",
+    "mirrorUrl": "/download/peazip-11.4.0",
+    "size": 11426050,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Giorgio Tani",
+    "homepage": "https://peazip.github.io/",
+    "platformUrls": {
+      "windows": "https://github.com/peazip/PeaZip/releases/download/11.4.0/peazip-11.4.0.WIN64.exe",
+      "macos": "https://github.com/peazip/PeaZip/releases/download/11.4.0/peazip-11.4.0.DARWIN.aarch64.dmg",
+      "linux": "https://github.com/peazip/PeaZip/releases/download/11.4.0/peazip_11.4.0.LINUX.Qt6-1_amd64.deb"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "peazip/PeaZip",
+      "assetMatch": {
+        "windows": "^peazip-[\\d.]+\\.WIN64\\.exe$",
+        "macos": "^peazip-[\\d.]+\\.DARWIN\\.aarch64\\.dmg$",
+        "linux": "^peazip_[\\d.]+\\.LINUX\\.Qt6-1_amd64\\.deb$"
+      }
+    }
+  },
+  {
+    "id": "iina-1.5.2",
+    "name": "IINA",
+    "description": "macOS 原生现代视频播放器，基于 mpv，支持硬件解码、画中画与在线字幕。",
+    "category": "media",
+    "version": "1.5.2",
+    "originalUrl": "https://github.com/iina/iina/releases/download/v1.5.2/IINA.v1.5.2.dmg",
+    "mirrorUrl": "/download/iina-1.5.2",
+    "size": 112444318,
+    "sha256": "",
+    "platforms": [
+      "macos"
+    ],
+    "vendor": "IINA",
+    "homepage": "https://iina.io/",
+    "platformUrls": {
+      "macos": "https://github.com/iina/iina/releases/download/v1.5.2/IINA.v1.5.2.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "iina/iina",
+      "assetMatch": {
+        "macos": "^IINA\\.v?[\\d.]+\\.dmg$"
+      }
+    }
+  },
+  {
+    "id": "rectangle-2.0.5",
+    "name": "Rectangle",
+    "description": "macOS 窗口管理工具，用快捷键把窗口快速吸附为左右半屏、四分之一屏等布局。",
+    "category": "system",
+    "version": "2.0.5",
+    "originalUrl": "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg",
+    "mirrorUrl": "/download/rectangle-2.0.5",
+    "size": 4940143,
+    "sha256": "",
+    "platforms": [
+      "macos"
+    ],
+    "vendor": "Ryan Hanson",
+    "homepage": "https://rectangleapp.com/",
+    "platformUrls": {
+      "macos": "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "rxhanson/Rectangle",
+      "assetMatch": {
+        "macos": "^Rectangle[\\d.]+\\.dmg$"
+      }
+    }
+  },
+  {
+    "id": "keka-1.6.8",
+    "name": "Keka",
+    "description": "macOS 压缩解压工具，支持 7z、ZIP、RAR 等格式，可设置密码与分卷压缩。",
+    "category": "tool",
+    "version": "1.6.8",
+    "originalUrl": "https://github.com/aonez/Keka/releases/download/v1.6.8/Keka-1.6.8.dmg",
+    "mirrorUrl": "/download/keka-1.6.8",
+    "size": 34392393,
+    "sha256": "",
+    "platforms": [
+      "macos"
+    ],
+    "vendor": "aonez",
+    "homepage": "https://www.keka.io/",
+    "platformUrls": {
+      "macos": "https://github.com/aonez/Keka/releases/download/v1.6.8/Keka-1.6.8.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "aonez/Keka",
+      "assetMatch": {
+        "macos": "^Keka-[\\d.]+\\.dmg$"
+      }
+    }
+  },
+  {
+    "id": "stats-3.1.2",
+    "name": "Stats",
+    "description": "macOS 菜单栏系统监控工具，实时查看 CPU、内存、磁盘、网络与温度。",
+    "category": "system",
+    "version": "3.1.2",
+    "originalUrl": "https://github.com/exelban/stats/releases/download/v3.1.2/Stats.dmg",
+    "mirrorUrl": "/download/stats-3.1.2",
+    "size": 8762918,
+    "sha256": "",
+    "platforms": [
+      "macos"
+    ],
+    "vendor": "exelban",
+    "homepage": "https://github.com/exelban/stats",
+    "platformUrls": {
+      "macos": "https://github.com/exelban/stats/releases/download/v3.1.2/Stats.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "exelban/stats",
+      "assetMatch": {
+        "macos": "^Stats\\.dmg$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "maccy-2.8.0",
+    "name": "Maccy",
+    "description": "macOS 轻量剪贴板历史工具，快捷键呼出搜索并粘贴历史复制内容。",
+    "category": "system",
+    "version": "2.8.0",
+    "originalUrl": "https://github.com/p0deje/Maccy/releases/download/2.8.0/Maccy.app.zip",
+    "mirrorUrl": "/download/maccy-2.8.0",
+    "size": 5288775,
+    "sha256": "",
+    "platforms": [
+      "macos"
+    ],
+    "vendor": "P0deje",
+    "homepage": "https://maccy.app/",
+    "platformUrls": {
+      "macos": "https://github.com/p0deje/Maccy/releases/download/2.8.0/Maccy.app.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "p0deje/Maccy",
+      "assetMatch": {
+        "macos": "^Maccy\\.app\\.zip$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "alttab-11.10.2",
+    "name": "AltTab",
+    "description": "macOS 窗口切换增强工具，提供类似 Windows 的 Alt+Tab 缩略图切换体验。",
+    "category": "system",
+    "version": "11.10.2",
+    "originalUrl": "https://github.com/lwouis/alt-tab-macos/releases/download/v11.10.2/AltTab-11.10.2.zip",
+    "mirrorUrl": "/download/alttab-11.10.2",
+    "size": 4885500,
+    "sha256": "",
+    "platforms": [
+      "macos"
+    ],
+    "vendor": "lwouis",
+    "homepage": "https://alt-tab-macos.netlify.app/",
+    "platformUrls": {
+      "macos": "https://github.com/lwouis/alt-tab-macos/releases/download/v11.10.2/AltTab-11.10.2.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "lwouis/alt-tab-macos",
+      "assetMatch": {
+        "macos": "^AltTab-[\\d.]+\\.zip$"
+      }
+    }
   }
 ]

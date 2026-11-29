@@ -383,7 +383,14 @@ for (const meta of CATEGORY_META) {
       bodyHtml: categoryBodyHtml(meta, entries),
     }),
   );
-  categoryPages.push({ loc: canonical, changefreq: 'weekly', priority: '0.8' });
+  // 分类页 lastmod 取该分类内最新版本时间，向搜索引擎提供真实的内容新鲜度信号
+  const lastmod =
+    entries
+      .map((entry) => entry.releaseDate ?? entry.lastSyncedAt)
+      .filter(Boolean)
+      .sort()
+      .at(-1) ?? BUILD_DATE;
+  categoryPages.push({ loc: canonical, lastmod, changefreq: 'weekly', priority: '0.8' });
   categoryCount++;
 }
 
@@ -474,8 +481,16 @@ writeFileSync(templatePath, homepage, 'utf-8');
 
 // ---------- 4. 由 catalog 生成 sitemap.xml ----------
 
+// 首页 lastmod 取全站最新版本时间，避免首页永远显示构建日期而弱化新鲜度
+const latestCatalogDate =
+  catalog
+    .map((entry) => entry.releaseDate ?? entry.lastSyncedAt)
+    .filter(Boolean)
+    .sort()
+    .at(-1) ?? BUILD_DATE;
+
 const urlEntries = [
-  { loc: `${SITE}/`, changefreq: 'daily', priority: '1.0' },
+  { loc: `${SITE}/`, lastmod: latestCatalogDate, changefreq: 'daily', priority: '1.0' },
   ...categoryPages,
   ...STATIC_ROUTES.filter((r) => !r.noindex).map((r) => ({
     loc: `${SITE}${r.path}`,
