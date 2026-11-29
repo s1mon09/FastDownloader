@@ -720,9 +720,23 @@ export function matchAssetUrls(
  *   "<hash>"                        （纯摘要）
  *   "SHA256 (<file>) = <hash>"      （OpenSSL 风格）
  */
-export function parseChecksumFile(content: string): string | null {
+export function parseChecksumFile(content: string, targetName?: string): string | null {
   const text = content.trim();
   if (!text) return null;
+  // 多文件清单（SHA256SUMS.txt / .checksums.sha256）：只取目标文件所在行，
+  // 避免把清单里第一个哈希错挂到当前平台。
+  if (targetName) {
+    const target = targetName.toLowerCase();
+    for (const line of text.split(/\r?\n/)) {
+      if (!line.toLowerCase().includes(target)) continue;
+      const openssl = /SHA256\s*\([^)]*\)\s*=\s*([a-fA-F0-9]{64})/i.exec(line);
+      if (openssl) return openssl[1].toLowerCase();
+      const hex = /(?:^|[^a-fA-F0-9])([a-fA-F0-9]{64})(?:[^a-fA-F0-9]|$)/.exec(line);
+      if (hex) return hex[1].toLowerCase();
+    }
+    // 指定了文件却匹配不到：宁可没有校验和，也不返回错误摘要
+    return null;
+  }
   // OpenSSL 风格：SHA256 (file) = <hash>
   const openssl = /SHA256\s*\([^)]*\)\s*=\s*([a-fA-F0-9]{64})/.exec(text);
   if (openssl) return openssl[1].toLowerCase();
@@ -741,6 +755,7 @@ export async function fetchChecksums(
   assets: Array<{ name: string; browser_download_url: string }>,
   checksumMatch: { windows?: string; macos?: string; linux?: string },
   env: Env,
+  assetNames: Partial<Record<'windows' | 'macos' | 'linux', string>> = {},
 ): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
   const result: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
   await Promise.all(
@@ -757,7 +772,7 @@ export async function fetchChecksums(
       if (!hit) return;
       try {
         const resp = await fetchWithTimeout(hit.browser_download_url, env, 5000);
-        const hash = parseChecksumFile(await resp.text());
+        const hash = parseChecksumFile(await resp.text(), assetNames[plat]);
         if (hash) result[plat] = hash;
       } catch {
         // 单个校验和文件拉取失败：静默跳过，不阻断版本同步
@@ -1049,13 +1064,20 @@ async function fetchGitHubLatest(
     }
   }
   let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
+  // 各平台二进制资产名：多文件校验和清单需要按文件名挑出对应哈希
+  const nameByUrl = new Map(assets.map((asset) => [asset.browser_download_url, asset.name]));
+  const platformAssetNames: Partial<Record<'windows' | 'macos' | 'linux', string>> = {
+    windows: assetUrls?.windows ? nameByUrl.get(assetUrls.windows) : undefined,
+    macos: assetUrls?.macos ? nameByUrl.get(assetUrls.macos) : undefined,
+    linux: assetUrls?.linux ? nameByUrl.get(assetUrls.linux) : undefined,
+  };
   if (checksumMatch) {
-    checksums = await fetchChecksums(assets, checksumMatch, env);
+    checksums = await fetchChecksums(assets, checksumMatch, env, platformAssetNames);
   } else {
     // 未显式配置时自动推断：先找同名 .sha256，再找全局校验和清单
     const inferred = inferChecksumMatch(assets, assetUrls);
     checksums = inferred
-      ? await fetchChecksums(assets, inferred, env)
+      ? await fetchChecksums(assets, inferred, env, platformAssetNames)
       : await fetchGlobalChecksums(assets, assetUrls, env);
   }
   let version = data.tag_name;

@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env, VersionSync } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchHtmlAssetMetadata, fetchRedirectMetadata, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksums, fetchChecksumsFromText, fetchChecksumsFromJson, fetchHtmlAssetMetadata, fetchRedirectMetadata, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -1616,6 +1616,17 @@ describe('校验和文件解析 parseChecksumFile', () => {
     expect(parseChecksumFile('not a checksum')).toBeNull();
     expect(parseChecksumFile('')).toBeNull();
   });
+
+  it('多文件清单按目标文件名取对应哈希', () => {
+    const other = 'b'.repeat(64);
+    const text = `${other}  Dopamine-3.0.12-arm.dmg\n${H}  Dopamine-3.0.12.exe\n`;
+    expect(parseChecksumFile(text, 'Dopamine-3.0.12.exe')).toBe(H);
+    expect(parseChecksumFile(text, 'Dopamine-3.0.12-arm.dmg')).toBe(other);
+  });
+
+  it('目标文件不在清单中时返回 null，避免错配其他平台的哈希', () => {
+    expect(parseChecksumFile(`${H}  other.zip`, 'target.zip')).toBeNull();
+  });
 });
 
 describe('校验和来源解析（无网络，stub fetch）', () => {
@@ -1657,6 +1668,31 @@ describe('校验和来源解析（无网络，stub fetch）', () => {
       },
       'v24.18.0',
       {} as Parameters<typeof fetchChecksumsFromText>[3],
+    );
+    expect(out).toEqual({ windows: W, macos: M, linux: L });
+  });
+
+  it('fetchChecksums 在多文件清单中按平台资产名取对应哈希', async () => {
+    stubFetch(
+      [
+        `${W}  Dopamine-3.0.12.exe`,
+        `${M}  Dopamine-3.0.12-intel.dmg`,
+        `${L}  Dopamine-3.0.12.AppImage`,
+      ].join('\n'),
+    );
+    const assets = [
+      { name: 'SHA256SUMS.txt', browser_download_url: 'https://example.com/SHA256SUMS.txt' },
+      { name: 'Dopamine-3.0.12.exe', browser_download_url: 'https://example.com/Dopamine-3.0.12.exe' },
+    ];
+    const out = await fetchChecksums(
+      assets,
+      { windows: '^SHA256SUMS\\.txt$', macos: '^SHA256SUMS\\.txt$', linux: '^SHA256SUMS\\.txt$' },
+      {} as Parameters<typeof fetchChecksums>[2],
+      {
+        windows: 'Dopamine-3.0.12.exe',
+        macos: 'Dopamine-3.0.12-intel.dmg',
+        linux: 'Dopamine-3.0.12.AppImage',
+      },
     );
     expect(out).toEqual({ windows: W, macos: M, linux: L });
   });

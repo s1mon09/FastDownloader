@@ -2864,6 +2864,9 @@
       "repo": "notepad-plus-plus/notepad-plus-plus",
       "assetMatch": {
         "windows": "^npp\\.[\\d.]+\\.Installer\\.x64\\.exe$"
+      },
+      "checksumMatch": {
+        "windows": "^npp\\.[\\d.]+\\.checksums\\.sha256$"
       }
     }
   },
@@ -7575,6 +7578,11 @@
         "windows": "^Dopamine-[\\d.]+\\.exe$",
         "macos": "^Dopamine-[\\d.]+-intel\\.dmg$",
         "linux": "^Dopamine-[\\d.]+\\.AppImage$"
+      },
+      "checksumMatch": {
+        "windows": "^SHA256SUMS\\.txt$",
+        "macos": "^SHA256SUMS\\.txt$",
+        "linux": "^SHA256SUMS\\.txt$"
       }
     }
   }
