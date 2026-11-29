@@ -519,6 +519,39 @@ ${urlEntries
 `;
 writeDist('sitemap.xml', sitemap);
 
+// ---------- Atom 更新订阅源 ----------
+// 搜索引擎与用户可订阅最近版本变化；每次构建刷新，和 sitemap / IndexNow 一起构成
+// 「可发现 + 有新鲜度 + 可订阅」的推送链路。
+const feedEntries = catalog
+  .map((entry) => ({ entry, ts: Date.parse(entry.releaseDate ?? entry.lastSyncedAt ?? '') }))
+  .filter((item) => Number.isFinite(item.ts))
+  .sort((a, b) => b.ts - a.ts)
+  .slice(0, 40);
+const feedUpdated = new Date(feedEntries[0]?.ts ?? Date.now()).toISOString();
+const atomFeed = `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xml:lang="zh-CN">
+  <title>MIRROR_STATION · 软件版本更新</title>
+  <subtitle>国内镜像加速收录软件的最近版本更新</subtitle>
+  <link href="${SITE}/feed.xml" rel="self" />
+  <link href="${SITE}/" />
+  <id>${SITE}/</id>
+  <updated>${feedUpdated}</updated>
+  <author><name>MIRROR_STATION</name></author>
+${feedEntries
+  .map(
+    ({ entry, ts }) => `  <entry>
+    <title>${esc(entry.name)} ${esc(entry.version)}</title>
+    <link href="${SITE}/software/${entry.id}/" />
+    <id>${SITE}/software/${entry.id}/</id>
+    <updated>${new Date(ts).toISOString()}</updated>
+    <summary>${esc(entry.description ?? '')}</summary>
+  </entry>`,
+  )
+  .join('\n')}
+</feed>
+`;
+writeDist('feed.xml', atomFeed);
+
 console.log(
-  `✓ prerender-seo: ${detailCount} 个详情页 + ${aliasCount} 个 slug 别名页 + ${categoryCount} 个分类页 + ${STATIC_ROUTES.length} 个静态页 + sitemap(${urlEntries.length} 条) + 首页 ItemList(${catalog.length} 项)`,
+  `✓ prerender-seo: ${detailCount} 个详情页 + ${aliasCount} 个 slug 别名页 + ${categoryCount} 个分类页 + ${STATIC_ROUTES.length} 个静态页 + sitemap(${urlEntries.length} 条) + feed(${feedEntries.length} 条) + 首页 ItemList(${catalog.length} 项)`,
 );

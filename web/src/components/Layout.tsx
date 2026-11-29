@@ -455,6 +455,9 @@ export default function Layout() {
               {item.label}
             </Link>
           ))}
+          <a href="/feed.xml" type="application/atom+xml">
+            更新订阅
+          </a>
         </nav>
         <div className="container footer-sign">
           <FooterSign />

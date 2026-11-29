@@ -2248,6 +2248,38 @@ mark.hl {
   font-weight: 700;
 }
 
+/* 搜索建议里的分类快捷入口（输入「办公」「浏览器」等类别词时出现） */
+.suggestion-cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 14px;
+  border-bottom: 1px dashed var(--line);
+}
+.suggestion-cat {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--line-bright);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-main);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.suggestion-cat:hover {
+  border-color: var(--neon-cyan);
+  color: var(--neon-cyan);
+}
+.suggestion-cat .sug-cat {
+  color: var(--text-faint);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+}
+
 .clear-history-btn {
   background: transparent;
   border: none;

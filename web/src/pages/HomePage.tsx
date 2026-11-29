@@ -50,7 +50,7 @@ import { getFavorites, clearFavorites, updateFavoriteVersion } from '../favorite
 import type { FavoriteItem } from '../favorites';
 import { getDownloadHistory, clearDownloadHistory } from '../downloads';
 import type { DownloadRecord } from '../downloads';
-import { CATEGORY_META } from '../../../shared/constants';
+import { CATEGORY_META, CATEGORY_SEARCH_LABELS } from '../../../shared/constants';
 import {
   readPlatformFilterPref,
   readSortPref,
@@ -443,6 +443,24 @@ export default function HomePage() {
   }, [query, suggestionsVersion]);
 
   /**
+   * 分类快捷入口：用户输入「办公」「浏览器」「数据库」这类类别词时，
+   * 在建议浮层顶部给出对应分类页入口，像搜索引擎的「分类导航」一样直达。
+   */
+  const matchedCategories = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [];
+    return CATEGORY_META.filter((item) => {
+      if (!item.key) return false;
+      const searchLabels = CATEGORY_SEARCH_LABELS[item.key] ?? '';
+      return (
+        item.label.toLowerCase().includes(q) ||
+        item.key.includes(q) ||
+        searchLabels.toLowerCase().includes(q)
+      );
+    }).slice(0, 3);
+  }, [query]);
+
+  /**
    * 获取目录数据（随类别与关键词变化）
    * 关键修复：allItems 不在依赖数组中，避免无限循环
    */
@@ -588,12 +606,14 @@ export default function HomePage() {
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      const maxIdx = query.trim() ? suggestions.length - 1 : searchHistory.length - 1;
-      setActiveSuggestion((prev) => (prev < maxIdx ? prev + 1 : 0));
+      const length = query.trim() ? suggestions.length : searchHistory.length;
+      if (length === 0) return;
+      setActiveSuggestion((prev) => (prev < length - 1 ? prev + 1 : 0));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      const maxIdx = query.trim() ? suggestions.length - 1 : searchHistory.length - 1;
-      setActiveSuggestion((prev) => (prev > 0 ? prev - 1 : maxIdx));
+      const length = query.trim() ? suggestions.length : searchHistory.length;
+      if (length === 0) return;
+      setActiveSuggestion((prev) => (prev > 0 ? prev - 1 : length - 1));
     } else if (e.key === 'Enter') {
       if (activeSuggestion >= 0) {
         e.preventDefault();
@@ -630,6 +650,13 @@ export default function HomePage() {
     }
   };
 
+  /** 点击分类快捷入口：直接进入分类落地页，关闭浮层并清空键盘选中态 */
+  const handleCategorySuggestion = (key: string) => {
+    setShowSuggestions(false);
+    setActiveSuggestion(-1);
+    navigate(`/category/${key}`);
+  };
+
   // 点击建议项
   const handleSuggestionClick = (name: string) => {
     setQuery(name);
@@ -660,9 +687,11 @@ export default function HomePage() {
 
   // 显示建议：有输入时显示匹配建议，无输入时显示搜索历史
   const showHistory = showSuggestions && !query.trim() && searchHistory.length > 0;
-  const showSuggestionList = showSuggestions && query.trim() && suggestions.length > 0;
+  const showSuggestionList =
+    showSuggestions && Boolean(query.trim()) && (suggestions.length > 0 || matchedCategories.length > 0);
   // 有输入但没有任何建议时给出明确反馈，避免输入后下拉框直接消失、用户以为输入无效
-  const showNoSuggestionHint = showSuggestions && Boolean(query.trim()) && suggestions.length === 0;
+  const showNoSuggestionHint =
+    showSuggestions && Boolean(query.trim()) && suggestions.length === 0 && matchedCategories.length === 0;
 
   // 左侧栏：按类别组织的软件入口（含一句话说明与计数），文案来自 CATEGORY_META 单一真相源
   const sidebarGroups = useMemo(() => {
@@ -882,6 +911,24 @@ export default function HomePage() {
                 <span>匹配结果</span>
                 <span className="suggestions-count">{suggestions.length}</span>
               </div>
+              {matchedCategories.length > 0 && (
+                <div className="suggestion-cats" role="group" aria-label="相关分类">
+                  {matchedCategories.map((item) => (
+                    <button
+                      key={item.key}
+                      type="button"
+                      className="suggestion-cat"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => handleCategorySuggestion(item.key)}
+                      title={item.desc}
+                    >
+                      <span className="sug-icon" aria-hidden="true">#</span>
+                      <span>{item.label}</span>
+                      <span className="sug-cat">分类</span>
+                    </button>
+                  ))}
+                </div>
+              )}
               {suggestions.map((item, i) => (
                 <button
                   key={item.id}
