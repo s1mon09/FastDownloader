@@ -231,6 +231,12 @@ export default function MirrorStatusPage() {
     [syncStatus],
   );
 
+  /** 无机器可读版本源、需要维护者手动适配的条目 */
+  const staticItems = useMemo(
+    () => (syncStatus?.items ?? []).filter((item) => item.syncType === 'static'),
+    [syncStatus],
+  );
+
   /** 最近反馈记录（按时间倒序，最多展示 8 条）与处理状态计数 */
   const reportSummary = useMemo(() => {
     const sorted = [...reports].sort(
@@ -679,6 +685,30 @@ export default function MirrorStatusPage() {
                           </span>
                         </span>
                         <span className="status-report-state pending">自动重试</span>
+                      </Link>
+                    ))}
+                  </div>
+                </details>
+              )}
+              {staticItems.length > 0 && (
+                <details className="status-retry-details">
+                  <summary className="status-reports-note status-retry-note">
+                    {staticItems.length} 个条目暂无机器可读版本源，由维护者手动适配版本。
+                    <span className="status-retry-toggle" aria-hidden="true" />
+                  </summary>
+                  <div className="status-retry-list">
+                    {staticItems.map((item) => (
+                      <Link
+                        key={`sync-static-${item.id}`}
+                        to={`/software/${encodeURIComponent(item.id)}`}
+                        className="status-report-row"
+                      >
+                        <span className="status-report-dot" aria-hidden="true" />
+                        <span className="status-report-main">
+                          <span className="status-report-name">{item.name}</span>
+                          <span className="status-report-meta">当前版本 {item.version} · 手动维护</span>
+                        </span>
+                        <span className="status-report-state">静态</span>
                       </Link>
                     ))}
                   </div>
