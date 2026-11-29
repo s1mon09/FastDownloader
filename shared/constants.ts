@@ -275,6 +275,7 @@ export function stripV(version: string): string {
  *   {version}           原始版本号
  *   {version_no_v}      去除 v 前缀
  *   {version_v}         带 v 前缀
+ *   {version_major_minor} 主版本.次版本（如 9.7.4.1 → 9.7；用于下载目录只有大版本号的上游）
  *   {version_no_v_dot}  去除 v 前缀且去除点（如 26.02 → 2602）
  *
  * 前后端必须使用同一份实现：后端在同步/代理下载时替换，
@@ -284,7 +285,10 @@ export function replaceVars(template: string, version: string): string {
   const noV = stripV(version);
   const withV = version.startsWith('v') ? version : `v${version}`;
   const noDot = noV.replace(/\./g, '');
+  const coreParts = noV.split('.');
+  const majorMinor = coreParts.length >= 2 ? `${coreParts[0]}.${coreParts[1]}` : noV;
   return template
+    .replaceAll('{version_major_minor}', majorMinor)
     .replaceAll('{version_no_v_dot}', noDot)
     .replaceAll('{version_no_v}', noV)
     .replaceAll('{version_v}', withV)

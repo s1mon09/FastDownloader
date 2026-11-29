@@ -7,7 +7,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalogPath = path.join(root, 'workers/src/data/catalog.json');
 const allowedPlatforms = new Set(['windows', 'macos', 'linux']);
 const allowedArchitectures = new Set(['x64', 'arm64', 'x86', 'universal']);
-const allowedPlaceholders = new Set(['version', 'version_v', 'version_no_v', 'version_no_v_dot']);
+const allowedPlaceholders = new Set([
+  'version',
+  'version_v',
+  'version_no_v',
+  'version_no_v_dot',
+  'version_major_minor',
+]);
 const errors = [];
 
 function error(id, field, message) {

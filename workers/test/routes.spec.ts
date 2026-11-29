@@ -1749,6 +1749,19 @@ describe('下载 URL 模板变量替换 resolvePlatformUrl', () => {
     );
     expect(out).not.toContain('{');
   });
+
+  it('{version_major_minor} 取主版本.次版本，兼容下载目录只含大版本号的上游', () => {
+    expect(
+      replaceVars('https://cdn.mysql.com/Downloads/MySQL-{version_major_minor}/mysql-{version}-winx64.msi', '9.7.4.1'),
+    ).toBe('https://cdn.mysql.com/Downloads/MySQL-9.7/mysql-9.7.4.1-winx64.msi');
+    // 只有主版本号时原样返回，避免拼出末尾带点的目录名
+    expect(replaceVars('https://example.com/v{version_major_minor}/a.exe', '9')).toBe(
+      'https://example.com/v9/a.exe',
+    );
+    expect(replaceVars('https://example.com/v{version_major_minor}/a.exe', 'v1.2.3')).toBe(
+      'https://example.com/v1.2/a.exe',
+    );
+  });
 });
 
 describe('按历史版本重建平台 URL resolveVersionedPlatformUrl', () => {
