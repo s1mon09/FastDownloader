@@ -493,7 +493,7 @@ export default function SoftwareDetailPage() {
         <div className="panel-body detail-header">
           <h1 className="detail-title">
             {software.name}
-            <span className="ver">{isWebTool ? '在线' : `v${software.version}`}</span>
+            {!isWebTool && <span className="ver">v{software.version}</span>}
             <button
               type="button"
               className={`fav-star fav-star-lg${favorited ? ' active' : ''}`}
@@ -584,7 +584,7 @@ export default function SoftwareDetailPage() {
           {/* 意图对齐标题：明确本页提供「<软件名> 下载」，既是可见正文（利于 SEO），
               也让搜索引擎来客一眼确认落地页与「xxx下载」查询相符 */}
           <div className="dl-intent">
-            <h2 className="dl-intent-title">{isWebTool ? `在线使用 ${software.name}` : `下载 ${software.name}`}</h2>
+            <h2 className="dl-intent-title">{isWebTool ? `使用 ${software.name}` : `下载 ${software.name}`}</h2>
             <p className="dl-intent-sub">
               {isWebTool
                 ? `${software.name} 在线工具 · 无需下载安装 · 浏览器打开即用 · 免费`
