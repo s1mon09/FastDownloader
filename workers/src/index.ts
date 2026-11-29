@@ -21,7 +21,7 @@ import streamRoute from './routes/stream';
 import indexnowRoute from './routes/indexnow';
 import storageRoute from './routes/storage';
 import { syncBatch, CRON_SYNC_BATCH } from './sync';
-import { submitChangedSoftware } from './indexnow';
+import { submitChangedSoftware, submitNewCatalogEntries } from './indexnow';
 import { recordUpdateStream } from './updateStream';
 import { recordMirrorHealth } from './mirrorHealth';
 import localCatalog from './data/catalog.json';
@@ -219,6 +219,14 @@ export default {
           const submitted = await submitChangedSoftware(result.results, env);
           if (submitted > 0) {
             console.log(`[cron] indexnow submitted ${submitted} urls`);
+          }
+          // 新收录软件（版本部署时已是最新、不会进入变化列表）单独播种一次
+          const seeded = await submitNewCatalogEntries(
+            local.filter((entry) => !entry.hidden).map((entry) => entry.id),
+            env,
+          );
+          if (seeded > 0) {
+            console.log(`[cron] indexnow seeded ${seeded} new software pages`);
           }
           if (cycleCompleted) {
             console.log('[cron] full catalog cycle completed');

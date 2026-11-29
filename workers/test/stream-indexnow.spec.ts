@@ -3,7 +3,7 @@ import worker from '../src/index';
 import type { Env, SoftwareEntry } from '../src/types';
 import type { SyncResult } from '../src/sync';
 import { readUpdateStream, recordUpdateStream } from '../src/updateStream';
-import { readPendingUrls, readIndexNowStatus, submitChangedSoftware } from '../src/indexnow';
+import { readPendingUrls, readIndexNowStatus, submitChangedSoftware, submitNewCatalogEntries } from '../src/indexnow';
 import catalogData from '../src/data/catalog.json';
 
 /** 内存版 KV mock */
@@ -296,8 +296,7 @@ describe('搜索引擎提交统计', () => {
     expect(body.pendingSample.length).toBeLessThanOrEqual(10);
   });
 
-  it('状态摘要带上搜索推送块，且不参与整体健康判定', async () => {
-    const env = createEnv();
+  it('状态摘要带上搜索推送块，且不参与整体健康判定', async () => {    const env = createEnv();
     const res = await worker.fetch(new Request('https://api.kodao.site/api/status-summary'), env, ctx);
     expect(res.status).toBe(200);
     const body: any = await res.json();
@@ -309,5 +308,42 @@ describe('搜索引擎提交统计', () => {
       totalRuns: 0,
     });
     expect(['operational', 'degraded', 'outage', 'unknown']).toContain(body.overall);
+  });
+});
+
+describe('新收录条目主动提交', () => {
+  it('只提交尚未播种过的条目，重复调用不再发请求', async () => {
+    const kv = createKvMock();
+    const env = createEnv(kv);
+    const fetchSpy = vi.fn(async (_url: string, _init?: RequestInit) => new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+
+    expect(await submitNewCatalogEntries(['alpha', 'beta'], env)).toBe(2);
+    const firstBody = JSON.parse(String(fetchSpy.mock.calls[0][1]?.body));
+    expect(firstBody.urlList).toEqual([
+      'https://kodao.site/software/alpha/',
+      'https://kodao.site/software/beta/',
+    ]);
+
+    // 已播种的条目不再重复提交，只提交增量
+    expect(await submitNewCatalogEntries(['alpha', 'beta', 'gamma'], env)).toBe(1);
+    const secondBody = JSON.parse(String(fetchSpy.mock.calls[1][1]?.body));
+    expect(secondBody.urlList).toEqual(['https://kodao.site/software/gamma/']);
+
+    // 没有增量时不发起请求
+    const callsBefore = fetchSpy.mock.calls.length;
+    expect(await submitNewCatalogEntries(['alpha', 'beta', 'gamma'], env)).toBe(0);
+    expect(fetchSpy.mock.calls.length).toBe(callsBefore);
+  });
+
+  it('提交失败时不记录播种状态，下次仍会重试', async () => {
+    const env = createEnv();
+    vi.stubGlobal('fetch', async () => new Response('', { status: 503 }));
+    expect(await submitNewCatalogEntries(['alpha'], env)).toBe(0);
+
+    const fetchSpy = vi.fn(async () => new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    expect(await submitNewCatalogEntries(['alpha'], env)).toBe(1);
+    expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 });

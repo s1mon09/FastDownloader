@@ -38,6 +38,8 @@ const RETRY_MAX_MS = 6 * 60 * 60 * 1000;
 const STATS_KEY = 'indexnow:stats:v1';
 /** 待重试 URL 的 KV 键 */
 const PENDING_KEY = 'indexnow:pending:v1';
+/** 已提交过的新收录条目 id（避免每次 cron 重复播种） */
+const SEEDED_IDS_KEY = 'indexnow:seeded-ids:v1';
 
 export interface IndexNowStats {
   /** 最后一次提交时间（ISO）；从未提交时为空字符串 */
@@ -209,6 +211,46 @@ export async function submitToBaidu(_urls: string[], token?: string): Promise<bo
     console.warn('[baidu] submission disabled: the documented endpoint is HTTP-only and would expose BAIDU_TOKEN');
   }
   return false;
+}
+
+/**
+ * 读取「已经主动提交过」的新收录条目 id 集合。
+ * KV 损坏时返回空集合，让下次 cron 重新播种（重复提交同一 URL 无害）。
+ */
+async function readSeededIds(env: Env): Promise<Set<string>> {
+  try {
+    const raw = await env.CATALOG_CACHE.get(SEEDED_IDS_KEY, 'json');
+    return new Set(Array.isArray(raw) ? raw.filter((id): id is string => typeof id === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+/**
+ * 把「尚未主动提交过」的目录条目详情页提交给搜索引擎。
+ *
+ * `submitChangedSoftware` 只提交版本发生变化的页面；新收录软件如果部署时
+ * 版本号已是最新，就永远不会进入变化列表，搜索引擎只能等爬虫自然发现。
+ * 这里按 id 记录已提交集合，每次 cron 只为新增条目播种一次，页面数量与
+ * 目录规模无关（日常 0 请求，仅新增软件时提交对应页面）。
+ */
+export async function submitNewCatalogEntries(ids: string[], env: Env): Promise<number> {
+  const seeded = await readSeededIds(env);
+  const pending = [...new Set(ids.filter((id) => !seeded.has(id)))];
+  if (pending.length === 0) return 0;
+
+  const urls = pending.map(softwareUrl);
+  const outcome = await submitUrls(urls);
+  if (!outcome.ok) return 0;
+
+  // 只保留最近 5000 个 id，防止 KV 值随长期运行无限增长
+  const next = [...seeded, ...pending].slice(-5000);
+  try {
+    await env.CATALOG_CACHE.put(SEEDED_IDS_KEY, JSON.stringify(next));
+  } catch {
+    /* 写入失败只会导致下次重复提交同一批 URL，不影响主流程 */
+  }
+  return urls.length;
 }
 
 /**

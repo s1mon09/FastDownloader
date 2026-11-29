@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import type { Env } from '../types';
 import localCatalog from '../data/catalog.json';
 import { syncAll, syncBatch, syncSingle, getSyncedCatalog, getSyncState, derivePersistentFailures, DEFAULT_SYNC_BATCH, MAX_SYNC_BATCH } from '../sync';
-import { submitChangedSoftware } from '../indexnow';
+import { submitChangedSoftware, submitNewCatalogEntries } from '../indexnow';
 import { recordUpdateStream } from '../updateStream';
 import type { SoftwareEntry } from '../types';
 import { createWeakEtag, matchesEtag } from '../httpCache';
@@ -173,6 +173,11 @@ sync.post('/', async (c) => {
     const page = await syncBatch(local, c.env, size);
     await recordUpdateStream(page.result.results, local, c.env);
     const indexnowUrls = await submitChangedSoftware(page.result.results, c.env);
+    // 新收录条目（含本次部署新增）主动播种，避免只能等爬虫自然发现
+    const indexnowNewEntries = await submitNewCatalogEntries(
+      local.filter((entry) => !entry.hidden).map((entry) => entry.id),
+      c.env,
+    );
     return c.json({
       message: 'Sync batch completed',
       ...page.result,
@@ -181,6 +186,7 @@ sync.post('/', async (c) => {
       total: page.total,
       cycleCompleted: page.cycleCompleted,
       indexnowUrls,
+      indexnowNewEntries,
     });
   }
 
@@ -200,12 +206,17 @@ sync.post('/', async (c) => {
   await recordUpdateStream(result.results, local, c.env);
   // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
   const indexnowUrls = await submitChangedSoftware(result.results, c.env);
+  const indexnowNewEntries = await submitNewCatalogEntries(
+    local.filter((entry) => !entry.hidden && !entry.family).map((entry) => entry.id),
+    c.env,
+  );
 
   return c.json({
     message: 'Sync completed',
     ...result,
     catalogVersion: catalog.length,
     indexnowUrls,
+    indexnowNewEntries,
   });
 });
 
