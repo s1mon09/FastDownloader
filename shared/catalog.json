@@ -684,7 +684,32 @@
       "linux": "https://cdn.azul.com/zulu/bin/zulu21.54.201-ca-jdk21.0.13.1-linux_x64.tar.gz"
     },
     "versionSync": {
-      "type": "static"
+      "type": "json-api",
+      "url": "https://api.azul.com/metadata/v1/zulu/packages/?java_version=21&archive_type=zip&java_package_type=jdk&latest=true&release_status=ga&availability_types=CA&page_size=50",
+      "jsonPath": {
+        "version": "java_version"
+      },
+      "versionJoin": ".",
+      "platformPick": {
+        "windows": {
+          "where": {
+            "name": "^zulu[\\d.]+-ca-jdk[\\d.]+-win_x64\\.zip$"
+          },
+          "urlPath": "download_url"
+        },
+        "macos": {
+          "where": {
+            "name": "^zulu[\\d.]+-ca-jdk[\\d.]+-macosx_x64\\.zip$"
+          },
+          "urlPath": "download_url"
+        },
+        "linux": {
+          "where": {
+            "name": "^zulu[\\d.]+-ca-jdk[\\d.]+-linux_x64\\.zip$"
+          },
+          "urlPath": "download_url"
+        }
+      }
     }
   },
   {
@@ -3560,10 +3585,10 @@
     "name": "VirtualBox",
     "description": "免费开源虚拟机软件，可在本机运行多套独立操作系统。",
     "category": "system",
-    "version": "7.2.20",
-    "originalUrl": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Win.exe",
+    "version": "7.2.22",
+    "originalUrl": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-Win.exe",
     "mirrorUrl": "/download/virtualbox",
-    "size": 170000000,
+    "size": 178101352,
     "sha256": "",
     "platforms": [
       "windows",
@@ -3573,12 +3598,26 @@
     "vendor": "Oracle",
     "homepage": "https://www.virtualbox.org/",
     "platformUrls": {
-      "windows": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Win.exe",
-      "macos": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-OSX.dmg",
-      "linux": "https://download.virtualbox.org/virtualbox/7.2.20/VirtualBox-7.2.20-175154-Linux_amd64.run"
+      "windows": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-Win.exe",
+      "macos": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-OSX.dmg",
+      "linux": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-Linux_amd64.run"
     },
     "versionSync": {
-      "type": "static"
+      "type": "html-assets",
+      "url": "https://www.virtualbox.org/wiki/Downloads",
+      "versionRegex": "VirtualBox\\s+(\\d+\\.\\d+\\.\\d+)",
+      "assets": {
+        "windows": {
+          "regex": "https://download\\.virtualbox\\.org/virtualbox/\\d+\\.\\d+\\.\\d+/VirtualBox-\\d+\\.\\d+\\.\\d+-\\d+-Win\\.exe"
+        },
+        "macos": {
+          "regex": "https://download\\.virtualbox\\.org/virtualbox/\\d+\\.\\d+\\.\\d+/VirtualBox-\\d+\\.\\d+\\.\\d+-\\d+-OSX\\.dmg"
+        },
+        "linux": {
+          "url": "https://www.virtualbox.org/wiki/Linux_Downloads",
+          "regex": "https://download\\.virtualbox\\.org/virtualbox/\\d+\\.\\d+\\.\\d+/VirtualBox-\\d+\\.\\d+\\.\\d+-\\d+-Linux_amd64\\.run"
+        }
+      }
     }
   },
   {
@@ -4193,7 +4232,7 @@
     "name": "LM Studio",
     "description": "在本地运行大语言模型的桌面应用，一键下载并管理开源模型。",
     "category": "ai",
-    "version": "latest",
+    "version": "1.2.3-7",
     "originalUrl": "https://lmstudio.ai/download/bionic/latest/win32/x64",
     "mirrorUrl": "/download/lm-studio",
     "size": 803448504,
@@ -4211,7 +4250,9 @@
       "linux": "https://lmstudio.ai/download/bionic/latest/linux/x64"
     },
     "versionSync": {
-      "type": "static"
+      "type": "redirect",
+      "url": "https://lmstudio.ai/download/bionic/latest/win32/x64",
+      "versionRegex": "([0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9]+)?)"
     }
   },
   {
@@ -5749,7 +5790,7 @@
     "id": "libreoffice-26.8.3",
     "name": "LibreOffice",
     "description": "免费开源的办公套件，包含文字处理、电子表格、演示文稿、绘图与数据库，兼容 Microsoft Office 文档格式。",
-    "category": "tool",
+    "category": "office",
     "version": "26.8.3",
     "originalUrl": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi",
     "mirrorUrl": "/download/libreoffice-26.8.3",
@@ -5791,7 +5832,7 @@
     "id": "drawio-desktop-32.7.4",
     "name": "draw.io Desktop",
     "description": "开源免费的流程图与图表绘制工具桌面版，支持流程图、思维导图、UML、泳道图与架构图，可离线使用。",
-    "category": "tool",
+    "category": "office",
     "version": "32.7.4",
     "originalUrl": "https://github.com/jgraph/drawio-desktop/releases/download/v32.7.4/draw.io-32.7.4-windows-installer.exe",
     "mirrorUrl": "/download/drawio-desktop-32.7.4",
@@ -6202,6 +6243,488 @@
       "repo": "M2Team/NanaZip",
       "assetMatch": {
         "windows": "^NanaZip_[0-9.]+_Binaries\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "autohotkey-2.0.33",
+    "name": "AutoHotkey",
+    "description": "Windows 自动化脚本与热键工具，可用简单脚本自动填表、批量发送按键、管理窗口，长期免费开源。",
+    "category": "system",
+    "version": "2.0.33",
+    "releaseDate": "2026-11-29",
+    "originalUrl": "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.33/AutoHotkey_2.0.33_setup.exe",
+    "mirrorUrl": "/download/autohotkey-2.0.33",
+    "size": 3854848,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "AutoHotkey Foundation",
+    "homepage": "https://www.autohotkey.com/",
+    "platformUrls": {
+      "windows": "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.33/AutoHotkey_2.0.33_setup.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "AutoHotkey/AutoHotkey",
+      "assetMatch": {
+        "windows": "^AutoHotkey_[\\d.]+_setup\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "windirstat-2.9.3",
+    "name": "WinDirStat",
+    "description": "磁盘空间统计与可视化工具，用树状图和色块快速找出占用空间的大文件与目录。",
+    "category": "system",
+    "version": "2.9.3",
+    "releaseDate": "2026-10-11",
+    "originalUrl": "https://github.com/windirstat/windirstat/releases/download/release/v2.9.3/WinDirStat-x64.msi",
+    "mirrorUrl": "/download/windirstat-2.9.3",
+    "size": 2486272,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "WinDirStat",
+    "homepage": "https://windirstat.net/",
+    "platformUrls": {
+      "windows": "https://github.com/windirstat/windirstat/releases/download/release/v2.9.3/WinDirStat-x64.msi"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "windirstat/windirstat",
+      "assetMatch": {
+        "windows": "^WinDirStat-x64\\.msi$"
+      },
+      "releaseTagExtract": "v([\\d.]+)$"
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "logseq-2.0.2",
+    "name": "Logseq",
+    "description": "本地优先的大纲笔记与知识库工具，支持双向链接、白板与 PDF 标注，笔记数据保存在本机。",
+    "category": "tool",
+    "version": "2.0.2",
+    "releaseDate": "2026-10-07",
+    "originalUrl": "https://github.com/logseq/logseq/releases/download/2.0.2/Logseq-win-x64-2.0.2-nsis.exe",
+    "mirrorUrl": "/download/logseq-2.0.2",
+    "size": 152653328,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Logseq",
+    "homepage": "https://logseq.com/",
+    "platformUrls": {
+      "windows": "https://github.com/logseq/logseq/releases/download/2.0.2/Logseq-win-x64-2.0.2-nsis.exe",
+      "macos": "https://github.com/logseq/logseq/releases/download/2.0.2/Logseq-darwin-arm64-2.0.2.dmg",
+      "linux": "https://github.com/logseq/logseq/releases/download/2.0.2/Logseq-linux-x86_64-2.0.2.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "logseq/logseq",
+      "assetMatch": {
+        "windows": "^Logseq-win-x64-[\\d.]+-nsis\\.exe$",
+        "macos": "^Logseq-darwin-arm64-[\\d.]+\\.dmg$",
+        "linux": "^Logseq-linux-x86_64-[\\d.]+\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "calibre-9.19.0",
+    "name": "Calibre",
+    "description": "开源电子书管理工具，支持电子书格式转换、元数据整理、阅读与推送到 Kindle 等阅读器。",
+    "category": "tool",
+    "version": "9.19.0",
+    "releaseDate": "2026-11-21",
+    "originalUrl": "https://github.com/kovidgoyal/calibre/releases/download/v9.19.0/calibre-64bit-9.19.0.msi",
+    "mirrorUrl": "/download/calibre-9.19.0",
+    "size": 291713024,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "Kovid Goyal",
+    "homepage": "https://calibre-ebook.com/",
+    "platformUrls": {
+      "windows": "https://github.com/kovidgoyal/calibre/releases/download/v9.19.0/calibre-64bit-9.19.0.msi",
+      "macos": "https://github.com/kovidgoyal/calibre/releases/download/v9.19.0/calibre-9.19.0.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "kovidgoyal/calibre",
+      "assetMatch": {
+        "windows": "^calibre-64bit-[\\d.]+\\.msi$",
+        "macos": "^calibre-[\\d.]+\\.dmg$"
+      }
+    }
+  },
+  {
+    "id": "anki-26.09.4",
+    "name": "Anki",
+    "description": "开源记忆卡片与间隔重复学习工具，适合背单词、考证复习，支持多端同步与共享卡组。",
+    "category": "tool",
+    "version": "26.09.4",
+    "releaseDate": "2026-11-04",
+    "originalUrl": "https://github.com/ankitects/anki/releases/download/26.09.4/anki-26.09.4-win-x64.msi",
+    "mirrorUrl": "/download/anki-26.09.4",
+    "size": 201621504,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "Ankitects",
+    "homepage": "https://apps.ankiweb.net/",
+    "platformUrls": {
+      "windows": "https://github.com/ankitects/anki/releases/download/26.09.4/anki-26.09.4-win-x64.msi",
+      "macos": "https://github.com/ankitects/anki/releases/download/26.09.4/anki-26.09.4-mac-apple.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ankitects/anki",
+      "assetMatch": {
+        "windows": "^anki-[\\d.]+-win-x64\\.msi$",
+        "macos": "^anki-[\\d.]+-mac-apple\\.dmg$"
+      }
+    }
+  },
+  {
+    "id": "heidisql-12.22",
+    "name": "HeidiSQL",
+    "description": "轻量免费的 MySQL / MariaDB / PostgreSQL 图形客户端，支持数据编辑、SQL 导出与 SSH 隧道。",
+    "category": "database",
+    "version": "12.22",
+    "releaseDate": "2026-10-25",
+    "originalUrl": "https://github.com/HeidiSQL/HeidiSQL/releases/download/v12.22/HeidiSQL_12.22.0.7382_Setup.exe",
+    "mirrorUrl": "/download/heidisql-12.22",
+    "size": 17885848,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "HeidiSQL",
+    "homepage": "https://www.heidisql.com/",
+    "platformUrls": {
+      "windows": "https://github.com/HeidiSQL/HeidiSQL/releases/download/v12.22/HeidiSQL_12.22.0.7382_Setup.exe",
+      "macos": "https://github.com/HeidiSQL/HeidiSQL/releases/download/v12.22/heidisql_12.22_macos_app.zip",
+      "linux": "https://github.com/HeidiSQL/HeidiSQL/releases/download/v12.22/heidisql_12.22_amd64.deb"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "HeidiSQL/HeidiSQL",
+      "assetMatch": {
+        "windows": "^HeidiSQL_[\\d.]+_Setup\\.exe$",
+        "macos": "^heidisql_[\\d.]+_macos_app\\.zip$",
+        "linux": "^heidisql_[\\d.]+_amd64\\.deb$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "vscodium-1.143.17232",
+    "name": "VSCodium",
+    "description": "完全开源的 VS Code 构建版，去除微软遥测与品牌限制，可直接安装 VS Code 扩展。",
+    "category": "editor",
+    "version": "1.143.17232",
+    "releaseDate": "2026-10-28",
+    "originalUrl": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodiumSetup-x64-1.143.17232.exe",
+    "mirrorUrl": "/download/vscodium-1.143.17232",
+    "size": 164378472,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "VSCodium",
+    "homepage": "https://vscodium.com/",
+    "platformUrls": {
+      "windows": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodiumSetup-x64-1.143.17232.exe",
+      "macos": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodium.x64.1.143.17232.dmg",
+      "linux": "https://github.com/VSCodium/vscodium/releases/download/1.143.17232/VSCodium-1.143.17232-anylinux-x86_64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "VSCodium/vscodium",
+      "assetMatch": {
+        "windows": "^VSCodiumSetup-x64-[\\d.]+\\.exe$",
+        "macos": "^VSCodium\\.x64\\.[\\d.]+\\.dmg$",
+        "linux": "^VSCodium-[\\d.]+-anylinux-x86_64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "explorer-patcher-26100.9711.71.3",
+    "name": "ExplorerPatcher",
+    "description": "Windows 11 任务栏与文件资源管理器增强工具，可恢复经典任务栏、右键菜单与开始菜单样式。",
+    "category": "system",
+    "version": "26100.9711.71.3",
+    "releaseDate": "2026-11-20",
+    "originalUrl": "https://github.com/valinet/ExplorerPatcher/releases/download/26100.9711.71.3/ep_setup.exe",
+    "mirrorUrl": "/download/explorer-patcher-26100.9711.71.3",
+    "size": 12328448,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "valinet",
+    "homepage": "https://github.com/valinet/ExplorerPatcher",
+    "platformUrls": {
+      "windows": "https://github.com/valinet/ExplorerPatcher/releases/download/26100.9711.71.3/ep_setup.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "valinet/ExplorerPatcher",
+      "assetMatch": {
+        "windows": "^ep_setup\\.exe$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "open-shell-4.4.198",
+    "name": "Open-Shell",
+    "description": "免费开源的开始菜单替代工具，为 Windows 10/11 恢复经典开始菜单与可自定义的菜单样式。",
+    "category": "system",
+    "version": "4.4.198",
+    "releaseDate": "2026-05-12",
+    "originalUrl": "https://github.com/Open-Shell/Open-Shell-Menu/releases/download/v4.4.198/OpenShellSetup_4_4_198.exe",
+    "mirrorUrl": "/download/open-shell-4.4.198",
+    "size": 9924608,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Open-Shell",
+    "homepage": "https://open-shell.github.io/Open-Shell-Menu/",
+    "platformUrls": {
+      "windows": "https://github.com/Open-Shell/Open-Shell-Menu/releases/download/v4.4.198/OpenShellSetup_4_4_198.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Open-Shell/Open-Shell-Menu",
+      "assetMatch": {
+        "windows": "^OpenShellSetup_[\\d_]+\\.exe$"
+      }
+    },
+    "historicalVersions": false
+  },
+  {
+    "id": "caddy-2.11.9",
+    "name": "Caddy",
+    "description": "自动 HTTPS 的现代 Web 服务器与反向代理，配置简单，单个可执行文件即可部署静态站点与 API 网关。",
+    "category": "devops",
+    "version": "2.11.9",
+    "originalUrl": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip",
+    "mirrorUrl": "/download/caddy-2.11.9",
+    "size": 18384117,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Caddy Server",
+    "homepage": "https://caddyserver.com/",
+    "platformUrls": {
+      "windows": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip",
+      "macos": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_mac_amd64.tar.gz",
+      "linux": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_linux_amd64.tar.gz"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "caddyserver/caddy",
+      "assetMatch": {
+        "windows": "^caddy_[\\d.]+_windows_amd64\\.zip$",
+        "macos": "^caddy_[\\d.]+_mac_amd64\\.tar\\.gz$",
+        "linux": "^caddy_[\\d.]+_linux_amd64\\.tar\\.gz$"
+      }
+    }
+  },
+  {
+    "id": "opentofu-1.13.10",
+    "name": "OpenTofu",
+    "description": "Terraform 的开源分支，用声明式配置管理云资源，兼容 Terraform 语法与生态。",
+    "category": "devops",
+    "version": "1.13.10",
+    "originalUrl": "https://github.com/opentofu/opentofu/releases/download/v1.13.10/tofu_1.13.10_windows_amd64.zip",
+    "mirrorUrl": "/download/opentofu-1.13.10",
+    "size": 35976335,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "OpenTofu",
+    "homepage": "https://opentofu.org/",
+    "platformUrls": {
+      "windows": "https://github.com/opentofu/opentofu/releases/download/v1.13.10/tofu_1.13.10_windows_amd64.zip",
+      "macos": "https://github.com/opentofu/opentofu/releases/download/v1.13.10/tofu_1.13.10_darwin_arm64.zip",
+      "linux": "https://github.com/opentofu/opentofu/releases/download/v1.13.10/tofu_1.13.10_linux_amd64.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "opentofu/opentofu",
+      "assetMatch": {
+        "windows": "^tofu_[\\d.]+_windows_amd64\\.zip$",
+        "macos": "^tofu_[\\d.]+_darwin_arm64\\.zip$",
+        "linux": "^tofu_[\\d.]+_linux_amd64\\.zip$"
+      }
+    }
+  },
+  {
+    "id": "onlyoffice-10.0.0",
+    "name": "ONLYOFFICE 桌面编辑器",
+    "description": "开源办公套件，兼容 Word、Excel、PPT 格式，支持 PDF 编辑、多人协作与插件扩展。",
+    "category": "office",
+    "version": "10.0.0",
+    "originalUrl": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/DesktopEditors_x64.exe",
+    "mirrorUrl": "/download/onlyoffice-10.0.0",
+    "size": 299860896,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "ONLYOFFICE",
+    "homepage": "https://www.onlyoffice.com/zh/desktop.aspx",
+    "platformUrls": {
+      "windows": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/DesktopEditors_x64.exe",
+      "macos": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/ONLYOFFICE-x86_64.dmg",
+      "linux": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/onlyoffice-desktopeditors_amd64.deb"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "ONLYOFFICE/DesktopEditors",
+      "assetMatch": {
+        "windows": "^DesktopEditors_x64\\.exe$",
+        "macos": "^ONLYOFFICE-x86_64\\.dmg$",
+        "linux": "^onlyoffice-desktopeditors_amd64\\.deb$"
+      }
+    }
+  },
+  {
+    "id": "gopeed-2.0.0",
+    "name": "Gopeed",
+    "description": "现代化多协议下载器，支持 HTTP、BT、磁力与迅雷链接，跨平台且界面简洁。",
+    "category": "tool",
+    "version": "2.0.0",
+    "originalUrl": "https://github.com/GopeedLab/gopeed/releases/download/v2.0.0/Gopeed-v2.0.0-windows-amd64.exe",
+    "mirrorUrl": "/download/gopeed-2.0.0",
+    "size": 39683597,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Gopeed",
+    "homepage": "https://gopeed.com/",
+    "platformUrls": {
+      "windows": "https://github.com/GopeedLab/gopeed/releases/download/v2.0.0/Gopeed-v2.0.0-windows-amd64.exe",
+      "macos": "https://github.com/GopeedLab/gopeed/releases/download/v2.0.0/Gopeed-v2.0.0-macos-arm64.dmg",
+      "linux": "https://github.com/GopeedLab/gopeed/releases/download/v2.0.0/Gopeed-v2.0.0-linux-amd64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "GopeedLab/gopeed",
+      "assetMatch": {
+        "windows": "^Gopeed-v[\\d.]+-windows-amd64\\.exe$",
+        "macos": "^Gopeed-v[\\d.]+-macos-arm64\\.dmg$",
+        "linux": "^Gopeed-v[\\d.]+-linux-amd64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "notepad3-7.26.602.1",
+    "name": "Notepad3",
+    "description": "轻量快速的记事本替代品，支持语法高亮、正则查找替换、多编码与大文件。",
+    "category": "editor",
+    "version": "7.26.602.1",
+    "originalUrl": "https://github.com/rizonesoft/Notepad3/releases/download/RELEASE_7.26.602.1/Notepad3_7.26.602.1_x64_Setup.exe",
+    "mirrorUrl": "/download/notepad3-7.26.602.1",
+    "size": 4882616,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Rizonesoft",
+    "homepage": "https://www.rizonesoft.com/downloads/notepad3/",
+    "platformUrls": {
+      "windows": "https://github.com/rizonesoft/Notepad3/releases/download/RELEASE_7.26.602.1/Notepad3_7.26.602.1_x64_Setup.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "rizonesoft/Notepad3",
+      "assetMatch": {
+        "windows": "^Notepad3_[\\d.]+_x64_Setup\\.exe$"
+      },
+      "releaseTagExtract": "_([\\d.]+)$"
+    }
+  },
+  {
+    "id": "mpc-hc-2.8.5",
+    "name": "MPC-HC",
+    "description": "轻量高效的本地视频播放器，内置完整解码器，资源占用低，适合老电脑播放高清视频。",
+    "category": "media",
+    "version": "2.8.5",
+    "originalUrl": "https://github.com/clsid2/mpc-hc/releases/download/2.8.5/MPC-HC.2.8.5.x64.exe",
+    "mirrorUrl": "/download/mpc-hc-2.8.5",
+    "size": 23200143,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "MPC-HC",
+    "homepage": "https://github.com/clsid2/mpc-hc",
+    "platformUrls": {
+      "windows": "https://github.com/clsid2/mpc-hc/releases/download/2.8.5/MPC-HC.2.8.5.x64.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "clsid2/mpc-hc",
+      "assetMatch": {
+        "windows": "^MPC-HC\\.[\\d.]+\\.x64\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "mpv-0.42.0",
+    "name": "mpv",
+    "description": "极简高性能视频播放器，支持硬件解码、字幕与脚本扩展，画质与兼容性出色，解压即用。",
+    "category": "media",
+    "version": "0.42.0",
+    "originalUrl": "https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-x86_64-pc-windows-msvc.zip",
+    "mirrorUrl": "/download/mpv-0.42.0",
+    "size": 28696222,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "mpv",
+    "homepage": "https://mpv.io/",
+    "platformUrls": {
+      "windows": "https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-x86_64-pc-windows-msvc.zip",
+      "macos": "https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-macos-15-arm.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "mpv-player/mpv",
+      "assetMatch": {
+        "windows": "^mpv-v[\\d.]+-x86_64-pc-windows-msvc\\.zip$",
+        "macos": "^mpv-v[\\d.]+-macos-\\d+-arm\\.zip$"
       }
     }
   }

@@ -184,8 +184,73 @@ function pickFromArray(data, where) {
   });
 }
 
-/** 抓取 text / json-api 版本源；失败返回 {error}，不抛异常 */
+const HTML_PAGE_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+/** 以浏览器 UA 抓取 HTML 页面；失败返回 {error}，不抛异常 */
+async function fetchPageText(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), TIMEOUT);
+  try {
+    const resp = await fetch(url, {
+      signal: controller.signal,
+      redirect: 'follow',
+      headers: { 'User-Agent': HTML_PAGE_UA, Accept: '*/*' },
+    });
+    if (!resp.ok) return { error: `HTTP ${resp.status}` };
+    return { text: await resp.text() };
+  } catch (e) {
+    return { error: errText(e) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** 抓取 text / json-api / html-assets 版本源；失败返回 {error}，不抛异常 */
 async function fetchSourceVersion(entry, sync) {
+  if (sync.type === 'html-assets') {
+    const page = await fetchPageText(sync.url);
+    if (page.error) return { error: page.error };
+    const matched = new RegExp(sync.versionRegex, 's').exec(page.text);
+    if (!matched) return { error: 'versionRegex did not match' };
+    const assets = {};
+    for (const [platform, rule] of Object.entries(sync.assets ?? {})) {
+      if (!rule?.regex) continue;
+      let text = page.text;
+      if (rule.url && rule.url !== sync.url) {
+        const sub = await fetchPageText(rule.url);
+        if (sub.error) return { error: `assets.${platform}: ${sub.error}` };
+        text = sub.text;
+      }
+      const assetMatch = new RegExp(rule.regex, 's').exec(text);
+      if (!assetMatch) return { error: `assets.${platform}.regex did not match` };
+      assets[platform] = assetMatch[1] ?? assetMatch[0];
+    }
+    return { version: matched[1] ?? matched[0], assets };
+  }
+
+  if (sync.type === 'redirect') {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TIMEOUT);
+    try {
+      const resp = await fetch(sync.url, {
+        signal: controller.signal,
+        redirect: 'follow',
+        headers: { 'User-Agent': HTML_PAGE_UA },
+      });
+      const finalUrl = resp.url || sync.url;
+      await resp.body?.cancel().catch(() => {});
+      if (!resp.ok) return { error: `HTTP ${resp.status}` };
+      const matched = new RegExp(sync.versionRegex, 's').exec(finalUrl);
+      if (!matched) return { error: 'versionRegex did not match final URL' };
+      return { version: matched[1] ?? matched[0] };
+    } catch (e) {
+      return { error: errText(e) };
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT);
   try {
@@ -219,15 +284,28 @@ async function fetchSourceVersion(entry, sync) {
     const data = await resp.json();
     // pick.from 指定列表所在路径（如 releases / releases-index），缺省表示响应本身是数组
     const listRoot = sync.pick?.from ? getByPath(data, sync.pick.from) : data;
-    const root = sync.pick?.where ? pickFromArray(listRoot, sync.pick.where) : listRoot;
+    // 与 Worker 同步器一致：显式 pick.where 优先，否则复用 windows 平台规则
+    const where = sync.pick?.where ?? sync.platformPick?.windows?.where;
+    const root = where ? pickFromArray(listRoot, where) : listRoot;
     let version = getByPath(root, sync.jsonPath?.version);
+    if (Array.isArray(version)) version = version.join(sync.versionJoin ?? '.');
     if (typeof version === 'string' && sync.pick?.extract) {
       const matched = new RegExp(sync.pick.extract).exec(version);
       if (!matched) return { error: 'pick.extract did not match' };
       version = matched[1] ?? matched[0];
     }
     if (typeof version !== 'string') return { error: `jsonPath ${sync.jsonPath?.version} not found` };
-    return { version };
+    const assets = {};
+    for (const [platform, rule] of Object.entries(sync.platformPick ?? {})) {
+      const item = pickFromArray(listRoot, rule.where);
+      if (!item) return { error: `platformPick.${platform} did not match` };
+      const url = getByPath(item, rule.urlPath);
+      if (typeof url !== 'string' || !url) {
+        return { error: `platformPick.${platform}.urlPath ${rule.urlPath} not found` };
+      }
+      assets[platform] = url;
+    }
+    return { version, assets: Object.keys(assets).length > 0 ? assets : undefined };
   } catch (e) {
     return { error: errText(e) };
   } finally {
@@ -456,7 +534,8 @@ if (CHECK_SYNC) {
   const syncTargets = catalog.filter((entry) => {
     if (ONLY.size > 0 && !ONLY.has(entry.id)) return false;
     const sync = entry.versionSync;
-    return sync && (sync.type === 'text' || sync.type === 'json-api') && sync.url;
+    if (!sync || !sync.url) return false;
+    return sync.type === 'text' || sync.type === 'json-api' || sync.type === 'html-assets' || sync.type === 'redirect';
   });
   versionResults = await mapLimit(syncTargets, CONCURRENCY, async (entry) => {
     const fetched = await withHardTimeout(

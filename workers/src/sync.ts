@@ -20,7 +20,7 @@
  * 未绑定该 DO 时回退到下方同名 KV key（本地开发与测试）。
  * syncAll 保留给管理员手动触发全量同步（可能超过单次子请求上限，仅适合小目录）。
  */
-import type { Env, SoftwareEntry, PlatformUrls, VersionSync } from './types';
+import type { Env, SoftwareEntry, Platform, PlatformUrls, VersionSync } from './types';
 import { replaceVars } from '../../shared/constants';
 import {
   applyBatchToState,
@@ -299,6 +299,8 @@ interface GitHubRelease {
 export interface VersionMetadata {
   version: string;
   releaseDate?: string;
+  /** 从版本源直接捕获到的各平台完整下载地址（如 Azul / html-assets） */
+  assetUrls?: Partial<Record<Platform, string>>;
 }
 
 /** 同步结果 */
@@ -1124,16 +1126,29 @@ export async function fetchJsonApiMetadata(
   env: Env,
   pick?: VersionSync['pick'],
   releaseDatePath?: string,
+  options?: {
+    /** 版本字段为数组时的连接符（默认 `.`） */
+    versionJoin?: string;
+    /** 各平台资产选择规则：按 where 挑元素、按 urlPath 取下载地址 */
+    platformPicks?: VersionSync['platformPick'];
+  },
 ): Promise<VersionMetadata> {
   const resp = await fetchWithTimeout(url, env);
   const data: unknown = await resp.json();
   // pick.from 用于把「嵌套在对象属性下的数组」取出来再筛选（如 { releases: [...] }）
   const listSource = pick?.from ? getByPath(data, pick.from) : data;
-  const root = pick?.where ? pickFromArray(listSource, pick.where) : listSource;
+  const platformPicks = options?.platformPicks;
+  // 版本元素来源：显式 pick.where 优先；否则复用 windows 平台规则，避免同一元素重复筛选
+  const where = pick?.where ?? platformPicks?.windows?.where;
+  const root = where ? pickFromArray(listSource, where) : listSource;
   let version = getByPath(root, versionPath);
   const releaseDate = releaseDatePath
     ? normalizeReleaseDate(getByPath(root, releaseDatePath))
     : undefined;
+  if (Array.isArray(version)) {
+    // 部分 API 把版本拆成数字数组（Azul 的 java_version: [21,0,13,1]）
+    version = version.join(options?.versionJoin ?? '.');
+  }
   if (typeof version === 'string' && pick?.extract) {
     const matched = new RegExp(pick.extract).exec(version);
     if (!matched) {
@@ -1144,7 +1159,23 @@ export async function fetchJsonApiMetadata(
   if (typeof version !== 'string') {
     throw new Error(`Version path "${versionPath}" did not resolve to string`);
   }
-  return { version, releaseDate };
+
+  let assetUrls: Partial<Record<Platform, string>> | undefined;
+  if (platformPicks) {
+    assetUrls = {};
+    for (const [platform, rule] of Object.entries(platformPicks)) {
+      if (!rule) continue;
+      const item = pickFromArray(listSource, rule.where);
+      const captured = getByPath(item, rule.urlPath);
+      if (typeof captured !== 'string' || !captured) {
+        throw new Error(
+          `platformPick.${platform}.urlPath "${rule.urlPath}" did not resolve to string`,
+        );
+      }
+      assetUrls[platform as Platform] = captured;
+    }
+  }
+  return { version, releaseDate, assetUrls };
 }
 
 /** 保留历史版本工具等既有调用者所需的版本号字符串接口。 */
@@ -1180,34 +1211,144 @@ export async function fetchTextMetadata(
 ): Promise<VersionMetadata> {
   const resp = await fetchWithTimeout(url, env);
   const text = await resp.text();
+  const version = extractVersionFromText(text, regex, highest, url);
+  return { version, releaseDate: extractReleaseDateFromText(text, releaseDateRegex) };
+}
+
+/** 从任意响应文本中按正则提取版本号（供 text / html-assets 共用） */
+function extractVersionFromText(
+  text: string,
+  regex: string,
+  highest: boolean,
+  source: string,
+): string {
   let re: RegExp;
   try {
     re = new RegExp(regex, highest ? 'gs' : 's');
   } catch (e) {
     throw new Error(`Invalid text regex "${regex}": ${e instanceof Error ? e.message : e}`);
   }
-  let version: string;
-  if (highest) {
-    const versions: string[] = [];
-    for (const m of text.matchAll(re)) {
-      const v = m[1] ?? m[0];
-      if (v) versions.push(v);
-    }
-    if (versions.length === 0) {
-      throw new Error(`Text regex "${regex}" did not match any version in ${url}`);
-    }
-    version = versions.reduce((best, cur) =>
-      compareVersions(normalizeVersion(cur), normalizeVersion(best)) > 0 ? cur : best,
-    );
-  } else {
+  if (!highest) {
     const matched = re.exec(text);
     const found = matched?.[1] ?? matched?.[0];
     if (!found) {
-      throw new Error(`Text regex "${regex}" did not match any version in ${url}`);
+      throw new Error(`Text regex "${regex}" did not match any version in ${source}`);
     }
-    version = found;
+    return found;
   }
-  return { version, releaseDate: extractReleaseDateFromText(text, releaseDateRegex) };
+  const versions: string[] = [];
+  for (const m of text.matchAll(re)) {
+    const v = m[1] ?? m[0];
+    if (v) versions.push(v);
+  }
+  if (versions.length === 0) {
+    throw new Error(`Text regex "${regex}" did not match any version in ${source}`);
+  }
+  return versions.reduce((best, cur) =>
+    compareVersions(normalizeVersion(cur), normalizeVersion(best)) > 0 ? cur : best,
+  );
+}
+
+/** 页面抓取使用的浏览器 UA：部分官网（如 VirtualBox wiki）对爬虫 UA 返回精简页 */
+const HTML_PAGE_UA =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
+
+/**
+ * HTML 资产页面抓取（type=html-assets）
+ *
+ * 一次（或按平台分页面）抓取官网下载页，同时提取版本号与各平台完整下载地址。
+ *
+ * 适用场景：上游没有 JSON/Release API，且下载文件名里嵌着无法由版本号推导的
+ * 构建号/日期/哈希（如 VirtualBox 的 `175245`），只能用「抓当前页面的真实链接」
+ * 来跟随最新版本。
+ *
+ * 任一已配置平台的 regex 未命中都会抛错，而不是静默保留旧链接：
+ * 页面结构变化时应让同步失败并出现在健康度面板中，避免用户下载到旧版本。
+ */
+export async function fetchHtmlAssetMetadata(
+  sync: VersionSync,
+  env: Env,
+): Promise<VersionMetadata> {
+  if (!sync.url || !sync.versionRegex) {
+    throw new Error('html-assets requires url and versionRegex');
+  }
+  const pages = new Map<string, Promise<string>>();
+  const load = (url: string): Promise<string> => {
+    let pending = pages.get(url);
+    if (!pending) {
+      pending = fetchWithTimeout(url, env, undefined, 1, { 'User-Agent': HTML_PAGE_UA })
+        .then((resp) => resp.text());
+      pages.set(url, pending);
+    }
+    return pending;
+  };
+
+  const page = await load(sync.url);
+  const version = extractVersionFromText(page, sync.versionRegex, false, sync.url);
+
+  const assetUrls: Partial<Record<Platform, string>> = {};
+  for (const [platform, rule] of Object.entries(sync.assets ?? {})) {
+    if (!rule?.regex) continue;
+    const text = rule.url ? await load(rule.url) : page;
+    const captured = extractAssetUrl(text, rule.regex, platform);
+    assetUrls[platform as Platform] = captured;
+  }
+  if (Object.keys(assetUrls).length === 0) {
+    throw new Error('html-assets did not capture any download URL');
+  }
+  return { version, assetUrls };
+}
+
+/**
+ * 跟随「最新版」下载地址，从最终跳转地址提取版本号（type=redirect）
+ *
+ * 适用于链接本身永远是 latest（如 LM Studio 的 /download/.../latest/...），
+ * 但服务端 302 到带版本号的具体文件。拿到响应头后立即取消响应体，
+ * 避免为检查版本而下载整个安装包。
+ */
+export async function fetchRedirectMetadata(
+  url: string,
+  versionRegex: string,
+  env: Env,
+): Promise<VersionMetadata> {
+  const resp = await fetchWithTimeout(url, env, undefined, 1, { 'User-Agent': HTML_PAGE_UA });
+  const finalUrl = resp.url || url;
+  try {
+    await resp.body?.cancel();
+  } catch {
+    /* 释放响应体失败不影响版本提取 */
+  }
+  let matched: RegExpExecArray | null;
+  try {
+    matched = new RegExp(versionRegex, 's').exec(finalUrl);
+  } catch (e) {
+    throw new Error(`Invalid redirect versionRegex "${versionRegex}": ${e instanceof Error ? e.message : e}`);
+  }
+  if (!matched) {
+    throw new Error(`Final URL "${finalUrl}" did not match versionRegex "${versionRegex}"`);
+  }
+  return { version: matched[1] ?? matched[0] };
+}
+
+/** 从页面文本中捕获完整下载地址，并拒绝非 HTTPS 结果 */
+function extractAssetUrl(text: string, regex: string, platform: string): string {
+  let re: RegExp;
+  try {
+    re = new RegExp(regex, 's');
+  } catch (e) {
+    throw new Error(
+      `Invalid assets.${platform}.regex "${regex}": ${e instanceof Error ? e.message : e}`,
+    );
+  }
+  const matched = re.exec(text);
+  const url = matched?.[1] ?? matched?.[0];
+  if (!url) {
+    throw new Error(`assets.${platform}.regex did not match any URL`);
+  }
+  if (!/^https:\/\//i.test(url)) {
+    throw new Error(`assets.${platform} captured a non-HTTPS URL: ${url.slice(0, 120)}`);
+  }
+  return url;
 }
 
 /** 保留历史版本工具与现有测试所需的版本号字符串接口。 */
@@ -1300,7 +1441,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
   try {
     let newVersion: string;
     let releaseDate: string | undefined;
-    let assetUrls: Record<string, string> | undefined;
+    let assetUrls: Partial<Record<Platform, string>> | undefined;
     let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
 
     if (sync.type === 'github-releases' && sync.repo) {
@@ -1322,7 +1463,18 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         env,
         sync.pick,
         sync.releaseDatePath,
+        { versionJoin: sync.versionJoin, platformPicks: sync.platformPick },
       );
+      newVersion = normalizeVersion(metadata.version);
+      releaseDate = metadata.releaseDate;
+      assetUrls = metadata.assetUrls;
+    } else if (sync.type === 'html-assets' && sync.url) {
+      const metadata = await fetchHtmlAssetMetadata(sync, env);
+      newVersion = normalizeVersion(metadata.version);
+      releaseDate = metadata.releaseDate;
+      assetUrls = metadata.assetUrls;
+    } else if (sync.type === 'redirect' && sync.url && sync.versionRegex) {
+      const metadata = await fetchRedirectMetadata(sync.url, sync.versionRegex, env);
       newVersion = normalizeVersion(metadata.version);
       releaseDate = metadata.releaseDate;
     } else if (sync.type === 'text' && sync.url && sync.regex) {

@@ -52,6 +52,7 @@ const SCHEMA_CATEGORY = {
   network: 'UtilitiesApplication',
   system: 'UtilitiesApplication',
   tool: 'UtilitiesApplication',
+  office: 'BusinessApplication',
   media: 'MultimediaApplication',
   security: 'SecurityApplication',
 };

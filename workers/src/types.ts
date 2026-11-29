@@ -11,6 +11,7 @@ export type SoftwareCategory =
   | 'browser'
   | 'editor'
   | 'tool'
+  | 'office'
   | 'cli'
   | 'database'
   | 'runtime'
@@ -58,9 +59,13 @@ export interface VersionSync {
    * - github-releases  GitHub Releases API（最常用，自动解析 tag_name 与 assets）
    * - json-api         通用 JSON API（配合 jsonPath 解析）
    * - text             纯文本 / HTML 抓取（配合 regex 从响应中提取版本号）
+   * - html-assets      HTML 页面抓取：同时提取版本号与各平台完整下载地址
+   *                    （适用于 Windows/macOS/Linux 链接分散在不同页面的官网）
+   * - redirect         跟随稳定「最新版」下载地址的跳转，从最终 URL 提取版本号
+   *                    （适用于下载链接始终指向 latest、但跳转目标含版本号的官网）
    * - static           静态版本（不同步，使用 catalog 中固定版本）
    */
-  type: 'github-releases' | 'json-api' | 'text' | 'static';
+  type: 'github-releases' | 'json-api' | 'text' | 'html-assets' | 'redirect' | 'static';
   /** GitHub repo（type=github-releases 时使用），例如 "oven-sh/bun" */
   repo?: string;
   /** GitHub release tag 的可选提取正则（取第 1 个捕获组），用于剥离发行渠道/平台构建后缀 */
@@ -95,6 +100,41 @@ export interface VersionSync {
   };
   /** JSON 响应中所选版本的发行日期点分路径，例如 "latestReleaseDate" 或 "date" */
   releaseDatePath?: string;
+  /**
+   * 版本字段为数组时的连接符（type=json-api，默认 `.`）
+   *
+   * 部分接口把版本拆成数字数组（如 Azul Zulu 的 `java_version: [21,0,13,1]`），
+   * 直接取值不是字符串；配置后按连接符拼成 `21.0.13.1`。
+   */
+  versionJoin?: string;
+  /**
+   * 平台资产选择（type=json-api 可选）
+   *
+   * 接口一次返回多平台文件条目时（如 Azul Zulu 同一响应内含 win/macos/linux
+   * 三种 zip），按 where 挑出各平台元素，再用 urlPath 取该元素的下载地址。
+   * 未配置时仍使用 platformUrls 模板 + {version} 替换。
+   */
+  platformPick?: Partial<
+    Record<Platform, {
+      where: Record<string, string | number | boolean>;
+      urlPath: string;
+    }>
+  >;
+  /**
+   * 版本提取正则（type=html-assets / redirect 时使用）
+   *
+   * html-assets 对页面文本执行，redirect 对最终跳转地址执行；
+   * 取「第 1 个捕获组」作为版本号（无捕获组时取整个匹配）。
+   */
+  versionRegex?: string;
+  /**
+   * 各平台下载地址抓取规则（type=html-assets 时使用）
+   *
+   * regex 从页面文本中捕获完整下载地址（取第 1 个捕获组，无捕获组时取整个匹配）；
+   * url 可选，用于「不同平台链接分散在不同页面」的官网（如 VirtualBox 的
+   * Linux 下载单独放在 Linux_Downloads 页面），缺省使用 sync.url。
+   */
+  assets?: Partial<Record<Platform, { url?: string; regex: string }>>;
   /**
    * 列表元素选择器（type=json-api 可选）
    *

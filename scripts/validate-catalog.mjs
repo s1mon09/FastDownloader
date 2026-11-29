@@ -87,8 +87,8 @@ function validateSync(entry) {
     error(id, 'versionSync', 'must be an object');
     return;
   }
-  if (!['static', 'github-releases', 'json-api', 'text'].includes(sync.type)) {
-    error(id, 'versionSync.type', 'must be static, github-releases, json-api, or text');
+  if (!['static', 'github-releases', 'json-api', 'text', 'html-assets', 'redirect'].includes(sync.type)) {
+    error(id, 'versionSync.type', 'must be static, github-releases, json-api, text, html-assets, or redirect');
     return;
   }
   if (sync.type === 'static') return;
@@ -119,7 +119,50 @@ function validateSync(entry) {
       if (sync.pick?.where !== undefined && (!sync.pick.where || typeof sync.pick.where !== 'object' || Array.isArray(sync.pick.where))) {
         error(id, 'versionSync.pick.where', 'must be an object');
       }
+      if (sync.versionJoin !== undefined && !isNonEmptyString(sync.versionJoin)) {
+        error(id, 'versionSync.versionJoin', 'must be a non-empty string');
+      }
+      if (sync.platformPick !== undefined) {
+        if (!sync.platformPick || typeof sync.platformPick !== 'object' || Array.isArray(sync.platformPick)) {
+          error(id, 'versionSync.platformPick', 'must be an object of platform rules');
+        } else {
+          for (const [platform, rule] of Object.entries(sync.platformPick)) {
+            if (!allowedPlatforms.has(platform)) error(id, `versionSync.platformPick.${platform}`, 'unknown platform');
+            if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+              error(id, `versionSync.platformPick.${platform}`, 'must be an object');
+              continue;
+            }
+            if (!rule.where || typeof rule.where !== 'object' || Array.isArray(rule.where)) {
+              error(id, `versionSync.platformPick.${platform}.where`, 'must be an object');
+            }
+            if (!isNonEmptyString(rule.urlPath)) {
+              error(id, `versionSync.platformPick.${platform}.urlPath`, 'must be a non-empty JSON path');
+            }
+          }
+        }
+      }
+    } else if (sync.type === 'redirect') {
+      validateHttpsUrl(sync.url, id, 'versionSync.url');
+      validateRegex(sync.versionRegex, id, 'versionSync.versionRegex');
+    } else if (sync.type === 'html-assets') {
+      validateHttpsUrl(sync.url, id, 'versionSync.url');
+      validateRegex(sync.versionRegex, id, 'versionSync.versionRegex');
+      if (!sync.assets || typeof sync.assets !== 'object' || Array.isArray(sync.assets)
+        || Object.keys(sync.assets).length === 0) {
+        error(id, 'versionSync.assets', 'must define at least one platform asset rule');
+      } else {
+        for (const [platform, rule] of Object.entries(sync.assets)) {
+          if (!allowedPlatforms.has(platform)) error(id, `versionSync.assets.${platform}`, 'unknown platform');
+          if (!rule || typeof rule !== 'object' || Array.isArray(rule)) {
+            error(id, `versionSync.assets.${platform}`, 'must be an object');
+            continue;
+          }
+          validateRegex(rule.regex, id, `versionSync.assets.${platform}.regex`);
+          if (rule.url !== undefined) validateHttpsUrl(rule.url, id, `versionSync.assets.${platform}.url`);
+        }
+      }
     } else {
+      validateHttpsUrl(sync.url, id, 'versionSync.url');
       validateRegex(sync.regex, id, 'versionSync.regex');
       if (sync.releaseDateRegex !== undefined) validateRegex(sync.releaseDateRegex, id, 'versionSync.releaseDateRegex');
     }

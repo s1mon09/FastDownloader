@@ -14,6 +14,7 @@ export type SoftwareCategory =
   | 'browser'
   | 'editor'
   | 'tool'
+  | 'office'
   | 'cli'
   | 'database'
   | 'runtime'
@@ -42,7 +43,7 @@ export interface SoftwareEntry {
   /** 上游发布该版本的日期/时间（ISO 8601；无法核实则不设置） */
   releaseDate?: string;
   /** 同步策略类型；static 表示该条目由目录人工维护，不参与自动同步 */
-  syncType?: 'github-releases' | 'json-api' | 'text' | 'static';
+  syncType?: 'github-releases' | 'json-api' | 'text' | 'html-assets' | 'redirect' | 'static';
   /** 原始下载地址（上游源） */
   originalUrl: string;
   /** 镜像下载相对路径，例如 `/download/python-3.12.0` */
@@ -161,6 +162,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   browser: '浏览器',
   editor: '编辑器',
   tool: '开发工具',
+  office: '办公协作',
   cli: '命令行工具',
   database: '数据库',
   runtime: '运行时',

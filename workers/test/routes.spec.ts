@@ -1,9 +1,9 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
-import type { Env } from '../src/types';
+import type { Env, VersionSync } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksumsFromText, fetchChecksumsFromJson, fetchHtmlAssetMetadata, fetchRedirectMetadata, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -2415,6 +2415,180 @@ describe('JSON API 抓取 fetchJsonApi（无网络，stub fetch）', () => {
 
     await fetchJsonApi('https://api.github.com/repos/a/b/releases/latest', 'tag_name', {} as Env);
     expect(accept).toBe('application/vnd.github+json');
+  });
+});
+
+describe('json-api 平台资产选择 platformPick（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  /** Azul Zulu 风格：一次返回多平台条目，版本是数字数组，下载地址在 download_url */
+  const AZUL_PACKAGES = [
+    {
+      name: 'zulu21.54.203-ca-crac-jdk21.0.13.1.1-win_x64.zip',
+      java_version: [21, 0, 13, 1, 1],
+      download_url: 'https://cdn.example/crac-win.zip',
+    },
+    {
+      name: 'zulu21.54.201-ca-jdk21.0.13.1-win_x64.zip',
+      java_version: [21, 0, 13, 1],
+      download_url: 'https://cdn.example/win.zip',
+    },
+    {
+      name: 'zulu21.54.201-ca-jdk21.0.13.1-macosx_x64.zip',
+      java_version: [21, 0, 13, 1],
+      download_url: 'https://cdn.example/mac.zip',
+    },
+    {
+      name: 'zulu21.54.201-ca-jdk21.0.13.1-linux_x64.zip',
+      java_version: [21, 0, 13, 1],
+      download_url: 'https://cdn.example/linux.zip',
+    },
+  ];
+
+  const AZUL_PICKS = {
+    windows: { where: { name: '^zulu[\\d.]+-ca-jdk[\\d.]+-win_x64\\.zip$' }, urlPath: 'download_url' },
+    macos: { where: { name: '^zulu[\\d.]+-ca-jdk[\\d.]+-macosx_x64\\.zip$' }, urlPath: 'download_url' },
+    linux: { where: { name: '^zulu[\\d.]+-ca-jdk[\\d.]+-linux_x64\\.zip$' }, urlPath: 'download_url' },
+  };
+
+  function stubJson(body: unknown) {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify(body), { status: 200 })) as typeof fetch;
+  }
+
+  it('数组版本按 versionJoin 拼接，并按平台规则取出各自下载地址', async () => {
+    stubJson(AZUL_PACKAGES);
+    const metadata = await fetchJsonApiMetadata(
+      'https://api.example/packages',
+      'java_version',
+      {} as Env,
+      undefined,
+      undefined,
+      { versionJoin: '.', platformPicks: AZUL_PICKS },
+    );
+    expect(metadata.version).toBe('21.0.13.1');
+    expect(metadata.assetUrls).toEqual({
+      windows: 'https://cdn.example/win.zip',
+      macos: 'https://cdn.example/mac.zip',
+      linux: 'https://cdn.example/linux.zip',
+    });
+  });
+
+  it('任一平台规则无匹配时抛错（避免写入一半新链接）', async () => {
+    stubJson(AZUL_PACKAGES.filter((item) => !item.name.includes('linux')));
+    await expect(
+      fetchJsonApiMetadata('https://api.example/packages', 'java_version', {} as Env, undefined, undefined, {
+        versionJoin: '.',
+        platformPicks: AZUL_PICKS,
+      }),
+    ).rejects.toThrow(/No item matched/);
+  });
+});
+
+describe('redirect 跳转地址版本提取（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('从稳定 latest 链接的最终跳转地址中提取版本号', async () => {
+    globalThis.fetch = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        url: 'https://bionic-installers.example/win32/x64/1.2.3-7/Bionic-1.2.3-7-x64.exe',
+        body: { cancel: async () => {} },
+      })) as unknown as typeof fetch;
+    const metadata = await fetchRedirectMetadata(
+      'https://lmstudio.example/download/bionic/latest/win32/x64',
+      '([0-9]+\\.[0-9]+\\.[0-9]+(?:-[0-9]+)?)',
+      {} as Env,
+    );
+    expect(metadata.version).toBe('1.2.3-7');
+  });
+
+  it('最终地址不含版本号时报错（不静默写入 latest）', async () => {
+    globalThis.fetch = (async () =>
+      ({
+        ok: true,
+        status: 200,
+        url: 'https://example.com/latest/app.exe',
+        body: { cancel: async () => {} },
+      })) as unknown as typeof fetch;
+    await expect(
+      fetchRedirectMetadata('https://example.com/latest', '([0-9]+\\.[0-9]+\\.[0-9]+)', {} as Env),
+    ).rejects.toThrow(/did not match/);
+  });
+});
+
+describe('html-assets 页面资产抓取（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  const PAGES: Record<string, string> = {
+    'https://www.example.com/downloads':
+      '<h1>VirtualBox 7.2.22</h1>' +
+      '<a href="https://dl.example/7.2.22/V-7.2.22-175245-Win.exe">Windows</a>' +
+      '<a href="https://dl.example/7.2.22/V-7.2.22-175245-OSX.dmg">macOS</a>',
+    'https://www.example.com/linux':
+      '<a href="https://dl.example/7.2.22/V-7.2.22-175245-Linux_amd64.run">Linux</a>',
+  };
+
+  function stubPages() {
+    globalThis.fetch = (async (input: string) =>
+      new Response(PAGES[input] ?? '', { status: 200 })) as typeof fetch;
+  }
+
+  const VB_SYNC: VersionSync = {
+    type: 'html-assets',
+    url: 'https://www.example.com/downloads',
+    versionRegex: 'VirtualBox\\s+([\\d.]+)',
+    assets: {
+      windows: { regex: 'https://dl\\.example/[^"]+-Win\\.exe' },
+      macos: { regex: 'https://dl\\.example/[^"]+-OSX\\.dmg' },
+      linux: { url: 'https://www.example.com/linux', regex: 'https://dl\\.example/[^"]+-Linux_amd64\\.run' },
+    },
+  };
+
+  it('同时提取版本号与各平台真实下载地址，并支持平台独立页面', async () => {
+    stubPages();
+    const metadata = await fetchHtmlAssetMetadata(VB_SYNC, {} as Env);
+    expect(metadata.version).toBe('7.2.22');
+    expect(metadata.assetUrls).toEqual({
+      windows: 'https://dl.example/7.2.22/V-7.2.22-175245-Win.exe',
+      macos: 'https://dl.example/7.2.22/V-7.2.22-175245-OSX.dmg',
+      linux: 'https://dl.example/7.2.22/V-7.2.22-175245-Linux_amd64.run',
+    });
+  });
+
+  it('平台正则未命中时抛错（页面改版应暴露到健康度面板）', async () => {
+    globalThis.fetch = (async (input: string) =>
+      new Response(PAGES[input]?.replace(/-Win\.exe/g, '-Installer.exe') ?? '', {
+        status: 200,
+      })) as typeof fetch;
+    await expect(fetchHtmlAssetMetadata(VB_SYNC, {} as Env)).rejects.toThrow(
+      /assets\.windows\.regex did not match/,
+    );
+  });
+
+  it('拒绝非 HTTPS 的捕获结果', async () => {
+    globalThis.fetch = (async (input: string) =>
+      new Response(PAGES[input]?.replace('https://dl.example', 'http://dl.example') ?? '', {
+        status: 200,
+      })) as typeof fetch;
+    const insecure: VersionSync = {
+      ...VB_SYNC,
+      assets: { windows: { regex: 'https?://dl\\.example/[^"]+-Win\\.exe' } },
+    };
+    await expect(fetchHtmlAssetMetadata(insecure, {} as Env)).rejects.toThrow(/non-HTTPS/);
   });
 });
 
