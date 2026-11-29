@@ -5998,5 +5998,208 @@
     "versionSync": {
       "type": "static"
     }
+  },
+  {
+    "id": "freecad",
+    "name": "FreeCAD",
+    "description": "开源参数化 3D CAD 建模软件，支持机械设计、建筑与工程制图，可用 Python 脚本扩展并安装插件。",
+    "category": "media",
+    "version": "1.1.4",
+    "originalUrl": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Windows-x86_64-py311-installer.exe",
+    "mirrorUrl": "/download/freecad",
+    "size": 519314976,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "FreeCAD Community",
+    "homepage": "https://www.freecad.org/",
+    "platformUrls": {
+      "windows": "https://github.com/FreeCAD/FreeCAD/releases/download/{version}/FreeCAD_{version}-Windows-x86_64-py311-installer.exe",
+      "macos": "https://github.com/FreeCAD/FreeCAD/releases/download/{version}/FreeCAD_{version}-macOS-x86_64-py311.dmg",
+      "linux": "https://github.com/FreeCAD/FreeCAD/releases/download/{version}/FreeCAD_{version}-Linux-x86_64-py311.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "FreeCAD/FreeCAD",
+      "assetMatch": {
+        "windows": "^FreeCAD_[0-9.]+-Windows-x86_64-py[0-9]+-installer\\.exe$",
+        "macos": "^FreeCAD_[0-9.]+-macOS-x86_64-py[0-9]+\\.dmg$",
+        "linux": "^FreeCAD_[0-9.]+-Linux-x86_64-py[0-9]+\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "arduino-ide",
+    "name": "Arduino IDE",
+    "description": "Arduino 官方集成开发环境，内置开发板管理器、库管理器、串口监视器与示例代码，适合单片机与创客开发。",
+    "category": "editor",
+    "version": "2.3.11",
+    "originalUrl": "https://github.com/arduino/arduino-ide/releases/download/2.3.11/arduino-ide_2.3.11_Windows_64bit.exe",
+    "mirrorUrl": "/download/arduino-ide",
+    "size": 160327776,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Arduino",
+    "homepage": "https://www.arduino.cc/en/software",
+    "platformUrls": {
+      "windows": "https://github.com/arduino/arduino-ide/releases/download/{version}/arduino-ide_{version}_Windows_64bit.exe",
+      "macos": "https://github.com/arduino/arduino-ide/releases/download/{version}/arduino-ide_{version}_macOS_64bit.dmg",
+      "linux": "https://github.com/arduino/arduino-ide/releases/download/{version}/arduino-ide_{version}_Linux_64bit.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "arduino/arduino-ide",
+      "assetMatch": {
+        "windows": "^arduino-ide_[0-9.]+_Windows_64bit\\.exe$",
+        "macos": "^arduino-ide_[0-9.]+_macOS_64bit\\.dmg$",
+        "linux": "^arduino-ide_[0-9.]+_Linux_64bit\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "imageglass",
+    "name": "ImageGlass",
+    "description": "轻量快速的图片查看器，支持 WebP、SVG、HEIC 等常见与冷门格式，界面简洁、切换流畅。",
+    "category": "media",
+    "version": "10.0.6.906",
+    "originalUrl": "https://github.com/d2phap/ImageGlass/releases/download/10.0.6.906/ImageGlass_10.0.6.906_win-x64.msi",
+    "mirrorUrl": "/download/imageglass",
+    "size": 35405824,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos",
+      "linux"
+    ],
+    "vendor": "Duong Dieu Phap",
+    "homepage": "https://imageglass.org/",
+    "platformUrls": {
+      "windows": "https://github.com/d2phap/ImageGlass/releases/download/{version}/ImageGlass_{version}_win-x64.msi",
+      "macos": "https://github.com/d2phap/ImageGlass/releases/download/{version}/ImageGlass_{version}_mac-arm64.dmg",
+      "linux": "https://github.com/d2phap/ImageGlass/releases/download/{version}/ImageGlass_{version}_linux-x64.AppImage"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "d2phap/ImageGlass",
+      "assetMatch": {
+        "windows": "^ImageGlass_[0-9.]+_win-x64\\.msi$",
+        "macos": "^ImageGlass_[0-9.]+_mac-arm64\\.dmg$",
+        "linux": "^ImageGlass_[0-9.]+_linux-x64\\.AppImage$"
+      }
+    }
+  },
+  {
+    "id": "flameshot",
+    "name": "Flameshot",
+    "description": "开源截图与标注工具，支持区域截图、箭头文字马赛克等标注，并可一键上传或复制到剪贴板。",
+    "category": "system",
+    "version": "15.0.0",
+    "originalUrl": "https://github.com/flameshot-org/flameshot/releases/download/v15.0.0/Flameshot-15.0.0-win64.msi",
+    "mirrorUrl": "/download/flameshot",
+    "size": 19062784,
+    "sha256": "",
+    "platforms": [
+      "windows",
+      "macos"
+    ],
+    "vendor": "Flameshot",
+    "homepage": "https://flameshot.org/",
+    "platformUrls": {
+      "windows": "https://github.com/flameshot-org/flameshot/releases/download/v{version}/Flameshot-{version}-win64.msi",
+      "macos": "https://github.com/flameshot-org/flameshot/releases/download/v{version}/Flameshot-{version}-macos-intel.dmg"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "flameshot-org/flameshot",
+      "assetMatch": {
+        "windows": "^Flameshot-[0-9.]+-win64\\.msi$",
+        "macos": "^Flameshot-[0-9.]+-macos-intel\\.dmg$"
+      }
+    }
+  },
+  {
+    "id": "mpv-net",
+    "name": "mpv.net",
+    "description": "基于 mpv 的 Windows 视频播放器，保留硬解与高画质优势，提供图形界面、右键菜单与字幕下载。",
+    "category": "media",
+    "version": "7.1.2.0",
+    "originalUrl": "https://github.com/mpvnet-player/mpv.net/releases/download/v7.1.2.0/mpv.net-v7.1.2.0-setup-x64.exe",
+    "mirrorUrl": "/download/mpv-net",
+    "size": 38021649,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "mpv.net",
+    "homepage": "https://github.com/mpvnet-player/mpv.net",
+    "platformUrls": {
+      "windows": "https://github.com/mpvnet-player/mpv.net/releases/download/v{version}/mpv.net-v{version}-setup-x64.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "mpvnet-player/mpv.net",
+      "assetMatch": {
+        "windows": "^mpv\\.net-v[0-9.]+-setup-x64\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "bulk-crap-uninstaller",
+    "name": "Bulk Crap Uninstaller",
+    "description": "开源批量卸载工具，可自动识别残留程序与无效条目，支持静默卸载、批量清理和便携运行。",
+    "category": "system",
+    "version": "6.3",
+    "originalUrl": "https://github.com/BCUninstaller/Bulk-Crap-Uninstaller/releases/download/v6.3/BCUninstaller_6.3.0_setup.exe",
+    "mirrorUrl": "/download/bulk-crap-uninstaller",
+    "size": 9430340,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "Klocman",
+    "homepage": "https://github.com/Klocman/Bulk-Crap-Uninstaller",
+    "platformUrls": {
+      "windows": "https://github.com/BCUninstaller/Bulk-Crap-Uninstaller/releases/download/v{version}/BCUninstaller_{version}.0_setup.exe"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "Klocman/Bulk-Crap-Uninstaller",
+      "assetMatch": {
+        "windows": "^BCUninstaller_[0-9.]+_setup\\.exe$"
+      }
+    }
+  },
+  {
+    "id": "nanazip",
+    "name": "NanaZip",
+    "description": "基于 7-Zip 的现代 Windows 压缩工具，支持右键菜单、深色模式与多种压缩格式，提供便携版。",
+    "category": "system",
+    "version": "7.0.1882.0",
+    "originalUrl": "https://github.com/M2Team/NanaZip/releases/download/7.0.1882.0/NanaZip_7.0.1882.0_Binaries.zip",
+    "mirrorUrl": "/download/nanazip",
+    "size": 8458569,
+    "sha256": "",
+    "platforms": [
+      "windows"
+    ],
+    "vendor": "M2Team",
+    "homepage": "https://github.com/M2Team/NanaZip",
+    "platformUrls": {
+      "windows": "https://github.com/M2Team/NanaZip/releases/download/{version}/NanaZip_{version}_Binaries.zip"
+    },
+    "versionSync": {
+      "type": "github-releases",
+      "repo": "M2Team/NanaZip",
+      "assetMatch": {
+        "windows": "^NanaZip_[0-9.]+_Binaries\\.zip$"
+      }
+    }
   }
 ]

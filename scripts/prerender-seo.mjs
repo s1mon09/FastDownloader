@@ -236,12 +236,16 @@ function buildDetailPage(entry, canonical) {
     .map((p) => PLATFORM_LABELS[p] ?? p)
     .join('/');
   const title = `${entry.name} ${entry.version} 下载 · 国内镜像加速 | MIRROR_STATION`;
+  // 只对确有校验值的条目承诺 SHA-256，避免搜索结果里给出无法兑现的信息
+  const hasChecksum =
+    Boolean(entry.sha256) || Object.values(entry.checksums ?? {}).some(Boolean);
+  const integrityNote = hasChecksum ? '提供官方 SHA-256 校验值与官方直链' : '提供官方直链与版本信息';
   // 描述长度控制在 150-160 字符：Bing 站点扫描会把更短的描述标记为「过短」而降低收录质量评分
   const description = `${entry.name} ${entry.version} 官方原版安装包国内加速下载。支持 ${
     platforms || '多平台'
   } 平台，文件大小约 ${formatSize(
     entry.size,
-  )}，提供官方 SHA-256 校验值与官方直链，并接入多个国内镜像可自动测速择优，缓解官方源下载缓慢、超时、断流问题；免费、免登录、无捆绑插件，下载支持断点续传与多源重试，并提供历史版本切换，适合开发者快速搭建本地环境。`;
+  )}，${integrityNote}，并接入多个国内镜像可自动测速择优，缓解官方源下载缓慢、超时、断流问题；免费、免登录、无捆绑插件，下载支持断点续传与多源重试，并提供历史版本切换，适合开发者快速搭建本地环境。`;
   const jsonLd = {
     '@context': 'https://schema.org',
     '@graph': [

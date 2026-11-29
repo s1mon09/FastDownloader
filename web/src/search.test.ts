@@ -38,6 +38,10 @@ describe('clientSearch', () => {
       { id: 'trafficmonitor-1.86', name: 'TrafficMonitor' },
       { id: 'quicklook-4.5.0', name: 'QuickLook' },
       { id: 'flow-launcher', name: 'Flow Launcher' },
+      { id: 'freecad', name: 'FreeCAD' },
+      { id: 'arduino-ide', name: 'Arduino IDE' },
+      { id: 'flameshot', name: 'Flameshot' },
+      { id: 'bulk-crap-uninstaller', name: 'Bulk Crap Uninstaller' },
     ] as SoftwareEntry[];
     expect(clientSearch(catalog, '记事本').map((i) => i.name)).toContain('Notepad++');
     expect(clientSearch(catalog, '电报').map((i) => i.name)).toContain('Telegram Desktop');
@@ -51,6 +55,10 @@ describe('clientSearch', () => {
     expect(clientSearch(catalog, '网速').map((i) => i.name)).toContain('TrafficMonitor');
     expect(clientSearch(catalog, '空格预览').map((i) => i.name)).toContain('QuickLook');
     expect(clientSearch(catalog, '启动器').map((i) => i.name)).toContain('Flow Launcher');
+    expect(clientSearch(catalog, '3d建模').map((i) => i.name)).toContain('FreeCAD');
+    expect(clientSearch(catalog, '单片机').map((i) => i.name)).toContain('Arduino IDE');
+    expect(clientSearch(catalog, '火焰截图').map((i) => i.name)).toContain('Flameshot');
+    expect(clientSearch(catalog, '批量卸载').map((i) => i.name)).toContain('Bulk Crap Uninstaller');
   });
 });
 
