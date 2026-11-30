@@ -158,6 +158,29 @@ describe('DownloadDialog user flows', () => {
     expect(screen.getByRole('button', { name: /复制此版本链接/ })).toBeTruthy();
   });
 
+  it('uses the platform from a re-download link instead of the saved device preference', async () => {
+    localStorage.setItem('ms_platform_pref', 'windows');
+    localStorage.setItem('ms_architecture_pref', 'x64');
+    render(
+      <DownloadDialog software={software} open onClose={() => {}} initialPlatform="linux" />,
+    );
+
+    const linux = await screen.findByRole('radio', { name: /Linux/ });
+    expect(linux.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('platform=linux');
+  });
+
+  it('keeps an older re-download version even when it is outside the recent archive', async () => {
+    setLinuxArm64Profile();
+    render(
+      <DownloadDialog software={software} open onClose={() => {}} initialVersion="1.8.0" />,
+    );
+
+    const versionSelect = await screen.findByRole('combobox', { name: '选择要下载的版本' });
+    await waitFor(() => expect((versionSelect as HTMLSelectElement).value).toBe('1.8.0'));
+    expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('version=1.8.0');
+  });
+
   it('shows contextual installation steps next to the download action', async () => {
     localStorage.setItem('ms_platform_pref', 'windows');
     localStorage.setItem('ms_architecture_pref', 'x64');

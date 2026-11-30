@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import type { SyntheticEvent } from 'react';
 import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import { API_BASE, checkHealth, getGlobalStats } from '../api';
@@ -171,6 +171,8 @@ export default function Layout() {
   const privacyMode = routePath === '/privacy-check';
   const [showTop, setShowTop] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const helpPanelRef = useRef<HTMLDivElement>(null);
+  const helpTriggerRef = useRef<HTMLButtonElement>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   // 移动端导航抽屉开关
   const [menuOpen, setMenuOpen] = useState(false);
@@ -300,6 +302,36 @@ export default function Layout() {
     return () => window.removeEventListener('keydown', onKey);
   }, [navigate]);
 
+  useEffect(() => {
+    if (!showHelp) return;
+    const panel = helpPanelRef.current;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusable = panel
+      ? Array.from(panel.querySelectorAll<HTMLElement>(
+        'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])',
+      ))
+      : [];
+    focusable[0]?.focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    panel?.addEventListener('keydown', onKeyDown);
+    return () => {
+      panel?.removeEventListener('keydown', onKeyDown);
+      const returnFocus = previousFocus && previousFocus !== document.body ? previousFocus : helpTriggerRef.current;
+      returnFocus?.focus();
+    };
+  }, [showHelp]);
+
   const scrollToTop = useCallback(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
@@ -415,7 +447,7 @@ export default function Layout() {
 
             <div className="topbar-context">
               <span className="topbar-context-label">当前页面</span>
-              <strong>{location.pathname.startsWith('/software/') ? '软件详情' : location.pathname.startsWith('/category/') ? '分类目录' : PAGE_LABELS[location.pathname] ?? 'FastDownloader'}</strong>
+              <strong>{location.pathname.startsWith('/software/') ? '软件详情' : location.pathname.startsWith('/category/') ? '分类目录' : PAGE_LABELS[routePath] ?? 'FastDownloader'}</strong>
             </div>
 
             <div className="topbar-status">
@@ -433,7 +465,17 @@ export default function Layout() {
                 <span className="cmd-trigger-label">搜索软件或页面</span>
                 <kbd>Ctrl</kbd><kbd>K</kbd>
               </button>
-              <button className="kbd-hint-btn" onClick={() => setShowHelp(true)} title="键盘快捷键 (?)" aria-label="键盘快捷键"><kbd>?</kbd></button>
+              <button
+                ref={helpTriggerRef}
+                className="kbd-hint-btn"
+                onClick={() => setShowHelp(true)}
+                title="键盘快捷键 (?)"
+                aria-label="键盘快捷键"
+                aria-expanded={showHelp}
+                aria-controls="kbd-help-panel"
+              >
+                <kbd>?</kbd>
+              </button>
               <InstallPrompt />
               <button className="theme-toggle" onClick={cycleTheme} title={THEME_LABEL[themePref]} aria-label={THEME_LABEL[themePref]}>
                 <ThemeIcon pref={themePref} />
@@ -483,7 +525,7 @@ export default function Layout() {
           aria-modal="true"
           aria-labelledby="kbd-help-title"
         >
-          <div className="kbd-help" onClick={(e) => e.stopPropagation()}>
+          <div ref={helpPanelRef} id="kbd-help-panel" className="kbd-help" onClick={(e) => e.stopPropagation()}>
             <div className="kbd-help-header">
               <h3 id="kbd-help-title">键盘快捷键</h3>
               <button
@@ -531,7 +573,7 @@ export default function Layout() {
       )}
 
       {/* 全局命令面板（Ctrl/Cmd+K） */}
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} allowApi={!privacyMode} />
 
       {/* 页脚 */}
       <footer className="footer">

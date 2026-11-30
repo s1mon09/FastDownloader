@@ -47,6 +47,9 @@ const ONLY = new Set(
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
 const PLATFORMS = ['windows', 'macos', 'linux'];
 const { replaceVars } = await import(pathToFileURL(join(root, 'shared', 'constants.ts')).href);
+const { normalizeVersion, getByPath, findArrayItem, extractJsonVersion } = await import(
+  pathToFileURL(join(root, 'shared', 'sync.ts')).href,
+);
 
 async function mapLimit(list, limit, fn) {
   const results = new Array(list.length);
@@ -72,14 +75,6 @@ function versionParts(v) {
     .map((x) => (/^\d+$/.test(x) ? Number(x) : 0));
 }
 
-/** 与 Worker 的 normalizeVersion 一致：剥离产品名前缀（jdk-/VeraCrypt_）与 v 前缀 */
-function normalizeVersion(v) {
-  return String(v)
-    .trim()
-    .replace(/^[A-Za-z]+[-_](?=v?\d)/, '')
-    .replace(/^v(?=\d)/i, '');
-}
-
 /** 与 check-catalog / Worker 一致的版本比较 */
 function compareVersions(a, b) {
   const pa = versionParts(a);
@@ -89,26 +84,6 @@ function compareVersions(a, b) {
     if (d) return d;
   }
   return 0;
-}
-
-function getByPath(obj, path) {
-  let cur = obj;
-  for (const key of path.split('.')) {
-    if (cur == null) return undefined;
-    cur = cur[key];
-  }
-  return cur;
-}
-
-function pickFromArray(list, where) {
-  const [field, expected] = Object.entries(where)[0] ?? [];
-  if (!field) return undefined;
-  const re = typeof expected === 'string' && expected.startsWith('^') ? new RegExp(expected) : null;
-  return (Array.isArray(list) ? list : []).find((item) => {
-    const value = item?.[field];
-    if (re) return typeof value === 'string' && re.test(value);
-    return value === expected;
-  });
 }
 
 /** 抓取 text / json-api 版本源 */
@@ -142,12 +117,16 @@ async function fetchSourceVersion(sync) {
     }
     const data = await resp.json();
     const listRoot = sync.pick?.from ? getByPath(data, sync.pick.from) : data;
-    const root = sync.pick?.where ? pickFromArray(listRoot, sync.pick.where) : listRoot;
-    let version = getByPath(root, sync.jsonPath?.version);
-    if (typeof version === 'string' && sync.pick?.extract) {
-      const matched = new RegExp(sync.pick.extract).exec(version);
-      if (!matched) return { error: 'pick.extract did not match' };
-      version = matched[1] ?? matched[0];
+    const where = sync.pick?.where ?? sync.platformPick?.windows?.where;
+    const root = where ? findArrayItem(listRoot, where) : listRoot;
+    let version;
+    try {
+      version = extractJsonVersion(root, sync.jsonPath?.version, {
+        extract: sync.pick?.extract,
+        versionJoin: sync.versionJoin,
+      });
+    } catch (e) {
+      return { error: errText(e) };
     }
     if (typeof version !== 'string') return { error: 'version not found' };
     return { version };

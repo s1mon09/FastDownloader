@@ -11,6 +11,13 @@ import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import { architectureLabel, recommendPackageArchitecture, supportsDeviceArchitecture } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
 import { softwareSlug } from '../../../shared/constants';
+import { prefetchSoftwareById } from '../api';
+
+let detailPagePromise: Promise<typeof import('../pages/SoftwareDetailPage')> | null = null;
+
+function preloadDetailPage() {
+  detailPagePromise ??= import('../pages/SoftwareDetailPage');
+}
 
 /**
  * 下载弹窗改为按需加载：它包含平台/架构选择、版本历史、测速与校验等大量逻辑，
@@ -128,6 +135,11 @@ function SoftwareCardInner({
     void import('./DownloadDialog');
   };
 
+  const preloadDetail = () => {
+    preloadDetailPage();
+    void prefetchSoftwareById(software.id);
+  };
+
   // 切换收藏
   const handleToggleFav = () => {
     const next = toggleFavorite({
@@ -180,10 +192,18 @@ function SoftwareCardInner({
             {nameHtml ? (
               <Link
                 to={`/software/${encodeURIComponent(software.id)}`}
+                onMouseEnter={preloadDetail}
+                onFocus={preloadDetail}
                 dangerouslySetInnerHTML={{ __html: nameHtml }}
               />
             ) : (
-              <Link to={`/software/${encodeURIComponent(software.id)}`}>{software.name}</Link>
+              <Link
+                to={`/software/${encodeURIComponent(software.id)}`}
+                onMouseEnter={preloadDetail}
+                onFocus={preloadDetail}
+              >
+                {software.name}
+              </Link>
             )}
           </h3>
           <span className="card-version">{isWebTool ? '在线' : `v${software.version}`}</span>
@@ -265,6 +285,8 @@ function SoftwareCardInner({
           <Link
             className="btn btn-primary grow"
             to={`/software/${encodeURIComponent(software.id)}`}
+            onMouseEnter={preloadDetail}
+            onFocus={preloadDetail}
             title={`进入详情页选择 ${software.members?.length} 个版本下载`}
           >
             <span className="arrow">{'\u2193'}</span> 选择版本下载
@@ -286,6 +308,8 @@ function SoftwareCardInner({
         <Link
           className="btn btn-ghost"
           to={`/software/${encodeURIComponent(software.id)}`}
+          onMouseEnter={preloadDetail}
+          onFocus={preloadDetail}
           title="查看详情"
         >
           详情

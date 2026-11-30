@@ -30,6 +30,8 @@
 const INDEXNOW_KEY = '37c9e89f3018e29485ad41828ffdfc70';
 const ENDPOINT = process.env.INDEXNOW_ENDPOINT || 'https://api.indexnow.org/indexnow';
 const CATALOG_API = 'https://api.kodao.site/api/catalog';
+const parsedTimeout = Number.parseInt(process.env.INDEXNOW_TIMEOUT_MS ?? '', 10);
+const REQUEST_TIMEOUT_MS = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 15000;
 
 const BAIDU_SITE = 'https://kodao.site';
 
@@ -39,15 +41,39 @@ const STATION_PATHS = ['/', '/github/', '/status/', '/updates/'];
 /** GSC 多语言变体 */
 const GSC_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru'];
 
+function withHardTimeout(promise, ms, message) {
+    let timer;
+    const timeout = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(new Error(message)), ms);
+        timer.unref?.();
+    });
+    return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function fetchTextWithTimeout(url, init = {}) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+    const request = (async () => {
+        const res = await fetch(url, { ...init, signal: controller.signal });
+        const text = await res.text();
+        return { res, text };
+    })();
+    try {
+        return await withHardTimeout(request, REQUEST_TIMEOUT_MS + 1000, `请求超时：${url}`);
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
 /**
  * 从后端目录 API 拉取全部软件 id 与分类，用于生成 /software/<id> 详情页
  * 与 /category/<key>/ 分类落地页 URL。失败时降级为只提交固定页面。
  */
 async function fetchCatalog() {
     try {
-        const res = await fetch(CATALOG_API, { headers: { Accept: 'application/json' } });
+        const { res, text } = await fetchTextWithTimeout(CATALOG_API, { headers: { Accept: 'application/json' } });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const items = await res.json();
+        const items = JSON.parse(text);
         return {
             ids: items.map((it) => it.id).filter(Boolean),
             categories: [...new Set(items.map((it) => it.category).filter(Boolean))],
@@ -91,8 +117,8 @@ const SITES = [
 async function verifyKey(host) {
     const url = `https://${host}/${INDEXNOW_KEY}.txt`;
     try {
-        const res = await fetch(url, { redirect: 'follow' });
-        const body = (await res.text()).trim();
+        const { res, text } = await fetchTextWithTimeout(url, { redirect: 'follow' });
+        const body = text.trim();
         if (res.ok && body === INDEXNOW_KEY) return true;
         console.warn(`  ! 校验文件异常: ${url} -> HTTP ${res.status}`);
     } catch (err) {
@@ -109,12 +135,12 @@ async function submit(host, urlList) {
         keyLocation: `https://${host}/${INDEXNOW_KEY}.txt`,
         urlList,
     };
-    const res = await fetch(ENDPOINT, {
+    const { res, text } = await fetchTextWithTimeout(ENDPOINT, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json; charset=utf-8' },
         body: JSON.stringify(payload),
     });
-    return res;
+    return { res, text };
 }
 
 async function main() {
@@ -153,8 +179,7 @@ async function main() {
             continue;
         }
 
-        const res = await submit(site.host, urls);
-        const text = (await res.text()).trim();
+        const { res, text } = await submit(site.host, urls);
         if (res.ok) {
             console.log(`  ✓ 已提交，HTTP ${res.status}`);
             okCount++;

@@ -7,8 +7,8 @@ afterEach(() => {
 });
 
 describe('RUM 隐私路由排除', () => {
-  it('直接从隐私自查页打开时不建立测量器或延时发送', () => {
-    window.history.replaceState({}, '', '/privacy-check');
+  it.each(['/privacy-check', '/privacy-check/'])('直接从 %s 打开时不建立测量器或延时发送', (path) => {
+    window.history.replaceState({}, '', path);
     const timer = vi.spyOn(window, 'setTimeout');
     const observer = vi.fn();
     Object.defineProperty(window, 'PerformanceObserver', {

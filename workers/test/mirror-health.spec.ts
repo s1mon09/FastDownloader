@@ -85,6 +85,16 @@ describe('镜像健康探测分批轮转', () => {
     expect(stored.series.length).toBeLessThanOrEqual(MAX_PROBES);
   });
 
+  it('并发冷读取共享同一次 KV 请求', async () => {
+    const kv = createKvMock();
+    const get = vi.spyOn(kv, 'get');
+    const env = createEnv(kv);
+
+    await Promise.all([getMirrorHealth(env, 24), getMirrorHealth(env, 168)]);
+
+    expect(get.mock.calls.filter(([key]) => key === HEALTH_KEY)).toHaveLength(1);
+  });
+
   it('历史快照中的畸形主机/样本被逐项跳过，不影响其他镜像状态', async () => {
     const kv = createKvMock();
     const env = createEnv(kv);

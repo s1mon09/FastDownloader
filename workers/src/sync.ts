@@ -22,6 +22,7 @@
  */
 import type { Env, SoftwareEntry, Platform, PlatformUrls, VersionSync } from './types';
 import { replaceVars } from '../../shared/constants';
+import { normalizeVersion, getByPath, findArrayItem, extractJsonVersion } from '../../shared/sync';
 import {
   applyBatchToState,
   applyFailuresToState,
@@ -37,7 +38,7 @@ import {
 import { SYNC_STORE_OBJECT_ID } from './syncStore';
 import { isGitHubLimited, noteGitHubResponse } from './githubLimit';
 
-export { replaceVars };
+export { replaceVars, normalizeVersion };
 export { derivePersistentFailures, SYNC_FAILURE_THRESHOLD } from './syncState';
 export type {
   SyncFailureDetail,
@@ -627,26 +628,6 @@ export function describeSizeMismatch(expected: number | undefined, actual: numbe
   return `文件大小 ${actual} 与目录 ${expected} 相差 ${Math.round(diff * 100)}%`;
 }
 
-/**
- * 按点分路径从对象中取值
- * 例如 getByPath({a:{b:1}}, 'a.b') → 1
- */
-function getByPath(obj: unknown, path: string): unknown {
-  if (!path) return undefined;
-  const parts = path.split('.');
-  let cur: unknown = obj;
-  for (const p of parts) {
-    if (cur == null || typeof cur !== 'object') return undefined;
-    // 数组索引：纯数字字符串
-    if (/^\d+$/.test(p) && Array.isArray(cur)) {
-      cur = (cur as unknown[])[Number(p)];
-    } else {
-      cur = (cur as Record<string, unknown>)[p];
-    }
-  }
-  return cur;
-}
-
 /** 只接受可验证的 ISO 日期/时间；日期-only 原样保留，时间统一为 UTC ISO 字符串。 */
 export function normalizeReleaseDate(value: unknown): string | undefined {
   if (typeof value !== 'string') return undefined;
@@ -1135,16 +1116,7 @@ function pickFromArray(
     throw new Error('pick.where requires an array response');
   }
   const conditions = Object.entries(where);
-  const hit = data.find((item) =>
-    conditions.every(([key, expected]) => {
-      if (item == null || typeof item !== 'object') return false;
-      const actual = (item as Record<string, unknown>)[key];
-      if (typeof expected === 'string' && expected.startsWith('^')) {
-        return typeof actual === 'string' && new RegExp(expected).test(actual);
-      }
-      return actual === expected;
-    }),
-  );
+  const hit = findArrayItem(data, where);
   if (hit === undefined) {
     throw new Error(`No item matched pick.where (${conditions.map(([k]) => k).join(',')})`);
   }
@@ -1181,22 +1153,14 @@ export async function fetchJsonApiMetadata(
   // 版本元素来源：显式 pick.where 优先；否则复用 windows 平台规则，避免同一元素重复筛选
   const where = pick?.where ?? platformPicks?.windows?.where;
   const root = where ? pickFromArray(listSource, where) : listSource;
-  let version = getByPath(root, versionPath);
+  const version = extractJsonVersion(root, versionPath, {
+    extract: pick?.extract,
+    versionJoin: options?.versionJoin,
+  });
   const releaseDate = releaseDatePath
     ? normalizeReleaseDate(getByPath(root, releaseDatePath))
     : undefined;
-  if (Array.isArray(version)) {
-    // 部分 API 把版本拆成数字数组（Azul 的 java_version: [21,0,13,1]）
-    version = version.join(options?.versionJoin ?? '.');
-  }
-  if (typeof version === 'string' && pick?.extract) {
-    const matched = new RegExp(pick.extract).exec(version);
-    if (!matched) {
-      throw new Error(`Version "${version}" did not match extract "${pick.extract}"`);
-    }
-    version = matched[1] ?? matched[0];
-  }
-  if (typeof version !== 'string') {
+  if (version === undefined) {
     throw new Error(`Version path "${versionPath}" did not resolve to string`);
   }
 
@@ -1433,32 +1397,6 @@ function comparePlainNumericVersions(a: string, b: string): number {
     if (diff !== 0) return diff;
   }
   return 0;
-}
-
-/**
- * 归一化版本号：去除上游常见的产品名前缀与 v 前缀。
- *
- * 例：
- *   v1.2.3          → 1.2.3          （brave / deno 等 v 前缀 tag）
- *   jq-1.8.2        → 1.8.2          （jqlang/jq）
- *   bun-v1.4.2      → 1.4.2          （oven-sh/bun）
- *   jdk-25.0.4.1+1  → 25.0.4.1+1     （adoptium）
- *   VeraCrypt_1.26.29 → 1.26.29      （veracrypt，下划线前缀）
- *   go1.24.4        → go1.24.4       （无 v / 分隔符，保持原样）
- *   2026.08.19      → 2026.08.19     （纯数字日期版本，保持原样）
- *
- * 目的：前端多处按 `v{version}` 展示，若版本自带 v / 产品名前缀会出现「vv1.2.3」；
- * 同时 URL 模板里的 {version_no_v} 等变量也会因前缀而拼接错误。
- */
-export function normalizeVersion(raw: string): string {
-  return raw
-    .trim()
-    // 产品名前缀：字母 + 分隔符（- 或 _）+ 随后的版本号（可带 v），
-    // 如 jq-1.8.2 / VeraCrypt_1.26.29 / release-3.4.3 / bun-v1.4.2。
-    // 要求分隔符后紧跟数字（或 v+数字），避免误伤 go1.24.4 这类无分隔符版本。
-    .replace(/^[A-Za-z]+[-_](?=v?\d)/, '')
-    // 纯 v 前缀：仅当紧跟数字时剥离，避免把 VeraCrypt 这类以 V 开头的产品名截断
-    .replace(/^v(?=\d)/i, '');
 }
 
 /**
@@ -2001,20 +1939,21 @@ export async function syncBatch(
         // KV 写入失败不影响响应
       }
     }
-    // 游标、健康度、失败记录与重试队列一次性原子合并（DO 内完成读改写，
-    // 手动同步与 cron 并发时不会互相覆盖）。持续失效条目由接口实时派生，不在此缓存。
-    try {
-      await commitSyncBatch(env, {
-        nextCursor,
-        syncedAt: batchResult.syncedAt,
-        cycleCompleted,
-        success,
-        failed,
-        results,
-      });
-    } catch {
-      // ignore
-    }
+  }
+
+  // 游标、健康度、失败记录与重试队列独立于目录快照提交。
+  // 快照读取失败时只跳过快照写回，仍必须推进游标，避免下一轮重复同步同一批。
+  try {
+    await commitSyncBatch(env, {
+      nextCursor,
+      syncedAt: batchResult.syncedAt,
+      cycleCompleted,
+      success,
+      failed,
+      results,
+    });
+  } catch {
+    // ignore
   }
 
   return { result: batchResult, cursor: nextCursor, total, cycleCompleted };

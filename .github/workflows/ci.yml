@@ -1,6 +1,7 @@
 name: CI
 on:
   push:
+    branches-ignore: [main]
   pull_request:
 # 只读权限：CI 不需要写入仓库
 permissions:

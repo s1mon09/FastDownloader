@@ -68,19 +68,22 @@ function createEnv(harness = createAggregateStoreMock()): Env {
 
 describe('Durable Object 聚合存储', () => {
   it('迁移导入基线后，高并发下载增量无丢失，且迁移窗口 pending 计数只合并一次', async () => {
+    // 相对当前时间构造基线，避免超过 30 天统计 TTL 后变成脆弱的日历测试。
+    const baselineAt = new Date(Date.now() - 2 * 3_600_000).toISOString();
+    const pendingAt = new Date(Date.now() - 3_600_000).toISOString();
     const harness = createAggregateStoreMock();
     await callStore(harness.store, '/migration/prepare', 'POST', {});
     await callStore(harness.store, '/stats/increment', 'POST', {
       softwareId: 'fastdownload-test',
-      now: '2026-10-31T00:00:00.000Z',
+      now: pendingAt,
     });
     harness.advance(MIGRATION_DRAIN_MS + 1);
 
     const seeded = await callStore(harness.store, '/migration/seed', 'POST', {
       stats: {
         totalDownloads: 40,
-        lastUpdated: '2026-10-30T23:00:00.000Z',
-        software: { 'fastdownload-test': { downloads: 10, lastDownloaded: '2026-10-30T23:00:00.000Z' } },
+        lastUpdated: baselineAt,
+        software: { 'fastdownload-test': { downloads: 10, lastDownloaded: baselineAt } },
       },
       reports: { software: {} },
     });
@@ -119,6 +122,8 @@ describe('Durable Object 聚合存储', () => {
   });
 
   it('并发重复反馈只接受一次；保留 OR 去重、countIt=false 与版本重置语义', async () => {
+    // 相对当前时间构造上报时间，避免超过报告 TTL 后变成脆弱的日历测试。
+    const reportNow = (offsetMs: number) => new Date(Date.now() - 3_600_000 + offsetMs).toISOString();
     const harness = createAggregateStoreMock();
     await activateStore(harness);
 
@@ -133,7 +138,7 @@ describe('Durable Object 聚合存储', () => {
         version: '1.0.0',
         countIt: true,
         threshold: 2,
-        now: '2026-10-31T01:00:00.000Z',
+        now: reportNow(0),
       },
     ).then(async (response) => json<{ count: number; duplicate: boolean }>(response))));
     expect(duplicates.filter((item) => !item.duplicate)).toHaveLength(1);
@@ -150,7 +155,7 @@ describe('Durable Object 聚合存储', () => {
         version: '1.0.0',
         countIt: true,
         threshold: 2,
-        now: '2026-10-31T01:01:00.000Z',
+        now: reportNow(60_000),
       },
     ));
     expect(sameReporter).toMatchObject({ count: 1, duplicate: true });
@@ -166,7 +171,7 @@ describe('Durable Object 聚合存储', () => {
         version: '1.0.0',
         countIt: true,
         threshold: 2,
-        now: '2026-10-31T01:02:00.000Z',
+        now: reportNow(120_000),
       },
     ));
     expect(second).toMatchObject({ count: 2, hidden: true, duplicate: false });
@@ -182,7 +187,7 @@ describe('Durable Object 聚合存储', () => {
         version: '2.0.0',
         countIt: false,
         threshold: 2,
-        now: '2026-10-31T01:03:00.000Z',
+        now: reportNow(180_000),
       },
     ));
     expect(reset).toMatchObject({ count: 0, hidden: false, duplicate: false });
@@ -282,8 +287,8 @@ describe('Durable Object 聚合存储', () => {
     const kv = env.CATALOG_CACHE as unknown as ReturnType<typeof createMemoryKv>;
     kv.store.set('stats:v2', JSON.stringify({
       totalDownloads: 9,
-      lastUpdated: '2026-10-30T20:00:00.000Z',
-      software: { 'python-3.14.6': { downloads: 6, lastDownloaded: '2026-10-30T20:00:00.000Z' } },
+      lastUpdated: new Date(Date.now() - 2 * 3_600_000).toISOString(),
+      software: { 'python-3.14.6': { downloads: 6, lastDownloaded: new Date(Date.now() - 2 * 3_600_000).toISOString() } },
     }));
     kv.store.set('reports:v1', JSON.stringify({
       software: {

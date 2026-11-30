@@ -60,6 +60,8 @@ export interface DownloadDialogProps {
   onClose: () => void;
   /** 打开时要预选的历史版本号（来自详情页 ?version= 深链） */
   initialVersion?: string;
+  /** 打开时要预选的平台（来自历史记录或分享链接） */
+  initialPlatform?: Platform;
 }
 
 /** 获取元素的所有可聚焦后代 */
@@ -70,16 +72,21 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
   );
 }
 
-export default function DownloadDialog({ software, open, onClose, initialVersion }: DownloadDialogProps) {
+export default function DownloadDialog({ software, open, onClose, initialVersion, initialPlatform }: DownloadDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   // 弹窗内容滚动容器：重新打开时回到顶部，避免上次滚到底部后看不到主操作
   const bodyRef = useRef<HTMLDivElement>(null);
   // 保存打开弹窗前的焦点元素，关闭后恢复
   const prevFocusRef = useRef<HTMLElement | null>(null);
-  // 当前选中的平台（优先记住的用户选择，其次按识别结果）
-  const [selectedPlatform, setSelectedPlatform] = useState<Platform>(() => resolveInitialPlatform());
+  // 当前选中的平台（深链指定优先，其次记住的用户选择或识别结果）
+  const requestedPlatform = initialPlatform && software.platforms.includes(initialPlatform)
+    ? initialPlatform
+    : null;
+  const [selectedPlatform, setSelectedPlatform] = useState<Platform>(
+    () => requestedPlatform ?? resolveInitialPlatform(),
+  );
   const [platformKnown, setPlatformKnown] = useState(
-    () => Boolean(readPlatformPref()) || detectPlatform().detected,
+    () => Boolean(requestedPlatform) || Boolean(readPlatformPref()) || detectPlatform().detected,
   );
   const [unsupportedMobile, setUnsupportedMobile] = useState(
     () => !readPlatformPref() && Boolean(detectPlatform().unsupported),
@@ -137,10 +144,14 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
       .then((data) => {
         if (cancelled) return;
         const list = data.versions ?? [];
-        setVersions(list);
-        // 深链 ?version= 指定了历史版本时，加载完成后直接预选该版本
         const wanted = initialVersion?.trim();
-        if (wanted && wanted !== software.version && list.some((v) => v.version === wanted)) {
+        const missingRequestedVersion = wanted
+          && wanted !== software.version
+          && software.historicalVersions !== false
+          && !list.some((version) => version.version === wanted);
+        setVersions(missingRequestedVersion ? [{ version: wanted, url: '' }, ...list] : list);
+        // 深链版本可能早于最近 10 条归档；仍按 URL 模板重建，避免静默下载最新版。
+        if (wanted && wanted !== software.version && software.historicalVersions !== false) {
           setSelectedVersion(wanted);
         }
       })
@@ -160,7 +171,11 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
     if (!open) return;
     const savedPlatform = readPlatformPref();
     const savedArchitecture = readArchitecturePref();
-    if (savedPlatform) {
+    if (requestedPlatform) {
+      setSelectedPlatform(requestedPlatform);
+      setPlatformKnown(true);
+      setUnsupportedMobile(false);
+    } else if (savedPlatform) {
       setPlatformKnown(true);
       setUnsupportedMobile(false);
     } else {
@@ -180,7 +195,7 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
     let cancelled = false;
     detectBrowserDeviceProfile().then((profile) => {
       if (cancelled) return;
-      if (!readPlatformPref()) {
+      if (!requestedPlatform && !readPlatformPref()) {
         const fallback = detectPlatform();
         if (profile.platform) {
           const supported = getSupportedPlatforms(software);
@@ -206,7 +221,7 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
       }
     });
     return () => { cancelled = true; };
-  }, [open, software.id]);
+  }, [open, software.id, requestedPlatform]);
 
   // ESC 键关闭 + Tab 焦点陷阱
   useEffect(() => {
@@ -440,8 +455,9 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
       `${window.location.origin}/software/${encodeURIComponent(software.id)}`,
     );
     url.searchParams.set('version', displayVersion);
+    if (platformKnown) url.searchParams.set('platform', selectedPlatform);
     return url.toString();
-  }, [software.id, displayVersion]);
+  }, [software.id, displayVersion, platformKnown, selectedPlatform]);
 
   // 大文件（≥200MB）：官方直链通常比经代理中转吞吐更高，UI 中优先提示
   const isLargeFile = software.size >= 200 * 1024 * 1024;
@@ -602,7 +618,7 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
   // 打开弹窗时：按用户偏好/系统自动选中平台；若该软件不支持则退回其支持的首个平台
   useEffect(() => {
     if (!open) return;
-    setSelectedPlatform(resolveInitialPlatform(supportedPlatforms));
+    setSelectedPlatform(requestedPlatform ?? resolveInitialPlatform(supportedPlatforms));
     setShowAllSources(false);
     setReportState('idle');
     setReportHidden(false);
@@ -613,7 +629,7 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
     setFastOrigin(readFastOrigin());
     setPreferredSourceId(readMirrorPref());
     setSourceHealth(null);
-  }, [open, software.id, supportedPlatforms]);
+  }, [open, software.id, supportedPlatforms, requestedPlatform]);
 
   // 下载参数改变后，清除与上一个平台/版本/架构有关的提示。
   useEffect(() => {

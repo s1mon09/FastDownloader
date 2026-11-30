@@ -1,25 +1,28 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useCallback, useMemo, lazy, Suspense } from 'react';
 import type { CSSProperties } from 'react';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useLocation } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
-import { getSoftwareById, getCatalog, ApiError, reportFailure, getDownloadUrl } from '../api';
+import { getSoftwareById, getCachedSoftwareById, getCatalog, ApiError, reportFailure, getDownloadUrl } from '../api';
 import { getPrerenderEntry } from '../prerender';
 import { softwareSlug } from '../../../shared/constants';
 import { categoryTheme, formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getDownloadedVersion, hasNewerVersion } from '../downloads';
+import { readCachedCatalog } from '../catalogCache';
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
 import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
+import { DEVICE_PROFILE_CHANGE_EVENT } from '../architecture';
 import CopyButton from '../components/CopyButton';
 import LoadingQuips from '../components/LoadingQuips';
 import Explainer, { StepsStrip } from '../components/Explainer';
-import DownloadDialog from '../components/DownloadDialog';
 import FamilyVariantPicker from '../components/FamilyVariantPicker';
 import VersionHistory from '../components/VersionHistory';
 import OneLineInstall from '../components/OneLineInstall';
 import DeveloperPanel from '../components/DeveloperPanel';
+
+const DownloadDialog = lazy(() => import('../components/DownloadDialog'));
 
 /** 站点规范域名（与 robots.txt / sitemap / 预渲染页保持一致） */
 const SITE_ORIGIN = 'https://kodao.site';
@@ -131,30 +134,44 @@ const PLATFORM_META: Record<string, { label: string; tagClass: string }> = {
 export default function SoftwareDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const location = useLocation();
   // 深链 ?version=：打开页面即预选该历史版本并直接弹出下载框，便于分享某个版本
   const initialVersion = useMemo(
-    () => new URLSearchParams(window.location.search).get('version')?.trim() ?? '',
-    [id],
+    () => new URLSearchParams(location.search).get('version')?.trim() ?? '',
+    [location.search],
   );
+  const initialPlatform = useMemo(() => {
+    const value = new URLSearchParams(location.search).get('platform');
+    return value === 'windows' || value === 'macos' || value === 'linux' ? value : null;
+  }, [location.search]);
   // 预渲染首屏数据：仅在硬加载且 id 匹配时可用（客户端路由切换后自动失效）
   // 同时兼容版本无关 slug 别名页（/software/<slug> → 缓存条目 id 为版本化 id）
   const prerenderEntry = useMemo(() => {
     const cached = getPrerenderEntry();
     return cached && (cached.id === id || softwareSlug(cached.id) === id) ? cached : null;
   }, [id]);
-  const [software, setSoftware] = useState<SoftwareEntry | null>(() => prerenderEntry);
+  const cachedDetail = useMemo(() => id ? getCachedSoftwareById(id) : null, [id]);
+  const initialEntry = cachedDetail ?? prerenderEntry;
+  const [software, setSoftware] = useState<SoftwareEntry | null>(() => initialEntry);
+  const [loadedId, setLoadedId] = useState<string | null>(() => initialEntry && id ? id : null);
   // 家族父条目（「多版本合一」条目）与其当前选中的成员 id；非家族时为 null
   const [family, setFamily] = useState<SoftwareEntry | null>(null);
   const [selectedVariant, setSelectedVariant] = useState<string | null>(null);
-  const [loading, setLoading] = useState(() => !prerenderEntry);
+  const [loading, setLoading] = useState(() => !initialEntry);
   const [error, setError] = useState<string | null>(null);
+  const [detailRetry, setDetailRetry] = useState(0);
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
-  const [favorited, setFavorited] = useState(() => prerenderEntry ? isFavorite(prerenderEntry.id) : false);
+  const [favorited, setFavorited] = useState(() => initialEntry ? isFavorite(initialEntry.id) : false);
   // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
   const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
   const [related, setRelated] = useState<SoftwareEntry[]>([]);
   // 当前用户系统：用于高亮对应平台标签并提示「本机不支持」，与卡片行为保持一致
-  const [currentPlatform] = useState(() => resolveInitialPlatform());
+  const [currentPlatform, setCurrentPlatform] = useState(() => resolveInitialPlatform());
+  useEffect(() => {
+    const syncPlatform = () => setCurrentPlatform(resolveInitialPlatform());
+    window.addEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncPlatform);
+    return () => window.removeEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncPlatform);
+  }, []);
   // 失效反馈状态：idle 未反馈 / sending 提交中 / done 已反馈 / error 提交失败
   const [reportState, setReportState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
   // 本次反馈是否使该软件达到「暂不可用」阈值
@@ -162,21 +179,40 @@ export default function SoftwareDetailPage() {
   // 本次反馈是否为重复上报（同一来源已反馈过，未重复计数）
   const [reportDuplicate, setReportDuplicate] = useState(false);
 
+  useLayoutEffect(() => {
+    setSoftware(initialEntry ?? null);
+    setLoadedId(initialEntry && id ? id : null);
+    setFamily(null);
+    setSelectedVariant(null);
+    setLoading(!initialEntry);
+    setError(null);
+    setDlDialogOpen(false);
+    setFavorited(initialEntry ? isFavorite(initialEntry.id) : false);
+    setDownloadedVersion(null);
+    setRelated([]);
+    setReportState('idle');
+    setReportHidden(false);
+    setReportDuplicate(false);
+  }, [id, initialEntry]);
+
   const fetchDetail = useCallback(() => {
     if (!id) {
+      setSoftware(null);
+      setLoadedId(null);
       setError('缺少软件 ID');
       setLoading(false);
       return;
     }
     let cancelled = false;
-    if (!prerenderEntry) setLoading(true);
+    if (!initialEntry) setLoading(true);
     setError(null);
     getSoftwareById(id)
       .then((data) => {
         if (cancelled) return;
+        setLoadedId(id);
         // 家族父条目：按 ?variant 选择成员，未指定或无效时默认第一个（通常为最新版本）
         if (data.family && data.memberEntries?.length) {
-          const wanted = new URLSearchParams(window.location.search).get('variant');
+          const wanted = new URLSearchParams(location.search).get('variant');
           const chosen = data.memberEntries.find((m) => m.id === wanted) ?? data.memberEntries[0];
           setFamily(data);
           setSelectedVariant(chosen.id);
@@ -192,7 +228,7 @@ export default function SoftwareDetailPage() {
         }
         // 带 ?version= 的深链：数据就绪后自动打开下载弹窗，由弹窗预选该版本
         // （在线工具没有版本与安装包，忽略该参数）
-        if (new URLSearchParams(window.location.search).get('version') && !data.webTool) {
+        if (new URLSearchParams(location.search).get('version') && !data.webTool) {
           setDlDialogOpen(true);
         }
       })
@@ -208,7 +244,7 @@ export default function SoftwareDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id, prerenderEntry]);
+  }, [id, initialEntry, location.search, detailRetry]);
 
   useEffect(() => {
     const cleanup = fetchDetail();
@@ -245,6 +281,10 @@ export default function SoftwareDetailPage() {
   useEffect(() => {
     if (!software) return;
     let cancelled = false;
+    const cachedRelated = (readCachedCatalog() ?? [])
+      .filter((entry) => entry.category === software.category && entry.id !== software.id)
+      .slice(0, 6);
+    if (cachedRelated.length > 0) setRelated(cachedRelated);
     getCatalog({ category: software.category })
       .then((list) => {
         if (cancelled) return;
@@ -362,23 +402,35 @@ export default function SoftwareDetailPage() {
     }
   }, [software, reportState]);
 
-  if (loading) return <DetailLoading info={prerenderEntry} />;
+  if (loading) return <DetailLoading info={initialEntry} />;
 
-  if (!software) {
+  if (!software || loadedId !== id) {
     return (
-      <div className="state error">
+      <div className="state error" role="alert">
         <div className="empty-mark">[404]</div>
         <h3>无法获取软件信息</h3>
         <p>{error ?? '未找到该软件条目'}</p>
-        <Link className="btn btn-cyan" style={{ marginTop: 18 }} to="/">
-          返回目录
-        </Link>
+        <div className="state-actions">
+          {id && (
+            <button
+              className="btn btn-cyan"
+              type="button"
+              style={{ marginTop: 18 }}
+              onClick={() => setDetailRetry((value) => value + 1)}
+            >
+              重新加载
+            </button>
+          )}
+          <Link className="btn btn-ghost" style={{ marginTop: 18 }} to="/">
+            返回目录
+          </Link>
+        </div>
       </div>
     );
   }
 
-  const usingPrerenderFallback = Boolean(
-    error && prerenderEntry && (software.id === prerenderEntry.id || softwareSlug(software.id) === id),
+  const usingFallback = Boolean(
+    error && initialEntry && (software.id === initialEntry.id || softwareSlug(software.id) === id),
   );
   const theme = categoryTheme(software.category);
   const catStyle = {
@@ -390,7 +442,11 @@ export default function SoftwareDetailPage() {
   const syncDateLabel = formatReleaseDate(software.lastSyncedAt, true);
 
   // 该软件是否支持用户当前系统
-  const supportsCurrent = getSupportedPlatforms(software).includes(currentPlatform);
+  const supportedPlatforms = getSupportedPlatforms(software);
+  const supportsCurrent = supportedPlatforms.includes(currentPlatform);
+  const historyPlatform = supportedPlatforms.includes(currentPlatform)
+    ? currentPlatform
+    : supportedPlatforms[0] ?? currentPlatform;
 
   // 已下载过且当前条目版本更高时，在下载区提示新版本
   const hasUpdate =
@@ -473,14 +529,21 @@ export default function SoftwareDetailPage() {
         />
       )}
 
-      {usingPrerenderFallback && (
+      {usingFallback && (
         <div className="detail-unavailable-notice" role="status">
           <span className="detail-unavailable-icon" aria-hidden="true">!</span>
           <div className="detail-unavailable-body">
-            <span className="detail-unavailable-title">当前显示预渲染内容</span>
+            <span className="detail-unavailable-title">{prerenderEntry ? '当前显示预渲染内容' : '当前显示缓存内容'}</span>
             <span className="detail-unavailable-text">
-              暂时无法连接目录服务，已保留本页预渲染的软件信息。你仍可查看下载入口与校验和；恢复网络后刷新页面即可获取最新版本。
+              暂时无法连接目录服务，已保留本页缓存的软件信息。你仍可查看下载入口与校验和；恢复网络后可重新加载获取最新版本。
             </span>
+            <button
+              type="button"
+              className="btn btn-ghost detail-unavailable-retry"
+              onClick={() => setDetailRetry((value) => value + 1)}
+            >
+              重新加载
+            </button>
           </div>
         </div>
       )}
@@ -897,26 +960,29 @@ export default function SoftwareDetailPage() {
               历史版本
             </h2>
             <p className="content-card-sub">
-              以下是该软件之前最多 10 个版本归档（均为 Windows 版）。每行主按钮优先使用<b>「本平台镜像」</b>
+              以下是该软件之前最多 10 个版本归档（均为 {PLATFORM_LABELS_FULL[historyPlatform]} 版）。每行主按钮优先使用<b>「本平台镜像」</b>
               （服务端并发竞争官方/华为云/南大/阿里云，最稳定），不支持按版本代理的软件回退为华为云或官方下载；
               点击「其他源 ▾」可查看更多镜像源，也可「复制链接」分享。下载最新版时可在下载弹窗内切换版本。
             </p>
           </header>
           <div className="content-card-body">
-            <VersionHistory software={software} />
+            <VersionHistory software={software} platform={historyPlatform} />
           </div>
         </article>
       </section>
       )}
 
       {/* 下载源选择弹窗（在线工具不需要） */}
-      {!isWebTool && (
-        <DownloadDialog
-          software={software}
-          open={dlDialogOpen}
-          onClose={() => setDlDialogOpen(false)}
-          initialVersion={initialVersion}
-        />
+      {!isWebTool && dlDialogOpen && (
+        <Suspense fallback={null}>
+          <DownloadDialog
+            software={software}
+            open={dlDialogOpen}
+            onClose={() => setDlDialogOpen(false)}
+            initialVersion={initialVersion}
+            initialPlatform={initialPlatform ?? undefined}
+          />
+        </Suspense>
       )}
     </>
   );

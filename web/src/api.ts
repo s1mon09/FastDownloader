@@ -78,15 +78,22 @@ async function readResponseBody(response: Response): Promise<string> {
  * 同一 URL 的并发请求自动合并为一个。
  */
 async function fetchWithTimeout(url: string, init?: RequestInit): Promise<ApiResponseSnapshot> {
-  // 请求去重：仅对 GET 请求去重
+  const externalSignal = init?.signal ?? undefined;
+  if (externalSignal?.aborted) {
+    throw new ApiError('请求已取消。', 0, 'aborted');
+  }
+
+  // 带取消信号的请求不共享去重结果，避免一个调用方取消后影响其他调用方。
   const isGet = !init?.method || init.method === 'GET';
-  const cacheKey = isGet ? url : '';
+  const cacheKey = isGet && !externalSignal ? url : '';
 
   if (cacheKey && inflightRequests.has(cacheKey)) {
     return inflightRequests.get(cacheKey)!;
   }
 
   const controller = new AbortController();
+  const abortFromExternal = () => controller.abort();
+  externalSignal?.addEventListener('abort', abortFromExternal, { once: true });
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
 
   const headers = new Headers(init?.headers);
@@ -108,6 +115,7 @@ async function fetchWithTimeout(url: string, init?: RequestInit): Promise<ApiRes
     };
   })().finally(() => {
     clearTimeout(timer);
+    externalSignal?.removeEventListener('abort', abortFromExternal);
     if (cacheKey) inflightRequests.delete(cacheKey);
   });
 
@@ -119,6 +127,9 @@ async function fetchWithTimeout(url: string, init?: RequestInit): Promise<ApiRes
     return await promise;
   } catch (e) {
     if (e instanceof ApiError) throw e;
+    if (externalSignal?.aborted) {
+      throw new ApiError('请求已取消。', 0, 'aborted');
+    }
     if (controller.signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) {
       throw new ApiError(
         `请求超时（${REQUEST_TIMEOUT_MS / 1000}s），后端服务可能不可达。`,
@@ -196,8 +207,39 @@ export async function getCatalog(params?: {
 }
 
 /** 获取单个软件详情 */
+const SOFTWARE_DETAIL_TTL_MS = 60_000;
+const SOFTWARE_DETAIL_CACHE_MAX = 40;
+const softwareDetailCache = new Map<string, { at: number; data: SoftwareEntry }>();
+
+export function getCachedSoftwareById(id: string): SoftwareEntry | null {
+  const cached = softwareDetailCache.get(id);
+  if (!cached || Date.now() - cached.at >= SOFTWARE_DETAIL_TTL_MS) {
+    if (cached) softwareDetailCache.delete(id);
+    return null;
+  }
+  return cached.data;
+}
+
 export async function getSoftwareById(id: string): Promise<SoftwareEntry> {
-  return request<SoftwareEntry>(`/api/catalog/${encodeURIComponent(id)}`);
+  const cached = getCachedSoftwareById(id);
+  if (cached) return cached;
+  const data = await request<SoftwareEntry>(`/api/catalog/${encodeURIComponent(id)}`);
+  softwareDetailCache.delete(id);
+  softwareDetailCache.set(id, { at: Date.now(), data });
+  if (softwareDetailCache.size > SOFTWARE_DETAIL_CACHE_MAX) {
+    const oldest = softwareDetailCache.keys().next().value;
+    if (oldest) softwareDetailCache.delete(oldest);
+  }
+  return data;
+}
+
+/** 悬停或键盘聚焦软件链接时预热详情数据，点击后无需等待网络。 */
+export async function prefetchSoftwareById(id: string): Promise<void> {
+  try {
+    await getSoftwareById(id);
+  } catch {
+    // 预取失败不影响正常导航，详情页仍会自行请求并展示错误状态。
+  }
 }
 
 /** AI 自然语言搜索的单条结果（与 /api/ai/search 对齐） */
@@ -594,12 +636,15 @@ export async function reportFailure(
         'X-Pow-Nonce': String(nonce),
       },
     },
-  ).then((r) => ({
-    count: r.count,
-    hidden: r.hidden,
-    duplicate: r.duplicate ?? false,
-    verified: r.verified ?? 'unknown',
-  }));
+  ).then((r) => {
+    softwareDetailCache.delete(softwareId);
+    return {
+      count: r.count,
+      hidden: r.hidden,
+      duplicate: r.duplicate ?? false,
+      verified: r.verified ?? 'unknown',
+    };
+  });
 }
 
 /** 失效上报汇总条目（GET /api/report） */

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getCatalog } from './api';
+import { aiSearch, getCatalog, getSoftwareById } from './api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -66,5 +66,71 @@ describe('API 响应边界容错', () => {
     const rejected = expect(result).rejects.toMatchObject({ name: 'ApiError', code: 'timeout' });
     await vi.advanceTimersByTimeAsync(8_000);
     await rejected;
+  });
+
+  it('外部取消会中止底层请求并返回 aborted', async () => {
+    const controller = new AbortController();
+    const requestSignals: AbortSignal[] = [];
+    vi.stubGlobal('fetch', vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      const requestSignal = init?.signal as AbortSignal;
+      requestSignals.push(requestSignal);
+      requestSignal.addEventListener('abort', () => {
+        reject(new DOMException('The operation was aborted', 'AbortError'));
+      }, { once: true });
+    })));
+
+    const result = aiSearch('视频剪辑', 6, controller.signal);
+    const rejected = expect(result).rejects.toMatchObject({ name: 'ApiError', code: 'aborted' });
+    controller.abort();
+    await rejected;
+    expect(requestSignals[0]?.aborted).toBe(true);
+  });
+
+  it('带取消信号的同 URL 请求不会共享去重结果', async () => {
+    const first = new AbortController();
+    const second = new AbortController();
+    const fetchMock = vi.fn((_input: RequestInfo | URL, init?: RequestInit) => new Promise<Response>((_resolve, reject) => {
+      const signal = init?.signal as AbortSignal;
+      signal.addEventListener('abort', () => {
+        reject(new DOMException('The operation was aborted', 'AbortError'));
+      }, { once: true });
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const firstResult = aiSearch('图片压缩', 6, first.signal);
+    const secondResult = aiSearch('图片压缩', 6, second.signal);
+    const rejected = Promise.all([
+      expect(firstResult).rejects.toMatchObject({ code: 'aborted' }),
+      expect(secondResult).rejects.toMatchObject({ code: 'aborted' }),
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    first.abort();
+    second.abort();
+    await rejected;
+  });
+
+  it('已取消的请求不会发起网络调用', async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(aiSearch('图片压缩', 6, controller.signal)).rejects.toMatchObject({ code: 'aborted' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('软件详情短期缓存避免重复请求，并在 TTL 后刷新', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T00:00:00.000Z'));
+    const fetchMock = vi.fn(async () => Response.json({ id: 'detail-cache-test', version: '1.0.0' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getSoftwareById('detail-cache-test');
+    await getSoftwareById('detail-cache-test');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(60_001);
+    await getSoftwareById('detail-cache-test');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

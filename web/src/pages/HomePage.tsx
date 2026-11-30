@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS } from '../types';
@@ -39,7 +39,7 @@ import {
   clearSearchHistory,
 } from '../search';
 import SoftwareCard from '../components/SoftwareCard';
-import BatchDownloadQueue from '../components/BatchDownloadQueue';
+const BatchDownloadQueue = lazy(() => import('../components/BatchDownloadQueue'));
 import StatusDashboard from '../components/StatusDashboard';
 import SyncAlertBar from '../components/SyncAlertBar';
 import { APP_VERSION } from '../components/Layout';
@@ -137,8 +137,9 @@ function formatBrowserSummary(profile: {
  */
 export default function HomePage() {
   const navigate = useNavigate();
-  const [items, setItems] = useState<SoftwareEntry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [initialCatalog] = useState(readCachedCatalog);
+  const [items, setItems] = useState<SoftwareEntry[]>(() => initialCatalog ?? []);
+  const [loading, setLoading] = useState(() => !initialCatalog);
   const [error, setError] = useState<string | null>(null);
   // 首次进入时从 URL 读取搜索条件，跳转到详情页再返回也能原样恢复
   const [initialParams] = useState(readHomeParams);
@@ -149,11 +150,9 @@ export default function HomePage() {
   const [topRanked, setTopRanked] = useState<RankedItem[]>([]);
 
   // allItems 使用 ref 避免将其作为依赖项导致无限循环
-  const allItemsRef = useRef<SoftwareEntry[]>([]);
-  // 防止初次加载重复请求
-  const initialFetchRef = useRef(false);
+  const allItemsRef = useRef<SoftwareEntry[]>(initialCatalog ?? []);
   // 缓存首屏的首次全量 API 刷新静默进行；由 fetchCatalog 统一管理取消和筛选竞态。
-  const cachedInitialRefreshRef = useRef(false);
+  const cachedInitialRefreshRef = useRef(Boolean(initialCatalog));
 
   // 搜索建议状态
   const [showSuggestions, setShowSuggestions] = useState(false);
@@ -416,21 +415,33 @@ export default function HomePage() {
         : HOME_DEFAULT_TITLE;
   }, [debouncedQuery, category]);
 
-  // 获取全局统计与下载排行（页面加载时请求一次）
+  // 统计与排行不是首屏关键内容，等浏览器空闲后再请求，避免与目录争夺带宽。
   useEffect(() => {
     let cancelled = false;
-    getGlobalStats()
-      .then((data) => {
-        if (!cancelled) setGlobalStats(data);
-      })
-      .catch(() => {});
-    getTopRanked()
-      .then((data) => {
-        if (!cancelled) setTopRanked(data);
-      })
-      .catch(() => {});
+    let idleId: number | undefined;
+    let timeoutId: ReturnType<typeof setTimeout> | undefined;
+    const loadSecondary = () => {
+      if (cancelled) return;
+      getGlobalStats()
+        .then((data) => {
+          if (!cancelled) setGlobalStats(data);
+        })
+        .catch(() => {});
+      getTopRanked()
+        .then((data) => {
+          if (!cancelled) setTopRanked(data);
+        })
+        .catch(() => {});
+    };
+    if ('requestIdleCallback' in window) {
+      idleId = window.requestIdleCallback(loadSecondary, { timeout: 1200 });
+    } else {
+      timeoutId = setTimeout(loadSecondary, 0);
+    }
     return () => {
       cancelled = true;
+      if (idleId !== undefined) window.cancelIdleCallback(idleId);
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
     };
   }, []);
 
@@ -552,20 +563,6 @@ export default function HomePage() {
     };
   }, [category, debouncedQuery]);
 
-  // 初次加载：优先从 sessionStorage 缓存恢复，然后后台请求
-  useEffect(() => {
-    if (initialFetchRef.current) return;
-    initialFetchRef.current = true;
-
-    const cached = readCachedCatalog();
-    if (cached && cached.length > 0) {
-      cachedInitialRefreshRef.current = true;
-      allItemsRef.current = cached;
-      setItems(cached);
-      setLoading(false);
-      setSuggestionsVersion((v) => v + 1);
-    }
-  }, []);
 
   useEffect(() => {
     const cleanup = fetchCatalog();
@@ -1339,12 +1336,17 @@ export default function HomePage() {
           </button>
         </div>
       )}
-      <BatchDownloadQueue
-        items={batchItems}
-        open={batchOpen}
-        onClose={() => setBatchOpen(false)}
-        platform={currentPlatform}
-      />
+      {batchOpen && (
+        <Suspense fallback={null}>
+          <BatchDownloadQueue
+            items={batchItems}
+            open={batchOpen}
+            onClose={() => setBatchOpen(false)}
+            platform={currentPlatform}
+            architecture={currentArchitectureKnown ? currentArchitecture : null}
+          />
+        </Suspense>
+      )}
 
       {/* 全局统计栏 */}
       {globalStats && (

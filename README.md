@@ -48,9 +48,12 @@ npm run dev:web
 | `npm run dev:web` | 启动前端 Vite 开发服务器 |
 | `npm run build:web` | 前端类型检查 + 生产构建 |
 | `npm run deploy:worker` | 部署后端到 Cloudflare Workers |
+| `npm run validate:catalog` | 离线校验目录字段与 shared/worker 双份一致性 |
+| `npm run typecheck` | 双端 TypeScript 类型检查 |
 | `npm run typecheck:worker` | 后端类型检查 |
-| `npm run typecheck:web` | 前端类型检查（等价于构建） |
-| `npm test` | 后端路由单元测试 |
+| `npm run typecheck:web` | 前端类型检查（`tsc --noEmit`） |
+| `npm test` | 双端单元与交互测试 |
+| `npm run check` | 目录校验 + 双端类型检查 + 双端测试 |
 
 ## API 一览
 
@@ -96,14 +99,17 @@ npm run deploy:worker
 
 ### GitHub Actions 自动部署
 
-`.github/workflows/deploy.yml` 在 `main` 分支推送后执行：先跑目录校验、Worker 类型检查与双端测试（`verify`），通过后并行发布前端与后端，最后由 `smoke` 任务检查线上 API 根路由、软件元数据、RSS/JSON Feed 与站点首页，任一项失败会让工作流显式失败。前端默认发布到 Cloudflare Pages 项目 `mirror-download-station`，后端使用 `workers/wrangler.toml` 发布到 `api.kodao.site`。在 GitHub 仓库的 Settings → Secrets and variables → Actions 中配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` 两个 Secrets；如果 Pages 项目名称不是 `mirror-download-station`，再配置仓库变量 `CLOUDFLARE_PAGES_PROJECT` 覆盖默认值。Token 需要 Pages 编辑、Workers 编辑和读取账号权限。
+`.github/workflows/deploy.yml` 在 `main` 分支推送后执行：先跑目录校验、Worker 类型检查、双端测试与 Web 生产构建（`verify`），通过后并行发布前端与后端，最后由 `smoke` 任务检查线上 API 与站点。Web 构建产物由 `verify` 上传为 artifact，`deploy-web` 只下载该产物并发布，避免后端已上线而前端构建失败。前端默认发布到 Cloudflare Pages 项目 `mirror-download-station`，后端使用 `workers/wrangler.toml` 发布到 `api.kodao.site`。在 GitHub 仓库的 Settings → Secrets and variables → Actions 中配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` 两个 Secrets；如果 Pages 项目名称不是 `mirror-download-station`，再配置仓库变量 `CLOUDFLARE_PAGES_PROJECT` 覆盖默认值。Token 需要 Pages 编辑、Workers 编辑和读取账号权限。
+
+非 `main` 分支推送与 Pull Request 运行 `.github/workflows/ci.yml`；`main` 的完整校验由部署工作流承担，避免同一提交重复执行。
 
 ## 测试与质量检查
 
 ```powershell
-npm test                    # 后端路由单元测试（vitest，无需启动 workerd）
-npm run typecheck:worker    # 后端类型检查
-npm run build:web           # 前端类型检查 + 构建
+npm run check               # 目录一致性 + 双端类型检查 + 双端测试
+npm test                    # 双端单元与交互测试（vitest，无需启动 workerd）
+npm run typecheck           # 双端 TypeScript 类型检查
+npm run build:web           # 前端生产构建（含预渲染）
 ```
 
 后端测试通过 `worker.fetch(request, env, ctx)` 直接驱动 Hono 应用，KV 等绑定以内存 mock 提供，

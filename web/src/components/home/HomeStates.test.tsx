@@ -1,8 +1,8 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
-import { EmptyState } from './HomeStates';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { EmptyState, ErrorState } from './HomeStates';
 
 afterEach(cleanup);
 
@@ -35,5 +35,16 @@ describe('空结果状态的 AI 兜底', () => {
     renderEmpty({ related: [{ id: 'gimp', name: 'GIMP' }] });
     expect(screen.queryByText(/AI 理解/)).toBeNull();
     expect(screen.getByText('GIMP')).toBeTruthy();
+  });
+});
+
+describe('ErrorState', () => {
+  it('使用 alert 播报错误，并允许原地重试', () => {
+    const onRetry = vi.fn();
+    render(<ErrorState message="网络连接失败" onRetry={onRetry} />);
+
+    expect(screen.getByRole('alert').textContent).toContain('网络连接失败');
+    fireEvent.click(screen.getByRole('button', { name: '重新加载' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,13 +1,16 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import userEvent from '@testing-library/user-event';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SoftwareEntry } from '../types';
 import { getCatalog, getSoftwareById } from '../api';
 import { getPrerenderEntry } from '../prerender';
 import SoftwareDetailPage from './SoftwareDetailPage';
+import { rememberPlatform } from '../platform';
 
 vi.mock('../api', () => ({
   getSoftwareById: vi.fn(),
+  getCachedSoftwareById: vi.fn(() => null),
   getCatalog: vi.fn(async () => []),
   getDownloadUrl: (id: string) => `/download/${encodeURIComponent(id)}`,
   reportFailure: vi.fn(),
@@ -18,7 +21,11 @@ vi.mock('../prerender', () => ({
   getPrerenderEntry: vi.fn(),
 }));
 
-vi.mock('../components/DownloadDialog', () => ({ default: () => null }));
+vi.mock('../components/DownloadDialog', () => ({
+  default: ({ initialVersion, initialPlatform }: { initialVersion?: string; initialPlatform?: string }) => (
+    <div data-testid="download-dialog" data-version={initialVersion} data-platform={initialPlatform} />
+  ),
+}));
 vi.mock('../components/FamilyVariantPicker', () => ({ default: () => null }));
 vi.mock('../components/VersionHistory', () => ({ default: () => null }));
 vi.mock('../components/OneLineInstall', () => ({ default: () => null }));
@@ -102,7 +109,79 @@ describe('SoftwareDetailPage prerender fallback', () => {
 
     renderAt('/software/missing');
 
-    expect(await screen.findByText('无法获取软件信息')).toBeTruthy();
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('无法获取软件信息')).toBeTruthy();
     expect(screen.queryByText('当前显示预渲染内容')).toBeNull();
+  });
+
+  it('retries a failed detail request without leaving the page', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getPrerenderEntry).mockReturnValue(null);
+    vi.mocked(getSoftwareById)
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce(PRERENDERED);
+
+    renderAt('/software/python');
+
+    await user.click(await screen.findByRole('button', { name: '重新加载' }));
+
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('Python');
+    expect(getSoftwareById).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('clears the previous entry when client-side navigation to another detail fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(getPrerenderEntry).mockReturnValue(null);
+    vi.mocked(getSoftwareById)
+      .mockResolvedValueOnce(PRERENDERED)
+      .mockRejectedValueOnce(new Error('offline'));
+
+    render(
+      <MemoryRouter initialEntries={['/software/python']}>
+        <Link to="/software/missing">打开缺失软件</Link>
+        <Routes>
+          <Route path="/software/:id" element={<SoftwareDetailPage />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+
+    expect((await screen.findByRole('heading', { level: 1 })).textContent).toContain('Python');
+    await user.click(screen.getByRole('link', { name: '打开缺失软件' }));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByText('无法获取软件信息')).toBeTruthy();
+    expect(screen.getByText('offline')).toBeTruthy();
+    expect(screen.queryByRole('heading', { level: 1, name: /Python/ })).toBeNull();
+    expect(screen.getByRole('button', { name: '重新加载' })).toBeTruthy();
+  });
+
+  it('updates platform support when the device preference changes', async () => {
+    vi.mocked(getPrerenderEntry).mockReturnValue({
+      ...PRERENDERED,
+      platforms: ['windows'],
+      platformUrls: { windows: PRERENDERED.originalUrl },
+    });
+    vi.mocked(getSoftwareById).mockRejectedValue(new Error('offline'));
+
+    const { container } = renderAt();
+    expect(container.querySelector('.pf-cur')?.textContent).toBe('Windows');
+    expect(screen.queryByText('本机不支持')).toBeNull();
+
+    act(() => rememberPlatform('macos'));
+
+    expect(screen.getByText('本机不支持')).toBeTruthy();
+    expect(screen.getByTitle(/不支持 macOS/)).toBeTruthy();
+  });
+
+  it('opens the download dialog with the version and platform from a history link', async () => {
+    vi.mocked(getPrerenderEntry).mockReturnValue(null);
+    vi.mocked(getSoftwareById).mockResolvedValue(PRERENDERED);
+
+    renderAt('/software/python-3.14.0?version=3.13.2&platform=macos');
+
+    const dialog = await screen.findByTestId('download-dialog');
+    expect(dialog.getAttribute('data-version')).toBe('3.13.2');
+    expect(dialog.getAttribute('data-platform')).toBe('macos');
   });
 });

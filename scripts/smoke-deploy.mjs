@@ -16,6 +16,18 @@ const CHECKS = [
     validate: (text) => text.includes('/api/software/:id') && text.includes('/feed.xml'),
   },
   {
+    name: 'API 健康检查',
+    url: 'https://api.kodao.site/api/health',
+    validate: (text) => {
+      try {
+        const data = JSON.parse(text);
+        return data.status === 'ok' && Number.isFinite(data.catalogCount);
+      } catch {
+        return false;
+      }
+    },
+  },
+  {
     name: '软件元数据',
     url: 'https://api.kodao.site/api/software/python',
     validate: (text) => text.includes('"apiVersion"') && text.includes('"platforms"'),
@@ -35,23 +47,69 @@ const CHECKS = [
     url: 'https://kodao.site/',
     validate: (text) => text.length > 500,
   },
+  {
+    name: '软件详情页',
+    url: 'https://kodao.site/software/python-3.14.6/',
+    validate: (text) => text.includes('Python') && text.includes('历史版本'),
+  },
+  {
+    name: 'PWA Manifest',
+    url: 'https://kodao.site/manifest.webmanifest',
+    validate: (text) => {
+      try {
+        const data = JSON.parse(text);
+        return typeof data.name === 'string' && Array.isArray(data.icons) && data.icons.length > 0;
+      } catch {
+        return false;
+      }
+    },
+  },
+  {
+    name: 'Service Worker',
+    url: 'https://kodao.site/sw.js',
+    validate: (text) => text.length > 100 && text.includes('precacheAndRoute') && text.includes('self.skipWaiting'),
+  },
 ];
 
 const RETRIES = 6;
 const RETRY_DELAY_MS = 5000;
+const parsedTimeout = Number.parseInt(process.env.SMOKE_TIMEOUT_MS ?? '', 10);
+const REQUEST_TIMEOUT_MS = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 15000;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function checkOnce(check) {
-  const res = await fetch(check.url, {
-    redirect: 'follow',
-    headers: { 'User-Agent': 'FastDownloader-Deploy-Smoke/1.0' },
+function withHardTimeout(promise, ms, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+    timer.unref?.();
   });
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  const text = await res.text();
-  if (!check.validate(text)) throw new Error('响应内容不符合预期');
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function fetchText(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      redirect: 'follow',
+      headers: { 'User-Agent': 'FastDownloader-Deploy-Smoke/1.0' },
+      signal: controller.signal,
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function checkOnce(check) {
+  await withHardTimeout((async () => {
+    const text = await fetchText(check.url);
+    if (!check.validate(text)) throw new Error('响应内容不符合预期');
+  })(), REQUEST_TIMEOUT_MS + 1000, '请求超时');
 }
 
 async function main() {

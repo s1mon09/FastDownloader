@@ -18,7 +18,7 @@ env:
 
 jobs:
   verify:
-    name: Verify · typecheck, catalog & tests
+    name: Verify · catalog, typecheck, tests & web build
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -50,6 +50,19 @@ jobs:
 
       - name: Web unit & interaction tests
         run: npm test --prefix web
+
+      - name: Build offline-ready PWA
+        run: npm run build --prefix web
+        env:
+          VITE_API_BASE: https://api.kodao.site
+
+      - name: Upload web build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: web-dist
+          path: web/dist
+          if-no-files-found: error
+          retention-days: 1
 
   deploy-worker:
     name: Deploy API Worker to api.kodao.site
@@ -95,13 +108,11 @@ jobs:
       - name: Install worker dependencies
         run: npm ci --prefix workers
 
-      - name: Install web dependencies
-        run: npm ci --prefix web
-
-      - name: Build offline-ready PWA
-        run: npm run build --prefix web
-        env:
-          VITE_API_BASE: https://api.kodao.site
+      - name: Download verified web build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: web-dist
+          path: web/dist
 
       - name: Publish Pages site
         run: |
@@ -128,6 +139,7 @@ jobs:
 
       - name: Run post-deploy smoke checks
         run: node scripts/smoke-deploy.mjs
+        timeout-minutes: 15
 
       # 部署完成后主动推送最新 URL 给 IndexNow（Bing / Yandex / Naver / Seznam）。
       # 脚本会先校验站点根目录的 key 文件，域名未就绪时自动跳过；
@@ -135,3 +147,4 @@ jobs:
       - name: Submit URLs to IndexNow
         run: node scripts/indexnow.mjs
         continue-on-error: true
+        timeout-minutes: 5

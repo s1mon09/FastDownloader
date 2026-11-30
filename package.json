@@ -8,13 +8,16 @@
     "dev:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
     "deploy:worker": "npm --prefix workers run deploy",
-    "test": "npm --prefix workers test",
+    "test": "npm --prefix workers test && npm --prefix web test",
+    "validate:catalog": "npm --prefix workers run validate:catalog",
+    "check": "npm run validate:catalog && npm run typecheck && npm test",
     "check:catalog": "node scripts/check-catalog.mjs",
     "check:catalog:all": "node scripts/check-catalog.mjs --sync --github",
     "refresh:catalog": "node scripts/refresh-catalog.mjs",
     "indexnow": "node scripts/indexnow.mjs",
+    "typecheck": "npm run typecheck:worker && npm run typecheck:web",
     "typecheck:worker": "npm --prefix workers run typecheck",
-    "typecheck:web": "npm --prefix web run build",
+    "typecheck:web": "npm --prefix web run typecheck",
     "types:worker": "npm --prefix workers run types"
   },
   "devDependencies": {}

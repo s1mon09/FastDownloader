@@ -119,8 +119,15 @@ export default function DownloadHistoryPage() {
                   <time dateTime={new Date(item.downloadedAt).toISOString()}>{formatRelativeTime(item.downloadedAt)}</time>
                 </div>
               </div>
-              <Link className="history-open-btn" to={`/software/${encodeURIComponent(item.id)}`}>
-                查看并重新下载 <span aria-hidden="true">→</span>
+              <Link
+                className="history-open-btn"
+                to={`/software/${encodeURIComponent(item.id)}?${new URLSearchParams({
+                  version: item.version,
+                  platform: item.platform,
+                }).toString()}`}
+                title={`重新下载 ${item.name} v${item.version}（${PLATFORM_LABELS[item.platform] ?? item.platform}）`}
+              >
+                重新下载 v{item.version} <span aria-hidden="true">→</span>
               </Link>
             </article>
           ))}

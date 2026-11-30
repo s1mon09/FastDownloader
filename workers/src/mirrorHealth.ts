@@ -45,6 +45,7 @@ interface StoredMirrorHealth {
  */
 const STORED_MEMORY_TTL_MS = 60_000;
 const storedMemory = new WeakMap<object, { at: number; data: StoredMirrorHealth }>();
+const storedInflight = new WeakMap<object, Promise<StoredMirrorHealth>>();
 
 function memoryKey(env: Env): object | null {
   const kv = env.CATALOG_CACHE as unknown;
@@ -109,7 +110,7 @@ async function probe(url: string): Promise<MirrorHealthPoint> {
   }
 }
 
-async function readStored(env: Env): Promise<StoredMirrorHealth> {
+async function readStoredUncached(env: Env): Promise<StoredMirrorHealth> {
   const key = memoryKey(env);
   const memo = key ? storedMemory.get(key) : undefined;
   if (memo && Date.now() - memo.at < STORED_MEMORY_TTL_MS) return memo.data;
@@ -156,6 +157,21 @@ async function readStored(env: Env): Promise<StoredMirrorHealth> {
   }
 }
 
+async function readStored(env: Env): Promise<StoredMirrorHealth> {
+  const key = memoryKey(env);
+  const pending = key ? storedInflight.get(key) : undefined;
+  if (pending) return pending;
+
+  const request = readStoredUncached(env);
+  if (!key) return request;
+  storedInflight.set(key, request);
+  try {
+    return await request;
+  } finally {
+    if (storedInflight.get(key) === request) storedInflight.delete(key);
+  }
+}
+
 /**
  * 由定时任务调用：每 30 分钟（逢 :00/:30 的 cron）按游标轮转探测一小批镜像，记录服务端出口视角的状态。
  *
@@ -187,9 +203,12 @@ export async function recordMirrorHealth(env: Env): Promise<void> {
     KV_KEY,
     JSON.stringify({ updatedAt: new Date().toISOString(), series, cursor }),
   );
-  // 写入后失效本 isolate 的读缓存，保证状态页立即看到新样本
+  // 写入后失效本 isolate 的读缓存与在途旧读取，保证状态页立即看到新样本。
   const key = memoryKey(env);
-  if (key) storedMemory.delete(key);
+  if (key) {
+    storedMemory.delete(key);
+    storedInflight.delete(key);
+  }
 }
 
 function percentile(values: number[], percentileRank: number): number | null {

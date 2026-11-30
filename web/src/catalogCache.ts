@@ -16,8 +16,26 @@ export function readCachedCatalog(): SoftwareEntry[] | null {
     const raw = sessionStorage.getItem(CATALOG_CACHE_KEY);
     if (!raw) return null;
     const { ts, data } = JSON.parse(raw);
-    if (Date.now() - ts > CATALOG_CACHE_TTL) return null;
-    return data as SoftwareEntry[];
+    if (!Number.isFinite(ts) || Date.now() - ts > CATALOG_CACHE_TTL || !Array.isArray(data)) return null;
+    const valid = data.filter((item): item is SoftwareEntry => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
+      const entry = item as Partial<SoftwareEntry>;
+      return typeof entry.id === 'string'
+        && typeof entry.name === 'string'
+        && typeof entry.description === 'string'
+        && typeof entry.category === 'string'
+        && typeof entry.version === 'string'
+        && typeof entry.originalUrl === 'string'
+        && typeof entry.mirrorUrl === 'string'
+        && typeof entry.vendor === 'string'
+        && typeof entry.homepage === 'string'
+        && typeof entry.sha256 === 'string'
+        && typeof entry.size === 'number'
+        && Number.isFinite(entry.size)
+        && Array.isArray(entry.platforms)
+        && entry.platforms.every((platform) => platform === 'windows' || platform === 'macos' || platform === 'linux');
+    });
+    return valid.length > 0 ? valid : null;
   } catch {
     return null;
   }

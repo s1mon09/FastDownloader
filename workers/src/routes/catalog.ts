@@ -28,6 +28,7 @@ const CACHE_KEY = 'catalog:full:v6';
 const CACHE_TTL = 3600; // 1 小时
 const UPSTREAM_TIMEOUT_MS = 5000; // 5 秒
 const VERSIONS_TIMEOUT_MS = 8000; // 8 秒
+const VERSIONS_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 const VERSIONS_CACHE_TTL = 86400; // 24 小时
 const VERSIONS_CACHE_CONTROL = 'public, max-age=3600, stale-while-revalidate=86400';
 const VERSIONS_MAX = 10;
@@ -207,11 +208,11 @@ catalog.get('/:id', async (c) => {
  * 带超时的 fetch（用于历史版本抓取）。
  * 非 2xx 响应或网络错误时抛出，交由路由层 catch 后标记 fallback。
  */
-async function fetchWithTimeout(
+async function fetchTextWithTimeout(
   url: string,
   timeoutMs = VERSIONS_TIMEOUT_MS,
   env?: Env,
-): Promise<Response> {
+): Promise<string> {
   const isGitHub = url.startsWith('https://api.github.com');
   // 配额已耗尽：直接失败，让调用方立刻走 Atom 发布流，不再发起注定 403 的请求
   if (isGitHub && isGitHubLimited()) {
@@ -234,10 +235,44 @@ async function fetchWithTimeout(
     if (!resp.ok) {
       throw new Error(`HTTP ${resp.status} for ${url}`);
     }
-    return resp;
+    if (!resp.body) return '';
+
+    const reader = resp.body.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > VERSIONS_MAX_RESPONSE_BYTES) {
+          void reader.cancel().catch(() => {});
+          throw new Error(`Response too large for ${url}`);
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+
+    const bytes = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    return new TextDecoder().decode(bytes);
   } finally {
     clearTimeout(timeout);
   }
+}
+
+async function fetchJsonWithTimeout<T>(
+  url: string,
+  timeoutMs = VERSIONS_TIMEOUT_MS,
+  env?: Env,
+): Promise<T> {
+  return JSON.parse(await fetchTextWithTimeout(url, timeoutMs, env)) as T;
 }
 
 /**
@@ -318,14 +353,11 @@ function compareVersionDesc(a: string, b: string): number {
  */
 async function fetchPythonVersions(currentVersion: string): Promise<VersionInfo[]> {
   try {
-    const resp = await fetchWithTimeout(
-      'https://www.python.org/api/v2/downloads/release/?is_published=true',
-    );
-    const data = (await resp.json()) as Array<{
+    const data = await fetchJsonWithTimeout<Array<{
       name?: string;
       release_date?: string;
       pre_release?: boolean;
-    }>;
+    }>>('https://www.python.org/api/v2/downloads/release/?is_published=true');
     if (Array.isArray(data)) {
       const seen = new Set<string>();
       const released: { version: string; date?: string }[] = [];
@@ -355,8 +387,7 @@ async function fetchPythonVersions(currentVersion: string): Promise<VersionInfo[
 
 /** Python 历史版本兜底：华为云镜像目录列表（HTML 解析） */
 async function fetchPythonVersionsFromMirror(currentVersion: string): Promise<VersionInfo[]> {
-  const resp = await fetchWithTimeout('https://mirrors.huaweicloud.com/python/');
-  const html = await resp.text();
+  const html = await fetchTextWithTimeout('https://mirrors.huaweicloud.com/python/');
   // 匹配目录链接，支持相对(href="3.12.0/")和绝对(href="https://.../python/3.12.0/")URL
   const versionRegex = /href="[^"]*?(\d+\.\d+\.\d+)\/"/g;
   const versions: string[] = [];
@@ -383,8 +414,9 @@ async function fetchPythonVersionsFromMirror(currentVersion: string): Promise<Ve
  * 响应为数组，每项含 `version`（带 v 前缀，如 "v20.10.0"）与 `date`。
  */
 async function fetchNodeVersions(currentVersion: string): Promise<VersionInfo[]> {
-  const resp = await fetchWithTimeout('https://nodejs.org/dist/index.json');
-  const data = (await resp.json()) as Array<{ version: string; date?: string }>;
+  const data = await fetchJsonWithTimeout<Array<{ version: string; date?: string }>>(
+    'https://nodejs.org/dist/index.json',
+  );
   if (!Array.isArray(data)) return [];
   const current = stripV(currentVersion);
   return data
@@ -404,11 +436,10 @@ async function fetchNodeVersions(currentVersion: string): Promise<VersionInfo[]>
  * 响应为 `[{ version, stable, files: [...] }]`，version 形如 "go1.24.4"。
  */
 async function fetchGoVersions(currentVersion: string): Promise<VersionInfo[]> {
-  const resp = await fetchWithTimeout('https://go.dev/dl/?mode=json');
-  const data = (await resp.json()) as Array<{
+  const data = await fetchJsonWithTimeout<Array<{
     version: string;
     stable: boolean;
-  }>;
+  }>>('https://go.dev/dl/?mode=json');
   if (!Array.isArray(data)) return [];
   const current = currentVersion.replace(/^go/i, '');
   return data
@@ -450,10 +481,7 @@ async function fetchOpenJDKVersions(currentVersion: string): Promise<VersionInfo
   const featureMatch = /(\d+)/.exec(currentVersion);
   if (!featureMatch) return [];
   const featureVersion = featureMatch[1];
-  const resp = await fetchWithTimeout(
-    `https://api.adoptium.net/v3/assets/feature_releases/${featureVersion}/ga?heap_size=normal&image_type=jdk`,
-  );
-  const data = (await resp.json()) as Array<{
+  const data = await fetchJsonWithTimeout<Array<{
     version_data?: { semver?: string };
     timestamp?: string;
     binaries?: Array<{
@@ -461,7 +489,7 @@ async function fetchOpenJDKVersions(currentVersion: string): Promise<VersionInfo
       architecture?: string;
       package?: { link?: string };
     }>;
-  }>;
+  }>>(`https://api.adoptium.net/v3/assets/feature_releases/${featureVersion}/ga?heap_size=normal&image_type=jdk`);
   if (!Array.isArray(data)) return [];
   const current = temurinCoreVersion(currentVersion);
   return data
@@ -493,8 +521,9 @@ async function fetchOpenJDKVersions(currentVersion: string): Promise<VersionInfo
  * 响应为版本号字符串数组（如 ["1.95.0", ...]），无日期。
  */
 async function fetchVscodeVersions(currentVersion: string): Promise<VersionInfo[]> {
-  const resp = await fetchWithTimeout('https://update.code.visualstudio.com/api/releases/stable');
-  const data = await resp.json();
+  const data = await fetchJsonWithTimeout<unknown>(
+    'https://update.code.visualstudio.com/api/releases/stable',
+  );
   if (!Array.isArray(data)) return [];
   return data
     .filter((v) => typeof v === 'string' && v !== currentVersion)
@@ -529,18 +558,17 @@ const VERSION_FETCHERS: Record<string, (currentVersion: string) => Promise<Versi
 async function fetchGithubReleasesVersions(entry: SoftwareEntry, env: Env): Promise<VersionInfo[]> {
   const repo = entry.versionSync?.repo;
   if (!repo) return [];
-  const resp = await fetchWithTimeout(
-    `https://api.github.com/repos/${repo}/releases?per_page=${VERSIONS_MAX * 3}`,
-    VERSIONS_TIMEOUT_MS,
-    env,
-  );
-  const releases = (await resp.json()) as Array<{
+  const releases = await fetchJsonWithTimeout<Array<{
     tag_name?: string;
     published_at?: string;
     prerelease?: boolean;
     draft?: boolean;
     assets?: Array<{ name?: string; browser_download_url?: string }>;
-  }>;
+  }>>(
+    `https://api.github.com/repos/${repo}/releases?per_page=${VERSIONS_MAX * 3}`,
+    VERSIONS_TIMEOUT_MS,
+    env,
+  );
   if (!Array.isArray(releases)) return [];
 
   // assetMatch 是按「文件名」匹配各平台安装包的正则；这里取首个可用的用于挑 url
@@ -583,12 +611,11 @@ const PRERELEASE_TAG_RE = /[-.](rc|alpha|beta|pre|preview|dev|nightly|canary)\d*
 async function fetchGithubReleasesAtom(entry: SoftwareEntry, env: Env): Promise<VersionInfo[]> {
   const repo = entry.versionSync?.repo;
   if (!repo) return [];
-  const resp = await fetchWithTimeout(
+  const xml = await fetchTextWithTimeout(
     `https://github.com/${repo}/releases.atom`,
     VERSIONS_TIMEOUT_MS,
     env,
   );
-  const xml = await resp.text();
   const out: VersionInfo[] = [];
   const seen = new Set<string>();
   // 每个 <entry> 一个发布，从 <link ... href=".../releases/tag/XXX"> 提取 tag
@@ -638,8 +665,8 @@ catalog.get('/:id/versions', async (c) => {
     );
   }
 
-  // v7：修复镜像兜底版本过滤方向（v6 可能缓存了「高于当前版本」的错误列表），旧缓存需失效
-  const cacheKey = `versions:v7:${id}`;
+  // v8：缓存键包含当前版本，发版后不再复用旧 current 的历史列表。
+  const cacheKey = `versions:v8:${encodeURIComponent(entry.id)}:${encodeURIComponent(entry.version)}`;
 
   // 1. KV 缓存命中
   let cached: VersionsResponse | null = null;

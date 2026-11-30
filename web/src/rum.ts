@@ -21,7 +21,7 @@ interface RumPayload {
 export function initRum(): void {
   // 直接从隐私自查页进入时，不建立性能观察器、计时器或上报事件。
   const pagePath = location.pathname;
-  if (pagePath === '/privacy-check') return;
+  if (pagePath.replace(/\/+$/, '') === '/privacy-check') return;
   if (!import.meta.env.PROD) return;
   if (typeof PerformanceObserver === 'undefined') return;
   // 采样上报：随机取约 1/4 的页面浏览量。每次上报 = 1 次 POST（无预检），

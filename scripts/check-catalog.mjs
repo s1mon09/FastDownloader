@@ -57,6 +57,9 @@ const sharedCatalog = JSON.parse(readFileSync(sharedCatalogPath, 'utf8'));
 const catalog = Array.isArray(workerCatalog) ? workerCatalog : [];
 
 const { replaceVars } = await import(pathToFileURL(join(root, 'shared', 'constants.ts')).href);
+const { normalizeVersion, getByPath, findArrayItem, extractJsonVersion } = await import(
+  pathToFileURL(join(root, 'shared', 'sync.ts')).href,
+);
 const PLATFORMS = ['windows', 'macos', 'linux'];
 
 /** 受控并发：避免上百个请求同时发出被上游风控 */
@@ -162,28 +165,6 @@ function compareVersions(a, b) {
   return 0;
 }
 
-function getByPath(obj, path) {
-  let cur = obj;
-  for (const key of path.split('.')) {
-    if (cur == null) return undefined;
-    cur = cur[key];
-  }
-  return cur;
-}
-
-function pickFromArray(data, where) {
-  const list = Array.isArray(data) ? data : [];
-  const [field, expected] = Object.entries(where)[0] ?? [];
-  if (!field) return undefined;
-  const isRegex = typeof expected === 'string' && expected.startsWith('^');
-  const re = isRegex ? new RegExp(expected) : null;
-  return list.find((item) => {
-    const value = item?.[field];
-    if (re) return typeof value === 'string' && re.test(value);
-    return value === expected;
-  });
-}
-
 const HTML_PAGE_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
@@ -286,18 +267,20 @@ async function fetchSourceVersion(entry, sync) {
     const listRoot = sync.pick?.from ? getByPath(data, sync.pick.from) : data;
     // 与 Worker 同步器一致：显式 pick.where 优先，否则复用 windows 平台规则
     const where = sync.pick?.where ?? sync.platformPick?.windows?.where;
-    const root = where ? pickFromArray(listRoot, where) : listRoot;
-    let version = getByPath(root, sync.jsonPath?.version);
-    if (Array.isArray(version)) version = version.join(sync.versionJoin ?? '.');
-    if (typeof version === 'string' && sync.pick?.extract) {
-      const matched = new RegExp(sync.pick.extract).exec(version);
-      if (!matched) return { error: 'pick.extract did not match' };
-      version = matched[1] ?? matched[0];
+    const root = where ? findArrayItem(listRoot, where) : listRoot;
+    let version;
+    try {
+      version = extractJsonVersion(root, sync.jsonPath?.version, {
+        extract: sync.pick?.extract,
+        versionJoin: sync.versionJoin,
+      });
+    } catch (e) {
+      return { error: errText(e) };
     }
     if (typeof version !== 'string') return { error: `jsonPath ${sync.jsonPath?.version} not found` };
     const assets = {};
     for (const [platform, rule] of Object.entries(sync.platformPick ?? {})) {
-      const item = pickFromArray(listRoot, rule.where);
+      const item = findArrayItem(listRoot, rule.where);
       if (!item) return { error: `platformPick.${platform} did not match` };
       const url = getByPath(item, rule.urlPath);
       if (typeof url !== 'string' || !url) {
@@ -348,11 +331,8 @@ async function fetchGitHubRelease(entry) {
       if (!matched) return { error: 'releaseTagExtract did not match' };
       version = matched[1] ?? matched[0];
     }
-    // 与 Worker 的 normalizeVersion 保持一致：剥离产品名前缀（jdk-/VeraCrypt_/bun-v）与 v 前缀
-    version = version
-      .trim()
-      .replace(/^[A-Za-z]+[-_](?=v?\d)/, '')
-      .replace(/^v(?=\d)/i, '');
+    // 与 Worker 同步器共用 normalizeVersion，避免产品名前缀处理漂移。
+    version = normalizeVersion(version);
     if (!version) return { error: 'empty tag' };
     const assets = Array.isArray(data.assets)
       ? data.assets.map((asset) => String(asset?.name ?? ''))

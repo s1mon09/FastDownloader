@@ -2,9 +2,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const catalogPath = path.join(root, 'workers/src/data/catalog.json');
+const sharedCatalogPath = path.join(root, 'shared/catalog.json');
 const allowedPlatforms = new Set(['windows', 'macos', 'linux']);
 const allowedArchitectures = new Set(['x64', 'arm64', 'x86', 'universal']);
 const allowedPlaceholders = new Set([
@@ -185,6 +187,19 @@ if (!Array.isArray(catalog) || catalog.length === 0) {
   process.exit(1);
 }
 
+let sharedCatalog;
+try {
+  sharedCatalog = JSON.parse(fs.readFileSync(sharedCatalogPath, 'utf8'));
+} catch (cause) {
+  console.error(`Shared catalog JSON could not be read: ${cause instanceof Error ? cause.message : String(cause)}`);
+  process.exit(1);
+}
+
+if (!isDeepStrictEqual(sharedCatalog, catalog)) {
+  console.error('Catalog copies are inconsistent: workers/src/data/catalog.json must match shared/catalog.json.');
+  process.exit(1);
+}
+
 const ids = new Set();
 for (const [index, entry] of catalog.entries()) {
   const label = entry && typeof entry === 'object' && isNonEmptyString(entry.id) ? entry.id : `entry[${index}]`;
@@ -259,4 +274,4 @@ if (errors.length > 0) {
   process.exit(1);
 }
 
-console.log(`Catalog validation passed: ${catalog.length} unique entries; platform, architecture, URL, version-sync, and date fields are valid.`);
+console.log(`Catalog validation passed: ${catalog.length} unique entries; shared/worker copies match; platform, architecture, URL, version-sync, and date fields are valid.`);

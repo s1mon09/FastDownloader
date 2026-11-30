@@ -152,7 +152,7 @@ export function EmptyState({
 /** 错误状态 */
 export function ErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
   return (
-    <div className="state error">
+    <div className="state error" role="alert">
       <div className="empty-mark">[!]</div>
       <h3>加载失败</h3>
       <p>{message}</p>

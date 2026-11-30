@@ -6,6 +6,8 @@
  * 自行备份/恢复。导入只接受已知键与合法结构，未知或损坏字段会被跳过。
  */
 
+import { isDownloadRecord } from './downloads';
+
 const PROFILE_APP = 'mirror-station';
 export const PROFILE_VERSION = 1;
 
@@ -53,7 +55,7 @@ const VALIDATORS: Record<string, (value: string) => boolean> = {
   [PROFILE_KEYS.downloads]: (v) => {
     try {
       const arr = JSON.parse(v);
-      return Array.isArray(arr) && arr.every((x) => isPlainObject(x) && typeof x.id === 'string');
+      return Array.isArray(arr) && arr.every(isDownloadRecord);
     } catch {
       return false;
     }

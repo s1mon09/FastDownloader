@@ -107,8 +107,10 @@ async function probeSource(url: string): Promise<ProbeResult> {
       signal: controller.signal,
       headers: { 'User-Agent': 'MirrorStation-Health/1.0' },
     });
-    if (!resp.ok) {
-      // HEAD 被拒（405/403 等）时再用范围请求确认文件是否真实存在
+    const contentType = (resp.headers.get('content-type') ?? '').toLowerCase();
+    const isHtml = contentType.includes('text/html');
+    if (!resp.ok || isHtml) {
+      // HEAD 被拒或返回 HTML 门户页时，再用范围请求确认是否真实文件。
       resp = await fetchAllowedDownloadUrl(url, {
         method: 'GET',
         signal: controller.signal,
@@ -117,8 +119,9 @@ async function probeSource(url: string): Promise<ProbeResult> {
           Range: 'bytes=0-0',
         },
       });
-      resp.body?.cancel().catch(() => {});
+      await resp.body?.cancel().catch(() => {});
     }
+    const finalContentType = (resp.headers.get('content-type') ?? '').toLowerCase();
     const acceptRanges =
       /bytes/i.test(resp.headers.get('accept-ranges') ?? '') || resp.status === 206;
     let size: number | null = null;
@@ -132,7 +135,7 @@ async function probeSource(url: string): Promise<ProbeResult> {
       if (Number.isFinite(length) && length > 0) size = length;
     }
     return {
-      ok: resp.ok,
+      ok: resp.ok && !finalContentType.includes('text/html'),
       status: resp.status,
       latency: Date.now() - start,
       acceptRanges,

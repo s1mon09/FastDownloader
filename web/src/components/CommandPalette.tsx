@@ -50,9 +50,11 @@ interface PaletteSection {
 export default function CommandPalette({
   open,
   onClose,
+  allowApi,
 }: {
   open: boolean;
   onClose: () => void;
+  allowApi: boolean;
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -70,7 +72,7 @@ export default function CommandPalette({
     setActive(0);
     const raf = requestAnimationFrame(() => inputRef.current?.focus());
 
-    if (!fetchedRef.current) {
+    if (allowApi && !fetchedRef.current) {
       fetchedRef.current = true;
       if (catalog.length === 0) {
         // 优先复用首页写入的会话缓存，避免每次打开面板都打一次 /api/catalog
@@ -91,7 +93,7 @@ export default function CommandPalette({
     }
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
+  }, [open, allowApi]);
 
   // 打开时锁定背景滚动
   useEffect(() => {

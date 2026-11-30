@@ -3,6 +3,12 @@ import type { Platform, SoftwareEntry } from '../types';
 import { PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl } from '../mirrors';
 import { getSupportedPlatforms } from '../platform';
+import {
+  architectureLabel,
+  getArchitectureOptions,
+  recommendPackageArchitecture,
+} from '../architecture';
+import type { DeviceArchitecture } from '../architecture';
 import { formatFileSize } from '../utils';
 import { recordDownload } from '../downloads';
 import CopyButton from './CopyButton';
@@ -22,6 +28,8 @@ export interface BatchDownloadQueueProps {
   onClose: () => void;
   /** 当前设备平台；条目不支持时自动回退到其支持的首个平台 */
   platform: Platform;
+  /** 已确认的设备架构；未知时不猜测 x64/ARM64 */
+  architecture?: DeviceArchitecture | null;
 }
 
 /** 单个条目在当前平台可用时的下载平台 */
@@ -35,34 +43,48 @@ export default function BatchDownloadQueue({
   open,
   onClose,
   platform,
+  architecture = null,
 }: BatchDownloadQueueProps) {
-  // 已完成（已发起下载）的条数：之前的条目视为已发起，当前项等待点击
+  // 当前等待处理的条目索引；之前的条目可能已下载，也可能被用户跳过
   const [startedCount, setStartedCount] = useState(0);
+  const [skippedIndexes, setSkippedIndexes] = useState<Set<number>>(new Set());
 
   // 队列内容变化时从头开始，避免沿用上一批的进度
   useEffect(() => {
     setStartedCount(0);
+    setSkippedIndexes(new Set());
   }, [items]);
 
   const rows = useMemo(
     () => items.map((software) => {
       const rowPlatform = resolveRowPlatform(software, platform);
-      const url = getMirrorUrl(MIRROR_SOURCES[0], software, rowPlatform)
-        ?? software.originalUrl;
-      return { software, rowPlatform, url };
+      const hasArchitectureAssets = getArchitectureOptions(software, rowPlatform).length > 0;
+      const packageArchitecture = recommendPackageArchitecture(software, rowPlatform, architecture);
+      const needsArchitectureChoice = packageArchitecture === null
+        && (hasArchitectureAssets || architecture !== 'x64');
+      const directUrl = needsArchitectureChoice
+        ? null
+        : getMirrorUrl(MIRROR_SOURCES[0], software, rowPlatform, undefined, packageArchitecture)
+          ?? software.originalUrl;
+      const detailUrl = `/software/${encodeURIComponent(software.id)}?platform=${rowPlatform}`;
+      return { software, rowPlatform, packageArchitecture, needsArchitectureChoice, directUrl, detailUrl };
     }),
-    [items, platform],
+    [items, platform, architecture],
   );
 
   if (!open || rows.length === 0) return null;
 
   const total = rows.length;
-  const done = Math.min(startedCount, total);
-  // 一次复制全部链接（换行分隔），便于外部下载器 / 脚本批量拉取
-  const allLinks = rows.map((row) => row.url).join('\n');
+  const processedCount = Math.min(startedCount, total);
+  const skippedProcessedCount = [...skippedIndexes].filter((index) => index < processedCount).length;
+  const done = processedCount - skippedProcessedCount;
+  const directLinks = rows.flatMap((row) => row.directUrl ? [row.directUrl] : []);
+  const unavailableCount = total - directLinks.length;
+  const allLinks = directLinks.join('\n');
 
   const handleStart = (index: number) => {
     const row = rows[index];
+    if (!row.directUrl) return;
     recordDownload({
       id: row.software.id,
       name: row.software.name,
@@ -82,12 +104,16 @@ export default function BatchDownloadQueue({
           <span className="batch-panel-progress">{done}/{total} 已发起</span>
         </div>
         <div className="batch-panel-actions">
-          <CopyButton
-            text={allLinks}
-            label="复制全部链接"
-            className="batch-panel-copy"
-            showToast={false}
-          />
+          {directLinks.length > 0 ? (
+            <CopyButton
+              text={allLinks}
+              label={unavailableCount > 0 ? `复制 ${directLinks.length} 个可用链接` : '复制全部链接'}
+              className="batch-panel-copy"
+              showToast={false}
+            />
+          ) : (
+            <span className="batch-panel-unavailable">请先选择安装包架构</span>
+          )}
           <button type="button" className="batch-panel-close" onClick={onClose} aria-label="关闭批量下载队列">
             {'\u2715'}
           </button>
@@ -96,11 +122,13 @@ export default function BatchDownloadQueue({
 
       <ol className="batch-list">
         {rows.map((row, index) => {
-          const status = index < startedCount
-            ? 'started'
-            : index === startedCount
-              ? 'active'
-              : 'waiting';
+          const status = skippedIndexes.has(index)
+            ? 'skipped'
+            : index < startedCount
+              ? 'started'
+              : index === startedCount
+                ? 'active'
+                : 'waiting';
           return (
             <li key={row.software.id} className={`batch-item batch-${status}`}>
               <span className="batch-index" aria-hidden="true">{index + 1}</span>
@@ -113,22 +141,44 @@ export default function BatchDownloadQueue({
                   {formatFileSize(row.software.size)}
                   {' · '}
                   {PLATFORM_LABELS[row.rowPlatform]}
+                  {row.packageArchitecture && ` · ${architectureLabel(row.packageArchitecture, row.rowPlatform)}`}
+                  {row.needsArchitectureChoice && ' · 需选择架构'}
                   {' · '}
-                  {status === 'started' ? '已交给浏览器' : status === 'active' ? '等待你点击下载' : '排队中'}
+                  {status === 'started' ? '已交给浏览器' : status === 'skipped' ? '已跳过' : status === 'active' ? '等待你点击下载' : '排队中'}
                 </span>
               </div>
               {status === 'active' ? (
-                <a
-                  className="batch-start"
-                  href={row.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => handleStart(index)}
-                >
-                  下载
-                </a>
+                row.needsArchitectureChoice ? (
+                  <div className="batch-row-actions">
+                    <a className="batch-start batch-choose-arch" href={row.detailUrl} onClick={onClose}>
+                      选择架构
+                    </a>
+                    <button
+                      type="button"
+                      className="batch-skip"
+                      onClick={() => {
+                        setSkippedIndexes((prev) => new Set(prev).add(index));
+                        setStartedCount(index + 1);
+                      }}
+                    >
+                      跳过
+                    </button>
+                  </div>
+                ) : (
+                  <a
+                    className="batch-start"
+                    href={row.directUrl ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => handleStart(index)}
+                  >
+                    下载
+                  </a>
+                )
               ) : status === 'started' ? (
                 <span className="batch-state batch-state-done">已发起</span>
+              ) : status === 'skipped' ? (
+                <span className="batch-state batch-state-skipped">已跳过</span>
               ) : (
                 <span className="batch-state">等待</span>
               )}
@@ -138,7 +188,7 @@ export default function BatchDownloadQueue({
       </ol>
 
       <p className="batch-panel-note">
-        浏览器会拦截连续自动下载，因此请逐个点击「下载」；点完一个会自动轮到下一个。
+        浏览器会拦截连续自动下载，因此请逐个点击「下载」；点完一个会自动轮到下一个。无法确认架构时可进入详情页选择或跳过。
       </p>
     </aside>
   );

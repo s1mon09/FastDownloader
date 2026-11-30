@@ -27,15 +27,42 @@ export interface DownloadRecord {
   downloadedAt: number;
 }
 
+const DOWNLOAD_PLATFORMS = new Set(['windows', 'macos', 'linux']);
+
+function isNonEmptyString(value: unknown, maxLength: number): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= maxLength;
+}
+
+export function isDownloadRecord(value: unknown): value is DownloadRecord {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const record = value as Record<string, unknown>;
+  const timestamp = record.downloadedAt;
+  return isNonEmptyString(record.id, 200)
+    && isNonEmptyString(record.name, 200)
+    && isNonEmptyString(record.category, 80)
+    && isNonEmptyString(record.version, 100)
+    && typeof record.platform === 'string'
+    && DOWNLOAD_PLATFORMS.has(record.platform)
+    && isNonEmptyString(record.source, 120)
+    && typeof timestamp === 'number'
+    && Number.isFinite(timestamp)
+    && timestamp >= 0
+    && Number.isFinite(new Date(timestamp).getTime());
+}
+
+function normalizeDownloadRecords(value: unknown): DownloadRecord[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(isDownloadRecord).slice(0, MAX_ITEMS);
+}
+
 /** 从 localStorage 读取下载历史 */
 export function getDownloadHistory(): DownloadRecord[] {
   if (historyCache) return historyCache.slice();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return [];
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data)) return [];
-    historyCache = data as DownloadRecord[];
+    const data: unknown = JSON.parse(raw);
+    historyCache = normalizeDownloadRecords(data);
     return historyCache.slice();
   } catch {
     return [];

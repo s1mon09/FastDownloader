@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CATEGORY_META } from '../../../shared/constants';
 import { getCatalog } from '../api';
+import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import SoftwareCard from '../components/SoftwareCard';
 import type { SoftwareEntry } from '../types';
 
@@ -20,16 +21,27 @@ export default function CategoryPage() {
   const meta = CATEGORY_META.find((item) => item.key && item.key === key);
   const [items, setItems] = useState<SoftwareEntry[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [retryToken, setRetryToken] = useState(0);
 
-  // 切换分类时重新拉取；组件卸载或快速切换时丢弃过期响应
+  // 切换分类时先用全量缓存立即渲染，再后台刷新；过期响应与卸载后的写入均丢弃。
   useEffect(() => {
     if (!meta) return;
     let cancelled = false;
-    setState('loading');
-    setItems([]);
+    const cachedItems = (readCachedCatalog() ?? [])
+      .filter((entry) => entry.category === meta.key);
+    setItems(cachedItems);
+    setState(cachedItems.length > 0 ? 'ready' : 'loading');
     getCatalog({ category: meta.key })
       .then((list) => {
         if (cancelled) return;
+        const freshIds = new Set(list.map((entry) => entry.id));
+        const merged = [
+          ...(readCachedCatalog() ?? []).filter(
+            (entry) => entry.category !== meta.key && !freshIds.has(entry.id),
+          ),
+          ...list,
+        ];
+        writeCachedCatalog(merged);
         setItems(list);
         setState('ready');
       })
@@ -40,7 +52,7 @@ export default function CategoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [meta]);
+  }, [meta, retryToken]);
 
   // SEO：分类页拥有独立标题、描述与 canonical，避免与首页内容重复
   useEffect(() => {
@@ -102,7 +114,7 @@ export default function CategoryPage() {
         </h1>
         <p className="page-sub">
           {meta.desc}
-          {state === 'ready' ? ` · 共 ${items.length} 款` : ''}
+          {items.length > 0 ? ` · 共 ${items.length} 款` : ''}
         </p>
         <div className="category-actions">
           <Link className="btn btn-ghost" to={`/?category=${meta.key}`}>
@@ -121,18 +133,31 @@ export default function CategoryPage() {
         </div>
       )}
 
-      {state === 'error' && (
+      {state === 'error' && items.length === 0 && (
         <div className="state">
           <div className="empty-mark">[ERROR]</div>
           <h3>分类加载失败</h3>
           <p>后端暂时不可用，稍后重试或返回首页搜索。</p>
-          <button className="btn btn-cyan" style={{ marginTop: 18 }} onClick={() => window.location.reload()}>
+          <button className="btn btn-cyan" style={{ marginTop: 18 }} onClick={() => setRetryToken((value) => value + 1)}>
             重新加载
           </button>
         </div>
       )}
 
-      {state === 'ready' && (
+      {state === 'error' && items.length > 0 && (
+        <div className="info-banner warn" role="status">
+          <div className="info-banner-icon" aria-hidden="true">!</div>
+          <div className="info-banner-body">
+            <span className="info-banner-title">正在显示缓存内容</span>
+            <span className="info-banner-text">刷新失败，当前列表可能不是最新。</span>
+          </div>
+          <button className="btn btn-ghost" onClick={() => setRetryToken((value) => value + 1)}>
+            重试
+          </button>
+        </div>
+      )}
+
+      {items.length > 0 && (
         <>
           <div className="grid">
             {items.map((software) => (
@@ -145,6 +170,14 @@ export default function CategoryPage() {
             </Link>
           </div>
         </>
+      )}
+
+      {state === 'ready' && items.length === 0 && (
+        <div className="state">
+          <div className="empty-mark">[EMPTY]</div>
+          <h3>该分类暂无可下载软件</h3>
+          <p>可以先返回首页浏览其他分类或提交收录申请。</p>
+        </div>
       )}
     </div>
   );

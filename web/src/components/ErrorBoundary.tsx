@@ -44,7 +44,7 @@ export default class ErrorBoundary extends Component<
         <div className="app-shell">
           <main className="main">
             <div className="container">
-              <div className="state error" style={{ marginTop: 60 }}>
+              <div className="state error" role="alert" style={{ marginTop: 60 }}>
                 <div className="empty-mark">[ERR]</div>
                 <h3>应用发生错误</h3>
                 <p style={{ maxWidth: 520 }}>

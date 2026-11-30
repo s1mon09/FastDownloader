@@ -342,6 +342,54 @@ describe('目录接口 /api/catalog', () => {
     expect((await readJson(noHistory)).fallback).toBe(false);
   });
 
+  it('历史版本缓存键包含当前版本，发版后不命中旧列表', async () => {
+    const entry = catalog.find((item) => item.id === 'git-2.54.0')!;
+    const keys: string[] = [];
+    const env = createEnv({
+      CATALOG_CACHE: {
+        get: async (key: string) => { keys.push(key); return null; },
+        put: async () => undefined,
+        delete: async () => undefined,
+      },
+    });
+    const res = await request(`/api/catalog/${encodeURIComponent(entry.id)}/versions`, undefined, env);
+    expect(res.status).toBe(200);
+    expect(keys).toContain(`versions:v8:${encodeURIComponent(entry.id)}:${encodeURIComponent(entry.version)}`);
+  });
+
+  it('历史版本上游只返回响应头时仍按总超时收敛', async () => {
+    const realFetch = globalThis.fetch;
+    vi.useFakeTimers();
+    try {
+      globalThis.fetch = vi.fn((input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url.includes('python.org/api')) {
+          const signal = init?.signal as AbortSignal;
+          const stream = new ReadableStream<Uint8Array>({
+            start(controller) {
+              signal.addEventListener('abort', () => {
+                controller.error(new DOMException('aborted', 'AbortError'));
+              }, { once: true });
+            },
+          });
+          return Promise.resolve(new Response(stream, { status: 200 }));
+        }
+        return Promise.resolve(new Response('', { status: 200, headers: { 'content-type': 'text/html' } }));
+      }) as typeof fetch;
+
+      const pending = request('/api/catalog/python-3.14.6/versions', undefined, createEnv());
+      await vi.advanceTimersByTimeAsync(8_000);
+      const res = await pending;
+      expect(res.status).toBe(200);
+      const body = await readJson<{ versions: unknown[]; fallback: boolean }>(res);
+      expect(body.versions).toEqual([]);
+      expect(body.fallback).toBe(false);
+    } finally {
+      globalThis.fetch = realFetch;
+      vi.useRealTimers();
+    }
+  });
+
   it('同步健康快照中的无效时间戳按停滞处理，而不是误报新鲜', async () => {
     const cache = createKvMock();
     cache.store.set('catalog:sync:health', JSON.stringify({ lastBatchAt: 'not-a-date' }));
@@ -1202,6 +1250,47 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
       expect(byId.get(id)?.lastSyncedAt).toBeTruthy();
     }
     expect(byId.get('app-static')?.lastSyncedAt).toBeUndefined();
+  });
+
+  it('目录快照读取失败时仍提交游标，避免重复同步同一批', async () => {
+    let snapshotWrites = 0;
+    let stateWrites = 0;
+    const stateStore = new Map<string, string>();
+    const env = createEnv({
+      SYNC_SKIP_PROBE: '1',
+      CATALOG_CACHE: {
+        get: async (key: string, type?: string) => {
+          if (key === 'catalog:synced:v2') throw new Error('snapshot unavailable');
+          const raw = stateStore.get(key);
+          if (raw === undefined) return null;
+          return type === 'json' ? JSON.parse(raw) : raw;
+        },
+        put: async (key: string, value: string) => {
+          if (key === 'catalog:synced:v2') snapshotWrites++;
+          else {
+            stateWrites++;
+            stateStore.set(key, value);
+          }
+        },
+        delete: async (key: string) => {
+          stateStore.delete(key);
+        },
+      },
+    });
+    const a = makeSyncEntry('cursor-a', 'owner/a', 'https://dl.example.com/a-{version}.exe');
+    const b = makeSyncEntry('cursor-b', 'owner/b', 'https://dl.example.com/b-{version}.exe');
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const first = await syncBatch([a, b], env, 1);
+    const second = await syncBatch([a, b], env, 1);
+    expect(first.cursor).toBe(1);
+    expect(second.cursor).toBe(0);
+    expect(second.cycleCompleted).toBe(true);
+    expect(snapshotWrites).toBe(0);
+    expect(stateWrites).toBeGreaterThan(0);
   });
 
   it('条目连续失败跨批累计，达阈值进入 persistentFailures，成功即清零', async () => {
@@ -2855,6 +2944,22 @@ describe('下载代理上游故障回退', () => {
     vi.restoreAllMocks();
   });
 
+  it('CN 下载重定向只允许客户端私有缓存，避免地区变体串流', async () => {
+    vi.useFakeTimers();
+    vi.advanceTimersByTime(10 * 60 * 1000 + 1);
+    globalThis.fetch = (async () => new Response(null, {
+      status: 206,
+      headers: { 'content-type': 'application/octet-stream' },
+    })) as typeof fetch;
+    const req = new Request('https://api.kodao.site/download/python-3.14.6?platform=windows');
+    Object.defineProperty(req, 'cf', { value: { country: 'CN' } });
+
+    const res = await worker.fetch(req, createEnv(), ctx);
+    expect(res.status).toBe(302);
+    expect(res.headers.get('cache-control')).toBe('private, max-age=300');
+    expect(res.headers.get('location')).toBeTruthy();
+  });
+
   it('官方源返回 404/HTML 时回退到可用镜像', async () => {
     const requested: string[] = [];
     globalThis.fetch = (async (input) => {
@@ -3074,6 +3179,23 @@ describe('下载源健康检测', () => {
     expect(cachedBody.cached).toBe(true);
     // 命中缓存时不再发起探测请求（首次请求可能包含 HEAD 失败后的 Range 复核）
     expect(fetchMock).toHaveBeenCalledTimes(callsAfterFirst);
+  });
+
+  it('200 HTML 门户页不会被判定为可下载源', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (input: string | Request) => {
+      const url = typeof input === 'string' ? input : input.url;
+      if (url.includes('python.org')) {
+        return new Response('<html>portal</html>', { status: 200, headers: { 'content-type': 'text/html' } });
+      }
+      return new Response(null, { status: 200, headers: { 'content-type': 'application/octet-stream' } });
+    }));
+
+    const res = await request('/api/sources/python-3.14.6?platform=windows', undefined, createEnv());
+    expect(res.status).toBe(200);
+    const body = await readJson<{ sources: { id: string; ok: boolean; status: number }[] }>(res);
+    const official = body.sources.find((source) => source.id === 'official');
+    expect(official).toMatchObject({ ok: false, status: 200 });
+    expect(body.sources.some((source) => source.id !== 'official' && source.ok)).toBe(true);
   });
 
   it('平台参数非法或软件不存在时返回对应错误码', async () => {

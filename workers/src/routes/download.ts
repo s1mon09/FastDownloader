@@ -770,10 +770,10 @@ download.get('/:softwareId', async (c) => {
         c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch((error) => {
           console.error('[stats] redirected download counter write failed:', error instanceof Error ? error.message : String(error));
         }));
-        // 允许客户端（浏览器/下载器）缓存这条 302 五分钟：
-        // 多线程下载器会为每个分块重复请求同一 URL，缓存重定向后，
-        // 后续分块直接连镜像站，不再反复触发 Worker 探测与中转。
-        c.header('Cache-Control', 'public, max-age=300');
+        // 允许客户端（浏览器/下载器）私有缓存这条 302 五分钟：
+        // 多线程下载器可复用跳转，但共享边缘缓存不能按 cf.country 分键，
+        // 使用 public 会把国内镜像重定向串给非 CN 用户。
+        c.header('Cache-Control', 'private, max-age=300');
         return c.redirect(target, 302);
       }
     }
@@ -824,7 +824,7 @@ download.get('/:softwareId', async (c) => {
     // 不执行 Worker、不计入每日请求额度；滚动下载地址（/latest、/stable）内容会变，
     // 仍保持 30 分钟缓存。
     // 代价：缓存命中不执行 Worker，该次下载不计入统计（首次与回源后的下载仍会计）。
-    // 国内 302 重定向分支不受影响：重定向依赖实时探测结果，保持不缓存。
+    // 国内 302 重定向分支仅允许客户端私有缓存，避免地区相关响应进入共享边缘缓存。
     'Cache-Control': software.version && downloadUrl.includes(software.version)
       ? 'public, max-age=86400, immutable'
       : 'public, max-age=1800, stale-while-revalidate=600',
