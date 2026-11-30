@@ -47,9 +47,15 @@ const ONLY = new Set(
 const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
 const PLATFORMS = ['windows', 'macos', 'linux'];
 const { replaceVars } = await import(pathToFileURL(join(root, 'shared', 'constants.ts')).href);
-const { normalizeVersion, getByPath, findArrayItem, extractJsonVersion } = await import(
-  pathToFileURL(join(root, 'shared', 'sync.ts')).href,
-);
+const {
+  normalizeVersion,
+  getByPath,
+  findArrayItem,
+  extractJsonVersion,
+  compareVersions,
+  comparePlainNumericVersions,
+  extractVersionFromText,
+} = await import(pathToFileURL(join(root, 'shared', 'sync.ts')).href);
 
 async function mapLimit(list, limit, fn) {
   const results = new Array(list.length);
@@ -68,24 +74,6 @@ function errText(e) {
   return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
 }
 
-function versionParts(v) {
-  return v
-    .replace(/^[a-zA-Z]+/, '')
-    .split(/[._+-]/)
-    .map((x) => (/^\d+$/.test(x) ? Number(x) : 0));
-}
-
-/** 与 check-catalog / Worker 一致的版本比较 */
-function compareVersions(a, b) {
-  const pa = versionParts(a);
-  const pb = versionParts(b);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] || 0) - (pb[i] || 0);
-    if (d) return d;
-  }
-  return 0;
-}
-
 /** 抓取 text / json-api 版本源 */
 async function fetchSourceVersion(sync) {
   const controller = new AbortController();
@@ -102,18 +90,7 @@ async function fetchSourceVersion(sync) {
     if (!resp.ok) return { error: `HTTP ${resp.status}` };
     if (sync.type === 'text') {
       const text = await resp.text();
-      const re = new RegExp(sync.regex, 'gs');
-      const found = [];
-      let m;
-      while ((m = re.exec(text)) && found.length < 500) {
-        if (m[1]) found.push(m[1]);
-      }
-      if (found.length === 0) return { error: 'regex did not match' };
-      if (sync.highest) {
-        found.sort(compareVersions);
-        return { version: found.at(-1) };
-      }
-      return { version: found[0] };
+      return { version: extractVersionFromText(text, sync.regex, sync.highest, sync.url) };
     }
     const data = await resp.json();
     const listRoot = sync.pick?.from ? getByPath(data, sync.pick.from) : data;
@@ -228,8 +205,17 @@ const results = await mapLimit(targets, CONCURRENCY, async (entry) => {
   const fetched = await fetchSourceVersion(entry.versionSync);
   if (fetched.error) return { id: entry.id, action: 'skip', reason: fetched.error };
   const nextVersion = normalizeVersion(fetched.version);
+  const currentVersion = normalizeVersion(entry.version);
   if (!nextVersion) return { id: entry.id, action: 'skip', reason: 'empty version' };
-  if (compareVersions(nextVersion, entry.version) <= 0) {
+  const plainNumericVersion = /^\d+(?:\.\d+){0,5}$/;
+  if (
+    plainNumericVersion.test(nextVersion)
+    && plainNumericVersion.test(currentVersion)
+    && comparePlainNumericVersions(nextVersion, currentVersion) < 0
+  ) {
+    return { id: entry.id, action: 'skip', reason: `refusing version rollback: ${entry.version} -> ${nextVersion}` };
+  }
+  if (compareVersions(nextVersion, currentVersion) <= 0) {
     return { id: entry.id, action: 'current', version: entry.version };
   }
 

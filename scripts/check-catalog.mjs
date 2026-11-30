@@ -57,9 +57,14 @@ const sharedCatalog = JSON.parse(readFileSync(sharedCatalogPath, 'utf8'));
 const catalog = Array.isArray(workerCatalog) ? workerCatalog : [];
 
 const { replaceVars } = await import(pathToFileURL(join(root, 'shared', 'constants.ts')).href);
-const { normalizeVersion, getByPath, findArrayItem, extractJsonVersion } = await import(
-  pathToFileURL(join(root, 'shared', 'sync.ts')).href,
-);
+const {
+  normalizeVersion,
+  getByPath,
+  findArrayItem,
+  extractJsonVersion,
+  compareVersions,
+  extractVersionFromText,
+} = await import(pathToFileURL(join(root, 'shared', 'sync.ts')).href);
 const PLATFORMS = ['windows', 'macos', 'linux'];
 
 /** 受控并发：避免上百个请求同时发出被上游风控 */
@@ -154,17 +159,6 @@ function errText(e) {
   return e instanceof Error ? `${e.name}: ${e.message}` : String(e);
 }
 
-/** 版本比较：只用于报告漂移方向，不参与写回 */
-function compareVersions(a, b) {
-  const pa = a.replace(/^[a-zA-Z]+/, '').split(/[._+-]/).map((x) => (/^\d+$/.test(x) ? Number(x) : 0));
-  const pb = b.replace(/^[a-zA-Z]+/, '').split(/[._+-]/).map((x) => (/^\d+$/.test(x) ? Number(x) : 0));
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const d = (pa[i] || 0) - (pb[i] || 0);
-    if (d) return d;
-  }
-  return 0;
-}
-
 const HTML_PAGE_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 
@@ -248,18 +242,7 @@ async function fetchSourceVersion(entry, sync) {
     if (!resp.ok) return { error: `HTTP ${resp.status}` };
     if (sync.type === 'text') {
       const text = await resp.text();
-      const re = new RegExp(sync.regex, 'gs');
-      const found = [];
-      let m;
-      while ((m = re.exec(text)) && found.length < 500) {
-        if (m[1]) found.push(m[1]);
-      }
-      if (found.length === 0) return { error: 'regex did not match' };
-      if (sync.highest) {
-        found.sort(compareVersions);
-        return { version: found.at(-1) };
-      }
-      return { version: found[0] };
+      return { version: extractVersionFromText(text, sync.regex, sync.highest, sync.url) };
     }
     // json-api
     const data = await resp.json();
@@ -541,7 +524,7 @@ if (CHECK_SYNC) {
     if (fetched.error) {
       return { id: entry.id, catalog: entry.version, error: fetched.error };
     }
-    const delta = compareVersions(fetched.version, entry.version);
+    const delta = compareVersions(normalizeVersion(fetched.version), normalizeVersion(entry.version));
     return {
       id: entry.id,
       catalog: entry.version,
@@ -568,7 +551,7 @@ if (CHECK_SYNC) {
       if (fetched.error) {
         return { id: entry.id, catalog: entry.version, error: fetched.error };
       }
-      const delta = compareVersions(fetched.version, entry.version);
+      const delta = compareVersions(normalizeVersion(fetched.version), normalizeVersion(entry.version));
       const assetMissing = findMissingAssets(entry, fetched.assets ?? []);
       return {
         id: entry.id,

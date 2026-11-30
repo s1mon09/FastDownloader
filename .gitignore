@@ -37,6 +37,9 @@ desktop.ini
 # ===== TRAE IDE 工作产物 =====
 .trae/
 
+# ===== Qoder 本地知识与工作产物 =====
+.qoder/
+
 # ===== Workers 本地状态（嵌套位置） =====
 workers/.wrangler/
 

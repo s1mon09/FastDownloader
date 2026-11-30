@@ -429,8 +429,8 @@ export interface Env {
   /** SQLite-backed Durable Object：原子维护下载统计与失效反馈；legacy 阶段协调安全迁移。 */
   AGGREGATE_STORE: DurableObjectNamespace;
   /**
-   * SQLite-backed Durable Object：原子维护定时同步状态（游标/健康度/失败记录/重试队列）。
-   * 未绑定时同步器回退到旧 KV key，便于本地开发与单元测试。
+   * SQLite-backed Durable Object：原子维护定时同步状态（游标/健康度/失败记录/重试队列）
+   * 与按条目保存的目录快照；未绑定时同步器回退到旧 KV key，便于本地开发与单元测试。
    */
   SYNC_STORE?: DurableObjectNamespace;
   /** GitHub Personal Access Token（用于 Releases API 提升速率限制到 5000/h，未配置时为匿名 60/h） */

@@ -62,7 +62,7 @@ async function fetchUpstream(url: string): Promise<SoftwareEntry[] | null> {
 /**
  * 获取完整目录（带缓存）。
  * 优先级：
- *   1. KV 同步缓存 `catalog:synced:v2`（由 sync.ts 写入，含官网最新版本）
+ *   1. SYNC_STORE 按条目同步快照（无 DO 时回退 KV `catalog:synced:v2`，含官网最新版本）
  *   2. KV 目录缓存 `catalog:full:v6`（向后兼容）
  *   3. UPSTREAM_API（若配置）
  *   4. 本地 catalog.json

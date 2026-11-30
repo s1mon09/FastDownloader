@@ -10,6 +10,8 @@
  * 便于单元测试，也便于 DO 与 KV 回退路径共用同一套合并逻辑。
  */
 
+import type { SoftwareEntry } from './types';
+
 /** 同步健康度：最近一批结果与整轮完成情况，用于观测定时同步是否正常推进 */
 export interface SyncHealth {
   /** 最近一次分批同步时间（ISO） */
@@ -77,6 +79,16 @@ export interface SyncResultLike {
   warning?: string;
 }
 
+/** 与同步状态同一事务提交的目录条目补丁。 */
+export interface SyncCatalogUpdate {
+  /** 条目 id，同时作为 DO 存储键 */
+  id: string;
+  /** 同步后的完整条目；失败条目不提交，保留 last-known-good */
+  entry: SoftwareEntry;
+  /** 读取快照时该条目的 lastSyncedAt；用于拒绝同条目的过期提交 */
+  baseLastSyncedAt?: string | null;
+}
+
 /** 一批同步完成后提交给状态存储的内容 */
 export interface SyncBatchCommit {
   /** 下一批起始下标 */
@@ -91,6 +103,8 @@ export interface SyncBatchCommit {
   failed: number;
   /** 本批各条目结果 */
   results: SyncResultLike[];
+  /** 可选：与游标/健康状态原子提交的目录条目补丁 */
+  catalogUpdates?: SyncCatalogUpdate[];
 }
 
 /** 仅记录失败变化的提交（单条同步路径使用） */
@@ -99,6 +113,8 @@ export interface SyncFailuresCommit {
   syncedAt: string;
   /** 本次同步结果 */
   results: SyncResultLike[];
+  /** 可选：单条同步成功时与失败状态原子提交的目录条目 */
+  catalogUpdates?: SyncCatalogUpdate[];
 }
 
 export function emptySyncState(): SyncState {

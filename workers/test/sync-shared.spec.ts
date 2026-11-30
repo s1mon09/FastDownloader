@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  comparePlainNumericVersions,
+  compareVersions,
   extractJsonVersion,
+  extractVersionFromText,
   findArrayItem,
   getByPath,
   normalizeVersion,
@@ -41,5 +44,26 @@ describe('shared sync metadata helpers', () => {
     expect(() => extractJsonVersion({ version: 'latest' }, 'version', { extract: '(\\d+)' }))
       .toThrow('did not match extract');
     expect(extractJsonVersion({}, 'version')).toBeUndefined();
+  });
+
+  it('uses Worker version ordering for suffixes and plain numeric rollback checks', () => {
+    expect(compareVersions('26.9.4-10', '26.9.4-2')).toBeLessThan(0);
+    expect(compareVersions('25.0.4.1+2', '25.0.4.1+10')).toBeGreaterThan(0);
+    expect(compareVersions('1.0.beta', '1.0')).toBeGreaterThan(0);
+    expect(comparePlainNumericVersions('1.2', '1.2.0')).toBe(0);
+    expect(comparePlainNumericVersions('1.2.0', '1.10.0')).toBeLessThan(0);
+  });
+
+  it('extracts text versions with Worker capture, highest, and error semantics', () => {
+    expect(extractVersionFromText('Version: 5.2.2', 'Version: [\\d.]+', false, 'example'))
+      .toBe('Version: 5.2.2');
+    expect(extractVersionFromText('v1.0 1.0', 'v?\\d+\\.\\d+', true, 'example'))
+      .toBe('v1.0');
+    expect(extractVersionFromText('x-26.9.4-10\nx-26.9.4-2', 'x-(\\S+)', true, 'example'))
+      .toBe('26.9.4-2');
+    expect(() => extractVersionFromText('no version', 'v(\\d+)', false, 'example'))
+      .toThrow('did not match any version in example');
+    expect(() => extractVersionFromText('', '[', false, 'example'))
+      .toThrow('Invalid text regex');
   });
 });

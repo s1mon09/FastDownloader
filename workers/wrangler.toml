@@ -53,8 +53,8 @@ id = "15c9157a3d5c4195a4349ac128b8f407"
 name = "AGGREGATE_STORE"
 class_name = "AggregateStore"
 
-# SQLite-backed 同步状态：游标/健康度/失败记录/重试队列每 10 分钟变化一次，
-# 放在单个 DO 内原子读写，避免每批 4 次 KV 读写与读改写竞态。
+# SQLite-backed 同步状态：游标/健康度/失败记录/重试队列与按条目保存的目录快照
+# 放在单个 DO 内原子读写，避免每批 4 次 KV 读写、整份快照并发覆盖与读改写竞态。
 [[durable_objects.bindings]]
 name = "SYNC_STORE"
 class_name = "SyncStore"
@@ -64,7 +64,7 @@ class_name = "SyncStore"
 tag = "v1"
 new_sqlite_classes = ["AggregateStore"]
 
-# 新增同步状态对象；从空状态开始，无需导入 KV 旧值（下一批 cron 即重建健康度）。
+# 新增同步状态对象；目录快照会在首次读取时从旧 KV 或本地目录一次性导入，无需手工迁移。
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["SyncStore"]

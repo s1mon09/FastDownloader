@@ -90,7 +90,7 @@ npx wrangler secret put GITHUB_TOKEN    # 可选：提升 GitHub Releases 抓取
 npm run deploy:worker
 ```
 
-`workers/wrangler.toml` 中的 Cron Trigger 每 10 分钟推进一批软件同步，并同时记录镜像服务端健康快照。镜像历史 API 为 `GET /api/mirror-health`，状态页会展示最近 24 小时可用率、平均延迟、P95 延迟和连续失败次数。
+`workers/wrangler.toml` 中的 Cron Trigger 每 15 分钟推进一批软件同步。同步游标、健康状态与按条目保存的目录快照由 `SYNC_STORE` Durable Object 原子维护，避免并发同步整份覆盖；未绑定 DO 的本地/测试环境回退 KV。镜像服务端健康快照仍由定时任务记录，镜像历史 API 为 `GET /api/mirror-health`，状态页会展示最近 24 小时可用率、平均延迟、P95 延迟和连续失败次数。
 
 ### 前端（Cloudflare Pages）
 

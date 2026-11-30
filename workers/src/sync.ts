@@ -4,14 +4,15 @@
  * 根据软件的 versionSync 配置从官网/GitHub 自动获取最新版本号，
  * 并用 platformUrls 模板生成各平台下载链接，覆盖 originalUrl。
  *
- * 同步结果写入 KV `catalog:synced`（覆盖本地 catalog 的 version/platformUrls/originalUrl）。
+ * 同步结果优先写入 SYNC_STORE Durable Object 的按条目快照，并与游标/健康状态同事务提交；
+ * 未绑定 DO 时回退 KV `catalog:synced:v2`，便于本地开发与兼容旧环境。
  * 同步流程：
  *   1. 以本地 catalog.json 为目录基准，并合并上次成功同步的快照
  *   2. 对每个 versionSync.type !== 'static' 的软件调用对应 fetcher
  *   3. 用新版本号替换 platformUrls 模板中的变量，得到各平台 URL
  *   4. 同时更新 originalUrl 为 windows 平台 URL（向后兼容）
  *   5. 写入 lastSyncedAt
- *   6. 结果写入 KV `catalog:synced:v2`，TTL 25 小时（略大于同步周期）
+ *   6. 结果与游标/健康状态在 SYNC_STORE 内原子提交；无 DO 时写 KV `catalog:synced:v2`
  *
  * 定时任务采用「分批」推进（见 syncBatch）：单次 cron 只同步一小批条目，
  * 用游标轮转，避免一次调用发出上百个子请求、超过 Cloudflare 单次调用的
@@ -22,13 +23,22 @@
  */
 import type { Env, SoftwareEntry, Platform, PlatformUrls, VersionSync } from './types';
 import { replaceVars } from '../../shared/constants';
-import { normalizeVersion, getByPath, findArrayItem, extractJsonVersion } from '../../shared/sync';
+import {
+  normalizeVersion,
+  getByPath,
+  findArrayItem,
+  extractJsonVersion,
+  compareVersions,
+  comparePlainNumericVersions,
+  extractVersionFromText,
+} from '../../shared/sync';
 import {
   applyBatchToState,
   applyFailuresToState,
   normalizeFailures,
   normalizeRetries,
   type SyncBatchCommit,
+  type SyncCatalogUpdate,
   type SyncFailureMap,
   type SyncFailuresCommit,
   type SyncHealth,
@@ -60,7 +70,7 @@ export type {
  */
 const SYNCED_CATALOG_KEY = 'catalog:synced:v2';
 /**
- * 同步器负责维护、可从 KV 快照回填的字段。
+ * 同步器负责维护、可从同步快照回填的字段。
  * 其余字段（name/description/size/installerType/historicalVersions 等）一律以本地 catalog 为准，
  * 避免旧快照覆盖本次部署新增的字段。
  */
@@ -126,14 +136,14 @@ export const MAX_SYNC_BATCH = 10;
  *
  * 优先走 SQLite Durable Object：游标、健康度、失败记录与重试队列在一次请求
  * 内原子返回，避免分 4 次读 KV 时看到不同批次的数据。DO 未绑定（本地/测试）
- * 或请求失败时回退旧 KV key —— 提交路径同样会回退，读写始终同源。
+ * 或只读请求失败时回退旧 KV key；同步提交在 DO 已绑定但故障时失败关闭。
  */
 export async function getSyncState(env: Env): Promise<SyncState> {
   if (env.SYNC_STORE) {
     try {
       return await syncStoreRequest<SyncState>(env, '/state');
     } catch {
-      // DO 不可用时回退 KV；提交路径同样回退，避免读写来源不一致。
+      // 只读状态接口可降级 KV；同步提交不会走该回退路径。
     }
   }
   return readKvSyncState(env);
@@ -205,36 +215,34 @@ async function writeKvSyncState(env: Env, previous: SyncState, next: SyncState):
 /**
  * 提交一批同步状态。
  *
- * DO 路径在对象内部完成「读旧状态 → 合并 → 写回」，多个调用（cron 与手动同步）
- * 串行执行、不会互相覆盖；DO 不可用时退回 KV 读改写，行为与迁移前一致。
+ * DO 路径在对象内部完成「读旧状态 → 合并 → 写回」，并把成功条目补丁放入同一事务。
+ * DO 已绑定但故障时失败关闭，避免退回 KV 后重新产生并发整份覆盖；未绑定时才使用 KV 回退路径。
  */
-async function commitSyncBatch(env: Env, commit: SyncBatchCommit): Promise<void> {
+async function commitSyncBatch(
+  env: Env,
+  commit: SyncBatchCommit,
+  catalogUpdates?: SyncCatalogUpdate[],
+): Promise<void> {
   if (env.SYNC_STORE) {
-    try {
-      await syncStoreRequest(env, '/commit', 'POST', { mode: 'batch', ...commit });
-      return;
-    } catch (error) {
-      // 回退 KV，避免状态丢失；读取路径也会回退到同一份数据。
-      // 只在提交失败时告警（cron 每 15 分钟一次，不会刷屏），便于发现 DO 异常。
-      console.error(
-        '[sync] sync store commit failed; falling back to KV:',
-        error instanceof Error ? error.message : String(error),
-      );
-    }
+    // DO 已绑定时失败关闭：目录补丁与状态必须同事务，不能退回 KV 重新引入并发覆盖。
+    await syncStoreRequest(env, '/commit', 'POST', { mode: 'batch', ...commit, catalogUpdates });
+    forgetSyncedCatalogCache(env);
+    return;
   }
   const previous = await readKvSyncState(env);
   await writeKvSyncState(env, previous, applyBatchToState(previous, commit));
 }
 
 /** 仅提交失败记录变化（单条同步路径使用） */
-async function commitSyncFailures(env: Env, commit: SyncFailuresCommit): Promise<void> {
+async function commitSyncFailures(
+  env: Env,
+  commit: SyncFailuresCommit,
+  catalogUpdates?: SyncCatalogUpdate[],
+): Promise<void> {
   if (env.SYNC_STORE) {
-    try {
-      await syncStoreRequest(env, '/commit', 'POST', { mode: 'failures', ...commit });
-      return;
-    } catch {
-      // 回退 KV
-    }
+    await syncStoreRequest(env, '/commit', 'POST', { mode: 'failures', ...commit, catalogUpdates });
+    forgetSyncedCatalogCache(env);
+    return;
   }
   const previous = await readKvSyncState(env);
   await writeKvSyncState(env, previous, applyFailuresToState(previous, commit));
@@ -1219,40 +1227,6 @@ export async function fetchTextMetadata(
   return { version, releaseDate: extractReleaseDateFromText(text, releaseDateRegex) };
 }
 
-/** 从任意响应文本中按正则提取版本号（供 text / html-assets 共用） */
-function extractVersionFromText(
-  text: string,
-  regex: string,
-  highest: boolean,
-  source: string,
-): string {
-  let re: RegExp;
-  try {
-    re = new RegExp(regex, highest ? 'gs' : 's');
-  } catch (e) {
-    throw new Error(`Invalid text regex "${regex}": ${e instanceof Error ? e.message : e}`);
-  }
-  if (!highest) {
-    const matched = re.exec(text);
-    const found = matched?.[1] ?? matched?.[0];
-    if (!found) {
-      throw new Error(`Text regex "${regex}" did not match any version in ${source}`);
-    }
-    return found;
-  }
-  const versions: string[] = [];
-  for (const m of text.matchAll(re)) {
-    const v = m[1] ?? m[0];
-    if (v) versions.push(v);
-  }
-  if (versions.length === 0) {
-    throw new Error(`Text regex "${regex}" did not match any version in ${source}`);
-  }
-  return versions.reduce((best, cur) =>
-    compareVersions(normalizeVersion(cur), normalizeVersion(best)) > 0 ? cur : best,
-  );
-}
-
 /** 页面抓取使用的浏览器 UA：部分官网（如 VirtualBox wiki）对爬虫 UA 返回精简页 */
 const HTML_PAGE_UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
@@ -1363,40 +1337,6 @@ export async function fetchTextRegex(
   highest = false,
 ): Promise<string> {
   return (await fetchTextMetadata(url, regex, env, highest)).version;
-}
-
-/**
- * 版本号数值比较：按 `.` 分段逐段比较。
- * 数字段按数值比较，非数字段按字符串比较，缺失段视为 0。
- * 返回 >0 表示 a 更新，<0 表示 b 更新，0 表示相等。
- */
-function compareVersions(a: string, b: string): number {
-  const pa = a.split('.');
-  const pb = b.split('.');
-  const len = Math.max(pa.length, pb.length);
-  for (let i = 0; i < len; i++) {
-    const sa = pa[i] ?? '';
-    const sb = pb[i] ?? '';
-    const na = Number(sa);
-    const nb = Number(sb);
-    if (sa !== '' && sb !== '' && Number.isFinite(na) && Number.isFinite(nb)) {
-      if (na !== nb) return na - nb;
-    } else if (sa !== sb) {
-      return sa < sb ? -1 : 1;
-    }
-  }
-  return 0;
-}
-
-/** 对纯数字点分版本比较，缺失段按 0 处理（1.2 与 1.2.0 等价）。 */
-function comparePlainNumericVersions(a: string, b: string): number {
-  const pa = a.split('.').map(Number);
-  const pb = b.split('.').map(Number);
-  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
-    const diff = (pa[i] ?? 0) - (pb[i] ?? 0);
-    if (diff !== 0) return diff;
-  }
-  return 0;
 }
 
 /**
@@ -1640,8 +1580,8 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
  * 但同一 isolate 内的绑定实例通常稳定，这样即使 env 重建也能命中缓存。
  */
 // 5 分钟：快照只在 cron 批次中更新（15 分钟一轮），更长的 isolate 级缓存
-// 可把「每次请求读一次 KV 快照」降为「每个 isolate 每 5 分钟一次」，
-// 显著减少免费版每日 KV 读取；迟滞上限与目录接口 5 分钟边缘缓存一致。
+// 可把「每次请求读一次同步快照」降为「每个 isolate 每 5 分钟一次」，
+// 显著减少重复快照读取；迟滞上限与目录接口 5 分钟边缘缓存一致。
 const SYNCED_MEMORY_TTL_MS = 5 * 60_000;
 const syncedCatalogMemory = new WeakMap<object, { at: number; data: SoftwareEntry[] }>();
 
@@ -1656,56 +1596,108 @@ function forgetSyncedCatalogCache(env: Env): void {
   if (key) syncedCatalogMemory.delete(key);
 }
 
-/**
- * 严格读取同步后的目录（优先 KV 缓存，KV 错误向调用方抛出）
- *
- * 与 catalog.ts 的 getCatalog 配合：
- *   - catalog.ts 调用此函数获取最新目录
- *   - 若 KV 中无同步结果，使用本地 catalog.json（版本号可能过期但可用）
- */
-async function getSyncedCatalogStrict(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
-  // isolate 级内存缓存：目录/下载/状态等接口每次请求都会走到这里，
-  // 直接读 KV 需要把 170KB+ 的快照 JSON 反复反序列化（数十毫秒），
-  // 而快照只在每 15 分钟的 cron 中更新。缓存 30 秒，同步写回时立即失效。
-  const cacheKey = syncedCacheKey(env);
-  const memo = cacheKey ? syncedCatalogMemory.get(cacheKey) : undefined;
-  if (memo && Date.now() - memo.at < SYNCED_MEMORY_TTL_MS) {
-    return memo.data;
-  }
+interface DoCatalogSnapshot {
+  initialized: boolean;
+  entries: Array<{ entry: SoftwareEntry; committedAt: number }>;
+}
 
-  const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(SYNCED_CATALOG_KEY, 'json');
-  if (!cached || !Array.isArray(cached) || cached.length === 0) {
-    return localCatalog;
-  }
-  // KV 快照是「上次同步时刻」的目录，可能早于本次部署：
-  //   - 缺少本次新增的软件（以本地目录决定条目集合与顺序）
-  //   - 缺少本次新增的字段（如 installerType / historicalVersions）
-  // 因此以本地目录为基准，仅用快照覆盖「同步器负责维护」的字段；
-  // 其余字段一律以本地 catalog 为准，避免旧快照把新增字段整体抹掉。
-  const syncedById = new Map(cached.map((e) => [e.id, e]));
-  const mergedCatalog = localCatalog.map((entry) => {
-    const s = syncedById.get(entry.id);
-    if (!s) return entry;
+function mergeSyncedCatalog(
+  localCatalog: SoftwareEntry[],
+  syncedEntries: SoftwareEntry[],
+): SoftwareEntry[] {
+  const syncedById = new Map(syncedEntries.map((entry) => [entry.id, entry]));
+  return localCatalog.map((entry) => {
+    const synced = syncedById.get(entry.id);
+    if (!synced) return entry;
     const merged: SoftwareEntry = { ...entry };
-    // 本地目录仍保有含 {version} 的原始模板，快照里则是已解析成具体版本的地址。
-    // 保留一份模板，供后续同步用新版本号重建链接（否则链接会一直停在首次同步的版本）。
-    if (entry.platformUrls && Object.values(entry.platformUrls).some((v) => v?.includes('{'))) {
+    if (entry.platformUrls && Object.values(entry.platformUrls).some((value) => value?.includes('{'))) {
       merged.urlTemplates = { ...entry.platformUrls };
     }
     const target = merged as unknown as Record<string, unknown>;
-    const source = s as unknown as Record<string, unknown>;
+    const source = synced as unknown as Record<string, unknown>;
     for (const key of SYNCED_FIELDS) {
-      if (key in source) {
-        target[key] = source[key];
-      } else {
-        // 同步时被清空的字段（如版本变更后无新校验和的 checksums）不应被本地旧值复活
-        delete target[key];
-      }
+      if (key in source) target[key] = source[key];
+      else delete target[key];
     }
     return merged;
   });
+}
+
+async function readKvSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]): Promise<SoftwareEntry[]> {
+  const cached = await env.CATALOG_CACHE.get<SoftwareEntry[]>(SYNCED_CATALOG_KEY, 'json');
+  if (!cached || !Array.isArray(cached) || cached.length === 0) return localCatalog;
+  return mergeSyncedCatalog(localCatalog, cached);
+}
+
+/**
+ * 严格读取同步后的目录。
+ *
+ * 生产环境优先从 SYNC_STORE 读取按条目保存的逻辑快照；首次读取会把旧 KV 快照
+ * 或本地目录一次性导入 DO。DO 不可用时只读路径降级到 KV，写路径失败关闭，
+ * 避免重新引入并发整份覆盖。
+ */
+async function getSyncedCatalogStrict(
+  env: Env,
+  localCatalog: SoftwareEntry[],
+  allowKvFallback = true,
+): Promise<SoftwareEntry[]> {
+  const cacheKey = syncedCacheKey(env);
+  const memo = allowKvFallback && cacheKey ? syncedCatalogMemory.get(cacheKey) : undefined;
+  if (memo && Date.now() - memo.at < SYNCED_MEMORY_TTL_MS) return memo.data;
+
+  let mergedCatalog: SoftwareEntry[];
+  if (env.SYNC_STORE) {
+    try {
+      const snapshot = await syncStoreRequest<DoCatalogSnapshot>(env, '/catalog');
+      if (snapshot.initialized) {
+        mergedCatalog = mergeSyncedCatalog(
+          localCatalog,
+          snapshot.entries.map((item) => item.entry).filter((entry) => entry && typeof entry.id === 'string'),
+        );
+      } else {
+        mergedCatalog = await readKvSyncedCatalog(env, localCatalog);
+        await syncStoreRequest(env, '/catalog/import', 'POST', { entries: mergedCatalog });
+      }
+    } catch (error) {
+      if (!allowKvFallback) throw error;
+      console.warn(
+        '[catalog] sync store catalog unavailable; falling back to KV',
+        error instanceof Error ? error.message : String(error),
+      );
+      mergedCatalog = await readKvSyncedCatalog(env, localCatalog);
+    }
+  } else {
+    mergedCatalog = await readKvSyncedCatalog(env, localCatalog);
+  }
+
   if (cacheKey) syncedCatalogMemory.set(cacheKey, { at: Date.now(), data: mergedCatalog });
   return mergedCatalog;
+}
+
+function buildCatalogUpdates(
+  baseCatalog: SoftwareEntry[],
+  workCatalog: SoftwareEntry[],
+  results: SyncResult[],
+): SyncCatalogUpdate[] {
+  const baseById = new Map(baseCatalog.map((entry) => [entry.id, entry]));
+  const workById = new Map(workCatalog.map((entry) => [entry.id, entry]));
+  return results.flatMap((result) => {
+    if (!result.ok || 'skipped' in result) return [];
+    const entry = workById.get(result.id);
+    if (!entry) return [];
+    return [{
+      id: result.id,
+      entry,
+      baseLastSyncedAt: baseById.get(result.id)?.lastSyncedAt ?? null,
+    }];
+  });
+}
+
+async function writeKvCatalogSnapshot(env: Env, catalog: SoftwareEntry[]): Promise<void> {
+  await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(catalog), {
+    expirationTtl: SYNCED_CATALOG_TTL,
+  });
+  forgetSyncedCatalogCache(env);
 }
 
 /** 只读 API 使用：KV 快照损坏或暂不可用时回退打包目录，避免整站目录接口 500。 */
@@ -1736,11 +1728,11 @@ export async function syncAll(
   env: Env,
 ): Promise<{ result: SyncBatchResult; catalog: SoftwareEntry[] }> {
   // 以最近一次成功快照为底，保证单条同步失败时保留已知可用版本/链接。
-  // KV 读取失败时仍可从打包目录继续尝试同步，但绝不写回不完整快照，避免覆盖未知的 last-known-good 数据。
+  // 快照读取失败时仍可从打包目录继续尝试同步，但绝不提交不完整快照，避免覆盖未知的 last-known-good 数据。
   let baseCatalog = localCatalog;
   let canPersistSnapshot = true;
   try {
-    baseCatalog = await getSyncedCatalogStrict(env, localCatalog);
+    baseCatalog = await getSyncedCatalogStrict(env, localCatalog, false);
   } catch (e) {
     canPersistSnapshot = false;
     console.error(
@@ -1783,23 +1775,26 @@ export async function syncAll(
     results,
   };
 
-  // 部分失败的条目仍保留 last-known-good，成功条目照常更新；无法读取旧快照时不写回冷启动目录。
-  if (canPersistSnapshot) {
+  const catalogUpdates = canPersistSnapshot ? buildCatalogUpdates(baseCatalog, workCatalog, results) : [];
+  if (env.SYNC_STORE) {
     try {
-      await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
-        expirationTtl: SYNCED_CATALOG_TTL,
-      });
-      forgetSyncedCatalogCache(env);
-    } catch {
-      // KV 写入失败不影响响应
+      await commitSyncFailures(env, { syncedAt: batchResult.syncedAt, results }, catalogUpdates);
+    } catch (error) {
+      console.error('[sync] atomic catalog/state commit failed:', error instanceof Error ? error.message : String(error));
     }
-  }
-
-  // 记录连续失败（与分批/单条同步共用同一份记录）
-  try {
-    await commitSyncFailures(env, { syncedAt: batchResult.syncedAt, results });
-  } catch {
-    // ignore
+  } else {
+    if (canPersistSnapshot) {
+      try {
+        await writeKvCatalogSnapshot(env, workCatalog);
+      } catch {
+        // KV 写入失败不影响响应
+      }
+    }
+    try {
+      await commitSyncFailures(env, { syncedAt: batchResult.syncedAt, results });
+    } catch {
+      // ignore
+    }
   }
 
   return { result: batchResult, catalog: workCatalog };
@@ -1826,7 +1821,7 @@ export interface SyncBatchPage {
  * 后剩余条目全部失败」的故障。
  *
  * 与 syncAll 一致：以最近成功快照为底合并，失败条目保留 last-known-good；
- * 只写回「完整合并后的目录」，KV 读取失败时不写回，防止覆盖未知的良好数据。
+ * 成功条目补丁与游标/健康状态在 DO 内原子提交，快照读取失败时不提交目录补丁。
  */
 export async function syncBatch(
   localCatalog: SoftwareEntry[],
@@ -1842,9 +1837,9 @@ export async function syncBatch(
   const total = autoIndices.length;
 
   // 同步状态与最近成功快照互不依赖，并行读取，省掉一次跨服务往返。
-  // 快照读取失败时不写回（保留 last-known-good），但本批同步继续执行。
+  // 快照读取失败时不提交目录补丁（保留 last-known-good），但本批同步继续执行。
   let canPersistSnapshot = true;
-  const snapshotPromise = getSyncedCatalogStrict(env, localCatalog).catch((e: unknown) => {
+  const snapshotPromise = getSyncedCatalogStrict(env, localCatalog, false).catch((e: unknown) => {
     canPersistSnapshot = false;
     console.error(
       '[sync] failed to read existing catalog snapshot; skipping snapshot write',
@@ -1915,62 +1910,65 @@ export async function syncBatch(
   const nextCursor = total > 0 && cursor + count < total ? cursor + count : 0;
   const cycleCompleted = total > 0 && nextCursor === 0;
 
-  if (canPersistSnapshot) {
-    // 快照体积大，且大部分批次没有版本变化：仅在版本或下载链接发生变化时立即写回，
-    // 其余情况每小时刷新一次校验时间，避免每 15 分钟消耗一次 KV 写入。
-    // 链接变化也必须落盘：历史快照可能「版本已是新值、链接仍停在旧版本」，
-    // 若只在版本变化时写入，这类修正会一直留在内存里，直到下一个整点窗口才持久化。
-    const changedEntries = results.some((r) => {
-      if (!r.ok) return false;
-      if (r.newVersion !== r.oldVersion) return true;
-      const index = indexById.get(r.id);
-      if (index === undefined) return false;
-      return JSON.stringify(baseCatalog[index]?.platformUrls ?? null)
-        !== JSON.stringify(workCatalog[index]?.platformUrls ?? null);
-    });
-    const hourlyRefresh = Math.floor(Date.now() / 600_000) % 6 === 0;
-    if (success > 0 && (changedEntries || hourlyRefresh)) {
+  // 快照只在版本或下载链接变化时更新，其余情况每小时刷新一次校验时间。
+  const changedEntries = results.some((result) => {
+    if (!result.ok) return false;
+    if (result.newVersion !== result.oldVersion) return true;
+    const index = indexById.get(result.id);
+    if (index === undefined) return false;
+    return JSON.stringify(baseCatalog[index]?.platformUrls ?? null)
+      !== JSON.stringify(workCatalog[index]?.platformUrls ?? null);
+  });
+  const hourlyRefresh = Math.floor(Date.now() / 600_000) % 6 === 0;
+  const shouldPersistCatalog = canPersistSnapshot && success > 0 && (changedEntries || hourlyRefresh);
+  const catalogUpdates = shouldPersistCatalog
+    ? buildCatalogUpdates(baseCatalog, workCatalog, results)
+    : [];
+  const commit: SyncBatchCommit = {
+    nextCursor,
+    syncedAt: batchResult.syncedAt,
+    cycleCompleted,
+    success,
+    failed,
+    results,
+  };
+
+  if (env.SYNC_STORE) {
+    try {
+      await commitSyncBatch(env, commit, catalogUpdates);
+    } catch (error) {
+      console.error('[sync] atomic catalog/state commit failed:', error instanceof Error ? error.message : String(error));
+    }
+  } else {
+    if (shouldPersistCatalog) {
       try {
-        await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
-          expirationTtl: SYNCED_CATALOG_TTL,
-        });
-        forgetSyncedCatalogCache(env);
+        await writeKvCatalogSnapshot(env, workCatalog);
       } catch {
         // KV 写入失败不影响响应
       }
     }
-  }
-
-  // 游标、健康度、失败记录与重试队列独立于目录快照提交。
-  // 快照读取失败时只跳过快照写回，仍必须推进游标，避免下一轮重复同步同一批。
-  try {
-    await commitSyncBatch(env, {
-      nextCursor,
-      syncedAt: batchResult.syncedAt,
-      cycleCompleted,
-      success,
-      failed,
-      results,
-    });
-  } catch {
-    // ignore
+    try {
+      await commitSyncBatch(env, commit);
+    } catch {
+      // ignore
+    }
   }
 
   return { result: batchResult, cursor: nextCursor, total, cycleCompleted };
 }
 
-/** 同步单个软件并更新 KV 缓存（用于 /api/sync/:id） */
+/** 同步单个软件并原子更新目录快照与失败状态（用于 /api/sync/:id） */
 export async function syncSingle(
   softwareId: string,
   localCatalog: SoftwareEntry[],
   env: Env,
 ): Promise<{ result: SyncResult; catalog: SoftwareEntry[] } | null> {
   // 与全量同步一致：合并最近成功快照和最新本地目录，兼容缓存中尚未出现的新条目。
-  // KV 读取失败时继续尝试本地条目，但不写回不完整快照。
+  // 快照读取失败时继续尝试本地条目，但不提交可能不完整的目录补丁。
   let baseCatalog = localCatalog;
   let canPersistSnapshot = true;
   try {
-    baseCatalog = await getSyncedCatalogStrict(env, localCatalog);
+    baseCatalog = await getSyncedCatalogStrict(env, localCatalog, false);
   } catch (e) {
     canPersistSnapshot = false;
     console.error(
@@ -1985,23 +1983,29 @@ export async function syncSingle(
 
   const result = await syncOne(workCatalog[idx], env);
 
-  if (result.ok && canPersistSnapshot) {
-    try {
-      await env.CATALOG_CACHE.put(SYNCED_CATALOG_KEY, JSON.stringify(workCatalog), {
-        expirationTtl: SYNCED_CATALOG_TTL,
-      });
-      forgetSyncedCatalogCache(env);
-    } catch {
-      // ignore
-    }
-  }
-
-  // 单条同步同样更新连续失败记录，确保手动修复后健康数据立即反映
   if (!('skipped' in result)) {
-    try {
-      await commitSyncFailures(env, { syncedAt: new Date().toISOString(), results: [result] });
-    } catch {
-      // ignore
+    const catalogUpdates = result.ok && canPersistSnapshot
+      ? buildCatalogUpdates(baseCatalog, workCatalog, [result])
+      : [];
+    if (env.SYNC_STORE) {
+      try {
+        await commitSyncFailures(env, { syncedAt: new Date().toISOString(), results: [result] }, catalogUpdates);
+      } catch (error) {
+        console.error('[sync] atomic catalog/state commit failed:', error instanceof Error ? error.message : String(error));
+      }
+    } else {
+      if (result.ok && canPersistSnapshot) {
+        try {
+          await writeKvCatalogSnapshot(env, workCatalog);
+        } catch {
+          // ignore
+        }
+      }
+      try {
+        await commitSyncFailures(env, { syncedAt: new Date().toISOString(), results: [result] });
+      } catch {
+        // ignore
+      }
     }
   }
 
