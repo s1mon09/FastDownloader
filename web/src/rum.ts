@@ -19,15 +19,13 @@ interface RumPayload {
 }
 
 export function initRum(): void {
-  // 直接从隐私自查页进入时，不建立性能观察器、计时器或上报事件。
-  const pagePath = location.pathname;
-  if (pagePath.replace(/\/+$/, '') === '/privacy-check') return;
   if (!import.meta.env.PROD) return;
   if (typeof PerformanceObserver === 'undefined') return;
   // 采样上报：随机取约 1/4 的页面浏览量。每次上报 = 1 次 POST（无预检），
   // 全量上报会线性消耗 Workers 每日请求额度；抽样对 p75 等百分位统计影响可忽略。
   if (Math.random() >= 0.25) return;
 
+  const pagePath = location.pathname;
   const metrics: Omit<RumPayload, 'path' | 'device' | 'conn'> = {};
 
   /** 注册单个入口类型的观察器；浏览器不支持时静默跳过 */

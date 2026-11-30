@@ -75,9 +75,26 @@ const RETRIES = 6;
 const RETRY_DELAY_MS = 5000;
 const parsedTimeout = Number.parseInt(process.env.SMOKE_TIMEOUT_MS ?? '', 10);
 const REQUEST_TIMEOUT_MS = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 15000;
+const parsedTotalTimeout = Number.parseInt(process.env.SMOKE_TOTAL_TIMEOUT_MS ?? '', 10);
+const TOTAL_TIMEOUT_MS = Number.isFinite(parsedTotalTimeout) && parsedTotalTimeout > 0 ? parsedTotalTimeout : 600_000;
+const parsedConcurrency = Number.parseInt(process.env.SMOKE_CONCURRENCY ?? '', 10);
+const CONCURRENCY = Number.isFinite(parsedConcurrency) && parsedConcurrency > 0 ? parsedConcurrency : 3;
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function mapLimit(items, limit, mapper) {
+  const results = new Array(items.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++;
+      results[index] = await mapper(items[index], index);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return results;
 }
 
 function withHardTimeout(promise, ms, message) {
@@ -89,9 +106,9 @@ function withHardTimeout(promise, ms, message) {
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-async function fetchText(url) {
+async function fetchText(url, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(url, {
       redirect: 'follow',
@@ -105,35 +122,42 @@ async function fetchText(url) {
   }
 }
 
-async function checkOnce(check) {
+async function checkOnce(check, timeoutMs) {
   await withHardTimeout((async () => {
-    const text = await fetchText(check.url);
+    const text = await fetchText(check.url, timeoutMs);
     if (!check.validate(text)) throw new Error('响应内容不符合预期');
-  })(), REQUEST_TIMEOUT_MS + 1000, '请求超时');
+  })(), timeoutMs + 1000, '请求超时');
 }
 
 async function main() {
-  const failures = [];
-  for (const check of CHECKS) {
+  const deadline = Date.now() + TOTAL_TIMEOUT_MS;
+  const outcomes = await mapLimit(CHECKS, CONCURRENCY, async (check) => {
     let lastError = null;
-    let passed = false;
     for (let attempt = 1; attempt <= RETRIES; attempt += 1) {
-      try {
-        await checkOnce(check);
-        passed = true;
-        console.log(`✓ ${check.name} (${check.url})`);
+      const remaining = deadline - Date.now();
+      if (remaining <= 1000) {
+        lastError = new Error('总超时');
         break;
+      }
+      try {
+        await checkOnce(check, Math.min(REQUEST_TIMEOUT_MS, remaining - 1000));
+        console.log(`✓ ${check.name} (${check.url})`);
+        return { check, passed: true };
       } catch (error) {
         lastError = error;
         console.log(`… ${check.name} 第 ${attempt}/${RETRIES} 次失败: ${error.message}`);
-        if (attempt < RETRIES) await sleep(RETRY_DELAY_MS);
+        if (attempt < RETRIES) {
+          const delay = Math.min(RETRY_DELAY_MS, Math.max(0, deadline - Date.now()));
+          if (delay > 0) await sleep(delay);
+        }
       }
     }
-    if (!passed) {
-      failures.push(`${check.name}: ${lastError?.message ?? '未知错误'}`);
-    }
-  }
+    return { check, passed: false, error: lastError };
+  });
 
+  const failures = outcomes
+    .filter((outcome) => !outcome.passed)
+    .map((outcome) => `${outcome.check.name}: ${outcome.error?.message ?? '未知错误'}`);
   if (failures.length > 0) {
     console.error('\n部署冒烟检查失败:');
     for (const failure of failures) console.error(`- ${failure}`);

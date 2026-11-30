@@ -35,7 +35,7 @@ import {
 } from '../../shared/device-detection';
 import { scoreEntry, parseKeywords } from '../../shared/search';
 import { isAllowedGithubUrl, isAllowedGithubHost } from '../src/routes/ghproxy';
-import { fetchAllowedDownloadUrl } from '../src/routes/download';
+import { fetchAllowedDownloadUrl, probeSource } from '../src/routes/download';
 import { resolveHistoricalVersionUrl } from '../src/versionAssets';
 import catalogData from '../src/data/catalog.json';
 import { createAggregateStoreMock } from './helpers/aggregateStoreMock';
@@ -1163,6 +1163,34 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     expect(out[0].platformUrls?.windows).toBe('https://dl.example.com/rollback-2.4.0.exe');
   });
 
+  it('JSON 版本源与校验和同 URL 时只请求一次，并保证版本和哈希来自同一响应', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const hash = 'a'.repeat(64);
+    const local = {
+      ...makeSyncEntry('json-checksum-reuse', 'owner/unused', 'https://dl.example.com/app-{version}.exe'),
+      versionSync: {
+        type: 'json-api',
+        url: 'https://example.test/api',
+        jsonPath: { version: 'version' },
+        checksumJson: {
+          array: 'files',
+          match: { windows: '^app-.*\\.exe$' },
+        },
+      },
+    } as SoftwareEntry;
+    const fetchMock = vi.fn(async () => Response.json({
+      version: '2.0.0',
+      files: [{ filename: 'app-2.0.0.exe', sha256: hash }],
+    }));
+    globalThis.fetch = fetchMock as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([local], env);
+    expect(result.success).toBe(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(out[0].version).toBe('2.0.0');
+    expect(out[0].checksums?.windows).toBe(hash);
+  });
+
   it('KV 快照读取失败时仍完成全量同步，但不写回可能不完整的目录', async () => {
     let writes = 0;
     const env = createEnv({
@@ -1291,6 +1319,28 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     expect(second.cycleCompleted).toBe(true);
     expect(snapshotWrites).toBe(0);
     expect(stateWrites).toBeGreaterThan(0);
+  });
+
+  it('到期重试占满批次时仍推进游标并扫描普通条目', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const entries = Array.from({ length: 10 }, (_, index) =>
+      makeSyncEntry(`retry-starve-${index}`, `owner/retry-${index}`, `https://dl.example.com/retry-${index}-{version}.exe`),
+    );
+    const retries = Object.fromEntries(entries.slice(0, 8).map((entry) => [entry.id, {
+      attempt: 3,
+      nextRetryAt: '2026-11-30T00:00:00.000Z',
+      lastError: 'upstream unavailable',
+    }]));
+    await env.CATALOG_CACHE.put('catalog:sync:retries', JSON.stringify(retries));
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.0.0', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const page = await syncBatch(entries, env, 8);
+    expect(page.total).toBe(10);
+    expect(page.result.success).toBe(8);
+    expect(page.cursor).toBe(8);
   });
 
   it('条目连续失败跨批累计，达阈值进入 persistentFailures，成功即清零', async () => {
@@ -2933,6 +2983,45 @@ describe('下载代理断点续传条件', () => {
     expect(forwarded[0].get('Range')).toBe('bytes=1024-');
     expect(forwarded[0].get('If-Range')).toBe('"previous-version"');
   });
+
+  it.each(['bytes=0-1,3-4', 'bytes=9-2', 'bytes=-', 'items=0-1'])('非法 Range %s 返回 400', async (range) => {
+    const fetchMock = vi.fn();
+    globalThis.fetch = fetchMock as typeof fetch;
+    const res = await request('/download/kubectl?platform=linux&arch=arm64', { headers: { Range: range } });
+    expect(res.status).toBe(400);
+    expect((await readJson(res)).error).toBe('invalid_range');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('上游 416 保留状态、正文与 Content-Range，不再误报 502', async () => {
+    globalThis.fetch = (async () => new Response('range not satisfiable', {
+      status: 416,
+      headers: {
+        'content-type': 'text/plain',
+        'content-range': 'bytes */1234',
+        'accept-ranges': 'bytes',
+      },
+    })) as typeof fetch;
+
+    const res = await request('/download/kubectl?platform=linux&arch=arm64', {
+      headers: { Range: 'bytes=9999-' },
+    });
+    expect(res.status).toBe(416);
+    expect(await res.text()).toBe('range not satisfiable');
+    expect(res.headers.get('content-range')).toBe('bytes */1234');
+    expect(res.headers.get('accept-ranges')).toBe('bytes');
+  });
+
+  it('上游未声明 Range 支持时不虚构 Accept-Ranges', async () => {
+    globalThis.fetch = (async () => new Response('installer', {
+      status: 200,
+      headers: { 'content-type': 'application/octet-stream' },
+    })) as typeof fetch;
+
+    const res = await request('/download/kubectl?platform=linux&arch=arm64');
+    expect(res.status).toBe(200);
+    expect(res.headers.get('accept-ranges')).toBeNull();
+  });
 });
 
 describe('下载代理上游故障回退', () => {
@@ -3034,7 +3123,7 @@ describe('下载代理上游故障回退', () => {
     })) as typeof fetch;
 
     const pending = request('/download/python-3.14.6?platform=windows');
-    await vi.advanceTimersByTimeAsync(9000);
+    await vi.advanceTimersByTimeAsync(20_000);
     const res = await pending;
     expect(res.status).toBe(502);
     expect((await readJson(res)).error).toBe('upstream_error');
@@ -3131,6 +3220,28 @@ describe('GitHub 加速代理 /api/gh', () => {
 describe('下载源健康检测', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
+  });
+
+  it('同一 URL 的并发探测共享在途请求，不重复出站', async () => {
+    const fetchMock = vi.fn(async () => new Response(null, {
+      status: 206,
+      headers: { 'content-type': 'application/octet-stream' },
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const url = `https://mirrors.huaweicloud.com/singleflight-${Date.now()}.exe`;
+
+    const results = await Promise.all(Array.from({ length: 10 }, () => probeSource(url)));
+    expect(results.every(Boolean)).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('HEAD 404/410 不再用 GET 重复探测', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) => new Response(null, { status: 404 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const res = await request('/api/sources/python-3.14.6?platform=windows', undefined, createEnv());
+    expect(res.status).toBe(200);
+    expect(fetchMock.mock.calls.every(([, init]) => init?.method === 'HEAD')).toBe(true);
   });
 
   it('并发探测各候选源，10 分钟内复用缓存结果', async () => {

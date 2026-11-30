@@ -118,11 +118,8 @@ const ITEMLIST_SCRIPT_RE =
  * 基于首页模板渲染一份带专属 head 的页面。
  * 首页模板的 head 结构固定，替换失败时会静默保留原值（不写坏 HTML）。
  */
-function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml, noindex = false, noApiLinks = false }) {
+function renderPage({ title, description, canonical, jsonLd, seoType, bodyHtml, noindex = false }) {
   let html = template;
-  if (noApiLinks) {
-    html = html.replace(/\s*<link rel="(?:preconnect|dns-prefetch|alternate)"[^>]*href="https:\/\/api\.kodao\.site[^\"]*"[^>]*\/>/g, '');
-  }
   html = html.replace(/<title>[\s\S]*?<\/title>/, `<title>${esc(title)}</title>`);
   html = html.replace(
     /<meta name="description" content="[^"]*" \/>/,
@@ -451,6 +448,23 @@ const STATIC_ROUTES = [
     topics: ['各国内镜像站实时可用性', '下载速度监控', '帮助选择最快的下载源'],
   },
   {
+    path: '/tools/',
+    title: '在线工具箱 · 加密解密 / 编码 / 二维码 / 音乐解锁 | MIRROR_STATION',
+    description:
+      '在线工具箱提供 AES 文本与文件加解密、Base64 / URL / Hex 编码转换、SHA 哈希与文件校验、JSON 与 CSV 互转、文本统计与命名转换、文本对比、时间戳与日期计算、随机密码生成、JWT 解码、正则测试、UUID / ULID、颜色与进制转换、URL 解析与 IPv4/CIDR 子网计算、单位换算、二维码生成与识别、图片压缩、NCM / QMC 音乐解密，以及随机决定与番茄钟；全部在浏览器本地运行，不上传文件、无需登录，断网也能使用已缓存的功能。',
+    heading: '在线工具箱',
+    topics: [
+      'AES-256 文本与文件加解密',
+      '编码转换与哈希校验',
+      'JSON / CSV 与文本处理',
+      'JWT、正则、URL 与 CIDR',
+      '颜色 / 进制 / UUID 生成',
+      '日期计算与单位换算',
+      '图片压缩与二维码',
+      'NCM / QMC 音乐本地解锁',
+    ],
+  },
+  {
     // 个人下载记录（数据存于浏览器本地），需要预渲染入口页，否则会被自定义 404 拦截
     path: '/downloads/',
     title: '下载记录 · 本机下载历史 | MIRROR_STATION',
@@ -459,16 +473,6 @@ const STATIC_ROUTES = [
     heading: '下载记录',
     topics: ['记录本机下载的软件与版本', '快速重新下载', '发现已下载软件的新版本'],
     noindex: true,
-  },
-  {
-    // 浏览器环境自查工具不进入搜索索引；静态入口供 Pages 返回正确标题与 SPA 页面。
-    path: '/privacy-check/',
-    title: '浏览器隐私自查 · 本地环境信号与 WebRTC 检测 | MIRROR_STATION',
-    description: '本机查看浏览器环境信号和定位/相机/麦克风权限状态；不读取实际位置或媒体。高级 UA-CH 与 Web Audio 需单独同意，报告仅本地比较。',
-    heading: '浏览器隐私自查',
-    topics: ['本机查看浏览器公开的环境信号，不将检测字段发送至 FastDownloader', '只查询定位/相机/麦克风/通知授权状态；不读取坐标、影像或声音，不弹申请框', '高级 UA-CH 与 OfflineAudioContext 特征需单独勾选同意，不访问麦克风', 'STUN 检查由用户主动启动，外部 STUN 服务可见发起连接的公网地址', '本地导出并逐份比较最多 8 份不同浏览器的报告'],
-    noindex: true,
-    noApiLinks: true,
   },
 ];
 

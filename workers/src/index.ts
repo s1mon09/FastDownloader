@@ -218,19 +218,19 @@ export default {
     ctx.waitUntil(
       (async () => {
         try {
-          const { result, cursor, total, cycleCompleted } = await syncBatch(local, env, CRON_SYNC_BATCH);
+          const { result, cursor, total, cycleCompleted, committed } = await syncBatch(local, env, CRON_SYNC_BATCH);
           console.log(
-            `[cron] sync batch: success=${result.success} failed=${result.failed} cursor=${cursor}/${total}`,
+            `[cron] sync batch: success=${result.success} failed=${result.failed} cursor=${cursor}/${total} committed=${committed}`,
           );
-          // 版本变化写入实时更新流，供 /api/stream 推送
-          const streamed = await recordUpdateStream(result.results, local, env);
-          if (streamed > 0) {
-            console.log(`[cron] update stream +${streamed}`);
-          }
-          // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
-          const submitted = await submitChangedSoftware(result.results, env);
-          if (submitted > 0) {
-            console.log(`[cron] indexnow submitted ${submitted} urls`);
+          if (committed) {
+            const streamed = await recordUpdateStream(result.results, local, env);
+            if (streamed > 0) {
+              console.log(`[cron] update stream +${streamed}`);
+            }
+            const submitted = await submitChangedSoftware(result.results, env);
+            if (submitted > 0) {
+              console.log(`[cron] indexnow submitted ${submitted} urls`);
+            }
           }
           // 新收录软件（版本部署时已是最新、不会进入变化列表）单独播种一次
           const seeded = await submitNewCatalogEntries(

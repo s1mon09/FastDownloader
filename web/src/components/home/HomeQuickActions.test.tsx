@@ -45,6 +45,7 @@ describe('首页快捷操作', () => {
     expect(screen.getByRole('link', { name: /下载历史/ }).getAttribute('href')).toBe('/downloads');
     expect(screen.getByRole('link', { name: /GitHub 加速/ }).getAttribute('href')).toBe('/github');
     expect(screen.getByRole('link', { name: /镜像状态/ }).getAttribute('href')).toBe('/status');
+    expect(screen.getByRole('link', { name: /在线工具/ }).getAttribute('href')).toBe('/tools');
   });
 
   it('系统未确认时提供设备设置入口，目录加载前禁用随机发现', () => {

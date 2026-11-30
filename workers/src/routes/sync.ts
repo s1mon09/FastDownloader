@@ -171,8 +171,10 @@ sync.post('/', async (c) => {
       ? Math.min(Math.floor(requested), MAX_SYNC_BATCH)
       : DEFAULT_SYNC_BATCH;
     const page = await syncBatch(local, c.env, size);
-    await recordUpdateStream(page.result.results, local, c.env);
-    const indexnowUrls = await submitChangedSoftware(page.result.results, c.env);
+    const indexnowUrls = page.committed
+      ? await submitChangedSoftware(page.result.results, c.env)
+      : 0;
+    if (page.committed) await recordUpdateStream(page.result.results, local, c.env);
     // 新收录条目（含本次部署新增）主动播种，避免只能等爬虫自然发现
     const indexnowNewEntries = await submitNewCatalogEntries(
       local.filter((entry) => !entry.hidden).map((entry) => entry.id),
@@ -185,6 +187,7 @@ sync.post('/', async (c) => {
       cursor: page.cursor,
       total: page.total,
       cycleCompleted: page.cycleCompleted,
+      committed: page.committed,
       indexnowUrls,
       indexnowNewEntries,
     });
@@ -202,10 +205,10 @@ sync.post('/', async (c) => {
     }, 400);
   }
 
-  const { result, catalog } = await syncAll(local, c.env);
-  await recordUpdateStream(result.results, local, c.env);
+  const { result, catalog, committed } = await syncAll(local, c.env);
+  if (committed) await recordUpdateStream(result.results, local, c.env);
   // 版本有变化的软件页面主动提交给搜索引擎（IndexNow + 百度），加速收录
-  const indexnowUrls = await submitChangedSoftware(result.results, c.env);
+  const indexnowUrls = committed ? await submitChangedSoftware(result.results, c.env) : 0;
   const indexnowNewEntries = await submitNewCatalogEntries(
     local.filter((entry) => !entry.hidden && !entry.family).map((entry) => entry.id),
     c.env,
@@ -215,6 +218,7 @@ sync.post('/', async (c) => {
     message: 'Sync completed',
     ...result,
     catalogVersion: catalog.length,
+    committed,
     indexnowUrls,
     indexnowNewEntries,
   });
@@ -234,12 +238,15 @@ sync.post('/:id', async (c) => {
     return c.json({ error: 'not_found', message: `Software not found: ${id}` }, 404);
   }
 
-  // 版本有变化时把该详情页提交给搜索引擎（IndexNow + 百度）
-  const indexnowUrls = await submitChangedSoftware([outcome.result], c.env);
+  // 版本有变化且目录/状态已提交时，把该详情页提交给搜索引擎（IndexNow + 百度）
+  const indexnowUrls = outcome.committed
+    ? await submitChangedSoftware([outcome.result], c.env)
+    : 0;
 
   return c.json({
     message: 'Sync completed',
     result: outcome.result,
+    committed: outcome.committed,
     indexnowUrls,
   });
 });

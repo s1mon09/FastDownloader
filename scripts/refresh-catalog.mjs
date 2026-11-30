@@ -180,19 +180,21 @@ function renderPlatformUrls(entry, nextVersion) {
   return { rendered, templates };
 }
 
-/** 架构地址若含旧版本字面量且无占位符，说明无法安全跟随，跳过该条目 */
-function architectureIsSafe(entry, nextVersion) {
+/** 渲染全部架构地址；模板无法安全跟随版本时返回错误，否则逐项探测。 */
+function renderArchitectureUrls(entry, nextVersion) {
+  const rendered = {};
   for (const [platform, assets] of Object.entries(entry.architectureUrls ?? {})) {
     for (const [arch, template] of Object.entries(assets ?? {})) {
       if (!template) continue;
       const candidate = replaceVars(template, nextVersion);
-      if (candidate.includes('{')) return `${platform}/${arch}: unresolved template`;
+      if (candidate.includes('{')) return { error: `${platform}/${arch}: unresolved template` };
       if (candidate === template && template.includes(entry.version)) {
-        return `${platform}/${arch}: hardcoded version`;
+        return { error: `${platform}/${arch}: hardcoded version` };
       }
+      rendered[`${platform}/${arch}`] = candidate;
     }
   }
-  return null;
+  return { rendered };
 }
 
 const targets = catalog.filter((entry) => {
@@ -221,12 +223,15 @@ const results = await mapLimit(targets, CONCURRENCY, async (entry) => {
 
   const rendered = renderPlatformUrls(entry, nextVersion);
   if (rendered.error) return { id: entry.id, action: 'skip', reason: rendered.error };
-  const archError = architectureIsSafe(entry, nextVersion);
-  if (archError) return { id: entry.id, action: 'skip', reason: `architecture ${archError}` };
+  const architecture = renderArchitectureUrls(entry, nextVersion);
+  if (architecture.error) return { id: entry.id, action: 'skip', reason: `architecture ${architecture.error}` };
 
-  for (const [platform, url] of Object.entries(rendered.rendered)) {
+  const probed = new Set();
+  for (const [label, url] of Object.entries({ ...rendered.rendered, ...architecture.rendered })) {
+    if (probed.has(url)) continue;
+    probed.add(url);
     const ok = await probe(url);
-    if (!ok) return { id: entry.id, action: 'skip', reason: `${platform} url unreachable` };
+    if (!ok) return { id: entry.id, action: 'skip', reason: `${label} url unreachable` };
   }
 
   return {

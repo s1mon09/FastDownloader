@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { aiSearch, getCatalog, getSoftwareById } from './api';
+import { aiSearch, getCatalog, getSoftwareById, getSoftwareVersions } from './api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -131,6 +131,26 @@ describe('API 响应边界容错', () => {
 
     vi.advanceTimersByTime(60_001);
     await getSoftwareById('detail-cache-test');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('历史版本短期缓存避免详情页与下载弹窗重复请求，并在 TTL 后刷新', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-11-30T00:00:00.000Z'));
+    const fetchMock = vi.fn(async () => Response.json({
+      current: '2.0.0',
+      versions: [],
+      fallback: false,
+      homepage: 'https://example.test',
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await getSoftwareVersions('versions-cache-test');
+    await getSoftwareVersions('versions-cache-test');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    vi.advanceTimersByTime(300_001);
+    await getSoftwareVersions('versions-cache-test');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

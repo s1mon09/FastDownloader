@@ -99,28 +99,31 @@ interface ProbeResult {
  */
 async function probeSource(url: string): Promise<ProbeResult> {
   const start = Date.now();
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
-  try {
-    let resp = await fetchAllowedDownloadUrl(url, {
-      method: 'HEAD',
-      signal: controller.signal,
-      headers: { 'User-Agent': 'MirrorStation-Health/1.0' },
-    });
-    const contentType = (resp.headers.get('content-type') ?? '').toLowerCase();
-    const isHtml = contentType.includes('text/html');
-    if (!resp.ok || isHtml) {
-      // HEAD 被拒或返回 HTML 门户页时，再用范围请求确认是否真实文件。
-      resp = await fetchAllowedDownloadUrl(url, {
-        method: 'GET',
+  const request = async (method: 'HEAD' | 'GET') => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PROBE_TIMEOUT_MS);
+    try {
+      return await fetchAllowedDownloadUrl(url, {
+        method,
         signal: controller.signal,
         headers: {
           'User-Agent': 'MirrorStation-Health/1.0',
-          Range: 'bytes=0-0',
+          ...(method === 'GET' ? { Range: 'bytes=0-0' } : {}),
         },
       });
-      await resp.body?.cancel().catch(() => {});
+    } finally {
+      clearTimeout(timer);
     }
+  };
+
+  try {
+    let resp = await request('HEAD');
+    const headContentType = (resp.headers.get('content-type') ?? '').toLowerCase();
+    const shouldRetry = [403, 405, 501].includes(resp.status)
+      || (resp.ok && headContentType.includes('text/html'));
+    await resp.body?.cancel().catch(() => {});
+    if (shouldRetry) resp = await request('GET');
+
     const finalContentType = (resp.headers.get('content-type') ?? '').toLowerCase();
     const acceptRanges =
       /bytes/i.test(resp.headers.get('accept-ranges') ?? '') || resp.status === 206;
@@ -134,6 +137,7 @@ async function probeSource(url: string): Promise<ProbeResult> {
       const length = Number(resp.headers.get('content-length'));
       if (Number.isFinite(length) && length > 0) size = length;
     }
+    await resp.body?.cancel().catch(() => {});
     return {
       ok: resp.ok && !finalContentType.includes('text/html'),
       status: resp.status,
@@ -143,8 +147,6 @@ async function probeSource(url: string): Promise<ProbeResult> {
     };
   } catch {
     return { ok: false, status: 0, latency: Date.now() - start, acceptRanges: false, size: null };
-  } finally {
-    clearTimeout(timer);
   }
 }
 

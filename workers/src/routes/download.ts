@@ -20,10 +20,9 @@ import {
   resolveVersionedPlatformUrl,
   resolveVersionedArchitectureUrl,
   resolvePlatformUrl,
-  softwareSlug,
 } from '../../../shared/constants';
 import catalogData from '../data/catalog.json';
-import { getSyncedCatalog } from '../sync';
+import { getSyncedSoftware } from '../sync';
 import { isTechPowerUpFileHost, resolveTechPowerUpGpuZ } from '../downloadResolvers';
 import { recordDownload } from '../statsStore';
 import { resolveHistoricalVersionUrl } from '../versionAssets';
@@ -260,16 +259,6 @@ function guessContentType(filename: string): string {
 }
 
 /**
- * 在 catalog 中查找软件条目：先按 id 精确匹配，再按「版本无关 slug」匹配。
- *
- * 允许 `/download/python` 这类不带版本号的链接（id 为 `python-3.14.6`），
- * 同时保持旧的带版本号链接可用。
- */
-function findSoftware(list: SoftwareEntry[], id: string): SoftwareEntry | undefined {
-  return list.find((s) => s.id === id) ?? list.find((s) => softwareSlug(s.id) === id);
-}
-
-/**
  * 根据平台参数选择下载 URL
  *
  * 优先级：
@@ -312,6 +301,16 @@ const PROBE_HEADER_TIMEOUT_MS = 3000;
  */
 const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/;
 
+/** 仅接受单区间 bytes Range；多区间与倒置区间直接 400，避免上游 416 被误判为源故障。 */
+function isValidSingleRange(value: string): boolean {
+  const match = /^bytes=(\d*)-(\d*)$/.exec(value.trim());
+  if (!match || (!match[1] && !match[2])) return false;
+  if (!match[1]) return Number(match[2]) > 0;
+  const start = Number(match[1]);
+  const end = match[2] ? Number(match[2]) : start;
+  return Number.isSafeInteger(start) && Number.isSafeInteger(end) && end >= start;
+}
+
 /**
  * 探测结果内存缓存（按 Worker isolate 生效）。
  *
@@ -321,6 +320,7 @@ const VERSION_PATTERN = /^[0-9A-Za-z][0-9A-Za-z._+-]{0,63}$/;
  */
 const PROBE_CACHE_TTL_MS = 10 * 60 * 1000;
 const probeCache = new Map<string, { ok: boolean; exp: number }>();
+const probeInflight = new Map<string, Promise<boolean>>();
 
 /**
  * 探测单个候选源是否可用（带 isolate 内存缓存）。
@@ -333,36 +333,43 @@ export async function probeSource(url: string): Promise<boolean> {
   const now = Date.now();
   const cached = probeCache.get(url);
   if (cached && cached.exp > now) return cached.ok;
+  const pending = probeInflight.get(url);
+  if (pending) return pending;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), PROBE_HEADER_TIMEOUT_MS);
-  let ok = false;
+  const request = (async () => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), PROBE_HEADER_TIMEOUT_MS);
+    let ok = false;
+    try {
+      const res = await fetchAllowedDownloadUrl(url, {
+        method: 'GET',
+        headers: {
+          'User-Agent': BROWSER_UA,
+          Accept: 'application/octet-stream,*/*;q=0.8',
+          Range: 'bytes=0-0',
+        },
+        signal: controller.signal,
+      });
+      const statusOk = res.ok || res.status === 206;
+      const contentType = (res.headers.get('Content-Type') ?? '').toLowerCase();
+      ok = statusOk && !contentType.includes('text/html');
+      await res.body?.cancel();
+    } catch {
+      ok = false;
+    } finally {
+      clearTimeout(timer);
+    }
+    if (probeCache.size > 500) probeCache.clear();
+    probeCache.set(url, { ok, exp: Date.now() + PROBE_CACHE_TTL_MS });
+    return ok;
+  })();
+
+  probeInflight.set(url, request);
   try {
-    const res = await fetchAllowedDownloadUrl(url, {
-      method: 'GET',
-      headers: {
-        'User-Agent': BROWSER_UA,
-        Accept: 'application/octet-stream,*/*;q=0.8',
-        Range: 'bytes=0-0',
-      },
-      signal: controller.signal,
-    });
-    const statusOk = res.ok || res.status === 206;
-    // 部分镜像站对不存在的路径返回状态 200 的 HTML 门户页（而非 404），
-    // 必须排除，否则会把客户端重定向到一个 HTML 页面而非安装包。
-    const contentType = (res.headers.get('Content-Type') ?? '').toLowerCase();
-    ok = statusOk && !contentType.includes('text/html');
-    await res.body?.cancel();
-  } catch {
-    ok = false;
+    return await request;
   } finally {
-    clearTimeout(timer);
+    if (probeInflight.get(url) === request) probeInflight.delete(url);
   }
-
-  // 简单的容量上限，避免 isolate 长驻时缓存无限增长
-  if (probeCache.size > 500) probeCache.clear();
-  probeCache.set(url, { ok, exp: now + PROBE_CACHE_TTL_MS });
-  return ok;
 }
 
 /**
@@ -520,7 +527,8 @@ async function raceSources(
       // 故与 probeSource 判定保持一致：仅 2xx/206 且非 text/html 才视为成功。
       const contentType = (res.headers.get('Content-Type') ?? '').toLowerCase();
       const isHtml = contentType.includes('text/html');
-      if ((res.ok || res.status === 206) && !isHtml) {
+      const isRangeNotSatisfiable = res.status === 416;
+      if (((res.ok || res.status === 206) && !isHtml) || isRangeNotSatisfiable) {
         out.push({ url, ok: true, status: res.status });
         return res;
       }
@@ -593,6 +601,9 @@ download.get('/:softwareId', async (c) => {
   const softwareId = c.req.param('softwareId');
   const range = c.req.header('range') ?? null;
   const ifRange = c.req.header('if-range') ?? null;
+  if (range && !isValidSingleRange(range)) {
+    return c.json({ error: 'invalid_range', message: 'Range 请求格式非法' }, 400);
+  }
   const platform = c.req.query('platform') ?? null;
   // 可选：指定历史版本下载（catalog 的 platformUrls 为模板，可按版本重建官方 URL）
   const requestedVersion = c.req.query('version') ?? null;
@@ -629,8 +640,7 @@ download.get('/:softwareId', async (c) => {
   }
 
   // 1. 查找 catalog（优先同步后的目录，含多平台 URL）
-  const syncedCatalog = await getSyncedCatalog(c.env, catalog as SoftwareEntry[]);
-  const software = findSoftware(syncedCatalog, softwareId);
+  const software = await getSyncedSoftware(c.env, catalog as SoftwareEntry[], softwareId);
   if (!software) {
     return c.json({ error: 'not_found', message: 'Software not found' }, 404);
   }
@@ -764,7 +774,7 @@ download.get('/:softwareId', async (c) => {
       CN_REDIRECT_HOSTS.includes(hostFromUrl(u)),
     );
     if (redirectCandidates.length > 0) {
-      const target = await firstAvailableSourceWithin(redirectCandidates, REDIRECT_PROBE_BUDGET_MS);
+      const target = await firstAvailableSourceWithin(redirectCandidates.slice(0, 4), REDIRECT_PROBE_BUDGET_MS);
       if (target) {
         // 重定向同样计入下载统计（客户端最终从镜像站取文件）；用规范 id 记录，避免 slug/旧链接造成统计分裂
         c.executionCtx.waitUntil(recordDownload(c.env, software.id).catch((error) => {
@@ -782,9 +792,13 @@ download.get('/:softwareId', async (c) => {
   const rawFilename = extractFilename(downloadUrl);
   const filename = sanitizeFilename(rawFilename);
 
-  // 5. 并行竞争所有候选源，收集每个源的尝试结果用于内部诊断
+  // 5. 分波竞争：首波只放官方 + 前 4 个镜像，失败后再补赛，限制单次出站并发。
   const attempts: FetchAttempt[] = [];
-  const upstreamRes = await raceSources(candidateUrls, range, ifRange, attempts);
+  const firstWave = candidateUrls.slice(0, 5);
+  let upstreamRes = await raceSources(firstWave, range, ifRange, attempts);
+  for (let offset = firstWave.length; !upstreamRes && offset < candidateUrls.length; offset += 4) {
+    upstreamRes = await raceSources(candidateUrls.slice(offset, offset + 4), range, ifRange, attempts);
+  }
 
   if (!upstreamRes) {
     // 仅记录到日志，不向客户端泄露上游 URL 与错误细节
@@ -828,7 +842,6 @@ download.get('/:softwareId', async (c) => {
     'Cache-Control': software.version && downloadUrl.includes(software.version)
       ? 'public, max-age=86400, immutable'
       : 'public, max-age=1800, stale-while-revalidate=600',
-    'Accept-Ranges': 'bytes',
     // 暴露 Content-Disposition 给前端 JS 读取（跨域时默认不可见）
     'Access-Control-Expose-Headers': 'Content-Disposition, Content-Length, Content-Range',
   };
@@ -841,6 +854,9 @@ download.get('/:softwareId', async (c) => {
   }
   if (contentRange !== null) {
     responseHeaders['Content-Range'] = contentRange;
+  }
+  if (upstreamRes.status === 206 || /bytes/i.test(upstreamRes.headers.get('Accept-Ranges') ?? '')) {
+    responseHeaders['Accept-Ranges'] = 'bytes';
   }
 
   // 7. 流式转发上游响应体，透传状态码（200 或 206）

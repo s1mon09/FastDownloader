@@ -120,23 +120,13 @@ GitHub 官方建议对 Actions 使用完整提交 SHA 或 workflow dependency lo
 
 只读审查确认了新的优化方向：批量下载在设备平台未确认时可能使用默认平台；同步批次缺少并发提交保护，快照写入失败仍可能推进游标；上游同步超时未覆盖响应体；同版本校验和临时抓取失败会清空已有值。另发现目录缓存形状校验、状态 ETag freshness、PWA 预渲染与预缓存清单、详情页 SEO 哈希承诺、macOS 架构元数据、批量队列异常项和命令面板焦点管理等可改进点。源码证据、风险分级及建议顺序见 [优化机会审查报告](optimization-discovery-2026-11-16.md)。本轮 Workers 246 项测试、Web 54 项测试、类型检查、目录校验和生产构建通过；未改动业务代码、未部署或推送。
 
-## 浏览器隐私自查工具（2026-11-19）
+## 隐私自查页下线（2026-11-30）
 
-新增 `/privacy-check` 本地自查页，展示浏览器/操作系统类别、语言时区、屏幕与硬件粗略信息、字体和 Canvas/WebGL 特征，并扩展到 webdriver、可枚举插件、PDF 查看器、网络类型提示和显示/输入媒体能力。用户可再单独同意运行高级扫描，读取浏览器若支持时提供的 UA-CH 高熵架构/设备/版本值，并用 OfflineAudioContext 本地生成音频渲染摘要；不请求麦克风、不录音、不发起站点 API 请求。扫描结果只留在内存，报告可手动下载，并可一次导入最多 8 份旧报告逐份比较字段，不上传或保存持久身份标识。UA-CH 高熵字段受浏览器支持和 Permissions Policy 控制，可能返回缺省值；OfflineAudioContext 离线生成 AudioBuffer 而不播放到设备硬件。[15] [16] W3C 指纹缓解指南建议限制不必要的熵和功能可用范围，因此高级检测默认关闭并要求额外用户同意。[17]
+`/privacy-check` 页面及其专用环境信号采集、WebRTC 探测和报告比对功能已移除；路由、导航、样式、测试与预渲染入口同步清理。站点仍保留通用 RUM 采样、安全响应头和 Permissions Policy。
 
-网络检查另设同意勾选和明确按钮；触发后浏览器向 Google STUN 服务器协商，STUN 服务可看到连接的公网出口地址。本页跳过本项目 RUM 与后端健康探测，直接打开时不创建 RUM 测量器，并在静态路由 HTML 中移除了 API preconnect、DNS-prefetch 和 RSS/JSON Feed API 发现标签。
+## 依赖公告历史（2026-11-19）
 
-实现不把 `connect-src stun:` 误当成 WebRTC 访问控制：MDN 列出的 `connect-src` 接口不包括 WebRTC；CSP 的 WebRTC 专用指令仍是 Working Draft，Chromium 跟踪项显示尚未实现。[12] [13] [14] 因此这页只能通过显式用户操作控制本页正常流程，不声称 CSP 能强制阻止恶意脚本。页面也披露 Cloudflare Pages 后台可能进行边缘注入式 Web Analytics，仓库无法确认仪表盘开关状态。此功能用于用户本地比较浏览器环境，不识别个人身份、不追踪跨站活动。
-
-验证结果：Web **67 项测试通过**，TypeScript 检查和生产构建通过；隐私页以独立懒加载 chunk 输出，预渲染为 `noindex` 页面，未部署生产。
-
-## 研究版权限透明度与公开依赖公告检查（2026-11-19）
-
-在本地工作树扩展权限透明度：仅通过 Permissions API 查询当前页面的定位、相机、麦克风和通知权限状态，并显示安全上下文标志；不调用 `getCurrentPosition`、`getUserMedia` 或权限申请 API，不读取坐标/影像/音频，也不触发授权弹窗。浏览器不支持某项查询或拒绝查询时明确显示不可读取。该功能用于说明浏览器当前授权面，不构成用户定位、0day 检测或安全认证。
-
-本地 `npm audit` 发现 Web 完整依赖树 14 项公开公告（2 中危、12 高危），Worker 完整依赖树 5 项高危；受影响项来自 Vite/Vitest/PWA/Workbox 等开发与构建工具链。Web 与 Worker 的 `npm audit --omit=dev` 均为 0 项生产依赖公告。当前锁定的 `picomatch@4.0.7` 命中 GHSA-fc5q-39xc-vjpf 公告（受影响范围 `<=4.0.7`）。这些是公开已知公告，不是 0day 利用测试，也不表示已经发生攻击。[18]
-
-未自动升级依赖：npm 给出的整体强制修复方案包含主版本变化；`npm audit fix --dry-run` 在本地 npm 中以 `Cannot read properties of null (reading 'edgesOut')` 失败。需要另行评估升级 Vite/Vitest/PWA 工具链并完整验证，避免未经审查地降级或改写锁文件。当前验证：Web **69 项测试通过**、TypeScript/生产构建通过、预渲染页仍为 `noindex` 且不包含 API 源链接。此段仅为研究工作树修改，没有提交、推送或部署。
+本地审计曾发现 Web 与 Worker 开发依赖树存在公开公告，生产依赖审计均为 0 项。相关工具链升级仍需单独评估，避免未经审查地降级或改写锁文件。
 
 ## References
 

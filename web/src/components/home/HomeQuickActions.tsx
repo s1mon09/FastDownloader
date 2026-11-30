@@ -69,6 +69,9 @@ export default function HomeQuickActions({
         <Link className="home-action-chip home-action-link" to="/status">
           <span aria-hidden="true">◉</span> 镜像状态
         </Link>
+        <Link className="home-action-chip home-action-link" to="/tools">
+          <span aria-hidden="true">⚙</span> 在线工具
+        </Link>
         <button
           type="button"
           className="home-action-chip"

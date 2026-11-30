@@ -20,13 +20,13 @@ const GITHUB_REPO = 'https://github.com/s1mon09/FastDownloader';
  * 页脚作者签名 — 默认只显示一行小字；点击展开「作者的话」、运行天数与站点统计。
  * 统计仅在首次展开时拉取，避免每次进站都请求接口。
  */
-function FooterSign({ allowApi }: { allowApi: boolean }) {
+function FooterSign() {
   const days = Math.max(1, Math.floor((Date.now() - LAUNCH_DATE.getTime()) / 86400000));
   const [stats, setStats] = useState<{ totalDownloads: number; uniqueSoftware: number } | null>(null);
   const [statsState, setStatsState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
 
   const onToggle = (e: SyntheticEvent<HTMLDetailsElement>) => {
-    if (allowApi && e.currentTarget.open && statsState === 'idle') {
+    if (e.currentTarget.open && statsState === 'idle') {
       setStatsState('loading');
       getGlobalStats()
         .then((data) => {
@@ -39,7 +39,6 @@ function FooterSign({ allowApi }: { allowApi: boolean }) {
 
   /** 展开后统计尚未返回时给出明确状态，避免用户把占位符误读为「没有数据」 */
   const statsText = (value: number | undefined, format: (v: number) => string) => {
-    if (!allowApi) return '隐私页不查询';
     if (statsState === 'loading' || statsState === 'idle') return '加载中…';
     if (statsState === 'error' || value === undefined) return '暂不可用';
     return format(value);
@@ -125,14 +124,14 @@ function ThemeIcon({ pref }: { pref: ThemePref }) {
   );
 }
 
-function NavIcon({ name }: { name: 'catalog' | 'updates' | 'downloads' | 'github' | 'status' | 'privacy' }) {
+function NavIcon({ name }: { name: 'catalog' | 'updates' | 'downloads' | 'github' | 'status' | 'tools' }) {
   const paths = {
     catalog: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
     updates: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
     downloads: <><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 19h16" /></>,
     github: <><path d="M9 19c-4 1.5-4-2.5-6-3" /><path d="M15 22v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-6.8A5.3 5.3 0 0 0 19.3 5 4.9 4.9 0 0 0 19.2 1S18 0.6 15 2.5a13.4 13.4 0 0 0-7 0C5 .6 3.8 1 3.8 1a4.9 4.9 0 0 0-.1 4A5.3 5.3 0 0 0 2.7 8.7c0 5.3 3.2 6.5 6.2 6.8A3.4 3.4 0 0 0 8 18.1V22" /></>,
     status: <><path d="M3 12h4l3-8 4 16 3-8h4" /></>,
-    privacy: <><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></>,
+    tools: <><path d="M14.7 6.3a4 4 0 0 0-5 5L3 18l3 3 6.7-6.7a4 4 0 0 0 5-5Z" /><path d="m15 5 4 4" /><path d="M19 3v6M16 6h6" /></>,
   };
   return (
     <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -147,7 +146,7 @@ const NAV_ITEMS = [
   { to: '/downloads', label: '历史下载', icon: 'downloads' as const },
   { to: '/github', label: 'GitHub 加速', icon: 'github' as const },
   { to: '/status', label: '镜像状态', icon: 'status' as const },
-  { to: '/privacy-check', label: '隐私自查', icon: 'privacy' as const },
+  { to: '/tools', label: '在线工具', icon: 'tools' as const },
 ];
 
 const PAGE_LABELS: Record<string, string> = {
@@ -156,7 +155,7 @@ const PAGE_LABELS: Record<string, string> = {
   '/downloads': '历史下载',
   '/github': 'GitHub 加速',
   '/status': '镜像状态',
-  '/privacy-check': '隐私自查',
+  '/tools': '在线工具',
 };
 
 /**
@@ -168,7 +167,6 @@ export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
   const routePath = location.pathname.replace(/\/+$/, '') || '/';
-  const privacyMode = routePath === '/privacy-check';
   const [showTop, setShowTop] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const helpPanelRef = useRef<HTMLDivElement>(null);
@@ -212,7 +210,7 @@ export default function Layout() {
     try {
       window.localStorage.setItem('ms_sidebar_pinned', String(sidebarPinned));
     } catch {
-      // 隐私模式或存储被禁用时，仅保留当前会话的侧栏状态。
+      // 存储被禁用时，仅保留当前会话的侧栏状态。
     }
   }, [sidebarPinned]);
 
@@ -225,12 +223,6 @@ export default function Layout() {
 
   // 后端连接状态：真实探测 /api/health，定时轮询 + 恢复可见/网络时立即重测
   useEffect(() => {
-    // 隐私自查页不需要后端状态徽标，避免本页触发额外 API 请求。
-    if (privacyMode) {
-      setConn('checking');
-      setApiVersion(null);
-      return;
-    }
     let cancelled = false;
     const probe = async () => {
       const res = await checkHealth();
@@ -261,7 +253,7 @@ export default function Layout() {
       window.removeEventListener('online', probe);
       window.removeEventListener('offline', onOffline);
     };
-  }, [location.pathname, privacyMode]);
+  }, [location.pathname]);
 
   // 全局键盘快捷键
   useEffect(() => {
@@ -573,7 +565,7 @@ export default function Layout() {
       )}
 
       {/* 全局命令面板（Ctrl/Cmd+K） */}
-      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} allowApi={!privacyMode} />
+      <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
       {/* 页脚 */}
       <footer className="footer">
@@ -594,7 +586,7 @@ export default function Layout() {
           <a href="/feed.xml" type="application/atom+xml">更新订阅</a>
           <a href={`${GITHUB_REPO}#版本自动同步配置versionsync`} target="_blank" rel="noreferrer">适配指南</a>
         </nav>
-        <div className="container footer-sign"><FooterSign allowApi={!privacyMode} /></div>
+        <div className="container footer-sign"><FooterSign /></div>
       </footer>
       </div>
     </div>

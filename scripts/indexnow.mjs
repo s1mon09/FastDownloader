@@ -36,7 +36,7 @@ const REQUEST_TIMEOUT_MS = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ?
 const BAIDU_SITE = 'https://kodao.site';
 
 /** 下载站固定页面（目录页在 Pages 上以尾斜杠形式提供，避免 308 跳转） */
-const STATION_PATHS = ['/', '/github/', '/status/', '/updates/'];
+const STATION_PATHS = ['/', '/github/', '/status/', '/updates/', '/tools/'];
 
 /** GSC 多语言变体 */
 const GSC_LANGS = ['en', 'zh', 'ja', 'ko', 'es', 'fr', 'de', 'ru'];

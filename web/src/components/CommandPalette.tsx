@@ -26,6 +26,7 @@ const NAV_COMMANDS = [
   { id: 'nav-github', label: 'GitHub 加速', hint: '代理下载 / 加速链接', path: '/github', icon: '\u26a1', keywords: 'github 加速 proxy release raw 代理' },
   { id: 'nav-status', label: '镜像状态', hint: '镜像可用性与延迟看板', path: '/status', icon: '\u25c9', keywords: 'status mirror 镜像 状态 测速 延迟 可用' },
   { id: 'nav-updates', label: '最近更新', hint: '全站软件版本动态', path: '/updates', icon: '\u21bb', keywords: 'updates 更新 版本 最新 动态' },
+  { id: 'nav-tools', label: '在线工具', hint: '加解密 / 编码 / 二维码 / 音乐解锁', path: '/tools', icon: '\u2699', keywords: 'tools 工具 加密 解密 编码 哈希 二维码 密码 ncm qmc 音乐' },
 ];
 
 /** 面板内统一的可执行条目 */
@@ -50,11 +51,9 @@ interface PaletteSection {
 export default function CommandPalette({
   open,
   onClose,
-  allowApi,
 }: {
   open: boolean;
   onClose: () => void;
-  allowApi: boolean;
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
@@ -72,7 +71,7 @@ export default function CommandPalette({
     setActive(0);
     const raf = requestAnimationFrame(() => inputRef.current?.focus());
 
-    if (allowApi && !fetchedRef.current) {
+    if (!fetchedRef.current) {
       fetchedRef.current = true;
       if (catalog.length === 0) {
         // 优先复用首页写入的会话缓存，避免每次打开面板都打一次 /api/catalog
@@ -93,7 +92,7 @@ export default function CommandPalette({
     }
     return () => cancelAnimationFrame(raf);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, allowApi]);
+  }, [open]);
 
   // 打开时锁定背景滚动
   useEffect(() => {

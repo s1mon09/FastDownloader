@@ -515,9 +515,22 @@ export interface VersionsResponse {
   syncedAt?: string;
 }
 
+const SOFTWARE_VERSIONS_TTL_MS = 5 * 60_000;
+const SOFTWARE_VERSIONS_CACHE_MAX = 40;
+const softwareVersionsCache = new Map<string, { at: number; data: VersionsResponse }>();
+
 /** 获取指定软件的历史版本列表（最多 10 个） */
 export async function getSoftwareVersions(id: string): Promise<VersionsResponse> {
-  return request<VersionsResponse>(`/api/catalog/${encodeURIComponent(id)}/versions`);
+  const cached = softwareVersionsCache.get(id);
+  if (cached && Date.now() - cached.at < SOFTWARE_VERSIONS_TTL_MS) return cached.data;
+  if (cached) softwareVersionsCache.delete(id);
+  const data = await request<VersionsResponse>(`/api/catalog/${encodeURIComponent(id)}/versions`);
+  softwareVersionsCache.set(id, { at: Date.now(), data });
+  if (softwareVersionsCache.size > SOFTWARE_VERSIONS_CACHE_MAX) {
+    const oldest = softwareVersionsCache.keys().next().value;
+    if (oldest) softwareVersionsCache.delete(oldest);
+  }
+  return data;
 }
 
 // ===== 下载源健康检测 =====

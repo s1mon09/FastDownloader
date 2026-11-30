@@ -108,6 +108,7 @@ describe('sync catalog Durable Object integration', () => {
 
     const page = await syncBatch([entry], env, 1);
     expect(page.result.success).toBe(1);
+    expect(page.committed).toBe(true);
     expect(page.cursor).toBe(0);
     expect(page.cycleCompleted).toBe(true);
 
@@ -156,6 +157,7 @@ describe('sync catalog Durable Object integration', () => {
 
     const page = await syncBatch([entry], env, 1);
     expect(page.result.success).toBe(1);
+    expect(page.committed).toBe(false);
     expect(snapshotWrites).toBe(0);
     expect(stateWrites).toBe(0);
     expect((await getSyncedCatalog(env, [entry]))[0]?.version).toBe('1.0.0');

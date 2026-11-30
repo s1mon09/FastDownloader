@@ -99,6 +99,10 @@ export class SyncStore {
       if (request.method === 'GET' && url.pathname === '/catalog') {
         return json(this.readCatalog());
       }
+      if (request.method === 'GET' && url.pathname.startsWith('/catalog/')) {
+        const id = decodeURIComponent(url.pathname.slice('/catalog/'.length));
+        return json(this.readCatalogEntry(id));
+      }
       if (request.method === 'POST' && url.pathname === '/catalog/import') {
         return await this.importCatalog(request);
       }
@@ -127,6 +131,12 @@ export class SyncStore {
       });
     }
     return { initialized, entries };
+  }
+
+  private readCatalogEntry(id: string): { initialized: boolean; entry: StoredCatalogEntry | null } {
+    const initialized = Boolean(this.kv.get<unknown>(CATALOG_INIT_KEY));
+    const entry = this.kv.get<StoredCatalogEntry>(`${CATALOG_ENTRY_PREFIX}${encodeURIComponent(id)}`) ?? null;
+    return { initialized, entry };
   }
 
   private async importCatalog(request: Request): Promise<Response> {

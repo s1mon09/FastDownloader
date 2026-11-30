@@ -18,7 +18,6 @@ function renderAt(path: string) {
       <Routes>
         <Route element={<Layout />}>
           <Route path="/" element={<div>软件目录</div>} />
-          <Route path="/privacy-check" element={<div>隐私自查正文</div>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -40,23 +39,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('Layout API privacy guard', () => {
-  it('does not request health, footer stats, or command catalog on a trailing-slash privacy route', async () => {
-    renderAt('/privacy-check/');
-
-    expect(screen.getByText('隐私自查正文')).toBeTruthy();
-    expect(checkHealth).not.toHaveBeenCalled();
-
-    const summary = document.querySelector('.author-sign summary') as HTMLElement;
-    fireEvent.click(summary);
-    expect(getGlobalStats).not.toHaveBeenCalled();
-    expect(screen.getAllByText('隐私页不查询').length).toBeGreaterThan(0);
-
-    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
-    expect(await screen.findByRole('dialog', { name: '命令面板' })).toBeTruthy();
-    expect(getCatalog).not.toHaveBeenCalled();
-  });
-
+describe('Layout API guards', () => {
   it('keeps health, footer stats, and command catalog requests on normal routes', async () => {
     renderAt('/');
 

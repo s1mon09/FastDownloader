@@ -10,7 +10,7 @@ const GithubPage = lazy(() => import('./pages/GithubPage'));
 const MirrorStatusPage = lazy(() => import('./pages/MirrorStatusPage'));
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage'));
 const DownloadHistoryPage = lazy(() => import('./pages/DownloadHistoryPage'));
-const PrivacyCheckPage = lazy(() => import('./pages/PrivacyCheckPage'));
+const ToolsPage = lazy(() => import('./pages/ToolsPage'));
 
 /** 懒加载回退：紧凑型骨架屏 */
 function PageSkeleton() {
@@ -93,10 +93,10 @@ export default function App() {
           }
         />
         <Route
-          path="/privacy-check"
+          path="/tools"
           element={
             <Suspense fallback={<PageSkeleton />}>
-              <PrivacyCheckPage />
+              <ToolsPage />
             </Suspense>
           }
         />

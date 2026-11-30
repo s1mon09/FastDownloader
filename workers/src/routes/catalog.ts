@@ -3,7 +3,7 @@ import type { Env, SoftwareEntry, ErrorResponse, VersionInfo, VersionsResponse }
 import { softwareSlug } from '../../../shared/constants';
 import { scoreEntry } from '../../../shared/search';
 import localCatalog from '../data/catalog.json';
-import { getSyncedCatalog, normalizeVersion, getSyncFailures } from '../sync';
+import { getSyncedCatalog, getSyncedSoftware, normalizeVersion, getSyncFailures } from '../sync';
 import { buildVersionEvidence } from '../versionEvidence';
 import { getReportsForDisplay, reportHideThreshold, isReportActive } from '../reportStore';
 import { isGitHubLimited, noteGitHubResponse } from '../githubLimit';
@@ -173,10 +173,7 @@ catalog.get('/', async (c) => {
  */
 catalog.get('/:id', async (c) => {
   const id = c.req.param('id');
-  const entries = await getCatalog(c.env);
-  // 兼容「版本无关 slug」：/api/catalog/python 亦可命中 id 为 python-3.14.6 的条目
-  const entry =
-    entries.find((e) => e.id === id) ?? entries.find((e) => softwareSlug(e.id) === id);
+  const entry = await getSyncedSoftware(c.env, localCatalog as SoftwareEntry[], id);
 
   if (!entry) {
     return c.json(
@@ -189,6 +186,7 @@ catalog.get('/:id', async (c) => {
   // 成员虽 hidden（不在网格中），但需在此完整返回其版本/平台/厂商等信息。
   let payload: SoftwareEntry = entry;
   if (entry.family && entry.members?.length) {
+    const entries = await getCatalog(c.env);
     const byId = new Map(entries.map((e) => [e.id, e]));
     const memberEntries = entry.members
       .map((memberId) => byId.get(memberId))
@@ -653,10 +651,7 @@ async function fetchGithubReleasesAtom(entry: SoftwareEntry, env: Env): Promise<
  */
 catalog.get('/:id/versions', async (c) => {
   const id = c.req.param('id');
-  const entries = await getCatalog(c.env);
-  // 兼容「版本无关 slug」，与 /api/catalog/:id 行为一致
-  const entry =
-    entries.find((e) => e.id === id) ?? entries.find((e) => softwareSlug(e.id) === id);
+  const entry = await getSyncedSoftware(c.env, localCatalog as SoftwareEntry[], id);
 
   if (!entry) {
     return c.json(

@@ -22,7 +22,7 @@
  * syncAll 保留给管理员手动触发全量同步（可能超过单次子请求上限，仅适合小目录）。
  */
 import type { Env, SoftwareEntry, Platform, PlatformUrls, VersionSync } from './types';
-import { replaceVars } from '../../shared/constants';
+import { replaceVars, softwareSlug } from '../../shared/constants';
 import {
   normalizeVersion,
   getByPath,
@@ -820,7 +820,18 @@ export async function fetchChecksumsFromJson(
   env: Env,
 ): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
   const resp = await fetchWithTimeout(url, env, 8000);
-  const root = (await resp.json()) as unknown;
+  return parseChecksumsFromJson((await resp.json()) as unknown, cfg);
+}
+
+function parseChecksumsFromJson(
+  root: unknown,
+  cfg: {
+    array: string;
+    filenameField?: string;
+    hashField?: string;
+    match: { windows?: string; macos?: string; linux?: string };
+  },
+): Partial<Record<'windows' | 'macos' | 'linux', string>> {
   const arr = getByPath(root, cfg.array);
   if (!Array.isArray(arr)) return {};
   const nameField = cfg.filenameField ?? 'filename';
@@ -1151,10 +1162,13 @@ export async function fetchJsonApiMetadata(
     versionJoin?: string;
     /** 各平台资产选择规则：按 where 挑元素、按 urlPath 取下载地址 */
     platformPicks?: VersionSync['platformPick'];
+    /** 同步调用方可复用同一 JSON 响应解析校验和，避免二次请求 */
+    onJson?: (data: unknown) => void;
   },
 ): Promise<VersionMetadata> {
   const resp = await fetchWithTimeout(url, env);
   const data: unknown = await resp.json();
+  options?.onJson?.(data);
   // pick.from 用于把「嵌套在对象属性下的数组」取出来再筛选（如 { releases: [...] }）
   const listSource = pick?.from ? getByPath(data, pick.from) : data;
   const platformPicks = options?.platformPicks;
@@ -1361,6 +1375,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     let releaseDate: string | undefined;
     let assetUrls: Partial<Record<Platform, string>> | undefined;
     let checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> | undefined;
+    let versionJson: unknown;
 
     if (sync.type === 'github-releases' && sync.repo) {
       const result = await fetchGitHubLatest(
@@ -1382,7 +1397,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         env,
         sync.pick,
         sync.releaseDatePath,
-        { versionJoin: sync.versionJoin, platformPicks: sync.platformPick },
+        { versionJoin: sync.versionJoin, platformPicks: sync.platformPick, onJson: (data) => { versionJson = data; } },
       );
       newVersion = normalizeVersion(metadata.version);
       releaseDate = metadata.releaseDate;
@@ -1436,7 +1451,9 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
             env,
           );
         } else if (sync.checksumJson && sync.url) {
-          checksums = await fetchChecksumsFromJson(sync.url, sync.checksumJson, env);
+          checksums = versionJson !== undefined
+            ? parseChecksumsFromJson(versionJson, sync.checksumJson)
+            : await fetchChecksumsFromJson(sync.url, sync.checksumJson, env);
         }
       } catch {
         // 校验和拉取失败：保持原值不写入新值，避免误标
@@ -1713,6 +1730,35 @@ export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]):
   }
 }
 
+/** 单条目读取：DO 已初始化时只取一个 key，避免下载/详情/版本接口反序列化整份目录。 */
+export async function getSyncedSoftware(
+  env: Env,
+  localCatalog: SoftwareEntry[],
+  id: string,
+): Promise<SoftwareEntry | undefined> {
+  const local = localCatalog.find((entry) => entry.id === id)
+    ?? localCatalog.find((entry) => softwareSlug(entry.id) === id);
+  if (!local) return undefined;
+  if (!env.SYNC_STORE) {
+    const full = await getSyncedCatalog(env, localCatalog);
+    return full.find((entry) => entry.id === local.id);
+  }
+  try {
+    const snapshot = await syncStoreRequest<{
+      initialized: boolean;
+      entry: { entry: SoftwareEntry; committedAt: number } | null;
+    }>(env, `/catalog/${encodeURIComponent(local.id)}`);
+    if (snapshot.initialized) {
+      return snapshot.entry ? mergeSyncedCatalog([local], [snapshot.entry.entry])[0] : local;
+    }
+    const full = await getSyncedCatalogStrict(env, localCatalog, false);
+    return full.find((entry) => entry.id === local.id) ?? local;
+  } catch {
+    const full = await getSyncedCatalog(env, localCatalog);
+    return full.find((entry) => entry.id === local.id);
+  }
+}
+
 /**
  * 批量同步所有可同步软件
  *
@@ -1726,7 +1772,7 @@ export async function getSyncedCatalog(env: Env, localCatalog: SoftwareEntry[]):
 export async function syncAll(
   localCatalog: SoftwareEntry[],
   env: Env,
-): Promise<{ result: SyncBatchResult; catalog: SoftwareEntry[] }> {
+): Promise<{ result: SyncBatchResult; catalog: SoftwareEntry[]; committed: boolean }> {
   // 以最近一次成功快照为底，保证单条同步失败时保留已知可用版本/链接。
   // 快照读取失败时仍可从打包目录继续尝试同步，但绝不提交不完整快照，避免覆盖未知的 last-known-good 数据。
   let baseCatalog = localCatalog;
@@ -1776,28 +1822,32 @@ export async function syncAll(
   };
 
   const catalogUpdates = canPersistSnapshot ? buildCatalogUpdates(baseCatalog, workCatalog, results) : [];
+  let committed = false;
   if (env.SYNC_STORE) {
     try {
       await commitSyncFailures(env, { syncedAt: batchResult.syncedAt, results }, catalogUpdates);
+      committed = true;
     } catch (error) {
       console.error('[sync] atomic catalog/state commit failed:', error instanceof Error ? error.message : String(error));
     }
   } else {
+    let snapshotOk = true;
     if (canPersistSnapshot) {
       try {
         await writeKvCatalogSnapshot(env, workCatalog);
       } catch {
-        // KV 写入失败不影响响应
+        snapshotOk = false;
       }
     }
     try {
       await commitSyncFailures(env, { syncedAt: batchResult.syncedAt, results });
+      committed = snapshotOk;
     } catch {
       // ignore
     }
   }
 
-  return { result: batchResult, catalog: workCatalog };
+  return { result: batchResult, catalog: workCatalog, committed };
 }
 
 /** 分批同步结果：含本批同步结果与下一批游标 */
@@ -1810,6 +1860,8 @@ export interface SyncBatchPage {
   total: number;
   /** 本批是否为循环末尾（下一批回到 0，即刚完成一轮完整覆盖） */
   cycleCompleted: boolean;
+  /** 目录补丁与同步状态是否已成功提交；失败时不得发布更新事件 */
+  committed: boolean;
 }
 
 /**
@@ -1856,20 +1908,21 @@ export async function syncBatch(
   }
   const workCatalog: SoftwareEntry[] = JSON.parse(JSON.stringify(baseCatalog));
 
-  // 已到期的失败条目优先重试，不再被迫等待完整游标轮转；剩余名额继续按游标推进。
+  // 已到期的失败条目优先重试，但必须为常规游标扫描保留名额，避免重试占满批次后游标停滞。
   const retries = state.retries;
   const indexById = new Map(autoIndices.map((index) => [localCatalog[index].id, index]));
   const now = Date.now();
+  const remaining = Math.max(0, total - cursor);
+  const retryBudget = remaining > 0 ? Math.max(0, batchSize - 1) : batchSize;
   const retryPicks = Object.entries(retries)
     .filter(([, retry]) => Date.parse(retry.nextRetryAt) <= now)
     .sort((a, b) => Date.parse(a[1].nextRetryAt) - Date.parse(b[1].nextRetryAt))
     .map(([id]) => indexById.get(id))
     .filter((index): index is number => index !== undefined)
-    .slice(0, batchSize);
+    .slice(0, Math.min(batchSize, retryBudget));
   const picked = new Set(retryPicks);
   const picks: number[] = [...retryPicks];
   let cursorScanned = 0;
-  const remaining = Math.max(0, total - cursor);
   for (let k = 0; picks.length < batchSize && k < remaining; k++) {
     const index = autoIndices[cursor + k];
     cursorScanned++;
@@ -1933,28 +1986,32 @@ export async function syncBatch(
     results,
   };
 
+  let committed = false;
   if (env.SYNC_STORE) {
     try {
       await commitSyncBatch(env, commit, catalogUpdates);
+      committed = true;
     } catch (error) {
       console.error('[sync] atomic catalog/state commit failed:', error instanceof Error ? error.message : String(error));
     }
   } else {
+    let snapshotOk = true;
     if (shouldPersistCatalog) {
       try {
         await writeKvCatalogSnapshot(env, workCatalog);
       } catch {
-        // KV 写入失败不影响响应
+        snapshotOk = false;
       }
     }
     try {
       await commitSyncBatch(env, commit);
+      committed = snapshotOk;
     } catch {
       // ignore
     }
   }
 
-  return { result: batchResult, cursor: nextCursor, total, cycleCompleted };
+  return { result: batchResult, cursor: nextCursor, total, cycleCompleted, committed };
 }
 
 /** 同步单个软件并原子更新目录快照与失败状态（用于 /api/sync/:id） */
@@ -1962,7 +2019,7 @@ export async function syncSingle(
   softwareId: string,
   localCatalog: SoftwareEntry[],
   env: Env,
-): Promise<{ result: SyncResult; catalog: SoftwareEntry[] } | null> {
+): Promise<{ result: SyncResult; catalog: SoftwareEntry[]; committed: boolean } | null> {
   // 与全量同步一致：合并最近成功快照和最新本地目录，兼容缓存中尚未出现的新条目。
   // 快照读取失败时继续尝试本地条目，但不提交可能不完整的目录补丁。
   let baseCatalog = localCatalog;
@@ -1983,6 +2040,7 @@ export async function syncSingle(
 
   const result = await syncOne(workCatalog[idx], env);
 
+  let committed = false;
   if (!('skipped' in result)) {
     const catalogUpdates = result.ok && canPersistSnapshot
       ? buildCatalogUpdates(baseCatalog, workCatalog, [result])
@@ -1990,24 +2048,27 @@ export async function syncSingle(
     if (env.SYNC_STORE) {
       try {
         await commitSyncFailures(env, { syncedAt: new Date().toISOString(), results: [result] }, catalogUpdates);
+        committed = true;
       } catch (error) {
         console.error('[sync] atomic catalog/state commit failed:', error instanceof Error ? error.message : String(error));
       }
     } else {
+      let snapshotOk = true;
       if (result.ok && canPersistSnapshot) {
         try {
           await writeKvCatalogSnapshot(env, workCatalog);
         } catch {
-          // ignore
+          snapshotOk = false;
         }
       }
       try {
         await commitSyncFailures(env, { syncedAt: new Date().toISOString(), results: [result] });
+        committed = snapshotOk;
       } catch {
         // ignore
       }
     }
   }
 
-  return { result, catalog: workCatalog };
+  return { result, catalog: workCatalog, committed };
 }
