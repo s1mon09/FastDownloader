@@ -23,17 +23,21 @@ export default {
     },
   },
   'mysql-8.2.0': {
-    // MySQL 8.2 属 innovation release，归档目录为 MySQL-8.2（非 MySQL-8.0）。
+    // id 保持稳定（历史链接兼容），当前目录版本已升级到 9.7 LTS 系列。
     // 直连官方 CDN（cdn.mysql.com）而非 dev.mysql.com/get 跳转器：
     // 后者对数据中心 IP 有反爬限制，Worker 侧会稳定失败。
     platformUrls: {
-      windows: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-winx64.msi',
-      macos: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-macos13-arm64.dmg',
-      linux: 'https://cdn.mysql.com/Downloads/MySQL-8.2/mysql-{version}-linux-glibc2.17-x86_64.tar.xz',
+      windows: 'https://cdn.mysql.com/Downloads/MySQL-{version_major_minor}/mysql-{version}-winx64.msi',
+      macos: 'https://cdn.mysql.com/Downloads/MySQL-{version_major_minor}/mysql-{version}-macos15-arm64.dmg',
+      linux: 'https://cdn.mysql.com/Downloads/MySQL-{version_major_minor}/mysql-{version}-linux-glibc2.28-x86_64.tar.xz',
     },
-    // MySQL 8.2 为 innovation release，该系列最后版本即 8.2.0，无后续更新；
-    // 官方未提供可用的版本 JSON/目录列表接口，故保留静态。
-    versionSync: { type: 'static' },
+    // 官方下载页对数据中心 IP 返回 403；改用 GitHub Tags API 跟踪
+    // 9.7 LTS 版本线（tag 形如 mysql-9.7.4.1），按版本号取最高补丁。
+    versionSync: {
+      type: 'github-tags',
+      repo: 'mysql/mysql-server',
+      tagRegex: '^mysql-(9\\.7\\.[0-9]+(?:\\.[0-9]+)?)$',
+    },
   },
   'postgresql-16.1': {
     // Windows/macOS 用 EDB 官方安装包；EDB 不提供 Linux 安装包

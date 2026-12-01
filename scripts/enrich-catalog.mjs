@@ -91,6 +91,15 @@ function validateEnrichments(catalog) {
       if (typeof vs.repo !== 'string' || !/^[^/\s]+\/[^/\s]+$/.test(vs.repo)) {
         errors.push(`${id}: repo 必须为 OWNER/REPO 形式，实际为「${vs.repo}」`);
       }
+    } else if (vs.type === 'github-tags') {
+      if (typeof vs.repo !== 'string' || !/^[^/\s]+\/[^/\s]+$/.test(vs.repo)) {
+        errors.push(`${id}: repo 必须为 OWNER/REPO 形式，实际为「${vs.repo}」`);
+      }
+      if (typeof vs.tagRegex !== 'string' || !vs.tagRegex) {
+        errors.push(`${id}: github-tags 需要 tagRegex（取第 1 个捕获组为版本号）`);
+      } else {
+        checkRegex(`${id}.tagRegex`, vs.tagRegex);
+      }
     } else if (vs.type === 'json-api') {
       if (typeof vs.url !== 'string' || !/^https:\/\//.test(vs.url)) {
         errors.push(`${id}: json-api 需要合法的 https url`);
@@ -133,6 +142,10 @@ function validateEnrichments(catalog) {
     }
     checkRegex(`${id}.pick.extract`, vs.pick?.extract);
     checkRegex(`${id}.regex`, vs.regex);
+    checkRegex(`${id}.releaseDateRegex`, vs.releaseDateRegex);
+    if (vs.userAgent !== undefined && (typeof vs.userAgent !== 'string' || !vs.userAgent)) {
+      errors.push(`${id}: userAgent 必须是非空字符串`);
+    }
     for (const [key, value] of Object.entries(vs.pick?.where ?? {})) {
       // 仅以 ^ 开头的字符串会按正则解析，其余为严格相等
       if (typeof value === 'string' && value.startsWith('^')) {

@@ -58,6 +58,7 @@ export interface VersionSync {
   /**
    * 同步源类型：
    * - github-releases  GitHub Releases API（最常用，自动解析 tag_name 与 assets）
+   * - github-tags      GitHub Tags API（无 Release、但有版本 tag 的仓库）
    * - json-api         通用 JSON API（配合 jsonPath 解析）
    * - text             纯文本 / HTML 抓取（配合 regex 从响应中提取版本号）
    * - html-assets      HTML 页面抓取：同时提取版本号与各平台完整下载地址
@@ -66,11 +67,19 @@ export interface VersionSync {
    *                    （适用于下载链接始终指向 latest、但跳转目标含版本号的官网）
    * - static           静态版本（不同步，使用 catalog 中固定版本）
    */
-  type: 'github-releases' | 'json-api' | 'text' | 'html-assets' | 'redirect' | 'static';
-  /** GitHub repo（type=github-releases 时使用），例如 "oven-sh/bun" */
+  type: 'github-releases' | 'github-tags' | 'json-api' | 'text' | 'html-assets' | 'redirect' | 'static';
+  /** GitHub repo（type=github-releases / github-tags 时使用），例如 "oven-sh/bun" */
   repo?: string;
   /** GitHub release tag 的可选提取正则（取第 1 个捕获组），用于剥离发行渠道/平台构建后缀 */
   releaseTagExtract?: string;
+  /**
+   * GitHub tag 名称提取正则（type=github-tags 时使用）
+   *
+   * 对 tag 列表逐页扫描，取第一个存在匹配的页面，再从中按版本号数值取最大。
+   * 常用于无 Release、但 tag 内嵌版本号的仓库（如 mysql/mysql-server 的
+   * `mysql-9.7.4.1`）。取第 1 个捕获组作为版本号；无捕获组时取整个匹配。
+   */
+  tagRegex?: string;
   /** 抓取 URL（type=json-api / text 时使用） */
   url?: string;
   /**
@@ -84,6 +93,13 @@ export interface VersionSync {
   regex?: string;
   /** 文本源中发行日期的正则（取第 1 个捕获组；应匹配 ISO 日期或时间） */
   releaseDateRegex?: string;
+  /**
+   * 文本源请求的自定义 User-Agent（可选）
+   *
+   * 部分上游（如 FileZilla）会对非 curl 的 UA 直接返回 403，
+   * 但内容本身是公开可读的静态页面/订阅源；配置后可正常抓取版本号。
+   */
+  userAgent?: string;
   /**
    * 多候选取最高版本（type=text 可选）
    *

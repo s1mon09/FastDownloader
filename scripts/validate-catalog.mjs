@@ -89,11 +89,18 @@ function validateSync(entry) {
     error(id, 'versionSync', 'must be an object');
     return;
   }
-  if (!['static', 'github-releases', 'json-api', 'text', 'html-assets', 'redirect'].includes(sync.type)) {
-    error(id, 'versionSync.type', 'must be static, github-releases, json-api, text, html-assets, or redirect');
+  if (!['static', 'github-releases', 'github-tags', 'json-api', 'text', 'html-assets', 'redirect'].includes(sync.type)) {
+    error(id, 'versionSync.type', 'must be static, github-releases, github-tags, json-api, text, html-assets, or redirect');
     return;
   }
   if (sync.type === 'static') return;
+  if (sync.type === 'github-tags') {
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(sync.repo || '')) {
+      error(id, 'versionSync.repo', 'must be an owner/repository pair');
+    }
+    validateRegex(sync.tagRegex, id, 'versionSync.tagRegex');
+    return;
+  }
   if (sync.type === 'github-releases') {
     if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(sync.repo || '')) {
       error(id, 'versionSync.repo', 'must be an owner/repository pair');
@@ -170,6 +177,9 @@ function validateSync(entry) {
       validateHttpsUrl(sync.url, id, 'versionSync.url');
       validateRegex(sync.regex, id, 'versionSync.regex');
       if (sync.releaseDateRegex !== undefined) validateRegex(sync.releaseDateRegex, id, 'versionSync.releaseDateRegex');
+      if (sync.userAgent !== undefined && !isNonEmptyString(sync.userAgent)) {
+        error(id, 'versionSync.userAgent', 'must be a non-empty string');
+      }
     }
   }
 }

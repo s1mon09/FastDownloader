@@ -1120,6 +1120,62 @@ async function fetchGitHubLatest(
 }
 
 /**
+ * GitHub tag 分页扫描上限。
+ *
+ * 部分仓库的 tag 列表中混有大量同类产品线（如 mysql/mysql-server 同时有
+ * `mysql-cluster-*` 与 `mysql-*`），目标版本线可能不在第一页；最多扫描 5 页
+ * 并提前在首个命中的页面停止，避免无谓消耗子请求。
+ */
+const MAX_TAG_PAGES = 5;
+
+/**
+ * 从 GitHub Tags API 取符合 tagRegex 的最新版本（type=github-tags）。
+ *
+ * 适用场景：仓库不使用 GitHub Releases，但 tag 内嵌版本号。
+ * 返回顺序按提交时间倒序，因此找到首个含匹配的页面即可覆盖该版本线；
+ * 同页多个匹配按版本号数值取最大，避免命中旧补丁。
+ */
+export async function fetchGitHubLatestTag(
+  repo: string,
+  tagRegex: string,
+  env: Env,
+): Promise<VersionMetadata> {
+  let pattern: RegExp;
+  try {
+    pattern = new RegExp(tagRegex);
+  } catch (e) {
+    throw new Error(`Invalid tagRegex "${tagRegex}": ${e instanceof Error ? e.message : String(e)}`);
+  }
+
+  const matches: string[] = [];
+  for (let page = 1; page <= MAX_TAG_PAGES; page++) {
+    const tags = await fetchGitHubJson<Array<{ name?: string }>>(
+      `${GITHUB_API}/repos/${repo}/tags?per_page=100&page=${page}`,
+      env,
+    );
+    if (!Array.isArray(tags) || tags.length === 0) break;
+    for (const tag of tags) {
+      if (typeof tag?.name !== 'string') continue;
+      const matched = pattern.exec(tag.name);
+      if (matched) matches.push(matched[1] ?? matched[0]);
+    }
+    // tag 列表按提交时间倒序：首个命中页已包含该版本线的最新标签
+    if (matches.length > 0) break;
+    if (tags.length < 100) break;
+  }
+
+  if (matches.length === 0) {
+    throw new Error(`No tag in ${repo} matched tagRegex "${tagRegex}"`);
+  }
+  const numeric = matches.filter((value) => /^\d+(?:\.\d+){0,5}$/.test(value));
+  if (numeric.length === 0) return { version: matches[0] };
+  return {
+    version: numeric.reduce((latest, value) =>
+      comparePlainNumericVersions(value, latest) > 0 ? value : latest),
+  };
+}
+
+/**
  * 按 pick.where 从数组响应中挑出目标元素。
  *
  * 支持两种条件值：
@@ -1234,8 +1290,15 @@ export async function fetchTextMetadata(
   env: Env,
   highest = false,
   releaseDateRegex?: string,
+  userAgent?: string,
 ): Promise<VersionMetadata> {
-  const resp = await fetchWithTimeout(url, env);
+  const resp = await fetchWithTimeout(
+    url,
+    env,
+    undefined,
+    1,
+    userAgent ? { 'User-Agent': userAgent } : {},
+  );
   const text = await resp.text();
   const version = extractVersionFromText(text, regex, highest, url);
   return { version, releaseDate: extractReleaseDateFromText(text, releaseDateRegex) };
@@ -1390,6 +1453,10 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
       releaseDate = result.releaseDate;
       assetUrls = result.assetUrls;
       checksums = result.checksums;
+    } else if (sync.type === 'github-tags' && sync.repo && sync.tagRegex) {
+      const metadata = await fetchGitHubLatestTag(sync.repo, sync.tagRegex, env);
+      newVersion = normalizeVersion(metadata.version);
+      releaseDate = metadata.releaseDate;
     } else if (sync.type === 'json-api' && sync.url && sync.jsonPath?.version) {
       const metadata = await fetchJsonApiMetadata(
         sync.url,
@@ -1418,6 +1485,7 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
         env,
         sync.highest,
         sync.releaseDateRegex,
+        sync.userAgent,
       );
       newVersion = normalizeVersion(metadata.version);
       releaseDate = metadata.releaseDate;

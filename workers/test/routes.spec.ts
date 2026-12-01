@@ -3,7 +3,7 @@ import worker from '../src/index';
 import { APP_VERSION } from '../src/version';
 import type { Env, VersionSync } from '../src/types';
 import type { SoftwareEntry } from '../src/types';
-import { matchAssetUrls, parseChecksumFile, fetchChecksums, fetchChecksumsFromText, fetchChecksumsFromJson, fetchHtmlAssetMetadata, fetchRedirectMetadata, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
+import { matchAssetUrls, parseChecksumFile, fetchChecksums, fetchChecksumsFromText, fetchChecksumsFromJson, fetchHtmlAssetMetadata, fetchRedirectMetadata, fetchJsonApi, fetchJsonApiMetadata, fetchTextRegex, fetchTextMetadata, fetchGitHubLatestTag, normalizeReleaseDate, normalizeVersion, getSyncedCatalog, getSyncHealth, getSyncFailures, getSyncRetries, derivePersistentFailures, syncAll, syncBatch, syncSingle, probeUrlVerdict } from '../src/sync';
 import {
   resolveArchitectureUrl,
   recommendArchitectureForDevice,
@@ -2490,6 +2490,73 @@ describe('text 正则抓取 fetchTextRegex（无网络，stub fetch）', () => {
     await expect(
       fetchTextRegex('https://example.com', 'Version ([\\d.]+)', {} as Env, true),
     ).rejects.toThrow(/did not match/);
+  });
+
+  it('自定义 userAgent 会覆盖默认请求头（绕过只放行 curl UA 的上游）', async () => {
+    let captured: Record<string, string> = {};
+    globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+      captured = (init?.headers ?? {}) as Record<string, string>;
+      return new Response(
+        '<feed><entry><title>FileZilla Client 3.72.1 released</title></entry></feed>',
+        { status: 200, headers: { 'content-type': 'application/xml' } },
+      );
+    }) as typeof fetch;
+    const metadata = await fetchTextMetadata(
+      'https://filezilla-project.org/newsfeed.php',
+      '<title>FileZilla Client ([0-9]+(?:\\.[0-9]+)+) released</title>',
+      {} as Env,
+      true,
+      undefined,
+      'curl/8.0',
+    );
+    expect(metadata.version).toBe('3.72.1');
+    expect(captured['User-Agent']).toBe('curl/8.0');
+  });
+});
+
+describe('github-tags 版本抓取（无网络，stub fetch）', () => {
+  const realFetch = globalThis.fetch;
+
+  afterEach(() => {
+    globalThis.fetch = realFetch;
+  });
+
+  it('跨页扫描并在匹配页内取最高版本', async () => {
+    const pages: Record<string, Array<{ name: string }>> = {
+      '1': Array.from({ length: 100 }, (_, i) => ({ name: `mysql-cluster-26.${i}.0` })),
+      '2': [
+        { name: 'mysql-9.7.2' },
+        { name: 'mysql-9.7.4' },
+        { name: 'mysql-9.7.4.1' },
+        { name: 'mysql-9.6.1' },
+      ],
+    };
+    globalThis.fetch = (async (url: string) => {
+      const page = new URL(url).searchParams.get('page') ?? '1';
+      return new Response(JSON.stringify(pages[page] ?? []), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      });
+    }) as typeof fetch;
+
+    const metadata = await fetchGitHubLatestTag(
+      'mysql/mysql-server',
+      '^mysql-(9\\.7\\.[0-9]+(?:\\.[0-9]+)?)$',
+      {} as Env,
+    );
+    expect(metadata.version).toBe('9.7.4.1');
+  });
+
+  it('没有任何 tag 命中时抛错，避免写入错误版本', async () => {
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify([{ name: 'mysql-cluster-26.10.0.1' }]), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })) as typeof fetch;
+
+    await expect(
+      fetchGitHubLatestTag('mysql/mysql-server', '^mysql-(9\\.7\\.[0-9]+)$', {} as Env),
+    ).rejects.toThrow(/No tag/);
   });
 });
 

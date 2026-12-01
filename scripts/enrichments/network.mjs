@@ -195,17 +195,21 @@ export default {
   filezilla: {
     platformUrls: {
       windows:
-        'https://download.filezilla-project.org/client/FileZilla_{version}_win64-setup.exe',
+        'https://download.filezilla-project.org/client/FileZilla_{version}_win64_sponsored2-setup.exe',
       macos:
         'https://download.filezilla-project.org/client/FileZilla_{version}_macos-x86.app.tar.bz2',
       linux:
         'https://download.filezilla-project.org/client/FileZilla_{version}_x86_64-linux-gnu.tar.bz2',
     },
     versionSync: {
-      // 实测官网首页原始 HTML 中不含版本串（新闻区为前端渲染），
-      // 且 download.filezilla-project.org/client/ 目录列表无法解析出版本文件名，
-      // 无稳定机器可读来源，故保留静态。
-      type: 'static',
+      // 官网下载页已改为 JS 前端渲染（且对非 curl UA 返回 403），
+      // 改用官方 Atom 新闻订阅：标题稳定包含「FileZilla Client x.y.z released」。
+      // newsfeed.php 同样拦截自定义 UA，故显式使用 curl UA。
+      type: 'text',
+      url: 'https://filezilla-project.org/newsfeed.php',
+      regex: '<title>FileZilla Client ([0-9]+(?:\\.[0-9]+)+) released</title>',
+      highest: true,
+      userAgent: 'curl/8.0',
     },
   },
   // Syncthing：去中心化点对点文件同步
