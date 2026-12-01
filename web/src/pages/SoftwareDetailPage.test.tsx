@@ -163,6 +163,9 @@ describe('SoftwareDetailPage prerender fallback', () => {
       platformUrls: { windows: PRERENDERED.originalUrl },
     });
     vi.mocked(getSoftwareById).mockRejectedValue(new Error('offline'));
+    // 显式固定初始设备系统：jsdom 的 navigator.platform 随宿主 OS 变化，
+    // 若依赖默认值，Linux CI 会识别为 Linux 而导致断言不稳定。
+    act(() => rememberPlatform('windows'));
 
     const { container } = renderAt();
     expect(container.querySelector('.pf-cur')?.textContent).toBe('Windows');
