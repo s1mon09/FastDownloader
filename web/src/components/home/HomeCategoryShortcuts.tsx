@@ -14,7 +14,8 @@ type HomeCategoryShortcutsProps = {
  * 让「不知道搜什么」的用户可以按类别直接筛选，无需先滚动到目录区。
  */
 export default function HomeCategoryShortcuts({ groups, category, onSelect }: HomeCategoryShortcutsProps) {
-  if (groups.length === 0) return null;
+  // 目录尚未加载时只有「全部」一项，展示出来既无帮助又容易造成布局跳动
+  if (!groups.some((group) => group.key)) return null;
 
   return (
     <nav className="hero-categories" aria-label="按分类快捷找软件">

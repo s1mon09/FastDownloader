@@ -19,12 +19,12 @@ describe('在线工具页', () => {
     );
 
     expect(screen.getByRole('heading', { name: /在线工具/ })).toBeTruthy();
-    expect(screen.getByLabelText('密码')).toBeTruthy();
+    expect(await screen.findByLabelText('密码', {}, { timeout: 5000 })).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /音乐解锁/ }));
-    expect(screen.getByText('选择或拖入加密音乐文件')).toBeTruthy();
+    expect(await screen.findByText('选择或拖入加密音乐文件', {}, { timeout: 5000 })).toBeTruthy();
     expect(window.location.hash).toBe('#music');
-  });
+  }, 15000);
 
   it('可切换到哈希、JWT、二维码与番茄钟工具', async () => {
     const user = userEvent.setup();
@@ -35,24 +35,24 @@ describe('在线工具页', () => {
     );
 
     await user.click(screen.getByRole('tab', { name: /哈希校验/ }));
-    expect(screen.getByLabelText('摘要算法')).toBeTruthy();
+    expect(await screen.findByLabelText('摘要算法', {}, { timeout: 5000 })).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /JWT 解码/ }));
-    expect(screen.getByLabelText('JWT Token')).toBeTruthy();
+    expect(await screen.findByLabelText('JWT Token', {}, { timeout: 5000 })).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /二维码/ }));
-    expect(screen.getByLabelText('文本 / 链接')).toBeTruthy();
+    expect(await screen.findByLabelText('文本 / 链接', {}, { timeout: 5000 })).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /文本处理/ }));
-    expect(screen.getByText('非空白字符')).toBeTruthy();
+    expect(await screen.findByText('非空白字符', {}, { timeout: 5000 })).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /URL 与 IP/ }));
-    expect(screen.getByLabelText('地址 / 前缀')).toBeTruthy();
+    expect(await screen.findByLabelText('地址 / 前缀', {}, { timeout: 5000 })).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /单位换算/ }));
-    expect(screen.getByLabelText('数值')).toBeTruthy();
+    expect(await screen.findByLabelText('数值', {}, { timeout: 5000 })).toBeTruthy();
 
     await user.click(screen.getByRole('tab', { name: /番茄钟/ }));
-    expect(screen.getByRole('progressbar')).toBeTruthy();
-  });
+    expect(await screen.findByRole('progressbar', {}, { timeout: 5000 })).toBeTruthy();
+  }, 30000);
 });

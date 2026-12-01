@@ -1,24 +1,5 @@
-import { Fragment, useState } from 'react';
-import TextCryptoPanel from '../components/tools/TextCryptoPanel';
-import EncodingPanel from '../components/tools/EncodingPanel';
-import HashPanel from '../components/tools/HashPanel';
-import JsonPanel from '../components/tools/JsonPanel';
-import DiffPanel from '../components/tools/DiffPanel';
-import TextInsightPanel from '../components/tools/TextInsightPanel';
-import TimestampPanel from '../components/tools/TimestampPanel';
-import PasswordPanel from '../components/tools/PasswordPanel';
-import JwtPanel from '../components/tools/JwtPanel';
-import RegexPanel from '../components/tools/RegexPanel';
-import UuidPanel from '../components/tools/UuidPanel';
-import ConvertPanel from '../components/tools/ConvertPanel';
-import NetworkPanel from '../components/tools/NetworkPanel';
-import UnitPanel from '../components/tools/UnitPanel';
-import QrPanel from '../components/tools/QrPanel';
-import ImageCompressPanel from '../components/tools/ImageCompressPanel';
-import FileCryptoPanel from '../components/tools/FileCryptoPanel';
-import MusicUnlockPanel from '../components/tools/MusicUnlockPanel';
-import RandomPanel from '../components/tools/RandomPanel';
-import PomodoroPanel from '../components/tools/PomodoroPanel';
+import { Fragment, lazy, Suspense, useState } from 'react';
+import type { ComponentType, LazyExoticComponent } from 'react';
 import { ToolIcon } from '../components/icons';
 
 const TOOLS = [
@@ -46,54 +27,69 @@ const TOOLS = [
 
 type ToolId = (typeof TOOLS)[number]['id'];
 
+/**
+ * 面板加载器：懒加载与悬停预取共用同一份模块路径。
+ * 打开工具箱只下载当前面板，避免把 20 个面板一次性打进首屏。
+ */
+const PANEL_LOADERS = {
+  text: () => import('../components/tools/TextCryptoPanel'),
+  encoding: () => import('../components/tools/EncodingPanel'),
+  hash: () => import('../components/tools/HashPanel'),
+  json: () => import('../components/tools/JsonPanel'),
+  diff: () => import('../components/tools/DiffPanel'),
+  textinsight: () => import('../components/tools/TextInsightPanel'),
+  timestamp: () => import('../components/tools/TimestampPanel'),
+  password: () => import('../components/tools/PasswordPanel'),
+  jwt: () => import('../components/tools/JwtPanel'),
+  regex: () => import('../components/tools/RegexPanel'),
+  uuid: () => import('../components/tools/UuidPanel'),
+  convert: () => import('../components/tools/ConvertPanel'),
+  network: () => import('../components/tools/NetworkPanel'),
+  unit: () => import('../components/tools/UnitPanel'),
+  qr: () => import('../components/tools/QrPanel'),
+  image: () => import('../components/tools/ImageCompressPanel'),
+  file: () => import('../components/tools/FileCryptoPanel'),
+  music: () => import('../components/tools/MusicUnlockPanel'),
+  random: () => import('../components/tools/RandomPanel'),
+  pomodoro: () => import('../components/tools/PomodoroPanel'),
+} satisfies Record<ToolId, () => Promise<{ default: ComponentType }>>;
+
+const PANEL_COMPONENTS = {
+  text: lazy(PANEL_LOADERS.text),
+  encoding: lazy(PANEL_LOADERS.encoding),
+  hash: lazy(PANEL_LOADERS.hash),
+  json: lazy(PANEL_LOADERS.json),
+  diff: lazy(PANEL_LOADERS.diff),
+  textinsight: lazy(PANEL_LOADERS.textinsight),
+  timestamp: lazy(PANEL_LOADERS.timestamp),
+  password: lazy(PANEL_LOADERS.password),
+  jwt: lazy(PANEL_LOADERS.jwt),
+  regex: lazy(PANEL_LOADERS.regex),
+  uuid: lazy(PANEL_LOADERS.uuid),
+  convert: lazy(PANEL_LOADERS.convert),
+  network: lazy(PANEL_LOADERS.network),
+  unit: lazy(PANEL_LOADERS.unit),
+  qr: lazy(PANEL_LOADERS.qr),
+  image: lazy(PANEL_LOADERS.image),
+  file: lazy(PANEL_LOADERS.file),
+  music: lazy(PANEL_LOADERS.music),
+  random: lazy(PANEL_LOADERS.random),
+  pomodoro: lazy(PANEL_LOADERS.pomodoro),
+} satisfies Record<ToolId, LazyExoticComponent<ComponentType>>;
+
+/** 悬停 / 聚焦时预取面板 chunk，让点击切换接近即时 */
+function preloadPanel(id: ToolId) {
+  void PANEL_LOADERS[id]();
+}
+
 function readInitialTool(): ToolId {
   const hash = window.location.hash.replace(/^#/, '');
   return TOOLS.some((tool) => tool.id === hash) ? (hash as ToolId) : 'text';
 }
 
 function renderPanel(active: ToolId) {
-  switch (active) {
-    case 'text':
-      return <TextCryptoPanel />;
-    case 'encoding':
-      return <EncodingPanel />;
-    case 'hash':
-      return <HashPanel />;
-    case 'json':
-      return <JsonPanel />;
-    case 'diff':
-      return <DiffPanel />;
-    case 'textinsight':
-      return <TextInsightPanel />;
-    case 'timestamp':
-      return <TimestampPanel />;
-    case 'password':
-      return <PasswordPanel />;
-    case 'jwt':
-      return <JwtPanel />;
-    case 'regex':
-      return <RegexPanel />;
-    case 'uuid':
-      return <UuidPanel />;
-    case 'convert':
-      return <ConvertPanel />;
-    case 'network':
-      return <NetworkPanel />;
-    case 'qr':
-      return <QrPanel />;
-    case 'image':
-      return <ImageCompressPanel />;
-    case 'file':
-      return <FileCryptoPanel />;
-    case 'music':
-      return <MusicUnlockPanel />;
-    case 'unit':
-      return <UnitPanel />;
-    case 'random':
-      return <RandomPanel />;
-    case 'pomodoro':
-      return <PomodoroPanel />;
-  }
+  const Panel = PANEL_COMPONENTS[active];
+  return <Panel />;
 }
 
 export default function ToolsPage() {
@@ -133,6 +129,8 @@ export default function ToolsPage() {
                 aria-controls={`tool-panel-${tool.id}`}
                 className={`tools-nav-item${active === tool.id ? ' active' : ''}`}
                 onClick={() => selectTool(tool.id)}
+                onMouseEnter={() => preloadPanel(tool.id)}
+                onFocus={() => preloadPanel(tool.id)}
               >
                 <span className="tools-nav-icon" aria-hidden="true">
                   <ToolIcon tool={tool.id} size={17} />
@@ -153,7 +151,9 @@ export default function ToolsPage() {
           aria-labelledby={`tool-tab-${active}`}
           tabIndex={-1}
         >
-          {renderPanel(active)}
+          <Suspense fallback={<div className="tools-panel-loading" role="status">正在加载工具…</div>}>
+            {renderPanel(active)}
+          </Suspense>
         </section>
       </div>
     </>

@@ -42,7 +42,8 @@ import {
 } from '../search';
 import SoftwareCard from '../components/SoftwareCard';
 const BatchDownloadQueue = lazy(() => import('../components/BatchDownloadQueue'));
-import StatusDashboard from '../components/StatusDashboard';
+// 运行状态在首屏之外：拆成独立 chunk，并在接近视口时才挂载与请求
+const StatusDashboard = lazy(() => import('../components/StatusDashboard'));
 import SyncAlertBar from '../components/SyncAlertBar';
 import { APP_VERSION } from '../components/Layout';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
@@ -79,6 +80,13 @@ const HOME_DEFAULT_TITLE = '镜像下载加速平台 | 国内镜像一键加速�
 
 /** 首页卡片每批渲染数量：首屏只挂载这一批，避免一次性创建上百个卡片组件 */
 const CARD_BATCH = 24;
+/** 移动端单列布局可视卡片更少，减小首批与每次追加的数量以降低首屏 DOM 与渲染成本 */
+const MOBILE_CARD_BATCH = 8;
+
+function initialCardBatch(): number {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return CARD_BATCH;
+  return window.matchMedia('(max-width: 680px)').matches ? MOBILE_CARD_BATCH : CARD_BATCH;
+}
 
 /**
  * 首页热门搜索：覆盖最常见的中英文软件名与用途词。
@@ -748,10 +756,11 @@ export default function HomePage() {
 
   /**
    * 首页分批渲染：一次性挂载上百张 SoftwareCard（每张都注册收藏/下载监听）
-   * 会带来明显的首屏脚本与布局开销。首屏只渲染前 CARD_BATCH 张，
+   * 会带来明显的首屏脚本与布局开销。首屏只渲染首批（移动端更少），
    * 其余由「加载更多」按批追加；筛选或排序变化后回到首批。
    */
-  const [renderLimit, setRenderLimit] = useState(CARD_BATCH);
+  const [cardBatch] = useState(initialCardBatch);
+  const [renderLimit, setRenderLimit] = useState(cardBatch);
   const renderedItems = useMemo(
     () => visibleItems.slice(0, renderLimit),
     [visibleItems, renderLimit],
@@ -764,9 +773,9 @@ export default function HomePage() {
   const autoLoadArmedRef = useRef(true);
 
   useEffect(() => {
-    setRenderLimit(CARD_BATCH);
+    setRenderLimit(cardBatch);
     autoLoadArmedRef.current = true;
-  }, [debouncedQuery, category, sortBy, onlyMyPlatform, onlyVerified]);
+  }, [debouncedQuery, category, sortBy, onlyMyPlatform, onlyVerified, cardBatch]);
 
   useEffect(() => {
     if (!hasMoreCards) return;
@@ -778,7 +787,7 @@ export default function HomePage() {
         if (entry.isIntersecting) {
           if (autoLoadArmedRef.current) {
             autoLoadArmedRef.current = false;
-            setRenderLimit((n) => n + CARD_BATCH);
+            setRenderLimit((n) => n + cardBatch);
           }
         } else {
           autoLoadArmedRef.current = true;
@@ -789,6 +798,26 @@ export default function HomePage() {
     io.observe(el);
     return () => io.disconnect();
   }, [hasMoreCards]);
+
+  // 运行状态区在首屏之外：接近视口时才挂载组件，避免首屏额外请求与大量 DOM 渲染
+  const [statusVisible, setStatusVisible] = useState(false);
+  const statusSectionRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (statusVisible) return;
+    const el = statusSectionRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setStatusVisible(true);
+      return;
+    }
+    const io = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) {
+        setStatusVisible(true);
+        io.disconnect();
+      }
+    }, { rootMargin: '400px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [statusVisible]);
 
   // 全选当前筛选结果：保留已勾选但不在此次结果中的项，避免切换筛选后丢失选择
   const handleSelectAllVisible = useCallback(() => {
@@ -1290,7 +1319,7 @@ export default function HomePage() {
               <div
                 key={sw.id}
                 className="reveal"
-                style={{ animationDelay: `${Math.min((i % CARD_BATCH) * 40, 480)}ms` }}
+                style={{ animationDelay: `${Math.min((i % cardBatch) * 40, 480)}ms` }}
               >
                 <SoftwareCard
                   software={sw}
@@ -1309,7 +1338,7 @@ export default function HomePage() {
               <button
                 type="button"
                 className="btn btn-ghost"
-                onClick={() => setRenderLimit((n) => n + CARD_BATCH)}
+                onClick={() => setRenderLimit((n) => n + cardBatch)}
               >
                 加载更多（还有 {visibleItems.length - renderedItems.length} 款）
               </button>
@@ -1323,8 +1352,14 @@ export default function HomePage() {
       {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
       {!query && !category && <TopRanking items={topRanked} />}
 
-      <div className="home-status-wrap reveal" style={{ animationDelay: '300ms' }}>
-        <StatusDashboard />
+      <div className="home-status-wrap reveal" ref={statusSectionRef} style={{ animationDelay: '300ms' }}>
+        {statusVisible ? (
+          <Suspense fallback={<div className="status-dashboard-placeholder" aria-hidden="true" />}>
+            <StatusDashboard />
+          </Suspense>
+        ) : (
+          <div className="status-dashboard-placeholder" aria-hidden="true" />
+        )}
       </div>
 
       <HomePersonalActivity
