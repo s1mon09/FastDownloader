@@ -8,6 +8,7 @@ import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import { clientSearch } from '../search';
 import { getRecentViews } from '../recent';
 import { getFavorites } from '../favorites';
+import { CategoryIcon } from './icons';
 
 /**
  * 全局命令面板（Ctrl/Cmd+K）
@@ -37,8 +38,10 @@ interface PaletteItem {
   label: string;
   /** 副标题（说明 / 类别） */
   hint: string;
-  /** 左侧图标字符 */
+  /** 左侧图标字符（未提供分类图标时使用） */
   icon: string;
+  /** 软件分类 key：存在时渲染对应的分类图标 */
+  category?: string;
   /** 跳转目标 */
   path: string;
 }
@@ -126,6 +129,7 @@ export default function CommandPalette({
           label: s.name,
           hint: `${CATEGORY_LABELS[s.category] ?? s.category} · v${s.version}`,
           icon: '\u25b8',
+          category: s.category,
           path: `/software/${encodeURIComponent(s.id)}`,
         }));
 
@@ -140,6 +144,7 @@ export default function CommandPalette({
       label: r.name,
       hint: '最近浏览',
       icon: '\u21ba',
+      category: r.category,
       path: `/software/${encodeURIComponent(r.id)}`,
     }));
     const favs = getFavorites().slice(0, 5).map<PaletteItem>((f) => ({
@@ -147,6 +152,7 @@ export default function CommandPalette({
       label: f.name,
       hint: '收藏',
       icon: '\u2605',
+      category: f.category,
       path: `/software/${encodeURIComponent(f.id)}`,
     }));
     const nav = NAV_COMMANDS.map<PaletteItem>((c) => ({
@@ -257,7 +263,9 @@ export default function CommandPalette({
                       onMouseMove={() => setActive(idx)}
                       onClick={() => execute(item)}
                     >
-                      <span className="cmd-item-icon" aria-hidden="true">{item.icon}</span>
+                      <span className="cmd-item-icon" aria-hidden="true">
+                        {item.category ? <CategoryIcon category={item.category} size={13} /> : item.icon}
+                      </span>
                       <span className="cmd-item-label">{item.label}</span>
                       <span className="cmd-item-hint">{item.hint}</span>
                     </button>

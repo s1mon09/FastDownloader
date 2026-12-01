@@ -198,7 +198,7 @@ npm run build:web
 
 前后端按组件独立发布，避免将前端版本误当作 API 版本：
 
-- 前端显示版本来自 `web/package.json`，由 `web/src/components/Layout.tsx` 导入；当前为 **1.10.0**。
+- 前端显示版本来自 `web/package.json`，由 `web/src/components/Layout.tsx` 导入；当前为 **1.11.0**。
 - Workers API 运行时版本来自 `workers/src/version.ts`；当前为 **1.5.0**，并与根目录、`workers/` 的包元数据保持一致。
 - `/api/health` 的 `catalogCount` 是目录原始条目总数（包含隐藏的家族成员），`visibleCatalogCount` 排除隐藏成员，与公开目录列表口径一致。
 

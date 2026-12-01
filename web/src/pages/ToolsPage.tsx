@@ -19,6 +19,7 @@ import FileCryptoPanel from '../components/tools/FileCryptoPanel';
 import MusicUnlockPanel from '../components/tools/MusicUnlockPanel';
 import RandomPanel from '../components/tools/RandomPanel';
 import PomodoroPanel from '../components/tools/PomodoroPanel';
+import { ToolIcon } from '../components/icons';
 
 const TOOLS = [
   { id: 'text', group: '文本与数据', label: '文本加密', desc: 'AES-256-GCM 加解密' },
@@ -133,8 +134,13 @@ export default function ToolsPage() {
                 className={`tools-nav-item${active === tool.id ? ' active' : ''}`}
                 onClick={() => selectTool(tool.id)}
               >
-                <strong>{tool.label}</strong>
-                <span>{tool.desc}</span>
+                <span className="tools-nav-icon" aria-hidden="true">
+                  <ToolIcon tool={tool.id} size={17} />
+                </span>
+                <span className="tools-nav-copy">
+                  <strong>{tool.label}</strong>
+                  <span>{tool.desc}</span>
+                </span>
               </button>
             </Fragment>
           ))}

@@ -25,7 +25,8 @@ describe('空结果状态的 AI 兜底', () => {
     });
 
     expect(screen.getByText(/AI 理解/)).toBeTruthy();
-    expect(screen.getByText(/多媒体/)).toBeTruthy();
+    expect(screen.getByText(/为「多媒体」方向/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: /多媒体/ }).getAttribute('href')).toBe('/category/media');
     expect(screen.getByText('Kdenlive')).toBeTruthy();
     expect(screen.getByText('名称命中「kdenlive」；支持 windows')).toBeTruthy();
     expect(screen.getByText('Kdenlive').closest('a')?.getAttribute('href')).toBe('/software/kdenlive');

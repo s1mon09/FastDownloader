@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { CategoryIcon } from '../icons';
 
 export type HomeCategoryGroup = {
   key: string;
@@ -44,7 +45,12 @@ export default function HomeCategorySidebar({ groups, category, onSelect }: Home
               title={group.desc || group.label}
             >
               <span className="cat-nav-head">
-                <span className="cat-nav-label">{group.label}</span>
+                <span className="cat-nav-label-wrap">
+                  <span className="cat-nav-icon" aria-hidden="true">
+                    <CategoryIcon category={group.key} size={16} />
+                  </span>
+                  <span className="cat-nav-label">{group.label}</span>
+                </span>
                 <span className="cat-nav-count">{group.count}</span>
               </span>
               {group.desc && <span className="cat-nav-desc">{group.desc}</span>}

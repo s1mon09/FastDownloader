@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import type { RankedItem } from '../../api';
 import { CATEGORY_LABELS } from '../../types';
+import { CATEGORY_META } from '../../../../shared/constants';
+import { CategoryIcon } from '../icons';
 import LoadingQuips from '../LoadingQuips';
 
 /** 热门下载排行 — 展示下载量 Top 5（仅统计有下载记录的软件） */
@@ -135,6 +137,25 @@ export function EmptyState({
           </div>
         </div>
       )}
+      {/* 搜索失败时的兜底出口：按分类浏览，避免用户只盯着空结果 */}
+      <div className="empty-categories">
+        <span className="empty-related-title">或按分类浏览：</span>
+        <div className="empty-category-list">
+          {CATEGORY_META.filter((item) => item.key).map((item) => (
+            <Link
+              key={item.key}
+              to={`/category/${item.key}`}
+              className="empty-category-chip"
+              title={item.desc}
+            >
+              <span className="empty-category-icon" aria-hidden="true">
+                <CategoryIcon category={item.key} size={14} />
+              </span>
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </div>
       <div className="empty-actions">
         <a className="btn btn-ghost" href={requestUrl} target="_blank" rel="noreferrer">
           没找到？申请收录这款软件

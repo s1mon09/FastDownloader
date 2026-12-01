@@ -21,6 +21,7 @@ import FamilyVariantPicker from '../components/FamilyVariantPicker';
 import VersionHistory from '../components/VersionHistory';
 import OneLineInstall from '../components/OneLineInstall';
 import DeveloperPanel from '../components/DeveloperPanel';
+import { CategoryIcon, PlatformIcon } from '../components/icons';
 
 const DownloadDialog = lazy(() => import('../components/DownloadDialog'));
 
@@ -491,7 +492,8 @@ export default function SoftwareDetailPage() {
         <nav className="breadcrumb" aria-label="路径">
           <Link to="/">首页</Link>
           <span className="sep">/</span>
-          <Link to={`/?category=${software.category}`}>
+          <Link className="breadcrumb-category" to={`/?category=${software.category}`}>
+            <CategoryIcon category={software.category} size={13} />
             {CATEGORY_LABELS[software.category] ?? software.category}
           </Link>
           <span className="sep">/</span>
@@ -570,16 +572,20 @@ export default function SoftwareDetailPage() {
           </h1>
           <div className="detail-tags">
             <span className="tag" style={catStyle}>
+              <CategoryIcon category={software.category} size={12} />
               {CATEGORY_LABELS[software.category] ?? software.category}
             </span>
             {isWebTool ? (
-              <span className="pf-tag" title="无需安装，浏览器打开即用">网页</span>
+              <span className="pf-tag" title="无需安装，浏览器打开即用">
+                <CategoryIcon category="web" size={11} /> 网页
+              </span>
             ) : (
               software.platforms.map((p) => (
                 <span
                   key={p}
                   className={`pf-tag ${PLATFORM_META[p]?.tagClass ?? ''}${p === currentPlatform ? ' pf-cur' : ''}`}
                 >
+                  <PlatformIcon platform={p} size={11} />
                   {PLATFORM_META[p]?.label ?? p}
                 </span>
               ))

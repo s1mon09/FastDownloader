@@ -26,6 +26,8 @@ import type { DeviceArchitecture } from '../architecture';
 import { detectBrowserDeviceProfile } from '../deviceDetection';
 import { ErrorState, EmptyState, LoadingState, TopRanking } from '../components/home/HomeStates';
 import HomeCategorySidebar from '../components/home/HomeCategorySidebar';
+import HomeCategoryShortcuts from '../components/home/HomeCategoryShortcuts';
+import { CategoryIcon, PlatformIcon } from '../components/icons';
 import HomePersonalActivity from '../components/home/HomePersonalActivity';
 import HomeQuickActions from '../components/home/HomeQuickActions';
 import DeviceProfilePanel, { type ArchitectureDetectionSource } from '../components/home/DeviceProfilePanel';
@@ -813,6 +815,15 @@ export default function HomePage() {
     setSelectedIds([]);
   };
 
+  /** 一键清除搜索、分类与本机/校验筛选，回到完整目录 */
+  const resetFilters = useCallback(() => {
+    setQuery('');
+    setDebouncedQuery('');
+    setCategory('');
+    setOnlyMyPlatform(false);
+    setOnlyVerified(false);
+  }, []);
+
   // 无搜索结果时推荐拼写相近的软件，避免用户搜错一个字母就直接离开
   const relatedItems = useMemo(() => {
     if (loading || error || visibleItems.length > 0 || !debouncedQuery.trim()) return [];
@@ -946,7 +957,9 @@ export default function HomePage() {
                       onClick={() => handleCategorySuggestion(item.key)}
                       title={item.desc}
                     >
-                      <span className="sug-icon" aria-hidden="true">#</span>
+                      <span className="sug-icon" aria-hidden="true">
+                        <CategoryIcon category={item.key} size={13} />
+                      </span>
                       <span>{item.label}</span>
                       <span className="sug-cat">分类</span>
                     </button>
@@ -964,7 +977,9 @@ export default function HomePage() {
                   onClick={() => handleSuggestionClick(item.name)}
                   onMouseEnter={() => setActiveSuggestion(i)}
                 >
-                  <span className="sug-icon" aria-hidden="true">{'\u2192'}</span>
+                  <span className="sug-icon" aria-hidden="true">
+                    <CategoryIcon category={item.category} size={13} />
+                  </span>
                   <span className="sug-name" dangerouslySetInnerHTML={{ __html: highlight(item.name, query) }} />
                   <span className="sug-cat">{CATEGORY_LABELS[item.category] ?? item.category}</span>
                 </button>
@@ -1033,6 +1048,10 @@ export default function HomePage() {
             ))}
           </div>
         )}
+
+        {!query && (
+          <HomeCategoryShortcuts groups={sidebarGroups} category={category} onSelect={setCategory} />
+        )}
         </div>
 
         <div className="hero-secondary">
@@ -1098,9 +1117,14 @@ export default function HomePage() {
       </div>
 
       <div className="home-catalog-heading">
-        <div>
-          <h2>软件目录</h2>
-          <p>按类别筛选，或直接搜索；可批量下载、查看校验信息和可用来源。</p>
+        <div className="home-catalog-heading-main">
+          <span className="home-catalog-heading-icon" aria-hidden="true">
+            <CategoryIcon category="" size={18} />
+          </span>
+          <div>
+            <h2>软件目录</h2>
+            <p>按类别筛选，或直接搜索；可批量下载、查看校验信息和可用来源。</p>
+          </div>
         </div>
         <div className="home-catalog-side">
           <span className="home-catalog-count">
@@ -1147,6 +1171,12 @@ export default function HomePage() {
                 {debouncedQuery && (
                   <span className="results-tag">关键词: {debouncedQuery}</span>
                 )}
+                {(debouncedQuery || category || onlyMyPlatform || onlyVerified) && (
+                  <button type="button" className="results-clear" onClick={resetFilters} title="清除搜索与全部筛选条件">
+                    清除筛选
+                    <span aria-hidden="true"> ×</span>
+                  </button>
+                )}
               </div>
               <div className="results-controls">
                 {visibleItems.length > 0 && (
@@ -1157,7 +1187,11 @@ export default function HomePage() {
                     onClick={handleToggleSelectMode}
                     title="勾选多个软件，按顺序逐个发起下载"
                   >
-                    <span className="batch-toggle-dot" aria-hidden="true" />
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M12 3v12" />
+                      <path d="m7 10 5 5 5-5" />
+                      <path d="M4 19h16" />
+                    </svg>
                     {selectMode ? '退出批量选择' : '批量下载'}
                   </button>
                 )}
@@ -1179,7 +1213,9 @@ export default function HomePage() {
                       ? '按系统筛选全部目录；芯片仅对已维护官方架构的条目生效'
                       : '当前芯片未识别，此筛选仅按操作系统过滤'}
                 >
-                  <span className="pft-dot" aria-hidden="true" />
+                  {currentPlatformKnown
+                    ? <PlatformIcon platform={currentPlatform} size={13} />
+                    : <CategoryIcon category="system" size={13} />}
                   {!currentPlatformKnown
                     ? platformSource === 'unsupported' ? '检测到移动设备（请选择桌面系统）' : '请先确认操作系统'
                     : currentArchitectureKnown
@@ -1193,11 +1229,14 @@ export default function HomePage() {
                   onClick={() => setOnlyVerified((v) => !v)}
                   title="只显示目录中有官方 SHA-256 校验和的软件"
                 >
-                  <span className="vft-dot" aria-hidden="true" />
+                  <CategoryIcon category="security" size={13} />
                   {onlyVerified ? '已校验优先' : '只看已校验'}
                 </button>
                 {items.length > 1 && (
                   <label className="sort-control">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <path d="M8 4v16M8 20l-3-3M8 20l3-3M16 20V4M16 4l-3 3M16 4l3 3" />
+                    </svg>
                     <span className="sort-label">排序</span>
                     <select
                       className="sort-select"
@@ -1240,13 +1279,7 @@ export default function HomePage() {
           }
           onReset={
             query || category || onlyMyPlatform || onlyVerified
-              ? () => {
-                  setQuery('');
-                  setDebouncedQuery('');
-                  setCategory('');
-                  setOnlyMyPlatform(false);
-                  setOnlyVerified(false);
-                }
+              ? resetFilters
               : undefined
           }
         />

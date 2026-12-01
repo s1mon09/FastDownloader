@@ -4,6 +4,7 @@ import { CATEGORY_META } from '../../../shared/constants';
 import { getCatalog } from '../api';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import SoftwareCard from '../components/SoftwareCard';
+import { CategoryIcon } from '../components/icons';
 import type { SoftwareEntry } from '../types';
 
 /** 站点规范域名（与详情页 / prerender 保持一致） */
@@ -107,7 +108,12 @@ export default function CategoryPage() {
       </nav>
 
       <div className="page-head">
-        <div className="page-eyebrow">CATEGORY // {meta.key.toUpperCase()}</div>
+        <div className="page-eyebrow">
+          <span className="page-eyebrow-icon" aria-hidden="true">
+            <CategoryIcon category={meta.key} size={14} />
+          </span>
+          CATEGORY // {meta.key.toUpperCase()}
+        </div>
         <h1 className="page-title">
           {meta.label}
           <span className="accent">{meta.key === 'web' ? '.online' : '.download'}</span>
@@ -125,6 +131,25 @@ export default function CategoryPage() {
           </a>
         </div>
       </div>
+
+      {/* 分类切换：让从搜索进入分类页的用户不必返回首页即可换类浏览 */}
+      <nav className="hero-categories category-switcher" aria-label="切换软件分类">
+        <span className="hero-categories-label">其他分类</span>
+        {CATEGORY_META.filter((item) => item.key).map((item) => (
+          <Link
+            key={item.key}
+            to={`/category/${item.key}/`}
+            className={`hero-category-chip${item.key === meta.key ? ' active' : ''}`}
+            aria-current={item.key === meta.key ? 'page' : undefined}
+            title={item.desc}
+          >
+            <span className="hero-category-icon" aria-hidden="true">
+              <CategoryIcon category={item.key} size={15} />
+            </span>
+            <span>{item.label}</span>
+          </Link>
+        ))}
+      </nav>
 
       {state === 'loading' && (
         <div className="state">
