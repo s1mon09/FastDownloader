@@ -46,6 +46,43 @@ describe('在线工具页', () => {
     expect(screen.getByText(/没有找到与/)).toBeTruthy();
   }, 15000);
 
+  it('标签支持方向键、Home/End 键盘导航与 roving tabindex', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/tools']}>
+        <ToolsPage />
+      </MemoryRouter>,
+    );
+
+    const first = screen.getByRole('tab', { name: /文本加密/ });
+    const second = screen.getByRole('tab', { name: /编码转换/ });
+    first.focus();
+    expect(document.activeElement).toBe(first);
+    expect(first.tabIndex).toBe(0);
+    expect(second.tabIndex).toBe(-1);
+
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(second);
+    expect(second.getAttribute('aria-selected')).toBe('true');
+    expect(second.tabIndex).toBe(0);
+    expect(first.tabIndex).toBe(-1);
+    expect(window.location.hash).toBe('#encoding');
+
+    await user.keyboard('{Home}');
+    expect(document.activeElement).toBe(first);
+    expect(first.getAttribute('aria-selected')).toBe('true');
+    expect(first.tabIndex).toBe(0);
+
+    await user.keyboard('{End}');
+    expect(document.activeElement).toBe(screen.getByRole('tab', { name: /番茄钟/ }));
+    expect(window.location.hash).toBe('#pomodoro');
+
+    // 从末项继续右移应循环回首项
+    await user.keyboard('{ArrowRight}');
+    expect(document.activeElement).toBe(first);
+    expect(window.location.hash).toBe('#text');
+  }, 15000);
+
   it('可切换到哈希、JWT、二维码与番茄钟工具', async () => {
     const user = userEvent.setup();
     render(

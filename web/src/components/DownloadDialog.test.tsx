@@ -47,6 +47,7 @@ const software = {
   category: 'tool',
   version: '2.0.0',
   releaseDate: '2026-10-17',
+  lastSyncedAt: '2026-11-29T09:52:42.542Z',
   originalUrl: 'https://download.example.test/{version}/sample.zip',
   mirrorUrl: '',
   size: 1024,
@@ -85,6 +86,25 @@ afterEach(() => {
 });
 
 describe('DownloadDialog user flows', () => {
+  it('opens with focus on the primary download action', async () => {
+    setLinuxArm64Profile();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    const download = await screen.findByRole('link', { name: /立即下载/ });
+    await waitFor(() => expect(document.activeElement).toBe(download));
+    expect(screen.queryByText('当前条目没有官方校验和，请在官网核对签名后再安装')).toBeNull();
+  });
+
+  it('separates the official release date from the catalog sync date', async () => {
+    setLinuxArm64Profile();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    expect(await screen.findByTitle('官方发布时间：2026-10-17')).toBeTruthy();
+    expect(screen.getByTitle(/本站自动同步时间/)).toBeTruthy();
+    expect(screen.getByText('官方更新')).toBeTruthy();
+    expect(screen.getByText('本站同步')).toBeTruthy();
+  });
+
   it('recommends the matching ARM64 package and allows a deliberate x64 switch', async () => {
     setLinuxArm64Profile();
     const user = userEvent.setup();

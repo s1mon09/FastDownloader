@@ -36,5 +36,19 @@ describe('最近更新同步状态', () => {
     expect(entry.isManual).toBe(false);
     expect(entry.timestamp).toBe(Date.parse('2026-10-28T16:10:31.590Z'));
     expect(entry.relativeLabel).not.toBe('');
+    expect(entry.syncLabel).not.toBe('');
+  });
+
+  it('有发行时间时同时保留软件更新时间和目录同步时间', () => {
+    const [entry] = buildFeed([{
+      ...baseSoftware,
+      releaseDate: '2026-10-20',
+      syncType: 'github-releases',
+      lastSyncedAt: '2026-10-28T16:10:31.590Z',
+    }]);
+
+    expect(entry.isRelease).toBe(true);
+    expect(entry.dateLabel).not.toBe('');
+    expect(entry.syncLabel).not.toBe('');
   });
 });

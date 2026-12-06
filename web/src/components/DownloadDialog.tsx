@@ -35,9 +35,10 @@ import {
 } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
 import { detectBrowserDeviceProfile } from '../deviceDetection';
-import PlatformAutoHint from './PlatformAutoHint';
 import CopyButton from './CopyButton';
 import DownloadInstallGuide from './DownloadInstallGuide';
+import { PlatformIcon } from './icons';
+import { softwareIconUrl } from '../softwareIcons';
 
 /**
  * 下载源选择弹窗
@@ -103,8 +104,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
   const [selectedVersion, setSelectedVersion] = useState('');
   // 记住的下载源偏好（用户上次手动选择的源 id），打开弹窗时优先使用
   const [preferredSourceId, setPreferredSourceId] = useState<string | null>(() => readMirrorPref());
-  // 历史版本是否已加载完成（用于在无历史版本时给出明确说明，而非一直空白）
-  const [versionsLoaded, setVersionsLoaded] = useState(false);
   // 其他下载源是否展开（默认收起，让普通用户只需面对一个下载按钮）
   const [showAllSources, setShowAllSources] = useState(false);
   // 失效反馈状态：idle 未反馈 / sending 提交中 / done 已反馈 / error 提交失败
@@ -126,6 +125,9 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
   const [latencies, setLatencies] = useState<Record<string, number>>({});
   // 服务端探测结果（含 HTTP 状态码），仅在展开备用源时按需加载
   const [sourceHealth, setSourceHealth] = useState<SourceHealthResponse | null>(null);
+  // 品牌图标加载失败时回退为首字母，避免弹窗头部出现破图
+  const [iconFailed, setIconFailed] = useState(false);
+  const iconUrl = softwareIconUrl(software.id);
 
   // 打开或切换软件时把内容区滚回顶部，保证用户先看到主下载按钮
   useEffect(() => {
@@ -139,7 +141,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
     let cancelled = false;
     setVersions([]);
     setSelectedVersion('');
-    setVersionsLoaded(false);
     getSoftwareVersions(software.id)
       .then((data) => {
         if (cancelled) return;
@@ -157,9 +158,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
       })
       .catch(() => {
         if (!cancelled) setVersions([]);
-      })
-      .finally(() => {
-        if (!cancelled) setVersionsLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -265,17 +263,20 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
     if (!open) return;
     // 保存触发元素
     prevFocusRef.current = document.activeElement as HTMLElement | null;
-    // 移入焦点到弹窗首个可聚焦元素（延迟一帧确保 DOM 已渲染）
-    const raf = requestAnimationFrame(() => {
-      if (dialogRef.current) {
-        const focusable = getFocusable(dialogRef.current);
-        // 优先聚焦关闭按钮（首个交互元素，符合弹窗习惯）
+    // effect 在 DOM 提交后执行，直接聚焦即可；优先落到主下载按钮，键盘用户打开后
+    // 可直接回车下载，不必从关闭按钮开始 Tab 穿过平台/版本等内容。
+    const dialog = dialogRef.current;
+    if (dialog) {
+      const primary = dialog.querySelector<HTMLElement>('.dl-primary-btn');
+      if (primary) {
+        primary.focus();
+      } else {
+        const focusable = getFocusable(dialog);
         if (focusable.length > 0) focusable[0].focus();
-        else dialogRef.current.focus();
+        else dialog.focus();
       }
-    });
+    }
     return () => {
-      cancelAnimationFrame(raf);
       // 关闭后恢复焦点到触发元素
       if (prevFocusRef.current && typeof prevFocusRef.current.focus === 'function') {
         prevFocusRef.current.focus();
@@ -365,6 +366,7 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
   // 当前实际下载的版本号（用于头部展示与源链接生成）
   const displayVersion = isHistorical ? activeVersion : software.version;
   const latestReleaseDateLabel = formatReleaseDate(software.releaseDate);
+  const syncDateLabel = formatReleaseDate(software.lastSyncedAt);
   const packageSizeLabel = !isHistorical
     && !platformChoiceRequired
     && !architectureChoiceRequired
@@ -757,25 +759,39 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
         {/* 头部：软件信息 */}
         <div className="dl-dialog-header">
           <div className="dl-header-info">
-            <h3 id="dl-title" className="dl-title">
-              {software.name}
-              <span className="dl-title-ver">v{displayVersion}</span>
-              {isHistorical && <span className="dl-history-badge">历史版本</span>}
-              {software.lastSyncedAt && (
-                <span className="dl-synced-badge" title={`最后同步：${new Date(software.lastSyncedAt).toLocaleString('zh-CN')}`}>
-                  {'\u21bb'} 已同步
-                </span>
+            <span className="dl-header-icon" aria-hidden="true">
+              {iconUrl && !iconFailed ? (
+                <img src={iconUrl} alt="" width={24} height={24} onError={() => setIconFailed(true)} />
+              ) : (
+                software.name.trim().slice(0, 1).toUpperCase() || '?'
               )}
-            </h3>
-            <div className="dl-meta-row">
-              <span className="dl-meta-tag">{categoryLabel}</span>
-              <span className="dl-meta-sep">·</span>
-              <span className="dl-meta-text">{packageSizeLabel}</span>
-              {isBootstrapper && (
-                <span className="dl-installer-badge" title="下载的是在线安装器，不是完整离线包">
-                  在线安装器
-                </span>
-              )}
+            </span>
+            <div className="dl-header-text">
+              <h3 id="dl-title" className="dl-title">
+                {software.name}
+                <span className="dl-title-ver">v{displayVersion}</span>
+                {isHistorical && <span className="dl-history-badge">历史版本</span>}
+              </h3>
+              <div className="dl-meta-row">
+                <span className="dl-meta-tag">{categoryLabel}</span>
+                {latestReleaseDateLabel && software.releaseDate && (
+                  <span className="dl-time" title={`官方发布时间：${software.releaseDate}`}>
+                    <span className="k">官方更新</span>
+                    <time dateTime={software.releaseDate}>{latestReleaseDateLabel}</time>
+                  </span>
+                )}
+                {syncDateLabel && software.lastSyncedAt && (
+                  <span className="dl-time" title={`本站自动同步时间：${new Date(software.lastSyncedAt).toLocaleString('zh-CN')}`}>
+                    <span className="k">本站同步</span>
+                    <time dateTime={software.lastSyncedAt}>{syncDateLabel}</time>
+                  </span>
+                )}
+                {isBootstrapper && (
+                  <span className="dl-installer-badge" title="下载的是在线安装器，不是完整离线包">
+                    在线安装器
+                  </span>
+                )}
+              </div>
             </div>
           </div>
           <button className="dl-close" onClick={onClose} aria-label="关闭" type="button">
@@ -783,46 +799,124 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
           </button>
         </div>
 
-        {/* 平台选择器 — 仅在多平台时显示 */}
-        {(supportedPlatforms.length > 1 || platformChoiceRequired) && (
-          <div className="dl-platform-bar" role="radiogroup" aria-label="选择下载平台">
-            {(['windows', 'macos', 'linux'] as Platform[]).map((p) => {
-              const supported = supportedPlatforms.includes(p);
-              const active = platformKnown && selectedPlatform === p;
-              return (
-                <button
-                  key={p}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={!supported}
-                  className={`dl-platform-btn${active ? ' active' : ''}${!supported ? ' disabled' : ''}`}
-                  onClick={() => {
-                    setSelectedPlatform(p);
-                    setPlatformKnown(true);
-                    setUnsupportedMobile(false);
-                    setSelectedArchitecture(
-                      recommendPackageArchitecture(
-                        software,
-                        p,
-                        deviceArchitectureKnown ? deviceArchitecture : null,
-                      ),
-                    );
-                    // 记住手动选择，下次打开任意软件都按此平台预设
-                    rememberPlatform(p);
-                  }}
-                  title={supported ? `下载 ${PLATFORM_LABELS[p]} 版本` : `${PLATFORM_LABELS[p]} 暂不支持`}
-                >
-                  <span className="dl-platform-icon" aria-hidden="true">
-                    {p === 'windows' ? 'W' : p === 'macos' ? 'M' : 'L'}
-                  </span>
-                  <span className="dl-platform-label">{PLATFORM_LABELS[p]}</span>
-                </button>
-              );
-            })}
-          </div>
+        {/* 下载选项：系统、芯片、版本合并为紧凑分组，说明文字不再铺满弹窗 */}
+        {(supportedPlatforms.length > 1 || platformChoiceRequired || architectureOptions.length > 0 || canSelectVersion) && (
+        <div className="dl-options">
+          {(supportedPlatforms.length > 1 || platformChoiceRequired) && (
+            <div className="dl-option-row">
+              <span className="dl-option-label">系统</span>
+              <div className="dl-platform-bar" role="radiogroup" aria-label="选择下载平台">
+                {(['windows', 'macos', 'linux'] as Platform[]).map((p) => {
+                  const supported = supportedPlatforms.includes(p);
+                  const active = platformKnown && selectedPlatform === p;
+                  return (
+                    <button
+                      key={p}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      disabled={!supported}
+                      className={`dl-platform-btn${active ? ' active' : ''}${!supported ? ' disabled' : ''}`}
+                      onClick={() => {
+                        setSelectedPlatform(p);
+                        setPlatformKnown(true);
+                        setUnsupportedMobile(false);
+                        setSelectedArchitecture(
+                          recommendPackageArchitecture(
+                            software,
+                            p,
+                            deviceArchitectureKnown ? deviceArchitecture : null,
+                          ),
+                        );
+                        // 记住手动选择，下次打开任意软件都按此平台预设
+                        rememberPlatform(p);
+                      }}
+                      title={supported ? `下载 ${PLATFORM_LABELS[p]} 版本` : `${PLATFORM_LABELS[p]} 暂不支持`}
+                    >
+                      <span className="dl-platform-icon" aria-hidden="true">
+                        <PlatformIcon platform={p} size={14} />
+                      </span>
+                      <span className="dl-platform-label">{PLATFORM_LABELS[p]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {architectureOptions.length > 0 && (
+            <div className="dl-option-row">
+              <span className="dl-option-label">芯片</span>
+              <div className="dl-option-control">
+                {architectureOptions.length > 1 || architectureChoiceRequired ? (
+                  <div className="dl-arch-chips" role="radiogroup" aria-label="选择安装包架构">
+                    {architectureOptions.map((architecture) => {
+                      const active = activeArchitecture === architecture;
+                      const isDeviceMatch = (deviceArchitectureKnown && architecture === deviceArchitecture)
+                        || architecture === 'universal';
+                      return (
+                        <button
+                          key={architecture}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          className={`dl-arch-chip${active ? ' active' : ''}`}
+                          onClick={() => setSelectedArchitecture(architecture)}
+                        >
+                          {architectureLabel(architecture, selectedPlatform)}
+                          {isDeviceMatch && <span className="dl-arch-chip-tag">推荐</span>}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="dl-option-value">
+                    <span>{architectureLabel(architectureOptions[0], selectedPlatform)}</span>
+                    <small>
+                      {architectureOptions[0] === 'universal'
+                        ? '通用包，无需区分芯片'
+                        : architectureWasDetected
+                          ? '与当前设备匹配'
+                          : '官方仅提供此架构'}
+                    </small>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {canSelectVersion && (
+            <div className="dl-option-row dl-option-row-version">
+              <span className="dl-option-label">版本</span>
+              <select
+                className="dl-version-select"
+                value={activeVersion}
+                onChange={(e) => setSelectedVersion(e.target.value)}
+                aria-label="选择要下载的版本"
+              >
+                <option value="">
+                  最新版 v{software.version}{latestReleaseDateLabel ? ` · ${latestReleaseDateLabel}` : ''}
+                </option>
+                {downloadableVersions.map((v) => (
+                  <option key={v.version} value={v.version}>
+                    v{v.version}
+                    {v.date ? ` · ${v.date.slice(0, 10)}` : ''}
+                  </option>
+                ))}
+              </select>
+              <CopyButton
+                text={versionShareUrl}
+                label="复制此版本链接"
+                copiedLabel="已复制链接"
+                className="dl-version-copy"
+              />
+            </div>
+          )}
+          {canSelectVersion && isHistorical && (
+            <p className="dl-option-note">历史版本建议使用「本平台镜像」下载</p>
+          )}
+        </div>
         )}
-        {platformKnown && supportedPlatforms.length > 1 && <PlatformAutoHint />}
 
         {platformChoiceRequired && (
           <div className="dl-architecture-notice" role="alert">
@@ -833,60 +927,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
                 : '当前系统尚未匹配到目录支持的桌面平台。请手动选择 Windows、macOS 或 Linux；Chromebook 用户仅在 Linux 开发环境可用时选择 Linux。确认前不会生成下载链接。'}
             </span>
           </div>
-        )}
-
-        {/* 架构选择：只展示目录中明确维护的资产，不猜测兼容关系 */}
-        {architectureOptions.length > 0 && (
-          <section className="dl-architecture" aria-label="选择 CPU 架构版本">
-            <div className="dl-architecture-head">
-              <div>
-                <strong>芯片版本</strong>
-                <small>
-                  {architectureWasDetected
-                    ? `已自动识别为 ${architectureLabel(deviceArchitecture, selectedPlatform)}`
-                    : deviceArchitectureKnown
-                      ? `按已保存的 ${architectureLabel(deviceArchitecture, selectedPlatform)} 设置推荐`
-                      : '尚未识别芯片；请手动确认安装包'}
-                </small>
-              </div>
-              {architectureOptions.length > 1 && <span className="dl-architecture-count">{architectureOptions.length} 个官方包</span>}
-            </div>
-            {architectureOptions.length > 1 || architectureChoiceRequired ? (
-              <div className="dl-architecture-options" role="radiogroup" aria-label="选择安装包架构">
-                {architectureOptions.map((architecture) => {
-                  const active = activeArchitecture === architecture;
-                  const isDeviceMatch = (deviceArchitectureKnown && architecture === deviceArchitecture)
-                    || architecture === 'universal';
-                  return (
-                    <button
-                      key={architecture}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      className={`dl-architecture-option${active ? ' active' : ''}`}
-                      onClick={() => setSelectedArchitecture(architecture)}
-                    >
-                      <span className="dl-architecture-option-title">
-                        {architectureLabel(architecture, selectedPlatform)}
-                      </span>
-                      <span className="dl-architecture-option-note">
-                        {isDeviceMatch ? '适配当前设备 · 推荐' : '手动选择此版本'}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="dl-architecture-single">
-                <span>{architectureLabel(architectureOptions[0], selectedPlatform)}</span>
-                <small>
-                  {architectureOptions[0] === 'universal'
-                    ? '无需区分 Intel 与 Apple 芯片'
-                    : `官方仅维护此架构 · ${architectureWasDetected ? '与设备识别结果核对后可下载' : '可在首页修改设备信息'}`}
-                </small>
-              </div>
-            )}
-          </section>
         )}
         {((needsArchitectureFallback && !architectureChoiceRequired)
           || needsUnverifiedArmNotice
@@ -923,50 +963,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
           </div>
         )}
 
-        {/* 版本选择器 — 有历史版本且当前软件支持按版本下载时显示 */}
-        {canSelectVersion ? (
-          <div className="dl-version-bar">
-            <span className="dl-version-label">下载版本</span>
-            <select
-              className="dl-version-select"
-              value={activeVersion}
-              onChange={(e) => setSelectedVersion(e.target.value)}
-              aria-label="选择要下载的版本"
-            >
-              <option value="">
-                最新版 v{software.version}{latestReleaseDateLabel ? ` · ${latestReleaseDateLabel}` : ''}
-              </option>
-              {downloadableVersions.map((v) => (
-                <option key={v.version} value={v.version}>
-                  v{v.version}
-                  {v.date ? ` · ${v.date.slice(0, 10)}` : ''}
-                </option>
-              ))}
-            </select>
-            <CopyButton
-              text={versionShareUrl}
-              label="复制此版本链接"
-              copiedLabel="已复制链接"
-              className="dl-version-copy"
-            />
-            {isHistorical && (
-              <span className="dl-version-note">历史版本建议使用「本平台镜像」下载</span>
-            )}
-          </div>
-        ) : versionsLoaded && (
-          /* 无历史版本时给出明确说明，而不是让版本入口凭空消失 */
-          <div className="dl-version-bar dl-version-bar-empty">
-            <span className="dl-version-label">下载版本</span>
-            <span className="dl-version-empty-hint">
-              {software.historicalVersions === false
-                ? '该软件的下载链接不支持选择历史版本，仅提供最新版'
-                : versions.length > 0
-                  ? '已获取历史版本列表，但当前平台暂不支持按版本下载'
-                  : '官方未公开历史版本列表，仅提供最新版'}
-            </span>
-          </div>
-        )}
-
         {/* 主操作：普通用户只需点这一个按钮 */}
         {architectureChoiceRequired ? (
           <div className="dl-architecture-notice" role="alert">
@@ -975,6 +971,16 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
           </div>
         ) : primarySource && (
           <div className="dl-primary">
+            <div className="dl-primary-target">
+              <span className="dl-primary-target-platform">
+                <PlatformIcon platform={selectedPlatform} size={14} />
+                {PLATFORM_LABELS[selectedPlatform]}
+              </span>
+              {activeArchitecture && (
+                <span>{architectureLabel(activeArchitecture, selectedPlatform)}</span>
+              )}
+              <span>{packageSizeLabel}</span>
+            </div>
             <a
               className="dl-primary-btn"
               href={primarySource.url}
@@ -987,15 +993,9 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
             </a>
             <p className="dl-primary-note">
               {isLargeFile
-                ? '文件较大：官方直链通常更快，下方也可切换镜像源'
-                : '服务端自动挑选可用的下载源，不用自己挑'}
-              <span className="dl-primary-meta">
-                v{displayVersion} · {PLATFORM_LABELS[selectedPlatform]}
-                {activeArchitecture ? ` · ${architectureLabel(activeArchitecture, selectedPlatform)}` : ''}
-                {' · '}{packageSizeLabel}
-              </span>
+                ? '文件较大；如当前源较慢，可在下方切换镜像或官方直链'
+                : '已自动选择当前系统可用的下载源'}
             </p>
-            {/* 复制直链：方便粘贴到 IDM / 迅雷等下载工具，或分享给他人 */}
             <div className="dl-primary-tools">
               <CopyButton
                 text={primarySource.url}
@@ -1003,7 +1003,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
                 copiedLabel="链接已复制"
                 className="dl-copy-btn"
               />
-              <span className="dl-primary-tools-hint">可粘贴到 IDM、迅雷等下载工具</span>
             </div>
             <DownloadInstallGuide
               software={software}
@@ -1017,25 +1016,6 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
                   恢复自动推荐
                 </button>
               </p>
-            )}
-            {/* 官方直链：代理速度慢或大文件时可绕过本站中转 */}
-            {officialUrl && officialUrl !== primarySource.url && (
-              <div className={`dl-official${isLargeFile ? ' dl-official-prominent' : ''}`}>
-                <a
-                  className="dl-official-link"
-                  href={officialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => handleSourceClick('official', '官方直链', false)}
-                >
-                  {isLargeFile ? '官方直链下载（大文件推荐）' : '官方直链下载'}
-                </a>
-                <span className="dl-official-hint">
-                  {isLargeFile
-                    ? '本站代理适合中小文件；大文件直连官方服务器通常吞吐更高'
-                    : '不经过本站代理，适合大文件；速度取决于你到官方服务器'}
-                </span>
-              </div>
             )}
           </div>
         )}
@@ -1165,65 +1145,66 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
           </div>
         )}
 
-        {/* 官方校验码：有则醒目展示；没有也要明确告知，避免把「可下载」误解为「已验证」 */}
-        {checksum ? (
-          <div className="dl-sha">
-            <span className="dl-sha-label">SHA256</span>
-            <code className="dl-sha-value" title={checksum}>{checksum}</code>
-            <div className="dl-sha-actions">
-              <CopyButton text={checksum} label="复制" copiedLabel="已复制" className="dl-sha-copy" />
-              <CopyButton text={shaCommand} label="校验命令" copiedLabel="已复制命令" className="dl-sha-copy" />
-            </div>
-          </div>
-        ) : (
-          <div className="dl-sha dl-sha-unverified" role="note">
-            <span className="dl-sha-label">未验证</span>
-            <span className="dl-sha-unverified-text">
-              官方暂未提供 SHA-256；文件可以下载，但本站无法确认下载内容与官方发布包一致。建议优先打开官网核对签名。
+        {/* 校验信息收进可展开区域：需要核对文件时再展开，避免干扰主下载流程 */}
+        <details className="dl-sha-details">
+          <summary className="dl-sha-summary">
+            <span className="dl-sha-summary-title">文件校验</span>
+            <span className={`dl-sha-summary-state ${checksum ? 'ok' : 'warn'}`}>
+              {checksum ? 'SHA-256 已提供' : '官方未提供 SHA-256'}
             </span>
-          </div>
-        )}
-
-        {/* 底部提示 + 失效反馈 */}
-        <div className="dl-footer">
-          <span className="dl-footer-hint">
-            {checksum ? '下载后可用上方 SHA-256 校验命令核对文件完整性' : '当前条目没有官方校验和，请在官网核对签名后再安装'}
-          </span>
-          <div className={`dl-report-panel report-${reportState}`} aria-live="polite">
-            <div className="dl-report-copy">
-              <strong>{reportState === 'done' ? '反馈已收到' : '下载源有问题？'}</strong>
-              <span>
-                {reportState === 'done'
-                  ? reportDuplicate
-                    ? '同一设备已经反馈过，无需重复提交。'
-                    : reportHidden
-                      ? '已达到暂不可用阈值，建议改用下方其他源。'
-                      : reportVerified === 'reachable'
-                        ? '服务端仍可访问，可能是本地网络波动；已展开备用源。'
-                        : reportVerified === 'unreachable'
-                          ? '已确认当前源不可达，感谢你帮助维护目录。'
-                          : '感谢反馈，我们会继续复核这个下载源。'
-                  : '仅在无法下载、文件损坏或链接失效时反馈；提交前可先尝试备用源。'}
-              </span>
+          </summary>
+          {checksum ? (
+            <div className="dl-sha">
+              <code className="dl-sha-value" title={checksum}>{checksum}</code>
+              <div className="dl-sha-actions">
+                <CopyButton text={checksum} label="复制" copiedLabel="已复制" className="dl-sha-copy" />
+                <CopyButton text={shaCommand} label="校验命令" copiedLabel="已复制命令" className="dl-sha-copy" />
+              </div>
             </div>
-            {reportState === 'error' && reportError ? (
-              <span className="dl-report-error" role="alert">{reportError}</span>
-            ) : null}
-            {reportState !== 'done' ? (
-              <button
-                type="button"
-                className="dl-report-btn"
-                onClick={handleReportFailure}
-                disabled={reportState === 'sending'}
-                title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
-              >
-                {reportState === 'sending'
-                  ? '正在检查并提交…'
-                  : reportState === 'error'
-                    ? '再次提交反馈'
-                    : '反馈下载无效'}
-              </button>
-            ) : null}
+          ) : (
+            <p className="dl-sha-unverified-text">
+              官方暂未提供 SHA-256；文件可以下载，但本站无法确认下载内容与官方发布包一致。建议优先打开官网核对签名。
+            </p>
+          )}
+        </details>
+
+        {/* 底部只保留轻量失效反馈入口，详细说明放到按钮提示里 */}
+        <div className="dl-footer">
+          <div className={`dl-report-panel report-${reportState}`} aria-live="polite">
+            {reportState === 'done' ? (
+              <span className="dl-report-result">
+                反馈已收到：
+                {reportDuplicate
+                  ? '同一设备已经反馈过，无需重复提交。'
+                  : reportHidden
+                    ? '已达到暂不可用阈值，建议改用其他源。'
+                    : reportVerified === 'reachable'
+                      ? '服务端仍可访问，可能是本地网络波动；已展开备用源。'
+                      : reportVerified === 'unreachable'
+                        ? '已确认当前源不可达，感谢你帮助维护目录。'
+                        : '我们会继续复核这个下载源。'}
+              </span>
+            ) : (
+              <>
+                <span className="dl-report-question">下载源有问题？</span>
+                {reportState === 'error' && reportError ? (
+                  <span className="dl-report-error" role="alert">{reportError}</span>
+                ) : null}
+                <button
+                  type="button"
+                  className="dl-report-btn"
+                  onClick={handleReportFailure}
+                  disabled={reportState === 'sending'}
+                  title="仅在无法下载、文件损坏或链接失效时反馈；提交前可先尝试备用源"
+                >
+                  {reportState === 'sending'
+                    ? '正在检查并提交…'
+                    : reportState === 'error'
+                      ? '再次提交反馈'
+                      : '反馈下载无效'}
+                </button>
+              </>
+            )}
           </div>
         </div>
         </div>

@@ -29,6 +29,8 @@ interface UpdateFeedItem {
   dateLabel: string;
   /** 相对时间文本 */
   relativeLabel: string;
+  /** 目录自动同步日期文本（人工维护条目为空） */
+  syncLabel: string;
 }
 
 /** 由目录条目构建动态流展示模型 */
@@ -43,6 +45,9 @@ export function buildFeed(list: SoftwareEntry[]): UpdateFeedItem[] {
     const dateLabel = isRelease
       ? formatReleaseDate(software.releaseDate) ?? ''
       : '';
+    const syncLabel = software.lastSyncedAt
+      ? formatReleaseDate(software.lastSyncedAt) ?? ''
+      : '';
     items.push({
       software,
       timestamp,
@@ -50,6 +55,7 @@ export function buildFeed(list: SoftwareEntry[]): UpdateFeedItem[] {
       isManual: software.syncType === 'static',
       dateLabel,
       relativeLabel: timestamp > 0 ? formatRelativeTime(timestamp) : '',
+      syncLabel,
     });
   }
   // 发行时间优先：有发行时间的排在前面（按时间倒序）；其余按同步时间倒序，最后按名称稳定排序。
@@ -166,7 +172,7 @@ export default function UpdatesPage() {
           最近更新<span className="accent">版本动态</span>
         </h1>
         <p className="page-sub">
-          按上游发行时间倒序汇总软件版本；自动同步条目使用同步时间作为回退，人工维护条目会单独标注。
+          按官方发布时间倒序汇总软件版本；没有官方时间时回退到本站同步时间，人工维护条目会单独标注。
         </p>
       </div>
 
@@ -265,9 +271,17 @@ export default function UpdatesPage() {
                   <div className="updates-item-foot">
                     {entry.isRelease ? (
                       <span className="updates-date">
-                        <span className="updates-date-badge updates-date-release">发行</span>
+                        <span className="updates-date-badge updates-date-release">官方更新</span>
                         <time dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
                         {entry.relativeLabel && <span className="updates-relative">· {entry.relativeLabel}</span>}
+                        {entry.syncLabel && entry.software.lastSyncedAt && (
+                          <span
+                            className="updates-sync"
+                            title={`本站目录自动同步时间：${entry.software.lastSyncedAt}`}
+                          >
+                            本站同步 {entry.syncLabel}
+                          </span>
+                        )}
                         {entry.isManual && <span className="updates-date-badge updates-date-sync">人工维护</span>}
                       </span>
                     ) : entry.isManual ? (
@@ -277,8 +291,15 @@ export default function UpdatesPage() {
                       </span>
                     ) : (
                       <span className="updates-date">
-                        <span className="updates-date-badge updates-date-sync">同步</span>
-                        <span className="updates-relative">{entry.relativeLabel || '时间未知'}</span>
+                        <span className="updates-date-badge updates-date-sync">本站同步</span>
+                        {entry.syncLabel && entry.software.lastSyncedAt ? (
+                          <>
+                            <time dateTime={entry.software.lastSyncedAt}>{entry.syncLabel}</time>
+                            {entry.relativeLabel && <span className="updates-relative">· {entry.relativeLabel}</span>}
+                          </>
+                        ) : (
+                          <span className="updates-relative">{entry.relativeLabel || '时间未知'}</span>
+                        )}
                       </span>
                     )}
                     <span className="updates-size">{formatFileSize(entry.software.size)}</span>

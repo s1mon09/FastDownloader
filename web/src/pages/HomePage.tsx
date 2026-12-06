@@ -170,6 +170,7 @@ export default function HomePage() {
   const [searchHistory, setSearchHistory] = useState<string[]>([]);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const suggestionsRef = useRef<HTMLDivElement>(null);
+  const catalogHeadingRef = useRef<HTMLHeadingElement>(null);
 
   // 最近浏览记录（监听 recent-views-change 事件实时更新）
   const [recentViews, setRecentViews] = useState<RecentItem[]>([]);
@@ -607,9 +608,33 @@ export default function HomePage() {
     }, 180);
   };
 
+  /**
+   * 明确提交搜索后把结果区带入视口。
+   * 搜索框在首屏顶部，结果列表在设备/快捷操作之后；不滚动的话按回车后画面几乎无变化，
+   * 用户会以为搜索没生效。聚焦结果标题也让键盘与读屏用户直接落到结果语境。
+   */
+  const revealSearchResults = () => {
+    const heading = catalogHeadingRef.current;
+    if (!heading) return;
+    const reduceMotion = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    heading.focus({ preventScroll: true });
+    heading.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  };
+
   // 键盘导航：↑↓ 选择建议，Enter 确认，Esc 关闭
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (!showSuggestions) return;
+    if (!showSuggestions) {
+      // Esc 关闭建议后仍可用回车提交当前关键词，避免输入框里有词却无响应
+      if (e.key === 'Enter' && query.trim()) {
+        e.preventDefault();
+        setDebouncedQuery(query);
+        addSearchHistory(query);
+        setSearchHistory(getSearchHistory());
+        revealSearchResults();
+      }
+      return;
+    }
 
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -633,6 +658,7 @@ export default function HomePage() {
           setSearchHistory(getSearchHistory());
           setShowSuggestions(false);
           setActiveSuggestion(-1);
+          revealSearchResults();
         } else if (!query.trim() && searchHistory[activeSuggestion]) {
           const hist = searchHistory[activeSuggestion];
           setQuery(hist);
@@ -641,6 +667,7 @@ export default function HomePage() {
           setSearchHistory(getSearchHistory());
           setShowSuggestions(false);
           setActiveSuggestion(-1);
+          revealSearchResults();
         }
       } else if (query.trim()) {
         // 直接回车搜索：立即同步防抖值，跳过 300ms 延迟
@@ -650,6 +677,7 @@ export default function HomePage() {
         setSearchHistory(getSearchHistory());
         setShowSuggestions(false);
         setActiveSuggestion(-1);
+        revealSearchResults();
       }
     } else if (e.key === 'Escape') {
       setShowSuggestions(false);
@@ -673,7 +701,7 @@ export default function HomePage() {
     setSearchHistory(getSearchHistory());
     setShowSuggestions(false);
     setActiveSuggestion(-1);
-    searchInputRef.current?.focus();
+    revealSearchResults();
   };
 
   // 热门搜索：直接填入关键词并立即检索，不打开建议浮层（结果列表本身就是反馈）
@@ -684,6 +712,7 @@ export default function HomePage() {
     setSearchHistory(getSearchHistory());
     setShowSuggestions(false);
     setActiveSuggestion(-1);
+    revealSearchResults();
   };
 
   // 清空搜索时清除历史
@@ -1151,7 +1180,7 @@ export default function HomePage() {
             <CategoryIcon category="" size={18} />
           </span>
           <div>
-            <h2>软件目录</h2>
+            <h2 ref={catalogHeadingRef} tabIndex={-1}>软件目录</h2>
             <p>按类别筛选，或直接搜索；可批量下载、查看校验信息和可用来源。</p>
           </div>
         </div>

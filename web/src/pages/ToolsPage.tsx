@@ -1,5 +1,5 @@
 import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
-import type { ComponentType, LazyExoticComponent } from 'react';
+import type { ComponentType, KeyboardEvent, LazyExoticComponent } from 'react';
 import { ToolIcon } from '../components/icons';
 
 const TOOLS = [
@@ -104,14 +104,51 @@ export default function ToolsPage() {
       : TOOLS),
     [normalizedFilter],
   );
-  const activeTool = TOOLS.find((tool) => tool.id === active) ?? TOOLS[0];
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const hasMatches = matchingTools.length > 0;
+  // 筛选命中的首项在 effect 同步 active 之前就作为展示项，避免一帧内 tabpanel 指向不可见标签
+  const effectiveActive: ToolId =
+    hasMatches && !matchingTools.some((tool) => tool.id === active)
+      ? matchingTools[0].id
+      : active;
+  const activeTool = TOOLS.find((tool) => tool.id === effectiveActive) ?? TOOLS[0];
 
   const selectTool = (id: ToolId) => {
     setActive(id);
     // 用 hash 记录当前工具，刷新或分享链接后仍能直达
     window.history.replaceState(null, '', `#${id}`);
+  };
+
+  /**
+   * WAI-ARIA tabs 键盘操作：方向键在可见标签间循环，Home/End 跳到首尾。
+   * 桌面竖排与移动端横排布局不同，上下左右都支持，避免用户按「错误方向」没反应。
+   */
+  const handleTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const lastIndex = matchingTools.length - 1;
+    if (lastIndex < 0) return;
+    let nextIndex: number | null = null;
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowDown':
+        nextIndex = index === lastIndex ? 0 : index + 1;
+        break;
+      case 'ArrowLeft':
+      case 'ArrowUp':
+        nextIndex = index === 0 ? lastIndex : index - 1;
+        break;
+      case 'Home':
+        nextIndex = 0;
+        break;
+      case 'End':
+        nextIndex = lastIndex;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    const next = matchingTools[nextIndex];
+    selectTool(next.id);
+    tabRefs.current[next.id]?.focus();
   };
 
   // 筛选后当前工具不可见时自动切到首个匹配项，保证 tabpanel 始终对应可见标签
@@ -125,8 +162,8 @@ export default function ToolsPage() {
   // 移动端工具条是横向滚动的：切换工具后把当前项滚入可视区，避免激活项藏在滚动区外
   useEffect(() => {
     if (typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 900px)').matches) return;
-    tabRefs.current[active]?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [active, normalizedFilter]);
+    tabRefs.current[effectiveActive]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [effectiveActive, normalizedFilter]);
 
   return (
     <>
@@ -189,11 +226,13 @@ export default function ToolsPage() {
                   type="button"
                   role="tab"
                   id={`tool-tab-${tool.id}`}
-                  aria-selected={active === tool.id}
+                  aria-selected={effectiveActive === tool.id}
                   aria-controls={`tool-panel-${tool.id}`}
-                  className={`tools-nav-item${active === tool.id ? ' active' : ''}`}
+                  tabIndex={effectiveActive === tool.id ? 0 : -1}
+                  className={`tools-nav-item${effectiveActive === tool.id ? ' active' : ''}`}
                   ref={(node) => { tabRefs.current[tool.id] = node; }}
                   onClick={() => selectTool(tool.id)}
+                  onKeyDown={(event) => handleTabKeyDown(event, index)}
                   onMouseEnter={() => preloadPanel(tool.id)}
                   onFocus={() => preloadPanel(tool.id)}
                 >
@@ -216,8 +255,8 @@ export default function ToolsPage() {
         <section
           className={`tools-content${hasMatches ? '' : ' tools-content-empty'}`}
           role={hasMatches ? 'tabpanel' : undefined}
-          id={hasMatches ? `tool-panel-${active}` : undefined}
-          aria-labelledby={hasMatches ? `tool-tab-${active}` : undefined}
+          id={hasMatches ? `tool-panel-${effectiveActive}` : undefined}
+          aria-labelledby={hasMatches ? `tool-tab-${effectiveActive}` : undefined}
           tabIndex={-1}
         >
           {hasMatches ? (
@@ -233,7 +272,7 @@ export default function ToolsPage() {
                 <span className="tools-content-group">{activeTool.group}</span>
               </header>
               <Suspense fallback={<div className="tools-panel-loading" role="status">正在加载工具…</div>}>
-                {renderPanel(active)}
+                {renderPanel(effectiveActive)}
               </Suspense>
             </>
           ) : (

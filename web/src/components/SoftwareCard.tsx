@@ -86,6 +86,8 @@ function SoftwareCardInner({
     ? formatFileSize(software.size)
     : '以所选安装包为准';
   const hasChecksum = Boolean(software.sha256 || Object.values(software.checksums ?? {}).some(Boolean));
+  // 发行时间是上游版本更新日期，最后同步时间是目录自动抓取时间，两者含义不同需分别展示
+  const releaseLabel = formatReleaseDate(software.releaseDate);
   const syncLabel = formatReleaseDate(software.lastSyncedAt);
 
   // 家族父条目（多版本合一）：无自身下载地址，需进入详情页选择具体版本
@@ -291,7 +293,16 @@ function SoftwareCardInner({
         <div className="card-meta">
           <span><span className="k">{isWebTool ? '使用方式' : '包体积'}</span><span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span></span>
           <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
-          {syncLabel && <span title={`目录同步时间：${software.lastSyncedAt}`}><span className="k">更新</span><span className="v">{syncLabel}</span></span>}
+          {releaseLabel && software.releaseDate && (
+            <span title={`官方发布时间：${software.releaseDate}`}>
+              <span className="k">官方更新</span><span className="v">{releaseLabel}</span>
+            </span>
+          )}
+          {syncLabel && software.lastSyncedAt && (
+            <span title={`本站目录自动同步时间：${software.lastSyncedAt}`}>
+              <span className="k">本站同步</span><span className="v">{syncLabel}</span>
+            </span>
+          )}
         </div>
       </div>
 

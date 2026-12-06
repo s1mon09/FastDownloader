@@ -5,12 +5,24 @@
  * 随站点一起托管，避免依赖第三方 CDN，也保证国内网络与离线场景可用。
  * 未收录的软件返回 null，由卡片回退为首字母图标。
  */
+import { softwareSlug } from '../../shared/constants';
+
 const SOFTWARE_ICON_SLUGS: Record<string, string> = {
   'python-3.14.6': 'python',
   'node-v24.18.0': 'nodedotjs',
   'go-1.24.4': 'go',
   'rust-latest': 'rust',
   'openjdk': 'openjdk',
+  // 历史条目用无连字符的版本后缀（openjdk21），与 openjdk-25.0.3 类条目的 slug 兜底互补
+  'openjdk8': 'openjdk',
+  'openjdk11': 'openjdk',
+  'openjdk16': 'openjdk',
+  'openjdk17': 'openjdk',
+  'openjdk18': 'openjdk',
+  'openjdk19': 'openjdk',
+  'openjdk20': 'openjdk',
+  'openjdk21': 'openjdk',
+  'openjdk22': 'openjdk',
   'chrome-150.0.7871.124': 'googlechrome',
   'firefox-150.0.3': 'firefox',
   'edge-120.0.2210.91': 'microsoftedge',
@@ -119,8 +131,13 @@ const SOFTWARE_ICON_SLUGS: Record<string, string> = {
   'android-platform-tools': 'android',
 };
 
-/** 返回软件品牌图标地址；目录未收录图标时返回 null */
+/**
+ * 返回软件品牌图标地址；目录未收录图标时返回 null。
+ *
+ * 先精确匹配，再按去掉版本号的 slug 兜底，
+ * 让 openjdk-25.0.3 这类版本化条目复用同一品牌图标。
+ */
 export function softwareIconUrl(id: string): string | null {
-  const slug = SOFTWARE_ICON_SLUGS[id];
+  const slug = SOFTWARE_ICON_SLUGS[id] ?? SOFTWARE_ICON_SLUGS[softwareSlug(id)];
   return slug ? `/software-icons/${slug}.svg` : null;
 }
