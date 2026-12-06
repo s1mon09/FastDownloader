@@ -108,6 +108,17 @@ export default defineConfig(({ mode }) => {
             },
           },
           {
+            urlPattern: /\/software-icons\/.*\.svg$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'software-icons',
+              expiration: {
+                maxAgeSeconds: 31536000, // 品牌图标基本不变，长期缓存
+                maxEntries: 140,
+              },
+            },
+          },
+          {
             urlPattern: /\/api\/stats/,
             handler: 'StaleWhileRevalidate',
             options: {

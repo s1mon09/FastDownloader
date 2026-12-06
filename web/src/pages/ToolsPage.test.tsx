@@ -26,6 +26,26 @@ describe('在线工具页', () => {
     expect(window.location.hash).toBe('#music');
   }, 15000);
 
+  it('可搜索筛选工具，并在无匹配时给出提示', async () => {
+    const user = userEvent.setup();
+    render(
+      <MemoryRouter initialEntries={['/tools']}>
+        <ToolsPage />
+      </MemoryRouter>,
+    );
+
+    const search = screen.getByLabelText('搜索工具');
+    await user.type(search, '二维码');
+
+    expect(screen.getByRole('tab', { name: /二维码/ })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: /音乐解锁/ })).toBeNull();
+    expect(screen.queryByRole('tab', { name: /番茄钟/ })).toBeNull();
+
+    await user.clear(search);
+    await user.type(search, '不存在的工具');
+    expect(screen.getByText(/没有找到与/)).toBeTruthy();
+  }, 15000);
+
   it('可切换到哈希、JWT、二维码与番茄钟工具', async () => {
     const user = userEvent.setup();
     render(

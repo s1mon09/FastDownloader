@@ -1,4 +1,4 @@
-import { Fragment, lazy, Suspense, useState } from 'react';
+import { Fragment, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import type { ComponentType, LazyExoticComponent } from 'react';
 import { ToolIcon } from '../components/icons';
 
@@ -94,12 +94,39 @@ function renderPanel(active: ToolId) {
 
 export default function ToolsPage() {
   const [active, setActive] = useState<ToolId>(readInitialTool);
+  const [filter, setFilter] = useState('');
+  const normalizedFilter = filter.trim().toLowerCase();
+  const matchingTools = useMemo(
+    () => (normalizedFilter
+      ? TOOLS.filter((tool) =>
+          `${tool.label} ${tool.desc} ${tool.group} ${tool.id}`.toLowerCase().includes(normalizedFilter),
+        )
+      : TOOLS),
+    [normalizedFilter],
+  );
+  const activeTool = TOOLS.find((tool) => tool.id === active) ?? TOOLS[0];
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const hasMatches = matchingTools.length > 0;
 
   const selectTool = (id: ToolId) => {
     setActive(id);
     // 用 hash 记录当前工具，刷新或分享链接后仍能直达
     window.history.replaceState(null, '', `#${id}`);
   };
+
+  // 筛选后当前工具不可见时自动切到首个匹配项，保证 tabpanel 始终对应可见标签
+  useEffect(() => {
+    if (!normalizedFilter || !hasMatches) return;
+    if (!matchingTools.some((tool) => tool.id === active)) {
+      selectTool(matchingTools[0].id);
+    }
+  }, [active, hasMatches, matchingTools, normalizedFilter]);
+
+  // 移动端工具条是横向滚动的：切换工具后把当前项滚入可视区，避免激活项藏在滚动区外
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function' || !window.matchMedia('(max-width: 900px)').matches) return;
+    tabRefs.current[active]?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [active, normalizedFilter]);
 
   return (
     <>
@@ -115,45 +142,107 @@ export default function ToolsPage() {
       </div>
 
       <div className="tools-layout">
-        <nav className="tools-nav" role="tablist" aria-label="工具列表">
-          {TOOLS.map((tool, index) => (
-            <Fragment key={tool.id}>
-              {index === 0 || TOOLS[index - 1].group !== tool.group ? (
-                <div className="tools-nav-group">{tool.group}</div>
-              ) : null}
+        <div className="tools-nav">
+          <div className="tools-nav-search">
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input
+              className="tools-nav-search-input"
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              placeholder="搜索工具"
+              aria-label="搜索工具"
+            />
+            {filter && (
               <button
                 type="button"
-                role="tab"
-                id={`tool-tab-${tool.id}`}
-                aria-selected={active === tool.id}
-                aria-controls={`tool-panel-${tool.id}`}
-                className={`tools-nav-item${active === tool.id ? ' active' : ''}`}
-                onClick={() => selectTool(tool.id)}
-                onMouseEnter={() => preloadPanel(tool.id)}
-                onFocus={() => preloadPanel(tool.id)}
+                className="tools-nav-search-clear"
+                onClick={() => setFilter('')}
+                aria-label="清除工具搜索"
+                title="清除"
               >
-                <span className="tools-nav-icon" aria-hidden="true">
-                  <ToolIcon tool={tool.id} size={17} />
-                </span>
-                <span className="tools-nav-copy">
-                  <strong>{tool.label}</strong>
-                  <span>{tool.desc}</span>
-                </span>
+                {'\u00d7'}
               </button>
-            </Fragment>
-          ))}
-        </nav>
+            )}
+          </div>
+
+          <div className="tools-nav-list" role="tablist" aria-label="工具列表">
+            {matchingTools.map((tool, index) => (
+              <Fragment key={tool.id}>
+                {index === 0 || matchingTools[index - 1].group !== tool.group ? (
+                  <div className="tools-nav-group" aria-hidden="true">{tool.group}</div>
+                ) : null}
+                <button
+                  type="button"
+                  role="tab"
+                  id={`tool-tab-${tool.id}`}
+                  aria-selected={active === tool.id}
+                  aria-controls={`tool-panel-${tool.id}`}
+                  className={`tools-nav-item${active === tool.id ? ' active' : ''}`}
+                  ref={(node) => { tabRefs.current[tool.id] = node; }}
+                  onClick={() => selectTool(tool.id)}
+                  onMouseEnter={() => preloadPanel(tool.id)}
+                  onFocus={() => preloadPanel(tool.id)}
+                >
+                  <span className="tools-nav-icon" aria-hidden="true">
+                    <ToolIcon tool={tool.id} size={17} />
+                  </span>
+                  <span className="tools-nav-copy">
+                    <strong>{tool.label}</strong>
+                    <span>{tool.desc}</span>
+                  </span>
+                </button>
+              </Fragment>
+            ))}
+            {matchingTools.length === 0 && (
+              <p className="tools-nav-empty">没有找到与「{filter.trim()}」匹配的工具</p>
+            )}
+          </div>
+        </div>
 
         <section
-          className="tools-content"
-          role="tabpanel"
-          id={`tool-panel-${active}`}
-          aria-labelledby={`tool-tab-${active}`}
+          className={`tools-content${hasMatches ? '' : ' tools-content-empty'}`}
+          role={hasMatches ? 'tabpanel' : undefined}
+          id={hasMatches ? `tool-panel-${active}` : undefined}
+          aria-labelledby={hasMatches ? `tool-tab-${active}` : undefined}
           tabIndex={-1}
         >
-          <Suspense fallback={<div className="tools-panel-loading" role="status">正在加载工具…</div>}>
-            {renderPanel(active)}
-          </Suspense>
+          {hasMatches ? (
+            <>
+              <header className="tools-content-head">
+                <span className="tools-content-icon" aria-hidden="true">
+                  <ToolIcon tool={activeTool.id} size={20} />
+                </span>
+                <div className="tools-content-copy">
+                  <h2>{activeTool.label}</h2>
+                  <p>{activeTool.desc}</p>
+                </div>
+                <span className="tools-content-group">{activeTool.group}</span>
+              </header>
+              <Suspense fallback={<div className="tools-panel-loading" role="status">正在加载工具…</div>}>
+                {renderPanel(active)}
+              </Suspense>
+            </>
+          ) : (
+            <div className="tools-search-empty" role="status">
+              <span className="tools-search-empty-mark" aria-hidden="true">⌕</span>
+              <strong>没有找到匹配的工具</strong>
+              <p>试试「二维码」「哈希」或「图片」等关键词。</p>
+            </div>
+          )}
         </section>
       </div>
     </>

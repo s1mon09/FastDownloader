@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import {
   clearDownloadHistory,
@@ -6,12 +6,65 @@ import {
   type DownloadRecord,
 } from '../downloads';
 import { formatRelativeTime } from '../recent';
+import { softwareIconUrl } from '../softwareIcons';
+import { CATEGORY_LABELS } from '../types';
+import { categoryTheme } from '../utils';
 
 const PLATFORM_LABELS: Record<string, string> = {
   windows: 'Windows',
   macos: 'macOS',
   linux: 'Linux',
 };
+
+const DAY_MS = 86_400_000;
+
+function dayKey(timestamp: number): string {
+  const date = new Date(timestamp);
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
+}
+
+function dayLabel(timestamp: number, now: number): string {
+  const target = new Date(timestamp);
+  const today = new Date(now);
+  const targetStart = new Date(target.getFullYear(), target.getMonth(), target.getDate()).getTime();
+  const todayStart = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime();
+  const days = Math.round((todayStart - targetStart) / DAY_MS);
+  if (days === 0) return '今天';
+  if (days === 1) return '昨天';
+  return target.getFullYear() === today.getFullYear()
+    ? `${target.getMonth() + 1}月${target.getDate()}日`
+    : `${target.getFullYear()}年${target.getMonth() + 1}月${target.getDate()}日`;
+}
+
+function fullTimestamp(timestamp: number): string {
+  return new Date(timestamp).toLocaleString('zh-CN', { hour12: false });
+}
+
+function HistoryAppIcon({ id, name, color }: { id: string; name: string; color: string }) {
+  const iconUrl = softwareIconUrl(id);
+  const [failed, setFailed] = useState(false);
+  return (
+    <span
+      className="history-item-icon"
+      style={{ '--cat-color': color } as CSSProperties}
+      aria-hidden="true"
+    >
+      {iconUrl && !failed ? (
+        <img
+          src={iconUrl}
+          alt=""
+          width={24}
+          height={24}
+          loading="lazy"
+          decoding="async"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span>{name.trim().slice(0, 1).toUpperCase() || '?'}</span>
+      )}
+    </span>
+  );
+}
 
 export default function DownloadHistoryPage() {
   const [records, setRecords] = useState<DownloadRecord[]>([]);
@@ -38,10 +91,37 @@ export default function DownloadHistoryPage() {
     const keyword = query.trim().toLowerCase();
     if (!keyword) return records;
     return records.filter((item) =>
-      [item.name, item.id, item.version, item.platform, item.source]
-        .some((value) => value.toLowerCase().includes(keyword)),
+      [
+        item.name,
+        item.id,
+        item.version,
+        item.platform,
+        PLATFORM_LABELS[item.platform] ?? item.platform,
+        item.source,
+        CATEGORY_LABELS[item.category] ?? item.category,
+      ].some((value) => value.toLowerCase().includes(keyword)),
     );
   }, [query, records]);
+
+  const groupedRecords = useMemo(() => {
+    const now = Date.now();
+    const groups = new Map<string, { label: string; items: DownloadRecord[] }>();
+    for (const item of filteredRecords) {
+      const key = dayKey(item.downloadedAt);
+      const group = groups.get(key);
+      if (group) {
+        group.items.push(item);
+      } else {
+        groups.set(key, { label: dayLabel(item.downloadedAt, now), items: [item] });
+      }
+    }
+    return [...groups.entries()].map(([key, group]) => ({ key, ...group }));
+  }, [filteredRecords]);
+
+  const uniqueCount = useMemo(
+    () => new Set(records.map((item) => item.id)).size,
+    [records],
+  );
 
   const handleClear = () => {
     if (!confirmClear) {
@@ -56,22 +136,28 @@ export default function DownloadHistoryPage() {
     <div className="download-history-page">
       <header className="page-head download-history-head">
         <span className="page-eyebrow">LOCAL ACTIVITY</span>
-        <h1 className="page-title">历史<span className="accent">下载</span></h1>
+        <div className="download-history-heading">
+          <h1 className="page-title">历史<span className="accent">下载</span></h1>
+          <span className="download-history-badge">仅保存在本机</span>
+        </div>
         <p className="page-sub">找回最近下载过的软件；记录只保存在当前浏览器，不会上传到服务器。</p>
       </header>
 
       <section className="history-toolbar" aria-label="历史下载工具栏">
         <div className="history-summary">
           <strong>{records.length}</strong>
-          <span>条本机记录</span>
+          <span className="history-summary-copy">
+            <span>条本机记录</span>
+            <small>{uniqueCount} 个软件</small>
+          </span>
         </div>
         <label className="history-search">
           <span className="sr-only">搜索历史下载</span>
-          <span aria-hidden="true">⌕</span>
+          <span className="history-search-icon" aria-hidden="true">⌕</span>
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="搜索软件、版本或平台"
+            placeholder="搜索软件、版本、平台或来源"
             type="search"
           />
           {query && (
@@ -90,6 +176,12 @@ export default function DownloadHistoryPage() {
         )}
       </section>
 
+      {query && records.length > 0 && (
+        <p className="history-filter-note" role="status">
+          找到 <strong>{filteredRecords.length}</strong> 条匹配记录
+        </p>
+      )}
+
       {records.length === 0 ? (
         <section className="history-empty state">
           <div className="empty-mark" aria-hidden="true">↓</div>
@@ -101,35 +193,64 @@ export default function DownloadHistoryPage() {
         <section className="history-empty state">
           <div className="empty-mark" aria-hidden="true">⌕</div>
           <h2>没有匹配记录</h2>
-          <p>换一个软件名称、版本号或平台关键词试试。</p>
+          <p>换一个软件名称、版本号、平台或来源关键词试试。</p>
           <button type="button" className="btn btn-cyan" onClick={() => setQuery('')}>显示全部</button>
         </section>
       ) : (
         <section className="history-list" aria-label="历史下载记录">
-          {filteredRecords.map((item) => (
-            <article className="history-item" key={`${item.id}-${item.platform}`}>
-              <div className="history-item-main">
-                <div className="history-item-title-row">
-                  <h2>{item.name}</h2>
-                  <span className="history-version">v{item.version}</span>
-                </div>
-                <div className="history-item-meta">
-                  <span>{PLATFORM_LABELS[item.platform] ?? item.platform}</span>
-                  <span>{item.source}</span>
-                  <time dateTime={new Date(item.downloadedAt).toISOString()}>{formatRelativeTime(item.downloadedAt)}</time>
-                </div>
-              </div>
-              <Link
-                className="history-open-btn"
-                to={`/software/${encodeURIComponent(item.id)}?${new URLSearchParams({
+          {groupedRecords.map((group) => (
+            <section className="history-group" key={group.key} aria-label={group.label}>
+              <h2 className="history-group-title">{group.label}</h2>
+              {group.items.map((item) => {
+                const platformLabel = PLATFORM_LABELS[item.platform] ?? item.platform;
+                const theme = categoryTheme(item.category);
+                const detailTo = `/software/${encodeURIComponent(item.id)}`;
+                const downloadTo = `${detailTo}?${new URLSearchParams({
                   version: item.version,
                   platform: item.platform,
-                }).toString()}`}
-                title={`重新下载 ${item.name} v${item.version}（${PLATFORM_LABELS[item.platform] ?? item.platform}）`}
-              >
-                重新下载 v{item.version} <span aria-hidden="true">→</span>
-              </Link>
-            </article>
+                }).toString()}`;
+                return (
+                  <article className="history-item" key={`${item.id}-${item.platform}`}>
+                    <HistoryAppIcon id={item.id} name={item.name} color={theme.color} />
+                    <div className="history-item-main">
+                      <div className="history-item-title-row">
+                        <h3>{item.name}</h3>
+                        <span className="history-version">v{item.version}</span>
+                      </div>
+                      <div className="history-item-meta">
+                        <span className={`history-platform history-platform-${item.platform}`}>
+                          {platformLabel}
+                        </span>
+                        <span className="history-source">{item.source}</span>
+                        <time
+                          dateTime={new Date(item.downloadedAt).toISOString()}
+                          title={fullTimestamp(item.downloadedAt)}
+                        >
+                          {formatRelativeTime(item.downloadedAt)}
+                        </time>
+                      </div>
+                    </div>
+                    <div className="history-item-actions">
+                      <Link
+                        className="history-detail-btn"
+                        to={detailTo}
+                        aria-label={`查看 ${item.name} 详情`}
+                      >
+                        详情
+                      </Link>
+                      <Link
+                        className="history-open-btn"
+                        to={downloadTo}
+                        aria-label={`重新下载 v${item.version}（${item.name}）`}
+                        title={`重新下载 ${item.name} v${item.version}（${platformLabel}）`}
+                      >
+                        重新下载 <span aria-hidden="true">→</span>
+                      </Link>
+                    </div>
+                  </article>
+                );
+              })}
+            </section>
           ))}
         </section>
       )}

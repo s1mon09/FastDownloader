@@ -12,6 +12,7 @@ import { architectureLabel, recommendPackageArchitecture, supportsDeviceArchitec
 import type { DeviceArchitecture } from '../architecture';
 import { softwareSlug } from '../../../shared/constants';
 import { prefetchSoftwareById } from '../api';
+import { softwareIconUrl } from '../softwareIcons';
 import { CategoryIcon, PlatformIcon } from './icons';
 
 let detailPagePromise: Promise<typeof import('../pages/SoftwareDetailPage')> | null = null;
@@ -96,6 +97,9 @@ function SoftwareCardInner({
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
   // 是否已挂载过弹窗：首次打开后才渲染（避免每张卡片都实例化一个隐藏弹窗）
   const [dlDialogMounted, setDlDialogMounted] = useState(false);
+  // 品牌图标加载失败时回退为首字母图标
+  const [iconFailed, setIconFailed] = useState(false);
+  const iconUrl = softwareIconUrl(software.id);
   // 收藏状态（监听全局事件，与其他位置同步）
   const [favorited, setFavorited] = useState(() => isFavorite(software.id));
   // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
@@ -160,10 +164,24 @@ function SoftwareCardInner({
   return (
     <article className={`card${supportsCurrent ? '' : ' card-unsupported'}${software.unavailable ? ' card-unavailable' : ''}`} style={catStyle}>
       <div className="card-head">
-        <span className="card-monogram" aria-hidden="true">{software.name.trim().slice(0, 1).toUpperCase()}</span>
+        {iconUrl && !iconFailed ? (
+          <span className="card-icon" aria-hidden="true">
+            <img
+              src={iconUrl}
+              alt=""
+              width={22}
+              height={22}
+              loading="lazy"
+              decoding="async"
+              onError={() => setIconFailed(true)}
+            />
+          </span>
+        ) : (
+          <span className="card-monogram" aria-hidden="true">{software.name.trim().slice(0, 1).toUpperCase()}</span>
+        )}
         <span className="card-head-copy">
           <span className="card-category">
-            <CategoryIcon category={software.category} size={12} />
+            <CategoryIcon category={software.category} size={13} />
             {CATEGORY_LABELS[software.category] ?? software.category}
           </span>
           <span className="fname" title={isWebTool ? `${software.id} · 在线工具` : `${software.id} · 当前版本 ${software.version}`}>{softwareSlug(software.id)}</span>
@@ -219,7 +237,7 @@ function SoftwareCardInner({
           {isWebTool ? (
             <span className="card-platforms" title="无需安装，浏览器打开即用">
               <span className="pf-tag">
-                <CategoryIcon category="web" size={11} /> 网页
+                <CategoryIcon category="web" size={12} /> 网页
               </span>
             </span>
           ) : (
@@ -229,7 +247,7 @@ function SoftwareCardInner({
                   key={p}
                   className={`pf-tag pf-${p === 'windows' ? 'win' : p === 'macos' ? 'mac' : 'linux'}${p === currentPlatform ? ' pf-cur' : ''}`}
                 >
-                  <PlatformIcon platform={p} size={11} />
+                  <PlatformIcon platform={p} size={12} />
                   {PF_SHORT[p] ?? p}
                 </span>
               ))}
