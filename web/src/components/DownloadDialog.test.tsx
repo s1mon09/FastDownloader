@@ -120,6 +120,49 @@ describe('DownloadDialog user flows', () => {
     expect(download.getAttribute('href')).toContain('arch=x64');
   });
 
+  it('supports arrow-key platform selection and skips unsupported systems', async () => {
+    localStorage.setItem('ms_platform_pref', 'windows');
+    localStorage.setItem('ms_architecture_pref', 'x64');
+    const user = userEvent.setup();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    const windows = await screen.findByRole('radio', { name: /Windows/ });
+    const macos = screen.getByRole('radio', { name: /macOS/ });
+    const linux = screen.getByRole('radio', { name: /Linux/ });
+    expect(windows.tabIndex).toBe(0);
+    expect(linux.tabIndex).toBe(-1);
+    expect(macos.hasAttribute('disabled')).toBe(true);
+
+    windows.focus();
+    await user.keyboard('{ArrowRight}');
+
+    expect(linux.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(linux);
+    expect(linux.tabIndex).toBe(0);
+    expect(windows.tabIndex).toBe(-1);
+    expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('platform=linux');
+  });
+
+  it('supports roving arrow-key focus and selection for architecture options', async () => {
+    setLinuxArm64Profile();
+    const user = userEvent.setup();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    const arm64 = await screen.findByRole('radio', { name: /ARM64/ });
+    const x64 = screen.getByRole('radio', { name: /x64/ });
+    expect(arm64.tabIndex).toBe(0);
+    expect(x64.tabIndex).toBe(-1);
+
+    arm64.focus();
+    await user.keyboard('{ArrowRight}');
+
+    expect(x64.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement).toBe(x64);
+    expect(x64.tabIndex).toBe(0);
+    expect(arm64.tabIndex).toBe(-1);
+    expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('arch=x64');
+  });
+
   it('shows current release date and changes the download URL for a selected historical version', async () => {
     setLinuxArm64Profile();
     const user = userEvent.setup();

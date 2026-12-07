@@ -1,6 +1,6 @@
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { MouseEvent } from 'react';
+import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from 'react';
 import type { SoftwareEntry, Platform, Architecture } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
@@ -71,6 +71,27 @@ function getFocusable(container: HTMLElement): HTMLElement[] {
   return Array.from(container.querySelectorAll<HTMLElement>(selector)).filter(
     (el) => el.offsetParent !== null || el.getClientRects().length > 0,
   );
+}
+
+/** ARIA 单选组使用方向键切换，并跳过已禁用的选项。 */
+function handleRadioGroupKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>): void {
+  const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown'
+    ? 1
+    : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
+      ? -1
+      : 0;
+  if (!direction) return;
+
+  const group = event.currentTarget.closest('[role="radiogroup"]');
+  if (!group) return;
+  const radios = Array.from(group.querySelectorAll<HTMLButtonElement>('[role="radio"]:not(:disabled)'));
+  const currentIndex = radios.indexOf(event.currentTarget);
+  if (currentIndex < 0 || radios.length < 2) return;
+
+  event.preventDefault();
+  const nextIndex = (currentIndex + direction + radios.length) % radios.length;
+  radios[nextIndex].focus();
+  radios[nextIndex].click();
 }
 
 export default function DownloadDialog({ software, open, onClose, initialVersion, initialPlatform }: DownloadDialogProps) {
@@ -809,14 +830,17 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
                 {(['windows', 'macos', 'linux'] as Platform[]).map((p) => {
                   const supported = supportedPlatforms.includes(p);
                   const active = platformKnown && selectedPlatform === p;
+                  const isTabStop = active || ((!platformKnown || !supportedPlatforms.includes(selectedPlatform)) && supportedPlatforms[0] === p);
                   return (
                     <button
                       key={p}
                       type="button"
                       role="radio"
                       aria-checked={active}
+                      tabIndex={isTabStop ? 0 : -1}
                       disabled={!supported}
                       className={`dl-platform-btn${active ? ' active' : ''}${!supported ? ' disabled' : ''}`}
+                      onKeyDown={handleRadioGroupKeyDown}
                       onClick={() => {
                         setSelectedPlatform(p);
                         setPlatformKnown(true);
@@ -852,6 +876,7 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
                   <div className="dl-arch-chips" role="radiogroup" aria-label="选择安装包架构">
                     {architectureOptions.map((architecture) => {
                       const active = activeArchitecture === architecture;
+                      const hasActiveArchitecture = activeArchitecture !== null && architectureOptions.includes(activeArchitecture);
                       const isDeviceMatch = (deviceArchitectureKnown && architecture === deviceArchitecture)
                         || architecture === 'universal';
                       return (
@@ -860,7 +885,9 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
                           type="button"
                           role="radio"
                           aria-checked={active}
+                          tabIndex={active || (!hasActiveArchitecture && architecture === architectureOptions[0]) ? 0 : -1}
                           className={`dl-arch-chip${active ? ' active' : ''}`}
+                          onKeyDown={handleRadioGroupKeyDown}
                           onClick={() => setSelectedArchitecture(architecture)}
                         >
                           {architectureLabel(architecture, selectedPlatform)}

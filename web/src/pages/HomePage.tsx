@@ -1167,9 +1167,11 @@ export default function HomePage() {
 
       {/* 搜索结果计数（屏幕阅读器实时播报） */}
       <div className="sr-only" aria-live="polite" role="status">
-        {!loading && !error && visibleItems.length > 0
+        {loading
+          ? '正在加载软件目录…'
+          : !error && visibleItems.length > 0
           ? `扫描到 ${visibleItems.length} 个结果`
-          : !loading && !error && visibleItems.length === 0
+          : !error && visibleItems.length === 0
             ? '未找到匹配结果'
             : ''}
       </div>
@@ -1207,7 +1209,7 @@ export default function HomePage() {
       <div className="home-layout reveal">
         <HomeCategorySidebar groups={sidebarGroups} category={category} onSelect={setCategory} />
 
-        <div className="home-main">
+        <div className="home-main" aria-busy={loading}>
           {/* 结果条：计数 + 本机平台筛选 + 排序 */}
           {!loading && !error && (
             <div className="results-bar">
