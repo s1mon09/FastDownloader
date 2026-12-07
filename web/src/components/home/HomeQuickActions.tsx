@@ -82,6 +82,11 @@ export default function HomeQuickActions({
           <span aria-hidden="true">✳</span> 随机发现
         </button>
       </div>
+      <div className="home-quick-actions-foot">
+        <kbd>/</kbd> 聚焦搜索
+        <span aria-hidden="true">·</span>
+        <kbd>⌘K</kbd> 命令面板
+      </div>
     </section>
   );
 }

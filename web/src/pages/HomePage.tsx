@@ -926,9 +926,6 @@ export default function HomePage() {
 
   return (
     <>
-      {/* 同步异常时在首屏顶部提前提示，健康时不渲染 */}
-      <SyncAlertBar />
-
       {/* 首页首屏：标题、搜索、设备推荐与常用操作按实际使用顺序呈现 */}
       <div className="hero-block">
         <div className="hero-primary">
@@ -1175,6 +1172,9 @@ export default function HomePage() {
             ? '未找到匹配结果'
             : ''}
       </div>
+
+      {/* 同步异常属于目录健康度信息，放在目录区之前提示，不抢占首屏标题与搜索的注意力 */}
+      <SyncAlertBar />
 
       <div className="home-catalog-heading">
         <div className="home-catalog-heading-main">

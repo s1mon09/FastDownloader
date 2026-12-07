@@ -280,18 +280,24 @@ function SoftwareCardInner({
               暂不可用
             </span>
           )}
-          {!isWebTool && (
+          {/* 已提供校验和是常态，不再占用一个标签位；只把「未验证」这一需要用户注意的状态显性化 */}
+          {!isWebTool && !hasChecksum && (
             <span
-              className={`card-verification-badge ${hasChecksum ? 'verified' : 'unverified'}`}
-              title={hasChecksum ? '目录提供了至少一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，下载后请到官网核对签名'}
+              className="card-verification-badge unverified"
+              title="官方暂未提供 SHA-256，下载后请到官网核对签名"
             >
-              {hasChecksum ? 'SHA256 已提供' : '未验证'}
+              未验证
             </span>
           )}
         </div>
 
         <div className="card-meta">
           <span><span className="k">{isWebTool ? '使用方式' : '包体积'}</span><span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span></span>
+          {!isWebTool && hasChecksum && (
+            <span title="目录提供了至少一个平台的官方 SHA-256 校验和">
+              <span className="k">校验</span><span className="v">SHA256 ✓</span>
+            </span>
+          )}
           <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
           {releaseLabel && software.releaseDate && (
             <span title={`官方发布时间：${software.releaseDate}`}>
