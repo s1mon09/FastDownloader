@@ -814,6 +814,12 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .dl-sha-copy { border: 0; background: transparent; color: var(--accent); font-size: var(--fs-xs); }
 .dl-sha-unverified-text { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.7; }
 .dl-sha-details { margin: 16px 24px 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--bg-raised); }
+.dl-checksum-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; margin: 10px 24px 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: 10px; background: color-mix(in srgb, var(--accent) 5%, var(--bg-panel)); color: var(--text-main); }
+.dl-checksum-cta:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--bg-panel)); color: var(--text-main); }
+.dl-checksum-cta-copy { display: grid; gap: 3px; min-width: 0; }
+.dl-checksum-cta-copy strong { color: var(--accent); font-size: var(--fs-sm); }
+.dl-checksum-cta-copy small { color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.5; }
+.dl-checksum-cta-arrow { flex: 0 0 auto; color: var(--accent); font-size: var(--fs-md); }
 .dl-sha-summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; color: var(--text-dim); font-size: var(--fs-xs); cursor: pointer; list-style: none; }
 .dl-sha-summary::-webkit-details-marker { display: none; }
 .dl-sha-summary::before { color: var(--text-muted); content: '\25b8'; transition: transform var(--dur-fast); }
@@ -994,6 +1000,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .history-platform-macos::before { background: #7c3aed; }
 .history-platform-linux::before { background: #a96812; }
 .history-source { padding: 1px 7px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg-raised); color: var(--text-faint); }
+.history-status { padding: 1px 7px; border: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); border-radius: 999px; background: color-mix(in srgb, var(--accent) 4%, var(--bg-panel)); color: var(--text-muted); }
 .history-item-actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
 .history-detail-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 10px; border: 1px solid transparent; border-radius: 8px; color: var(--text-faint); font-size: var(--fs-xs); }
 .history-detail-btn:hover { border-color: var(--line); background: var(--bg-raised); color: var(--text-main); }

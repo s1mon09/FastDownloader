@@ -140,14 +140,16 @@ export default function DownloadHistoryPage() {
           <h1 className="page-title">历史<span className="accent">下载</span></h1>
           <span className="download-history-badge">仅保存在本机</span>
         </div>
-        <p className="page-sub">找回最近下载过的软件；记录只保存在当前浏览器，不会上传到服务器。</p>
+        <p className="page-sub">
+          这里记录你点击过的下载，不代表浏览器已完成文件保存；本站无法确认下载是否成功。记录只保存在当前浏览器，不会上传到服务器。
+        </p>
       </header>
 
       <section className="history-toolbar" aria-label="历史下载工具栏">
         <div className="history-summary">
           <strong>{records.length}</strong>
           <span className="history-summary-copy">
-            <span>条本机记录</span>
+            <span>条下载发起记录</span>
             <small>{uniqueCount} 个软件</small>
           </span>
         </div>
@@ -185,8 +187,8 @@ export default function DownloadHistoryPage() {
       {records.length === 0 ? (
         <section className="history-empty state">
           <div className="empty-mark" aria-hidden="true">↓</div>
-          <h2>还没有下载记录</h2>
-          <p>从软件目录选择一个安装包，下载后会自动出现在这里。</p>
+          <h2>还没有下载发起记录</h2>
+          <p>从软件目录选择软件并点击下载后，会在这里留下本机记录。</p>
           <Link to="/" className="btn btn-cyan">浏览软件目录</Link>
         </section>
       ) : filteredRecords.length === 0 ? (
@@ -221,6 +223,12 @@ export default function DownloadHistoryPage() {
                         <span className={`history-platform history-platform-${item.platform}`}>
                           {platformLabel}
                         </span>
+                        <span
+                          className="history-status"
+                          title="记录在点击下载链接时创建；本站无法确认浏览器是否完成保存。"
+                        >
+                          已发起 · 未确认完成
+                        </span>
                         <span className="history-source">{item.source}</span>
                         <time
                           dateTime={new Date(item.downloadedAt).toISOString()}
@@ -241,10 +249,10 @@ export default function DownloadHistoryPage() {
                       <Link
                         className="history-open-btn"
                         to={downloadTo}
-                        aria-label={`重新下载 v${item.version}（${item.name}）`}
-                        title={`重新下载 ${item.name} v${item.version}（${platformLabel}）`}
+                        aria-label={`再次尝试下载 v${item.version}（${item.name}）`}
+                        title={`再次尝试下载 ${item.name} v${item.version}（${platformLabel}）`}
                       >
-                        重新下载 <span aria-hidden="true">→</span>
+                        再次尝试 <span aria-hidden="true">→</span>
                       </Link>
                     </div>
                   </article>

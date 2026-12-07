@@ -20,7 +20,7 @@ afterEach(() => {
 });
 
 describe('DownloadHistoryPage', () => {
-  it('重新下载链接保留上次的版本与平台', () => {
+  it('说明记录仅代表下载已发起，并保留再次尝试所需的版本与平台', () => {
     recordDownload({
       id: 'python-3.14.6',
       name: 'Python',
@@ -32,7 +32,9 @@ describe('DownloadHistoryPage', () => {
 
     renderPage();
 
-    const link = screen.getByRole('link', { name: /重新下载 v3\.13\.2/ });
+    expect(screen.getByText(/本站无法确认下载是否成功/)).toBeTruthy();
+    expect(screen.getByText('已发起 · 未确认完成')).toBeTruthy();
+    const link = screen.getByRole('link', { name: /再次尝试下载 v3\.13\.2/ });
     expect(link.getAttribute('href')).toBe('/software/python-3.14.6?version=3.13.2&platform=macos');
   });
 

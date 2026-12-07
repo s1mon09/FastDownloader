@@ -1,5 +1,6 @@
 import { useEffect, useCallback, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Link } from 'react-router-dom';
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent } from 'react';
 import type { SoftwareEntry, Platform, Architecture } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
@@ -417,6 +418,11 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
     const fileName = fileNameFromUrl(downloadUrl);
     return buildVerifyCommand(selectedPlatform, fileName);
   }, [checksum, software, selectedPlatform, activeArchitecture, displayVersion]);
+
+  const checksumToolUrl = useMemo(() => {
+    const params = new URLSearchParams({ software: software.id, platform: selectedPlatform });
+    return `/tools?${params.toString()}#checksum`;
+  }, [software.id, selectedPlatform]);
 
   // 过滤出有有效 URL 的源，推荐源已通过 MIRROR_SOURCES 顺序置顶
   // 平台/版本切换时重新计算；指定历史版本时无对应镜像规则的源会被过滤掉
@@ -1194,6 +1200,21 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
             </p>
           )}
         </details>
+
+        {checksum && (
+          <Link
+            className="dl-checksum-cta"
+            to={checksumToolUrl}
+            onClick={onClose}
+            title="自动带入软件与平台，并从目录填入官方校验值"
+          >
+            <span className="dl-checksum-cta-copy">
+              <strong>下载后校验文件</strong>
+              <small>选择本地文件，与官方 SHA-256 对比；文件不会上传</small>
+            </span>
+            <span className="dl-checksum-cta-arrow" aria-hidden="true">→</span>
+          </Link>
+        )}
 
         {/* 底部只保留轻量失效反馈入口，详细说明放到按钮提示里 */}
         <div className="dl-footer">

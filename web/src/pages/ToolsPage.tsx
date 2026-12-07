@@ -10,6 +10,7 @@ const TOOLS = [
   { id: 'textinsight', group: '文本与数据', label: '文本处理', desc: '统计 / 大小写 / 命名风格' },
   { id: 'timestamp', group: '文本与数据', label: '时间戳', desc: '时间互转与日期计算' },
   { id: 'hash', group: '开发工具', label: '哈希校验', desc: '文本与文件 SHA 摘要' },
+  { id: 'checksum', group: '开发工具', label: '文件校验', desc: '与软件官方 SHA-256 自动比对' },
   { id: 'password', group: '开发工具', label: '密码生成', desc: '高强度随机密码' },
   { id: 'jwt', group: '开发工具', label: 'JWT 解码', desc: '查看 header / payload' },
   { id: 'regex', group: '开发工具', label: '正则测试', desc: '匹配、高亮与分组' },
@@ -29,12 +30,13 @@ type ToolId = (typeof TOOLS)[number]['id'];
 
 /**
  * 面板加载器：懒加载与悬停预取共用同一份模块路径。
- * 打开工具箱只下载当前面板，避免把 20 个面板一次性打进首屏。
+ * 打开工具箱只下载当前面板，避免把 21 个面板一次性打进首屏。
  */
 const PANEL_LOADERS = {
   text: () => import('../components/tools/TextCryptoPanel'),
   encoding: () => import('../components/tools/EncodingPanel'),
   hash: () => import('../components/tools/HashPanel'),
+  checksum: () => import('../components/ChecksumVerifier'),
   json: () => import('../components/tools/JsonPanel'),
   diff: () => import('../components/tools/DiffPanel'),
   textinsight: () => import('../components/tools/TextInsightPanel'),
@@ -58,6 +60,7 @@ const PANEL_COMPONENTS = {
   text: lazy(PANEL_LOADERS.text),
   encoding: lazy(PANEL_LOADERS.encoding),
   hash: lazy(PANEL_LOADERS.hash),
+  checksum: lazy(PANEL_LOADERS.checksum),
   json: lazy(PANEL_LOADERS.json),
   diff: lazy(PANEL_LOADERS.diff),
   textinsight: lazy(PANEL_LOADERS.textinsight),

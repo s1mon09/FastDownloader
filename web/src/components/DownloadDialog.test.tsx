@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
 import { testMirrorLatency } from '../api';
 import { clearLatencyCache } from '../mirrorLatency';
@@ -231,6 +232,22 @@ describe('DownloadDialog user flows', () => {
     const linux = await screen.findByRole('radio', { name: /Linux/ });
     expect(linux.getAttribute('aria-checked')).toBe('true');
     expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('platform=linux');
+  });
+
+  it('links to local SHA-256 verification with the current software and platform', async () => {
+    localStorage.setItem('ms_platform_pref', 'windows');
+    localStorage.setItem('ms_architecture_pref', 'x64');
+    const checksummedSoftware = { ...software, sha256: 'a'.repeat(64) } as SoftwareEntry;
+
+    render(
+      <MemoryRouter>
+        <DownloadDialog software={checksummedSoftware} open onClose={() => {}} />
+      </MemoryRouter>,
+    );
+
+    const verifyLink = await screen.findByRole('link', { name: /下载后校验文件/ });
+    expect(verifyLink.getAttribute('href')).toBe('/tools?software=sample-tool&platform=windows#checksum');
+    expect(verifyLink.textContent).toContain('文件不会上传');
   });
 
   it('keeps an older re-download version even when it is outside the recent archive', async () => {

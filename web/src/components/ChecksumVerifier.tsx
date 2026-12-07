@@ -64,8 +64,15 @@ export default function ChecksumVerifier() {
   const [catalog, setCatalog] = useState<SoftwareEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('');
-  const [selectedId, setSelectedId] = useState('');
-  const [platform, setPlatform] = useState<Platform>(() => detectPlatform().platform);
+  const [selectedId, setSelectedId] = useState(
+    () => new URLSearchParams(window.location.search).get('software') ?? '',
+  );
+  const [platform, setPlatform] = useState<Platform>(() => {
+    const requested = new URLSearchParams(window.location.search).get('platform');
+    return PLATFORM_ORDER.includes(requested as Platform)
+      ? requested as Platform
+      : detectPlatform().platform;
+  });
   const [expected, setExpected] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [computed, setComputed] = useState('');

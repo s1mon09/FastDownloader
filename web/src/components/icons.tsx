@@ -247,6 +247,12 @@ const TOOL_ICONS: Record<string, ReactNode> = {
       <path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18" />
     </>
   ),
+  checksum: (
+    <>
+      <path d="M5 9h14M5 15h14M10 3 8 21M16 3l-2 18" />
+      <path d="m8 12.5 2.3 2.3 5.2-5.2" />
+    </>
+  ),
   password: (
     <>
       <circle cx="8" cy="12" r="4" />

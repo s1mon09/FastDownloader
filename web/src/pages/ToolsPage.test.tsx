@@ -1,8 +1,11 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import ToolsPage from './ToolsPage';
+
+vi.mock('../api', () => ({ getCatalog: vi.fn(async () => []) }));
+vi.mock('../catalogCache', () => ({ readCachedCatalog: () => null }));
 
 afterEach(() => {
   cleanup();
@@ -112,4 +115,16 @@ describe('在线工具页', () => {
     await user.click(screen.getByRole('tab', { name: /番茄钟/ }));
     expect(await screen.findByRole('progressbar', {}, { timeout: 5000 })).toBeTruthy();
   }, 30000);
+
+  it('可从 #checksum 深链直接打开官方文件校验工具', async () => {
+    window.history.replaceState(null, '', '/tools?software=sample-tool&platform=linux#checksum');
+    render(
+      <MemoryRouter initialEntries={['/tools?software=sample-tool&platform=linux#checksum']}>
+        <ToolsPage />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByRole('tab', { name: /文件校验/ }).getAttribute('aria-selected')).toBe('true');
+    expect(await screen.findByLabelText('选择要校验的文件', {}, { timeout: 5000 })).toBeTruthy();
+  }, 15000);
 });
