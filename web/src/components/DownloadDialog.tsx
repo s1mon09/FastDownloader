@@ -37,6 +37,7 @@ import {
 import type { DeviceArchitecture } from '../architecture';
 import { detectBrowserDeviceProfile } from '../deviceDetection';
 import CopyButton from './CopyButton';
+import DownloadReadinessCard from './DownloadReadinessCard';
 import DownloadInstallGuide from './DownloadInstallGuide';
 import { PlatformIcon } from './icons';
 import { softwareIconUrl } from '../softwareIcons';
@@ -995,6 +996,15 @@ export default function DownloadDialog({ software, open, onClose, initialVersion
             </div>
           </div>
         )}
+
+        <DownloadReadinessCard
+          platform={selectedPlatform}
+          platformChoiceRequired={platformChoiceRequired}
+          architecture={activeArchitecture}
+          architectureChoiceRequired={architectureChoiceRequired}
+          architectureNeedsReview={needsArchitectureFallback || needsUnverifiedArmNotice || needsUnverifiedArchitectureNotice}
+          checksumAvailable={Boolean(checksum)}
+        />
 
         {/* 主操作：普通用户只需点这一个按钮 */}
         {architectureChoiceRequired ? (

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
@@ -248,6 +248,21 @@ describe('DownloadDialog user flows', () => {
     const verifyLink = await screen.findByRole('link', { name: /下载后校验文件/ });
     expect(verifyLink.getAttribute('href')).toBe('/tools?software=sample-tool&platform=windows#checksum');
     expect(verifyLink.textContent).toContain('文件不会上传');
+    const readiness = screen.getByRole('group', { name: '下载安心检查' });
+    expect(within(readiness).getByText('SHA-256 可用')).toBeTruthy();
+    expect(within(readiness).getByText('下载后核对')).toBeTruthy();
+  });
+
+  it('summarizes the target package without claiming the file is already verified', async () => {
+    setLinuxArm64Profile();
+    render(<DownloadDialog software={software} open onClose={() => {}} />);
+
+    const readiness = screen.getByRole('group', { name: '下载安心检查' });
+    expect(within(readiness).getByText('Linux')).toBeTruthy();
+    expect(within(readiness).getByText('ARM64 · 64 位')).toBeTruthy();
+    expect(within(readiness).getByText('暂无官方 SHA-256')).toBeTruthy();
+    expect(within(readiness).getByText(/不代表文件已下载完成或通过校验/)).toBeTruthy();
+    expect(screen.queryByRole('link', { name: /下载后校验文件/ })).toBeNull();
   });
 
   it('keeps an older re-download version even when it is outside the recent archive', async () => {
