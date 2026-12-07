@@ -96,6 +96,33 @@ function buildSpec(origin: string) {
           },
         },
       },
+      '/api/home': {
+        get: {
+          tags: ['catalog'],
+          summary: '首页聚合数据（目录 + 统计 + 排行）',
+          description:
+            '一次返回首页首屏所需的软件目录、全站统计与下载排行，'
+            + '替代分别请求 /api/catalog、/api/stats、/api/stats/top/ranked。',
+          responses: {
+            200: {
+              description: '目录、统计与排行',
+              content: {
+                'application/json': {
+                  schema: {
+                    type: 'object',
+                    required: ['catalog', 'stats', 'topRanked'],
+                    properties: {
+                      catalog: { type: 'array', items: { $ref: '#/components/schemas/Software' } },
+                      stats: { type: 'object', description: '与 /api/stats 响应体一致' },
+                      topRanked: { type: 'object', description: '与 /api/stats/top/ranked 响应体一致' },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
       '/api/catalog': {
         get: {
           tags: ['catalog'],

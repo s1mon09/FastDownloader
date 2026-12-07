@@ -327,8 +327,45 @@ export interface RankedItem {
 }
 
 /** 获取下载量排行 Top 10（按下载次数降序） */
+let topRankedCache: { at: number; data: RankedItem[] } | null = null;
+
 export async function getTopRanked(): Promise<RankedItem[]> {
-  return request<{ data: RankedItem[] }>('/api/stats/top/ranked').then(r => r.data);
+  if (topRankedCache && Date.now() - topRankedCache.at < GLOBAL_STATS_TTL_MS) {
+    return topRankedCache.data;
+  }
+  const data = await request<{ data: RankedItem[] }>('/api/stats/top/ranked').then(r => r.data);
+  topRankedCache = { at: Date.now(), data };
+  return data;
+}
+
+/** 首屏聚合数据：一次请求拿到目录、统计与排行 */
+export interface HomeBootstrap {
+  catalog: SoftwareEntry[];
+  stats: GlobalStats;
+  topRanked: RankedItem[];
+}
+
+/**
+ * 首页首屏聚合请求。
+ *
+ * 合并前首页要依次打 /api/catalog、/api/stats、/api/stats/top/ranked 三个接口，
+ * 其中后两个在服务端读的是同一份统计 KV。合并后一次请求拿全，首屏少两次
+ * Worker 调用与一次重复 KV 读。
+ *
+ * 顺带把统计与排行写入模块缓存，页脚「作者的话」、状态栏后续调用
+ * getGlobalStats / getTopRanked 时直接命中，不再产生网络请求。
+ */
+export async function getHomeBootstrap(): Promise<HomeBootstrap> {
+  const body = await request<{
+    catalog: SoftwareEntry[];
+    stats: { data: GlobalStats };
+    topRanked: { data: RankedItem[] };
+  }>('/api/home');
+  const stats = body.stats.data;
+  const topRanked = body.topRanked.data;
+  globalStatsCache = { at: Date.now(), data: stats };
+  topRankedCache = { at: Date.now(), data: topRanked };
+  return { catalog: body.catalog, stats, topRanked };
 }
 
 // ===== 镜像延迟测试 =====

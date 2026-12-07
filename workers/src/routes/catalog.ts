@@ -67,7 +67,7 @@ async function fetchUpstream(url: string): Promise<SoftwareEntry[] | null> {
  *   3. UPSTREAM_API（若配置）
  *   4. 本地 catalog.json
  */
-async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
+export async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
   // 1. 优先使用同步后的目录（含官网最新版本号与多平台 URL）
   const synced = await getSyncedCatalog(env, localCatalog as SoftwareEntry[]);
   if (synced && synced.length > 0) {
@@ -109,7 +109,7 @@ async function getCatalog(env: Env): Promise<SoftwareEntry[]> {
  * `reportCount` 供前端展示上报次数。过期上报不再压住软件，便于自动恢复。
  * 用 hasOwnProperty 读取计数，避免 `__proto__` / `constructor` 等原型链键被误判。
  */
-async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<SoftwareEntry[]> {
+export async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<SoftwareEntry[]> {
   const reports = await getReportsForDisplay(env);
   const threshold = reportHideThreshold(env);
   return entries.map((e) => {
@@ -128,6 +128,26 @@ async function withReportStatus(env: Env, entries: SoftwareEntry[]): Promise<Sof
         Boolean(e.unavailable) || (rec.count >= threshold && isReportActive(env, rec)),
     };
   });
+}
+
+/**
+ * 列表响应裁剪。
+ *
+ * platformUrls / urlTemplates / versionSync / architectureUrls 只服务两处：
+ * 同步器（服务端内部）与下载弹窗（打开单个软件时）。列表接口一次性下发 248 条，
+ * 这四项合计约 156 KB，占整个响应的 55%，而卡片渲染完全不读。
+ *
+ * 因此列表只保留卡片字段，下载所需模板改由 `GET /api/catalog/:id` 按需提供
+ * （前端在打开弹窗时补齐，见 DownloadDialog）。同步器读取的是 KV/本地目录，
+ * 不经过本函数，不受影响。
+ */
+export function toListEntry(entry: SoftwareEntry): SoftwareEntry {
+  const trimmed: SoftwareEntry = { ...entry };
+  delete trimmed.platformUrls;
+  delete trimmed.urlTemplates;
+  delete trimmed.versionSync;
+  delete trimmed.architectureUrls;
+  return trimmed;
 }
 
 /**
@@ -163,7 +183,8 @@ catalog.get('/', async (c) => {
   }
 
   c.header('Cache-Control', CATALOG_CACHE_CONTROL);
-  return c.json(await withReportStatus(c.env, entries));
+  const withStatus = await withReportStatus(c.env, entries);
+  return c.json(withStatus.map(toListEntry));
 });
 
 /**

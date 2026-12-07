@@ -3,6 +3,7 @@ import { cors } from 'hono/cors';
 import type { Env } from './types';
 import { APP_VERSION } from './version';
 import catalogRoute from './routes/catalog';
+import homeRoute from './routes/home';
 import download from './routes/download';
 import ghproxy from './routes/ghproxy';
 import health from './routes/health';
@@ -33,6 +34,7 @@ import { isOriginAllowed, resolveAllowedOrigins } from './origins';
 /**
  * 路由总览：
  *   GET /api/health            健康检查
+ *   GET /api/home              首屏聚合（目录 + 统计 + 排行）
  *   GET /api/catalog           获取软件目录（?category= / ?q=）
  *   GET /api/catalog/:id       获取指定软件详情
  *   GET /api/stats             获取全局下载统计
@@ -120,6 +122,7 @@ app.use('*', async (c, next) => {
 
 // 路由挂载
 app.route('/api/catalog', catalogRoute);
+app.route('/api/home', homeRoute);
 app.route('/api/stats', stats);
 app.route('/api/report', report);
 app.route('/api/sync', syncRoute);

@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useMemo, useRef, lazy, Suspense } fro
 import { useNavigate } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
 import { CATEGORY_LABELS } from '../types';
-import { getCatalog, ApiError, getGlobalStats, getTopRanked, aiSearch } from '../api';
+import { getCatalog, getHomeBootstrap, ApiError, getGlobalStats, getTopRanked, aiSearch } from '../api';
 import type { RankedItem, AiSearchResponse } from '../api';
 import {
   clearPlatformPref,
@@ -426,36 +426,6 @@ export default function HomePage() {
         : HOME_DEFAULT_TITLE;
   }, [debouncedQuery, category]);
 
-  // 统计与排行不是首屏关键内容，等浏览器空闲后再请求，避免与目录争夺带宽。
-  useEffect(() => {
-    let cancelled = false;
-    let idleId: number | undefined;
-    let timeoutId: ReturnType<typeof setTimeout> | undefined;
-    const loadSecondary = () => {
-      if (cancelled) return;
-      getGlobalStats()
-        .then((data) => {
-          if (!cancelled) setGlobalStats(data);
-        })
-        .catch(() => {});
-      getTopRanked()
-        .then((data) => {
-          if (!cancelled) setTopRanked(data);
-        })
-        .catch(() => {});
-    };
-    if ('requestIdleCallback' in window) {
-      idleId = window.requestIdleCallback(loadSecondary, { timeout: 1200 });
-    } else {
-      timeoutId = setTimeout(loadSecondary, 0);
-    }
-    return () => {
-      cancelled = true;
-      if (idleId !== undefined) window.cancelIdleCallback(idleId);
-      if (timeoutId !== undefined) clearTimeout(timeoutId);
-    };
-  }, []);
-
   // 搜索建议列表（依赖 query 和 allItemsRef.current，但 ref 不触发重渲染）
   const [suggestionsVersion, setSuggestionsVersion] = useState(0);
   const suggestions = useMemo(() => {
@@ -515,10 +485,28 @@ export default function HomePage() {
     setError(null);
     const currentAllItems = allItemsRef.current;
 
-    getCatalog({
-      category: category || undefined,
-      q: debouncedQuery || undefined,
-    })
+    let request: Promise<SoftwareEntry[]>;
+    if (!category && !debouncedQuery) {
+      // 首屏标准路径：目录、统计、排行一次拿全，避免固定打三个接口、
+      // 并在服务端重复读取同一份统计 KV。
+      request = getHomeBootstrap().then((bundle) => {
+        if (!cancelled) {
+          setGlobalStats(bundle.stats);
+          setTopRanked(bundle.topRanked);
+        }
+        return bundle.catalog;
+      });
+    } else {
+      request = getCatalog({
+        category: category || undefined,
+        q: debouncedQuery || undefined,
+      });
+      // 带筛选进入时统计与排行不随目录返回，单独补拉；两个接口均有 60 秒
+      // 模块缓存，重复调用不会真正发请求。
+      void getGlobalStats().then((data) => { if (!cancelled) setGlobalStats(data); }).catch(() => {});
+      void getTopRanked().then((data) => { if (!cancelled) setTopRanked(data); }).catch(() => {});
+    }
+    request
       .then((data) => {
         if (cancelled) return;
         // 缓存全量数据到 ref（仅在不搜索时不筛选时缓存全量）

@@ -37,31 +37,29 @@ const catalog = catalogData as Array<{ id: string; name: string; hidden?: boolea
  */
 const HIDDEN_IDS = new Set(catalog.filter((e) => e.hidden).map((e) => e.id));
 
+/** 统计聚合结果（`stats:v2` 单 key 读取后的展示形态） */
+type StatsDisplay = Awaited<ReturnType<typeof getStatsForDisplay>>;
+
 /**
- * GET /api/stats — 获取全局下载统计
- *
- * 无数据时返回 lastUpdated: null，避免用当前时间戳误导调用方以为已有数据。
+ * 全局统计的响应体。
+ * 抽成纯函数供 `/api/stats` 与首屏聚合接口 `/api/home` 共用，
+ * 避免两者各自实现一遍而口径不一致。
  */
-stats.get('/', async (c) => {
-  const s = await getStatsForDisplay(c.env);
-  c.header('Cache-Control', STATS_CACHE_CONTROL);
-  return c.json({
+export function buildStatsPayload(s: StatsDisplay) {
+  return {
     data: {
       totalDownloads: s.totalDownloads ?? 0,
       uniqueSoftware: Object.keys(s.software ?? {}).filter((id) => !HIDDEN_IDS.has(id)).length,
       lastUpdated: s.lastUpdated ?? null,
     },
-  });
-});
+  };
+}
 
 /**
- * GET /api/stats/top/ranked — 获取下载量排行
- *
- * 统计已聚合在单 key 中，一次 KV 读即可获得全部软件计数。
- * 路由注册顺序：放在 `/:id` 之前，避免参数路由意外捕获 "top"。
+ * 下载量排行（Top 10）的响应体。
+ * 与 buildStatsPayload 共用同一次 KV 读取结果。
  */
-stats.get('/top/ranked', async (c) => {
-  const s = await getStatsForDisplay(c.env);
+export function buildTopRankedPayload(s: StatsDisplay) {
   const entries = catalog
     .filter((item) => !item.hidden)
     .map((item) => {
@@ -77,12 +75,34 @@ stats.get('/top/ranked', async (c) => {
   // 按下载量降序排列
   entries.sort((a, b) => b.downloads - a.downloads);
 
-  c.header('Cache-Control', STATS_CACHE_CONTROL);
-  // 返回前 10
-  return c.json({
+  return {
     data: entries.slice(0, 10),
     total: entries.length,
-  });
+  };
+}
+
+/**
+ * GET /api/stats — 获取全局下载统计
+ *
+ * 无数据时返回 lastUpdated: null，避免用当前时间戳误导调用方以为已有数据。
+ */
+stats.get('/', async (c) => {
+  const s = await getStatsForDisplay(c.env);
+  c.header('Cache-Control', STATS_CACHE_CONTROL);
+  return c.json(buildStatsPayload(s));
+});
+
+/**
+ * GET /api/stats/top/ranked — 获取下载量排行
+ *
+ * 统计已聚合在单 key 中，一次 KV 读即可获得全部软件计数。
+ * 路由注册顺序：放在 `/:id` 之前，避免参数路由意外捕获 "top"。
+ */
+stats.get('/top/ranked', async (c) => {
+  const s = await getStatsForDisplay(c.env);
+  c.header('Cache-Control', STATS_CACHE_CONTROL);
+  // 返回前 10
+  return c.json(buildTopRankedPayload(s));
 });
 
 /**

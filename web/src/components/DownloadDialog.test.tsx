@@ -15,10 +15,13 @@ vi.mock('../api', () => ({
     homepage: 'https://example.test',
   })),
   getDownloadUrl: (id: string) => `https://api.example.test/download/${encodeURIComponent(id)}`,
+  // 列表接口不再下发下载模板，弹窗会按需取详情；测试的 fixture 已自带完整模板，
+  // 这两个接口正常不会被调用，保留 mock 避免 mock 模块缺导出时报错。
+  getCachedSoftwareById: vi.fn(() => null),
+  getSoftwareById: vi.fn(async () => null as never),
   reportFailure: vi.fn(async () => ({ count: 1, hidden: false, duplicate: false })),
   testMirrorLatency: vi.fn(async () => 42),
-  getSourceHealth: vi.fn(async () => ({
-    id: 'sample-tool',
+  getSourceHealth: vi.fn(async () => ({    id: 'sample-tool',
     platform: 'linux',
     architecture: 'arm64',
     version: '2.0.0',

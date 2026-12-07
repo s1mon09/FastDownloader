@@ -6,7 +6,7 @@ import type { SoftwareEntry, Platform, Architecture } from '../types';
 import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
 import { MIRROR_SOURCES, getMirrorUrl, supportsVersionedDownload, resolveDownloadUrl } from '../mirrors';
 import type { MirrorSource } from '../mirrors';
-import { ApiError, getSoftwareVersions, reportFailure, testMirrorLatency, getSourceHealth } from '../api';
+import { ApiError, getSoftwareVersions, reportFailure, testMirrorLatency, getSourceHealth, getSoftwareById, getCachedSoftwareById } from '../api';
 import type { VersionInfo, SourceHealthResponse } from '../api';
 import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
 import { recordDownload } from '../downloads';
@@ -96,7 +96,41 @@ function handleRadioGroupKeyDown(event: ReactKeyboardEvent<HTMLButtonElement>): 
   radios[nextIndex].click();
 }
 
-export default function DownloadDialog({ software, open, onClose, initialVersion, initialPlatform }: DownloadDialogProps) {
+export default function DownloadDialog({ software: softwareProp, open, onClose, initialVersion, initialPlatform }: DownloadDialogProps) {
+  /**
+   * 列表接口只下发卡片字段，`platformUrls` / `architectureUrls` 等下载模板
+   * 由 `GET /api/catalog/:id` 按需提供。这里先取详情缓存（卡片 hover 时已预取，
+   * 通常同步命中），未命中再补一次请求；补全前下载源会退化为原站直链。
+   */
+  const [detail, setDetail] = useState<SoftwareEntry | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    // 详情页或测试直接传入完整条目时无需再请求
+    if (softwareProp.platformUrls || softwareProp.architectureUrls) {
+      setDetail(softwareProp);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const cached = getCachedSoftwareById(softwareProp.id);
+        if (cached) {
+          if (!cancelled) setDetail(cached);
+          return;
+        }
+        const full = await getSoftwareById(softwareProp.id);
+        if (!cancelled) setDetail(full);
+      } catch {
+        /* 补全失败时继续使用列表字段，下载源退化为原站直链 */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, softwareProp]);
+
+  // 下载模板齐全的条目：详情 > 列表字段
+  const software = detail ?? softwareProp;
   const dialogRef = useRef<HTMLDivElement>(null);
   // 弹窗内容滚动容器：重新打开时回到顶部，避免上次滚到底部后看不到主操作
   const bodyRef = useRef<HTMLDivElement>(null);
