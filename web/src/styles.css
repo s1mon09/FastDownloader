@@ -599,7 +599,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .card-foot { display: flex; gap: 6px; padding: 10px 13px 12px; border-top: 1px solid var(--line); }
 .card-foot .btn { min-height: 34px; padding: 0 12px; border-radius: var(--radius-sm); font-size: var(--fs-xs); }
 .card-foot .btn:hover { transform: none; }
-.card-foot .btn-primary { box-shadow: none; }
+/* 卡片只有一个主操作；详情降级为文字链接，避免两张等重按钮把卡片压满 */
+.card-foot .btn-ghost { padding: 0 10px; border-color: transparent; background: transparent; color: var(--text-muted); }
+.card-foot .btn-ghost:hover { border-color: var(--line); background: var(--bg-raised); color: var(--text-main); }
 .card-unsupported { border-style: dashed; }
 .card-unsupported .card-monogram { filter: grayscale(0.7); }
 .card-unsupported .card-icon img { filter: grayscale(0.7); opacity: 0.82; }

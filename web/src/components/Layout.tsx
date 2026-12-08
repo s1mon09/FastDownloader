@@ -343,8 +343,8 @@ export default function Layout() {
               </svg>
             </span>
             <span className="brand-copy">
-              <strong>FastDownloader</strong>
-              <small>镜像下载加速平台</small>
+              <strong>镜像下载加速站</strong>
+              <small>MIRROR_STATION</small>
             </span>
           </Link>
           <button
@@ -424,7 +424,7 @@ export default function Layout() {
 
             <Link to="/" className="mobile-brand" aria-label="返回首页">
               <span className="brand-mark" aria-hidden="true">{'>'}_</span>
-              <strong>FastDownloader</strong>
+              <strong>MIRROR_STATION</strong>
             </Link>
 
             {/* 搜索是全站主操作，放在左侧随手可点，右侧只留给全局状态 */}
@@ -560,8 +560,8 @@ export default function Layout() {
           <div className="footer-brand">
             <span className="brand-mark" aria-hidden="true">{'>'}_</span>
             <div>
-              <strong>FastDownloader</strong>
-              <span>官方原版 · 国内镜像 · 免费加速</span>
+              <strong>MIRROR_STATION</strong>
+              <span>镜像下载加速站 · 官方原版 · 免费加速</span>
             </div>
           </div>
           <span className="footer-backend">backend: <b>{getBackendHost()}</b></span>

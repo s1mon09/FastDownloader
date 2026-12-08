@@ -319,11 +319,6 @@ function SoftwareCardInner({
         <div className="card-meta">
           <span><span className="k">{isWebTool ? '使用方式' : '包体积'}</span><span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span></span>
           <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
-          {hasChecksum && (
-            <span className="card-meta-sha" title="目录提供了至少一个平台的官方 SHA-256 校验和">
-              <span className="k">校验</span><span className="v">SHA256 ✓</span>
-            </span>
-          )}
         </div>
       </div>
 
