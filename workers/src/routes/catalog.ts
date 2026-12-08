@@ -7,6 +7,7 @@ import { getSyncedCatalog, getSyncedSoftware, normalizeVersion, getSyncFailures 
 import { buildVersionEvidence } from '../versionEvidence';
 import { getReportsForDisplay, reportHideThreshold, isReportActive } from '../reportStore';
 import { isGitHubLimited, noteGitHubResponse } from '../githubLimit';
+import { createWeakEtag, matchesEtag } from '../httpCache';
 
 /**
  * 目录路由
@@ -151,6 +152,29 @@ export function toListEntry(entry: SoftwareEntry): SoftwareEntry {
 }
 
 /**
+ * 列表内容签名：只取会影响卡片展示与交互的字段。
+ *
+ * ETag 用它推导，避免为 120 KB 的响应体做一次完整序列化哈希；
+ * 描述文案这类不改变版本的事实变更不参与签名，可以让 304 命中得更久。
+ */
+export function listSignature(entries: SoftwareEntry[]): string {
+  return entries
+    .map((e) => [
+      e.id,
+      e.version,
+      e.syncType ?? '',
+      e.lastSyncedAt ?? '',
+      e.reportCount ?? 0,
+      e.unavailable ? 1 : 0,
+      e.size,
+      e.sha256 ?? '',
+      e.platforms.join('/'),
+      e.category,
+    ].join(':'))
+    .join('|');
+}
+
+/**
  * GET /api/catalog
  *
  * 查询参数：
@@ -182,9 +206,18 @@ catalog.get('/', async (c) => {
     entries = indexed.map((x) => x.e);
   }
 
-  c.header('Cache-Control', CATALOG_CACHE_CONTROL);
   const withStatus = await withReportStatus(c.env, entries);
-  return c.json(withStatus.map(toListEntry));
+  const list = withStatus.map(toListEntry);
+
+  // 协商缓存：目录 5 分钟后浏览器会回源校验，内容未变时只回 304（约 200 字节），
+  // 不必重新下载 120+ KB 的 JSON。ETag 只用影响列表展示的字段生成，
+  // 描述文本微调之类的同版本变更不影响命中。
+  const etag = createWeakEtag([category ?? null, q ?? null, listSignature(list)]);
+  c.header('Cache-Control', CATALOG_CACHE_CONTROL);
+  c.header('ETag', etag);
+  if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
+
+  return c.json(list);
 });
 
 /**

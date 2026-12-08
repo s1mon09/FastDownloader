@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import type { Env } from '../types';
-import { getCatalog, withReportStatus, toListEntry } from './catalog';
+import { getCatalog, withReportStatus, toListEntry, listSignature } from './catalog';
 import { getStatsForDisplay } from '../statsStore';
 import { buildStatsPayload, buildTopRankedPayload } from './stats';
+import { createWeakEtag, matchesEtag } from '../httpCache';
 
 /**
  * 首屏聚合接口
@@ -38,9 +39,20 @@ home.get('/', async (c) => {
     getStatsForDisplay(c.env),
   ]);
 
+  const list = withStatus.map(toListEntry);
+  // 与 /api/catalog 同一套协商缓存语义：目录或下载量未变时回 304，
+  // 回访用户不必重下 130 KB 聚合体。
+  const etag = createWeakEtag([
+    listSignature(list),
+    stats.totalDownloads ?? 0,
+    stats.lastUpdated ?? null,
+  ]);
   c.header('Cache-Control', HOME_CACHE_CONTROL);
+  c.header('ETag', etag);
+  if (matchesEtag(c.req.header('If-None-Match'), etag)) return c.body(null, 304);
+
   return c.json({
-    catalog: withStatus.map(toListEntry),
+    catalog: list,
     stats: buildStatsPayload(stats),
     topRanked: buildTopRankedPayload(stats),
   });

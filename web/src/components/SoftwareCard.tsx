@@ -1,4 +1,4 @@
-import { useState, useEffect, memo, lazy, Suspense } from 'react';
+import { useState, useEffect, useRef, memo, lazy, Suspense } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
@@ -106,6 +106,12 @@ function SoftwareCardInner({
   const [favorited, setFavorited] = useState(() => isFavorite(software.id));
   // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
   const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
+  // 详情预取的延时句柄：鼠标快速划过卡片时不该触发预取
+  const detailPrefetchTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (detailPrefetchTimer.current !== null) window.clearTimeout(detailPrefetchTimer.current);
+  }, []);
 
   useEffect(() => {
     const refresh = () => setFavorited(isFavorite(software.id));
@@ -144,7 +150,20 @@ function SoftwareCardInner({
 
   const preloadDetail = () => {
     preloadDetailPage();
-    void prefetchSoftwareById(software.id);
+    // 鼠标快速划过列表时不必为每张卡都拉一次详情（约 2 KB）：
+    // 停留 120ms 以上才认为用户对这张卡有兴趣，一次滑动浏览因此能省掉十几次请求。
+    if (detailPrefetchTimer.current !== null) return;
+    detailPrefetchTimer.current = window.setTimeout(() => {
+      detailPrefetchTimer.current = null;
+      void prefetchSoftwareById(software.id);
+    }, 120);
+  };
+
+  const cancelPreloadDetail = () => {
+    if (detailPrefetchTimer.current !== null) {
+      window.clearTimeout(detailPrefetchTimer.current);
+      detailPrefetchTimer.current = null;
+    }
   };
 
   // 切换收藏
@@ -218,6 +237,7 @@ function SoftwareCardInner({
                 to={`/software/${encodeURIComponent(software.id)}`}
                 onMouseEnter={preloadDetail}
                 onFocus={preloadDetail}
+                onMouseLeave={cancelPreloadDetail}
                 dangerouslySetInnerHTML={{ __html: nameHtml }}
               />
             ) : (
@@ -225,6 +245,7 @@ function SoftwareCardInner({
                 to={`/software/${encodeURIComponent(software.id)}`}
                 onMouseEnter={preloadDetail}
                 onFocus={preloadDetail}
+                onMouseLeave={cancelPreloadDetail}
               >
                 {software.name}
               </Link>
@@ -329,6 +350,7 @@ function SoftwareCardInner({
             to={`/software/${encodeURIComponent(software.id)}`}
             onMouseEnter={preloadDetail}
             onFocus={preloadDetail}
+            onMouseLeave={cancelPreloadDetail}
             title={`进入详情页选择 ${software.members?.length} 个版本下载`}
           >
             <span className="arrow">{'\u2193'}</span> 选择版本下载
@@ -352,6 +374,7 @@ function SoftwareCardInner({
           to={`/software/${encodeURIComponent(software.id)}`}
           onMouseEnter={preloadDetail}
           onFocus={preloadDetail}
+          onMouseLeave={cancelPreloadDetail}
           title="查看详情"
         >
           详情
