@@ -478,8 +478,50 @@ export interface StatusSummaryResponse {
  * 首页与状态页统一使用的状态快照，避免多个组件分别请求 health/sync/mirror/report。
  * compact 模式只返回汇总数字，用于首页这类不需要逐镜像样本与事件流的场景。
  */
-export async function getStatusSummary(options: { compact?: boolean } = {}): Promise<StatusSummaryResponse> {
-  return request<StatusSummaryResponse>(options.compact ? '/api/status-summary?compact=1' : '/api/status-summary');
+/**
+ * 状态摘要的请求去重与短缓存。
+ *
+ * 首页同时挂载了「同步异常提示条」和页面底部的「运行状态中心」，两者各自请求
+ * 同一份 compact 摘要；此前浏览器缓存来不及生效（两个请求几乎同时发出），
+ * 每次进首页会真的打两次 `/api/status-summary`。
+ *
+ * 这里做两件事：
+ *   1. in-flight 合并——同一时刻只允许一个请求在途，后来的调用复用同一个 Promise；
+ *   2. 30 秒结果缓存——与服务端 `max-age=30` 对齐，切回首页/重新挂载不再回源。
+ *
+ * `force` 供状态面板的「刷新」按钮绕过缓存。
+ */
+const STATUS_SUMMARY_TTL_MS = 30_000;
+let statusSummaryCache: { key: string; at: number; data: StatusSummaryResponse } | null = null;
+let statusSummaryInFlight: { key: string; promise: Promise<StatusSummaryResponse> } | null = null;
+
+export async function getStatusSummary(
+  options: { compact?: boolean; force?: boolean } = {},
+): Promise<StatusSummaryResponse> {
+  const path = options.compact ? '/api/status-summary?compact=1' : '/api/status-summary';
+  const key = String(Boolean(options.compact));
+
+  if (!options.force) {
+    if (statusSummaryCache && statusSummaryCache.key === key
+      && Date.now() - statusSummaryCache.at < STATUS_SUMMARY_TTL_MS) {
+      return statusSummaryCache.data;
+    }
+    if (statusSummaryInFlight && statusSummaryInFlight.key === key) {
+      return statusSummaryInFlight.promise;
+    }
+  }
+
+  const promise = request<StatusSummaryResponse>(path)
+    .then((data) => {
+      statusSummaryCache = { key, at: Date.now(), data };
+      return data;
+    })
+    .finally(() => {
+      if (statusSummaryInFlight?.promise === promise) statusSummaryInFlight = null;
+    });
+
+  statusSummaryInFlight = { key, promise };
+  return promise;
 }
 
 /**

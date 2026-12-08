@@ -282,10 +282,16 @@ export default function SoftwareDetailPage() {
   useEffect(() => {
     if (!software) return;
     let cancelled = false;
-    const cachedRelated = (readCachedCatalog() ?? [])
+    const cachedAll = readCachedCatalog() ?? [];
+    const cachedRelated = cachedAll
       .filter((entry) => entry.category === software.category && entry.id !== software.id)
       .slice(0, 6);
-    if (cachedRelated.length > 0) setRelated(cachedRelated);
+    if (cachedRelated.length > 0) {
+      setRelated(cachedRelated);
+      // 首页刚拉过全量目录时，同分类的推荐完全可以从本地缓存算出来。
+      // 只有缓存缺失（直接打开详情页/深链进入/停留超过 5 分钟）才回源，      // 避免详情页为了 6 张相关卡片再拉一次整个分类列表。
+      return () => { cancelled = true; };
+    }
     getCatalog({ category: software.category })
       .then((list) => {
         if (cancelled) return;

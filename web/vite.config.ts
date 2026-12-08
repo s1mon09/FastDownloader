@@ -84,7 +84,9 @@ export default defineConfig(({ mode }) => {
         // 运行时缓存 API 请求
         runtimeCaching: [
           {
-            urlPattern: /\/api\/(catalog|mirror-test|mirror-health)/,
+            // home 为首屏聚合接口（目录 + 统计 + 排行），status-summary 供同步告警条使用；
+            // 两者都是首页渲染必需数据，离线时缺了会只剩空壳页面。
+            urlPattern: /\/api\/(home|catalog|status-summary|mirror-test|mirror-health)/,
             handler: 'NetworkFirst',
             options: {
               cacheName: 'offline-data-pack',

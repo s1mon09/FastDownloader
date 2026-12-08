@@ -79,10 +79,12 @@ export default function StatusDashboard() {
   const [refreshedAt, setRefreshedAt] = useState<number | null>(null);
   const online = useOfflineReady();
 
-  const refresh = useCallback(async () => {
+  // force=true 仅用于手动刷新：其余场景复用 api 层的 30 秒缓存与在途请求，
+  // 避免与页面顶部的同步告警条各打一次同样的接口。
+  const refresh = useCallback(async (force = false) => {
     setRefreshing(true);
     try {
-      setSummary(await getStatusSummary({ compact: true }));
+      setSummary(await getStatusSummary({ compact: true, force }));
       setLoadState('ready');
       setRefreshedAt(Date.now());
     } catch {
@@ -193,7 +195,7 @@ export default function StatusDashboard() {
           <button
             type="button"
             className="status-dashboard-refresh"
-            onClick={() => void refresh()}
+            onClick={() => void refresh(true)}
             disabled={refreshing}
             aria-label="刷新运行状态"
           >
