@@ -32,19 +32,29 @@ npm --prefix workers install
 npm --prefix web install
 
 # 2. 启动后端（http://localhost:8787）
+#    该脚本已默认把 http://localhost:5173 与 :4173 加入 CORS 白名单
 npm run dev:worker
 
 # 3. 另开一个终端启动前端（http://localhost:5173）
 npm run dev:web
 ```
 
-前端开发服务器会把 `/api` 与 `/download` 代理到 `http://localhost:8787`，因此本地无需处理跨域。
+前端默认直连 `http://localhost:8787`（见 `web/src/api.ts` 的 `API_BASE`），
+跨域由后端的 `ALLOWED_ORIGINS` 放行，因此 `npm run dev:worker` 已经内置了本地白名单。
+若需要其他来源（例如手机同网段访问），用环境变量覆盖：
+
+```powershell
+npm --prefix workers run dev -- --var ALLOWED_ORIGINS:http://localhost:5173,http://192.168.1.10:5173
+```
+
+需要完全按 `wrangler.toml` 的原始配置启动（不放行任何本地来源）时用 `npm run dev:worker:strict`。
 
 ## 根目录脚本
 
 | 命令 | 说明 |
 | --- | --- |
-| `npm run dev:worker` | 启动后端本地开发服务器（wrangler dev） |
+| `npm run dev:worker` | 启动后端本地开发服务器（wrangler dev），默认放行本地前端来源 |
+| `npm run dev:worker:strict` | 同上，但不注入 `ALLOWED_ORIGINS`，按 `wrangler.toml` 原样启动 |
 | `npm run dev:web` | 启动前端 Vite 开发服务器 |
 | `npm run build:web` | 前端类型检查 + 生产构建 |
 | `npm run deploy:worker` | 部署后端到 Cloudflare Workers |

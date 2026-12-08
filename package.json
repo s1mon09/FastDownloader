@@ -5,7 +5,8 @@
   "type": "module",
   "description": "镜像下载加速平台 monorepo：Cloudflare Workers 后端 (workers/) + React Web 前端 (web/)",
   "scripts": {
-    "dev:worker": "npm --prefix workers run dev",
+    "dev:worker": "npm --prefix workers run dev -- --var ALLOWED_ORIGINS:http://localhost:5173,http://localhost:4173",
+    "dev:worker:strict": "npm --prefix workers run dev",
     "dev:web": "npm --prefix web run dev",
     "build:web": "npm --prefix web run build",
     "deploy:worker": "npm --prefix workers run deploy",

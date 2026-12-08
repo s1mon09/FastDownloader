@@ -146,6 +146,22 @@ async function fetchWithTimeout(url: string, init?: RequestInit): Promise<ApiRes
   }
 }
 
+/**
+ * 把 HTTP 状态码翻译成用户能看懂的提示。
+ *
+ * 直接展示 `500 Internal Server Error` 这类协议文案，普通用户只会觉得「坏了」，
+ * 却不知道该等一下还是该重试；服务端返回了可读 message 时仍以服务端为准
+ * （它更具体，例如「软件不存在: python-x」）。
+ */
+function friendlyHttpMessage(status: number, statusText: string): string {
+  if (status >= 500) return `服务器暂时不可用（${status}），请稍后重试。`;
+  if (status === 404) return '请求的内容不存在或已下线。';
+  if (status === 403) return '没有权限访问该内容。';
+  if (status === 429) return '请求过于频繁，请稍后重试。';
+  if (status >= 400) return `请求无法完成（${status} ${statusText}）。`;
+  return `请求失败：${status} ${statusText}`;
+}
+
 /** 统一的 JSON 请求方法，处理错误与解析 */
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   let response: ApiResponseSnapshot;
@@ -170,11 +186,12 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     let code = `http_${response.status}`;
-    let message = `请求失败：${response.status} ${response.statusText}`;
+    let message = friendlyHttpMessage(response.status, response.statusText);
     const body = parseBody();
     if (body && typeof body === 'object') {
       const detail = body as { message?: unknown; error?: unknown };
-      if (typeof detail.message === 'string') message = detail.message;
+      // 服务端给了具体文案就用服务端的，否则保留按状态码生成的友好提示
+      if (typeof detail.message === 'string' && detail.message.trim()) message = detail.message;
       if (typeof detail.error === 'string') code = detail.error;
     }
     throw new ApiError(message, response.status, code);

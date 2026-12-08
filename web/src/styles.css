@@ -1651,3 +1651,24 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .tools-content-group { display: none; }
   .tools-content-copy p { display: none; }
 }
+
+/* ---------- 触摸目标 ----------
+   手机端次要入口（页脚分类、面包屑、版本来源、侧栏链接）的视觉行高只有 18~23px，
+   低于 WCAG 2.5.8 的 24px 最小目标，指按容易点偏。
+   这里用垂直 padding 扩大命中区、等量负 margin 抵消占位，排版与视觉保持不变；
+   只对 coarse pointer（触摸设备）生效，桌面鼠标点击体验不受影响。 */
+@media (pointer: coarse) {
+  .footer-cats a,
+  .crumbs a,
+  .breadcrumb a,
+  .sidebar-footer a,
+  .author-link,
+  .author-sign summary,
+  .sha-hint a,
+  .ve-source a,
+  .version-footer-hint a,
+  .v.link a {
+    padding-block: 6px;
+    margin-block: -6px;
+  }
+}
