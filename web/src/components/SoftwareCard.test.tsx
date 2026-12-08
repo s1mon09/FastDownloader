@@ -26,17 +26,19 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe('SoftwareCard time labels', () => {
-  it('shows both the upstream release date and the catalog sync date', () => {
+describe('SoftwareCard 时间信息', () => {
+  it('把发行时间与同步时间收进版本号提示，不再各占一行', () => {
     render(
       <MemoryRouter>
         <SoftwareCard software={software} currentPlatform="windows" />
       </MemoryRouter>,
     );
 
-    expect(screen.getByTitle('官方发布时间：2026-10-17')).toBeTruthy();
-    expect(screen.getByTitle('本站目录自动同步时间：2026-11-29T09:52:42.542Z')).toBeTruthy();
-    expect(screen.getByText('官方更新')).toBeTruthy();
-    expect(screen.getByText('本站同步')).toBeTruthy();
+    const title = screen.getByText('v2.0.0').getAttribute('title') ?? '';
+    expect(title).toContain('官方发布于');
+    expect(title).toContain('本站同步于');
+
+    expect(screen.queryByText('官方更新')).toBeNull();
+    expect(screen.queryByText('本站同步')).toBeNull();
   });
 });

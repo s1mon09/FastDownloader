@@ -171,9 +171,9 @@ export default function ToolsPage() {
   return (
     <>
       <div className="page-head">
-        <div className="page-eyebrow">OFFLINE TOOLKIT</div>
+        <div className="page-eyebrow">离线工具</div>
         <h1 className="page-title">
-          在线工具<span className="accent">箱</span>
+          在线工具箱
         </h1>
         <p className="page-sub">
           加解密、编码、哈希、开发者工具、二维码、图片压缩与音乐解锁，全部在浏览器本地运行：

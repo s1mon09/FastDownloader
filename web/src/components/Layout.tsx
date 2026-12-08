@@ -149,15 +149,6 @@ const NAV_ITEMS = [
   { to: '/tools', label: '在线工具', icon: 'tools' as const },
 ];
 
-const PAGE_LABELS: Record<string, string> = {
-  '/': '软件目录',
-  '/updates': '最近更新',
-  '/downloads': '历史下载',
-  '/github': 'GitHub 加速',
-  '/status': '镜像状态',
-  '/tools': '在线工具',
-};
-
 /**
  * 页面布局组件
  *
@@ -166,7 +157,6 @@ const PAGE_LABELS: Record<string, string> = {
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
-  const routePath = location.pathname.replace(/\/+$/, '') || '/';
   const [showTop, setShowTop] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const helpPanelRef = useRef<HTMLDivElement>(null);
@@ -437,26 +427,23 @@ export default function Layout() {
               <strong>FastDownloader</strong>
             </Link>
 
-            <div className="topbar-context">
-              <span className="topbar-context-label">当前页面</span>
-              <strong>{location.pathname.startsWith('/software/') ? '软件详情' : location.pathname.startsWith('/category/') ? '分类目录' : PAGE_LABELS[routePath] ?? 'FastDownloader'}</strong>
-            </div>
+            {/* 搜索是全站主操作，放在左侧随手可点，右侧只留给全局状态 */}
+            <button
+              className="cmd-trigger"
+              onClick={() => setPaletteOpen(true)}
+              title="搜索软件 / 快速跳转 (Ctrl+K)"
+              aria-label="打开命令面板"
+            >
+              <span className="cmd-trigger-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
+                </svg>
+              </span>
+              <span className="cmd-trigger-label">搜索软件或页面</span>
+              <kbd>Ctrl</kbd><kbd>K</kbd>
+            </button>
 
             <div className="topbar-status">
-              <button
-                className="cmd-trigger"
-                onClick={() => setPaletteOpen(true)}
-                title="搜索软件 / 快速跳转 (Ctrl+K)"
-                aria-label="打开命令面板"
-              >
-                <span className="cmd-trigger-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                    <circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" />
-                  </svg>
-                </span>
-                <span className="cmd-trigger-label">搜索软件或页面</span>
-                <kbd>Ctrl</kbd><kbd>K</kbd>
-              </button>
               <button
                 ref={helpTriggerRef}
                 className="kbd-hint-btn"

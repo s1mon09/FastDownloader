@@ -51,7 +51,8 @@ export default function HomeCategorySidebar({ groups, category, onSelect }: Home
                   </span>
                   <span className="cat-nav-label">{group.label}</span>
                 </span>
-                <span className="cat-nav-count">{group.count}</span>
+                {/* 「全部」的数量就是结果条里的总数，此处不重复 */}
+                {group.key ? <span className="cat-nav-count">{group.count}</span> : null}
               </span>
               {group.desc && <span className="cat-nav-desc">{group.desc}</span>}
             </button>

@@ -184,7 +184,7 @@ export default function StatusDashboard() {
     <section id="service-status" className={`status-dashboard status-level-${status} ${hasProblem ? 'has-warning' : ''}`} aria-label="运行状态中心">
       <div className="status-dashboard-head">
         <div>
-          <span className="status-dashboard-eyebrow">SERVICE STATUS</span>
+          <span className="status-dashboard-eyebrow">运行状态</span>
           <h2 className="status-dashboard-title">运行状态中心</h2>
           <p className="status-dashboard-sub">{summary?.impact ?? '正在汇总服务、镜像和数据状态…'}</p>
         </div>
@@ -238,7 +238,7 @@ export default function StatusDashboard() {
         <div className="status-more-body">
       <div className={`sync-board sync-board-${syncLevel}`}>
         <div className="sync-board-main">
-          <span className="sync-board-eyebrow">VERSION SYNC</span>
+          <span className="sync-board-eyebrow">版本同步</span>
           <div className="sync-board-status">
             <span className={`status-level-dot status-dot-${syncLevel}`} aria-hidden="true" />
             <h3>{syncTitle}</h3>

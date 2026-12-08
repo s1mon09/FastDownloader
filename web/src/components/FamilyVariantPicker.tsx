@@ -39,7 +39,7 @@ export default function FamilyVariantPicker({
   return (
     <section className="panel reveal family-picker" aria-label="选择版本">
       <div className="panel-head">
-        <span className="label">select_version</span>
+        <span className="label">选择版本</span>
         <span className="panel-head-hint">{members.length} 个版本</span>
       </div>
       <div className="panel-body">

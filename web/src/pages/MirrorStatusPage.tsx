@@ -411,9 +411,9 @@ export default function MirrorStatusPage() {
       </div>
 
       <div className="page-head reveal" style={{ animationDelay: '60ms' }}>
-        <div className="page-eyebrow">STATUS // 镜像状态</div>
+        <div className="page-eyebrow">运行状态</div>
         <h1 className="page-title">
-          镜像可用性<span className="accent">看板</span>
+          镜像可用性看板
           <span className="cursor" aria-hidden="true" />
         </h1>
         <p className="page-sub">

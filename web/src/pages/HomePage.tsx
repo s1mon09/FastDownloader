@@ -26,7 +26,6 @@ import type { DeviceArchitecture } from '../architecture';
 import { detectBrowserDeviceProfile } from '../deviceDetection';
 import { ErrorState, EmptyState, LoadingState, TopRanking } from '../components/home/HomeStates';
 import HomeCategorySidebar from '../components/home/HomeCategorySidebar';
-import HomeCategoryShortcuts from '../components/home/HomeCategoryShortcuts';
 import { CategoryIcon, PlatformIcon } from '../components/icons';
 import HomePersonalActivity from '../components/home/HomePersonalActivity';
 import HomeQuickActions from '../components/home/HomeQuickActions';
@@ -45,7 +44,6 @@ const BatchDownloadQueue = lazy(() => import('../components/BatchDownloadQueue')
 // 运行状态在首屏之外：拆成独立 chunk，并在接近视口时才挂载与请求
 const StatusDashboard = lazy(() => import('../components/StatusDashboard'));
 import SyncAlertBar from '../components/SyncAlertBar';
-import { APP_VERSION } from '../components/Layout';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import { getRecentViews, clearRecentViews } from '../recent';
 import type { RecentItem } from '../recent';
@@ -918,13 +916,8 @@ export default function HomePage() {
       <div className="hero-block">
         <div className="hero-primary">
         <section className="hero">
-          <div className="hero-eyebrow"><span className="live-dot" aria-hidden="true" /> MIRROR_STATION {APP_VERSION}</div>
-          <h1 className="hero-title">
-            镜像下载<span className="accent">加速站</span>
-          </h1>
-          <p className="hero-sub">
-            搜索软件，自动匹配系统与芯片，并从多个下载源中选择可用线路。
-          </p>
+          <h1 className="hero-title">镜像下载<span className="accent">加速站</span></h1>
+          <p className="hero-sub">搜索软件，自动匹配系统与芯片，从多个下载源里挑一条能用的线路。</p>
         </section>
 
         <div className="search-wrap search-hero">
@@ -1092,9 +1085,6 @@ export default function HomePage() {
           </div>
         )}
 
-        {!query && (
-          <HomeCategoryShortcuts groups={sidebarGroups} category={category} onSelect={setCategory} />
-        )}
         </div>
 
         <div className="hero-secondary">
@@ -1106,16 +1096,15 @@ export default function HomePage() {
             aria-controls="home-device-panel"
             onClick={() => setDevicePanelOpen((open) => !open)}
           >
-            <span className="home-device-mark" aria-hidden="true">⌘</span>
             <span className="home-device-summary-copy">
-              <strong>设备适配</strong>
+              <strong>适配</strong>
               <span>
                 {currentPlatformKnown ? PLATFORM_LABELS_FULL[currentPlatform] : '请选择系统'}
                 {' · '}
-                {currentArchitectureKnown ? architectureLabel(currentArchitecture, currentPlatform) : '芯片待确认'}
+                {currentArchitectureKnown ? currentArchitecture : '芯片待确认'}
               </span>
             </span>
-            <span className="home-device-summary-action">{devicePanelOpen ? '收起设置' : '修改设备'} <span aria-hidden="true">⌄</span></span>
+            <span className="home-device-summary-action">{devicePanelOpen ? '收起' : '修改'} <span aria-hidden="true">⌄</span></span>
           </button>
           <div id="home-device-panel" className="home-device-panel" hidden={!devicePanelOpen}>
             <DeviceProfilePanel
@@ -1133,18 +1122,7 @@ export default function HomePage() {
         </section>
 
         <HomeQuickActions
-          platformLabel={PLATFORM_LABELS_FULL[currentPlatform]}
-          platformKnown={currentPlatformKnown}
-          onlyMyPlatform={onlyMyPlatform}
-          onlyVerified={onlyVerified}
-          selectMode={selectMode}
           canDiscover={items.length > 0}
-          onTogglePlatform={() => {
-            if (currentPlatformKnown) setOnlyMyPlatform((value) => !value);
-            else setDevicePanelOpen(true);
-          }}
-          onToggleVerified={() => setOnlyVerified((value) => !value)}
-          onToggleBatch={handleToggleSelectMode}
           onDiscover={handleDiscoverSoftware}
         />
         </div>
@@ -1166,22 +1144,12 @@ export default function HomePage() {
 
       <div className="home-catalog-heading">
         <div className="home-catalog-heading-main">
-          <span className="home-catalog-heading-icon" aria-hidden="true">
-            <CategoryIcon category="" size={18} />
-          </span>
           <div>
             <h2 ref={catalogHeadingRef} tabIndex={-1}>软件目录</h2>
-            <p>按类别筛选，或直接搜索；可批量下载、查看校验信息和可用来源。</p>
+            <p>按分类浏览，或直接搜索。</p>
           </div>
         </div>
         <div className="home-catalog-side">
-          <span className="home-catalog-count">
-            {items.length > 0
-              ? visibleItems.length !== items.length
-                ? `筛选后 ${visibleItems.length} / 共 ${items.length} 款`
-                : `${items.length} 款软件`
-              : '正在加载目录…'}
-          </span>
           <a
             className="request-software-link"
             href="https://github.com/s1mon09/FastDownloader/issues/new?template=software-request.yml"
@@ -1203,7 +1171,7 @@ export default function HomePage() {
             <div className="results-bar">
               <div className="results-count">
                 <span>
-                  扫描到 <b style={{ color: 'var(--neon-cyan)' }}>{visibleItems.length}</b> 个结果
+                  <b>{visibleItems.length}</b> 款软件
                 </span>
                 {onlyMyPlatform && currentPlatformKnown && items.length !== visibleItems.length && (
                   <span className="filtered-note">

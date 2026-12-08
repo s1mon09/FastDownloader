@@ -135,9 +135,9 @@ export default function DownloadHistoryPage() {
   return (
     <div className="download-history-page">
       <header className="page-head download-history-head">
-        <span className="page-eyebrow">LOCAL ACTIVITY</span>
+        <span className="page-eyebrow">本地记录</span>
         <div className="download-history-heading">
-          <h1 className="page-title">历史<span className="accent">下载</span></h1>
+          <h1 className="page-title">历史下载</h1>
           <span className="download-history-badge">仅保存在本机</span>
         </div>
         <p className="page-sub">

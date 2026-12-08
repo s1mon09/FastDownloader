@@ -16,9 +16,9 @@ const ToolsPage = lazy(() => import('./pages/ToolsPage'));
 function PageSkeleton() {
   return (
     <div className="page-head">
-      <div className="page-eyebrow">LOADING...</div>
+      <div className="page-eyebrow">加载中</div>
       <h1 className="page-title">
-        加载中<span className="accent">...</span>
+        加载中…
         <span className="cursor" aria-hidden="true" />
       </h1>
     </div>

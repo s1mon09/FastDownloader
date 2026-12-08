@@ -559,7 +559,7 @@ export default function SoftwareDetailPage() {
       {/* 软件信息卡 */}
       <section className="panel reveal detail-header-panel" style={{ ...catStyle, animationDelay: '60ms' }}>
         <div className="panel-head">
-          <span className="label">software_info</span>
+          <span className="label">软件信息</span>
         </div>
         <div className="panel-body detail-header">
           <h1 className="detail-title">
@@ -636,7 +636,7 @@ export default function SoftwareDetailPage() {
         aria-label={isWebTool ? '在线使用入口' : '下载与镜像源'}
       >
         <div className="panel-head">
-          <span className="label">{isWebTool ? 'use_online' : 'download_and_mirrors'}</span>
+          <span className="label">{isWebTool ? '在线使用' : '下载与镜像源'}</span>
           <span className="panel-head-hint">{isWebTool ? '免安装 · 浏览器打开' : `${mirrorCount} 个镜像源`}</span>
         </div>
         <div className="panel-body">

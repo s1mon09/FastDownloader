@@ -115,9 +115,9 @@ export default function GithubPage() {
       </div>
 
       <div className="page-head reveal" style={{ animationDelay: '60ms' }}>
-        <div className="page-eyebrow">GITHUB // 加速</div>
+        <div className="page-eyebrow">GitHub 加速</div>
         <h1 className="page-title">
-          GitHub <span className="accent">加速</span>
+          GitHub 加速
           <span className="cursor" aria-hidden="true" />
         </h1>
         <p className="page-sub">

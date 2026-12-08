@@ -167,9 +167,9 @@ export default function UpdatesPage() {
   return (
     <>
       <div className="page-head reveal">
-        <div className="page-eyebrow">RELEASE_FEED</div>
+        <div className="page-eyebrow">更新记录</div>
         <h1 className="page-title">
-          最近更新<span className="accent">版本动态</span>
+          最近更新
         </h1>
         <p className="page-sub">
           按官方发布时间倒序汇总软件版本；没有官方时间时回退到本站同步时间，人工维护条目会单独标注。

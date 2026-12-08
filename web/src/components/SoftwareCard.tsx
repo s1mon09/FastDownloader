@@ -10,7 +10,6 @@ import { getDownloadedVersion, hasNewerVersion } from '../downloads';
 import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import { architectureLabel, recommendPackageArchitecture, supportsDeviceArchitecture } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
-import { softwareSlug } from '../../../shared/constants';
 import { prefetchSoftwareById } from '../api';
 import { softwareIconUrl } from '../softwareIcons';
 import { CategoryIcon, PlatformIcon } from './icons';
@@ -86,9 +85,8 @@ function SoftwareCardInner({
     ? formatFileSize(software.size)
     : '以所选安装包为准';
   const hasChecksum = Boolean(software.sha256 || Object.values(software.checksums ?? {}).some(Boolean));
-  // 发行时间是上游版本更新日期，最后同步时间是目录自动抓取时间，两者含义不同需分别展示
+  // 发行时间只作为版本号的补充提示，不再单独占一行元信息
   const releaseLabel = formatReleaseDate(software.releaseDate);
-  const syncLabel = formatReleaseDate(software.lastSyncedAt);
 
   // 家族父条目（多版本合一）：无自身下载地址，需进入详情页选择具体版本
   const isFamily = Boolean(software.family && software.members?.length);
@@ -205,7 +203,6 @@ function SoftwareCardInner({
             <CategoryIcon category={software.category} size={13} />
             {CATEGORY_LABELS[software.category] ?? software.category}
           </span>
-          <span className="fname" title={isWebTool ? `${software.id} · 在线工具` : `${software.id} · 当前版本 ${software.version}`}>{softwareSlug(software.id)}</span>
         </span>
         {selectable && !isWebTool && (
           <input
@@ -251,7 +248,14 @@ function SoftwareCardInner({
               </Link>
             )}
           </h3>
-          <span className="card-version">{isWebTool ? '在线' : `v${software.version}`}</span>
+          <span
+            className="card-version"
+            title={isWebTool
+              ? '在线工具：无需安装，浏览器打开即用'
+              : `当前版本 v${software.version}${releaseLabel ? ` · 官方发布于 ${releaseLabel}` : ''}${software.lastSyncedAt ? ` · 本站同步于 ${software.lastSyncedAt}` : ''}`}
+          >
+            {isWebTool ? '在线' : `v${software.version}`}
+          </span>
         </div>
 
         <p className="card-desc" title={software.description}>{software.description}</p>
@@ -314,20 +318,10 @@ function SoftwareCardInner({
 
         <div className="card-meta">
           <span><span className="k">{isWebTool ? '使用方式' : '包体积'}</span><span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span></span>
-          {!isWebTool && hasChecksum && (
-            <span title="目录提供了至少一个平台的官方 SHA-256 校验和">
-              <span className="k">校验</span><span className="v">SHA256 ✓</span>
-            </span>
-          )}
           <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
-          {releaseLabel && software.releaseDate && (
-            <span title={`官方发布时间：${software.releaseDate}`}>
-              <span className="k">官方更新</span><span className="v">{releaseLabel}</span>
-            </span>
-          )}
-          {syncLabel && software.lastSyncedAt && (
-            <span title={`本站目录自动同步时间：${software.lastSyncedAt}`}>
-              <span className="k">本站同步</span><span className="v">{syncLabel}</span>
+          {hasChecksum && (
+            <span className="card-meta-sha" title="目录提供了至少一个平台的官方 SHA-256 校验和">
+              <span className="k">校验</span><span className="v">SHA256 ✓</span>
             </span>
           )}
         </div>

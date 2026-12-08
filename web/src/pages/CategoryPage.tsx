@@ -112,11 +112,10 @@ export default function CategoryPage() {
           <span className="page-eyebrow-icon" aria-hidden="true">
             <CategoryIcon category={meta.key} size={14} />
           </span>
-          CATEGORY // {meta.key.toUpperCase()}
+          分类目录
         </div>
         <h1 className="page-title">
           {meta.label}
-          <span className="accent">{meta.key === 'web' ? '.online' : '.download'}</span>
         </h1>
         <p className="page-sub">
           {meta.desc}
