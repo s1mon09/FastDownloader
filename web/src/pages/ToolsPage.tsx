@@ -171,7 +171,6 @@ export default function ToolsPage() {
   return (
     <>
       <div className="page-head">
-        <div className="page-eyebrow">离线工具</div>
         <h1 className="page-title">
           在线工具箱
         </h1>

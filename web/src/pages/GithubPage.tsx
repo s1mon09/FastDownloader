@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import type { GhParsed } from '../gh';
 import { GH_PROXY_PREFIXES, parseGithubUrl, platformProxyUrl, withGhPrefix } from '../gh';
 import CopyButton from '../components/CopyButton';
-import Explainer, { StepsStrip } from '../components/Explainer';
+import Explainer from '../components/Explainer';
 
 /** 示例地址，点击即填入输入框 */
 const EXAMPLES: { label: string; url: string }[] = [
@@ -107,29 +107,12 @@ export default function GithubPage() {
 
   return (
     <>
-      <div className="reveal">
-        <Explainer variant="info" title="为什么要给 GitHub 加速？" noMargin>
-          GitHub 的 Release 资产与 raw 文件服务器在海外，国内直连经常只有几十 KB/s 甚至超时。
-          把地址交给加速线路中转后，通常能显著提速，并且支持<b>断点续传</b>。
-        </Explainer>
-      </div>
-
-      <div className="page-head reveal" style={{ animationDelay: '60ms' }}>
-        <div className="page-eyebrow">GitHub 加速</div>
-        <h1 className="page-title">
-          GitHub 加速
-          <span className="cursor" aria-hidden="true" />
-        </h1>
+      <div className="page-head reveal">
+        <h1 className="page-title">GitHub 加速</h1>
         <p className="page-sub">
-          粘贴任意 GitHub 地址，自动识别 Release 资产 / raw 文件 / 源码归档 / 仓库，生成国内加速直链与 git clone 命令。
+          粘贴任意 GitHub 地址，自动识别 Release 资产 / raw 文件 / 源码归档 / 仓库，生成加速直链与 git clone 命令。
+          海外直连通常只有几十 KB/s，经中转后可显著提速，并支持<b>断点续传</b>。
         </p>
-        <StepsStrip
-          steps={[
-            { n: 1, label: '粘贴 GitHub 地址' },
-            { n: 2, label: '自动识别类型' },
-            { n: 3, label: '复制加速链接' },
-          ]}
-        />
       </div>
 
       {/* 输入区 */}

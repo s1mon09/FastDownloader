@@ -167,7 +167,6 @@ export default function UpdatesPage() {
   return (
     <>
       <div className="page-head reveal">
-        <div className="page-eyebrow">更新记录</div>
         <h1 className="page-title">
           最近更新
         </h1>

@@ -16,7 +16,7 @@ import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } f
 import { DEVICE_PROFILE_CHANGE_EVENT } from '../architecture';
 import CopyButton from '../components/CopyButton';
 import LoadingQuips from '../components/LoadingQuips';
-import Explainer, { StepsStrip } from '../components/Explainer';
+import Explainer from '../components/Explainer';
 import FamilyVariantPicker from '../components/FamilyVariantPicker';
 import VersionHistory from '../components/VersionHistory';
 import OneLineInstall from '../components/OneLineInstall';
@@ -517,25 +517,7 @@ export default function SoftwareDetailPage() {
         </div>
       )}
 
-      {/* 步骤指引条：在线工具没有下载与校验环节，改为「打开即用」三步 */}
-      {isWebTool ? (
-        <StepsStrip
-          steps={[
-            { n: 1, label: '查看工具说明' },
-            { n: 2, label: '打开官方网站' },
-            { n: 3, label: '在浏览器中使用' },
-          ]}
-        />
-      ) : (
-        <StepsStrip
-          steps={[
-            { n: 1, label: '查看软件信息' },
-            { n: 2, label: '点下载按钮选源' },
-            { n: 3, label: '开始下载' },
-            { n: 4, label: '校验文件完整性' },
-          ]}
-        />
-      )}
+
 
       {usingFallback && (
         <div className="detail-unavailable-notice" role="status">
@@ -668,13 +650,11 @@ export default function SoftwareDetailPage() {
           </div>
           {isWebTool ? (
             <Explainer variant="info" noMargin>
-              这是在线工具，点击下方按钮会在新标签页打开官方网站。上传与处理行为由该站点负责，请先确认其隐私政策；
-              敏感文件建议改用本地软件处理。
+              在线工具，点击下方按钮会在新标签页打开官方网站；上传与处理由该站点负责，敏感文件建议改用本地软件。
             </Explainer>
           ) : (
             <Explainer variant="info" noMargin>
-              点击「下载」会打开下载弹窗，主按钮由本平台镜像加速（服务端自动在官方源与国内镜像间挑选可用源）。
-              需要换源时可展开「下载失败？换个下载源」，部分软件还提供华为云、南京大学等国内镜像直链。
+              点击「下载」打开镜像选择弹窗，主按钮由本平台自动挑选可用源；下载失败可在弹窗内换源。
             </Explainer>
           )}
           {/* 新版本提醒：上次下载版本低于当前目录版本时提示，并复用下方弹窗提供下载入口 */}

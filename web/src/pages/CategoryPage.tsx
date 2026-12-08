@@ -132,22 +132,22 @@ export default function CategoryPage() {
       </div>
 
       {/* 分类切换：让从搜索进入分类页的用户不必返回首页即可换类浏览 */}
-      <nav className="hero-categories category-switcher" aria-label="切换软件分类">
-        <span className="hero-categories-label">其他分类</span>
-        {CATEGORY_META.filter((item) => item.key).map((item) => (
-          <Link
-            key={item.key}
-            to={`/category/${item.key}/`}
-            className={`hero-category-chip${item.key === meta.key ? ' active' : ''}`}
-            aria-current={item.key === meta.key ? 'page' : undefined}
-            title={item.desc}
-          >
-            <span className="hero-category-icon" aria-hidden="true">
-              <CategoryIcon category={item.key} size={15} />
-            </span>
-            <span>{item.label}</span>
-          </Link>
-        ))}
+      <nav className="category-switcher" aria-label="切换软件分类">
+        <span className="category-switcher-label">分类</span>
+        <ul className="category-switcher-list">
+          {CATEGORY_META.filter((item) => item.key).map((item) => (
+            <li key={item.key}>
+              <Link
+                to={`/category/${item.key}/`}
+                className="category-switcher-link"
+                aria-current={item.key === meta.key ? 'page' : undefined}
+                title={item.desc}
+              >
+                {item.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
       </nav>
 
       {state === 'loading' && (

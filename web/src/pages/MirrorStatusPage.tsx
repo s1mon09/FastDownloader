@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { getMirrorTargets, getMirrorHealth, getFailureReports, getSyncStatus, testMirrorLatency, ApiError } from '../api';
 import type { MirrorTarget, MirrorHealthSummary, FailureReportEntry, SyncStatusResponse } from '../api';
 import { formatReleaseDate } from '../utils';
-import Explainer from '../components/Explainer';
 import CopyButton from '../components/CopyButton';
 
 /* ---------- 镜像清单 sessionStorage 缓存 ---------- */
@@ -403,21 +402,12 @@ export default function MirrorStatusPage() {
 
   return (
     <>
-      <div className="reveal">
-        <Explainer variant="info" title="从你的网络实测最快镜像" noMargin>
-          每个镜像站只探测一次，<b>绿色代表又快又稳</b>，红色代表当前不可达。
-          首次请点「开始测速」，之后访问会自动测速。
-        </Explainer>
-      </div>
-
-      <div className="page-head reveal" style={{ animationDelay: '60ms' }}>
+      <div className="page-head reveal">
         <div className="page-eyebrow">运行状态</div>
-        <h1 className="page-title">
-          镜像可用性看板
-          <span className="cursor" aria-hidden="true" />
-        </h1>
+        <h1 className="page-title">镜像可用性看板</h1>
         <p className="page-sub">
-          汇总所有国内镜像源，从你的网络实时测速，帮你挑出最快的源。
+          汇总所有国内镜像源，从你的网络实时测速，帮你挑出最快的源。每个镜像只探测一次，
+          <b>绿色代表又快又稳</b>，红色代表当前不可达；首次请点「开始测速」，之后访问会自动测速。
         </p>
       </div>
 

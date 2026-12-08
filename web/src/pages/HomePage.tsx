@@ -916,7 +916,7 @@ export default function HomePage() {
       <div className="hero-block">
         <div className="hero-primary">
         <section className="hero">
-          <h1 className="hero-title">镜像下载<span className="accent">加速站</span></h1>
+          <h1 className="hero-title">镜像下载加速站</h1>
           <p className="hero-sub">搜索软件，自动匹配系统与芯片，从多个下载源里挑一条能用的线路。</p>
         </section>
 
