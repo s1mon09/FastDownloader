@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { CATEGORY_META } from '../../../shared/constants';
 import { getCatalog } from '../api';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
@@ -18,6 +18,8 @@ const SITE_ORIGIN = 'https://kodao.site';
  */
 export default function CategoryPage() {
   const { key = '' } = useParams<{ key: string }>();
+  const navigate = useNavigate();
+  const [keyword, setKeyword] = useState('');
   const meta = CATEGORY_META.find((item) => item.key && item.key === key);
   const [items, setItems] = useState<SoftwareEntry[]>([]);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -115,10 +117,27 @@ export default function CategoryPage() {
           {items.length > 0 ? ` · 共 ${items.length} 款` : ''}
         </p>
         <div className="category-actions">
-          <Link className="btn btn-ghost" to={`/?category=${meta.key}`}>
-            在首页筛选与搜索
-          </Link>
-          <a className="btn btn-ghost" href={requestUrl} target="_blank" rel="noreferrer">
+          {/* 分类页原先只有一个「去首页搜索」的按钮：想看别的软件得先跳走再输入。
+              这里直接给搜索框，回车后带 ?q= 回到首页结果页。 */}
+          <form
+            className="category-search"
+            role="search"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const value = keyword.trim();
+              navigate(value ? `/?q=${encodeURIComponent(value)}` : '/');
+            }}
+          >
+            <input
+              type="search"
+              className="category-search-input"
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="搜索其他软件，如 python、微信"
+              aria-label="搜索软件"
+            />
+          </form>
+          <a className="category-request-link" href={requestUrl} target="_blank" rel="noreferrer">
             申请收录
           </a>
         </div>
@@ -181,11 +200,7 @@ export default function CategoryPage() {
               <SoftwareCard key={software.id} software={software} />
             ))}
           </div>
-          <div className="grid-more">
-            <Link className="btn" to={`/?category=${meta.key}`}>
-              在首页继续筛选 / 搜索
-            </Link>
-          </div>
+
         </>
       )}
 

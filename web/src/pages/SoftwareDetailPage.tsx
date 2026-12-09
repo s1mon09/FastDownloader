@@ -610,10 +610,6 @@ export default function SoftwareDetailPage() {
         style={catStyle}
         aria-label={isWebTool ? '在线使用入口' : '下载与镜像源'}
       >
-        <div className="panel-head">
-          <span className="label">{isWebTool ? '在线使用' : '下载与镜像源'}</span>
-          <span className="panel-head-hint">{isWebTool ? '免安装 · 浏览器打开' : `${mirrorCount} 个镜像源`}</span>
-        </div>
         <div className="panel-body">
           {!isWebTool && software.unavailable && (
             <div className="detail-unavailable-notice" role="note">
@@ -633,23 +629,26 @@ export default function SoftwareDetailPage() {
           )}
           {/* 意图对齐标题：明确本页提供「<软件名> 下载」，既是可见正文（利于 SEO），
               也让搜索引擎来客一眼确认落地页与「xxx下载」查询相符 */}
+          {/* 标题只留一份：区块头原先还有一条「下载与镜像源」，和这里的 H2 说的是同一件事。
+              镜像源数量是本页最有用的信息，放到标题右侧一行读完。 */}
           <div className="dl-intent">
-            <h2 className="dl-intent-title">{isWebTool ? `使用 ${software.name}` : `下载 ${software.name}`}</h2>
+            <div className="dl-intent-row">
+              <h2 className="dl-intent-title">{isWebTool ? `使用 ${software.name}` : `下载 ${software.name}`}</h2>
+              <span className="dl-intent-hint">
+                {isWebTool ? '免安装 · 浏览器打开' : `${mirrorCount} 个镜像源`}
+              </span>
+            </div>
             <p className="dl-intent-sub">
               {isWebTool
-                ? `${software.name} 在线工具 · 无需下载安装 · 浏览器打开即用 · 免费`
-                : `${software.name} ${software.version} 官方原版 · 国内镜像加速，免费下载`}
+                ? '无需下载安装，浏览器打开即用，免费'
+                : '官方原版安装包 · 自动从可用镜像里挑一条能用的线路'}
             </p>
           </div>
           {isWebTool ? (
             <Explainer variant="info" noMargin>
               在线工具，点击下方按钮会在新标签页打开官方网站；上传与处理由该站点负责，敏感文件建议改用本地软件。
             </Explainer>
-          ) : (
-            <Explainer variant="info" noMargin>
-              点击「下载」打开镜像选择弹窗，主按钮由本平台自动挑选可用源；下载失败可在弹窗内换源。
-            </Explainer>
-          )}
+          ) : null}
           {/* 新版本提醒：上次下载版本低于当前目录版本时提示，并复用下方弹窗提供下载入口 */}
           {!isWebTool && hasUpdate && downloadedVersion && (
             <Explainer variant="warn" noMargin>

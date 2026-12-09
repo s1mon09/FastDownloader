@@ -5,45 +5,53 @@ import { CATEGORY_META } from '../../../../shared/constants';
 import { CategoryIcon } from '../icons';
 import LoadingQuips from '../LoadingQuips';
 
-/** 热门下载排行 — 展示下载量 Top 5（仅统计有下载记录的软件） */
+/** 万级数字压缩成「1.2 万」，排行里不必显示精确个位 */
+function formatCount(n: number): string {
+  if (n >= 10000) return `${(n / 10000).toFixed(1).replace(/\.0$/, '')} 万`;
+  return n.toLocaleString('zh-CN');
+}
+
+/**
+ * 首屏热门榜
+ *
+ * 放在搜索右侧，和 FossHub / winget 的做法一致：首屏除了「搜索」还要有一条
+ * 「不知道该搜什么」的路径。原先这块在页面最底部，几乎没人滚到，等于白做。
+ */
 export function TopRanking({
   items,
   stats,
 }: {
   items: RankedItem[];
-  /** 全站下载统计，与排行同源，合并显示避免页面上多出一块孤立数字 */
+  /** 全站下载统计，与排行同源，标题右侧显示累计次数 */
   stats?: { totalDownloads: number; uniqueSoftware: number; lastUpdated: string | null } | null;
 }) {
   const ranked = items.filter((item) => item.downloads > 0).slice(0, 5);
   if (ranked.length === 0) return null;
 
   return (
-    <section className="recent-section rank-section reveal" aria-label="热门下载排行">
-      <div className="recent-head">
-        <span className="recent-title rank-title">{'\u2666'} 热门下载</span>
-        <span className="rank-hint">
-          {stats
-            ? `累计 ${stats.totalDownloads.toLocaleString()} 次 · ${stats.uniqueSoftware} 款软件`
-            : '按下载量实时排序'}
-        </span>
+    <aside className="hero-rank" aria-label="热门下载排行">
+      <div className="hero-rank-head">
+        <span className="hero-rank-title">热门下载</span>
+        {stats && <span className="hero-rank-total">累计 {formatCount(stats.totalDownloads)} 次</span>}
       </div>
-      <div className="recent-chips">
+      <ol className="hero-rank-list">
         {ranked.map((item, index) => (
-          <Link
-            key={item.id}
-            to={`/software/${encodeURIComponent(item.id)}`}
-            className="recent-chip rank-chip"
-            title={`${item.name} · ${item.downloads} 次下载`}
-          >
-            <span className={`rank-badge${index < 3 ? ` rank-${index + 1}` : ''}`} aria-hidden="true">
-              {String(index + 1).padStart(2, '0')}
-            </span>
-            <span className="recent-chip-name">{item.name}</span>
-            <span className="recent-chip-time">{item.downloads} 次</span>
-          </Link>
+          <li key={item.id}>
+            <Link
+              to={`/software/${encodeURIComponent(item.id)}`}
+              title={`${item.name} · ${item.downloads} 次下载`}
+            >
+              <span className={`hero-rank-no${index < 3 ? ' is-top' : ''}`}>{index + 1}</span>
+              <span className="hero-rank-name">{item.name}</span>
+              <span className="hero-rank-count">{formatCount(item.downloads)}</span>
+            </Link>
+          </li>
         ))}
-      </div>
-    </section>
+      </ol>
+      <Link className="hero-rank-foot" to="/updates">
+        全部更新动态<span aria-hidden="true">→</span>
+      </Link>
+    </aside>
   );
 }
 

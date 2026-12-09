@@ -199,7 +199,7 @@ function SoftwareCardInner({
           <span className="card-monogram" aria-hidden="true">{software.name.trim().slice(0, 1).toUpperCase()}</span>
         )}
         <div className="card-title">
-          <h3 className="card-name">
+          <h3 className="card-name" title={software.name}>
             {nameHtml ? (
               <Link
                 to={`/software/${encodeURIComponent(software.id)}`}

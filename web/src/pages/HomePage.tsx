@@ -1085,7 +1085,6 @@ export default function HomePage() {
           </div>
         )}
 
-        </div>
 
         <div className="hero-secondary">
         <section className="home-device-disclosure" aria-label="设备适配设置">
@@ -1126,6 +1125,9 @@ export default function HomePage() {
           onDiscover={handleDiscoverSoftware}
         />
         </div>
+        </div>
+
+        {!query && !category && <TopRanking items={topRanked} stats={globalStats} />}
       </div>
 
       {/* 搜索结果计数（屏幕阅读器实时播报） */}
@@ -1235,8 +1237,8 @@ export default function HomePage() {
                   {!currentPlatformKnown
                     ? platformSource === 'unsupported' ? '检测到移动设备（请选择桌面系统）' : '请先确认操作系统'
                     : currentArchitectureKnown
-                      ? `只看适配项（${PLATFORM_LABELS_FULL[currentPlatform]} · ${currentArchitecture}）`
-                    : `只看 ${PLATFORM_LABELS_FULL[currentPlatform]} 可用项（芯片未识别）`}
+                      ? `只看本机 · ${PLATFORM_LABELS_FULL[currentPlatform]} ${currentArchitecture}`
+                    : `只看 ${PLATFORM_LABELS_FULL[currentPlatform]} 可用项`}
                 </button>
                 <button
                   type="button"
@@ -1246,7 +1248,7 @@ export default function HomePage() {
                   title="只显示目录中有官方 SHA-256 校验和的软件"
                 >
                   <CategoryIcon category="security" size={13} />
-                  {onlyVerified ? '已校验优先' : '只看已校验'}
+                  {'只看已校验'}
                 </button>
                 {items.length > 1 && (
                   <label className="sort-control">
@@ -1336,8 +1338,6 @@ export default function HomePage() {
       </div>
 
       {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
-      {!query && !category && <TopRanking items={topRanked} stats={globalStats} />}
-
       <div className="home-status-wrap reveal" ref={statusSectionRef}>
         {statusVisible ? (
           <Suspense fallback={<div className="status-dashboard-placeholder" aria-hidden="true" />}>

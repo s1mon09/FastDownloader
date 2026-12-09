@@ -157,14 +157,16 @@ export default defineConfig(({ mode }) => {
   ],
   server: {
     port: 5173,
-    // 开发环境下将 /api 与 /download 代理到后端，避免跨域问题
+    // 开发环境下将 /api 与 /download 代理到后端，避免跨域问题。
+    // VITE_PROXY_TARGET 可以指向线上 API（如 https://api.kodao.site），
+    // 这样不改任何代码就能在本地对真实数据调 UI。
     proxy: {
       '/api': {
-        target: 'http://localhost:8787',
+        target: env.VITE_PROXY_TARGET || 'http://localhost:8787',
         changeOrigin: true,
       },
       '^/download(?:/|$)': {
-        target: 'http://localhost:8787',
+        target: env.VITE_PROXY_TARGET || 'http://localhost:8787',
         changeOrigin: true,
       },
     },
