@@ -317,26 +317,16 @@ export default function UpdatesPage() {
                             <span className="updates-new-badge">收藏有新版本</span>
                           )}
                           <span className="updates-source">{source}</span>
-                          {entry.relativeLabel && (
-                            <span className="updates-relative-head">{entry.relativeLabel}</span>
+                          {/* 官方发布日期紧跟在来源后：它和右侧「2 小时前」是两个不同的时间，
+                              分开摆在两行会让人误以为是重复信息 */}
+                          {entry.isRelease && entry.software.releaseDate && (
+                            <time className="updates-src-date" dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
                           )}
-                        </div>
-                        <p className="updates-desc">{entry.software.description}</p>
-                        <div className="updates-item-foot">
-                          <span className="updates-date">
-                            {entry.isRelease ? (
-                              <time dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
-                            ) : entry.isManual ? (
-                              <span>版本由项目目录维护</span>
-                            ) : entry.software.lastSyncedAt ? (
-                              <time dateTime={entry.software.lastSyncedAt}>{entry.syncLabel}</time>
-                            ) : (
-                              <span>时间未知</span>
-                            )}
-                            {syncBehind && <span className="updates-sync">本站目录待同步</span>}
-                          </span>
+                          {syncBehind && <span className="updates-sync">待同步</span>}
+                          <span className="updates-relative-head">{entry.relativeLabel}</span>
                           <span className="updates-size">{formatFileSize(entry.software.size)}</span>
                         </div>
+                        <p className="updates-desc">{entry.software.description}</p>
                       </Link>
                     </li>
                   );

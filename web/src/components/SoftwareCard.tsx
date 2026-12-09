@@ -307,18 +307,13 @@ function SoftwareCardInner({
               未验证
             </span>
           )}
-        </div>
-
-        <div className="card-meta">
-          {/* 只有当卡片确实对应一个具体安装包时才显示体积：
-              其余情况「以所选安装包为准」是每张卡都一样的废话，占位置却没有信息 */}
+          {/* 体积是选包时的实用信息，但不足以独占一行：并入标签行右侧，
+              厂商等背景信息留给详情页，卡片只保留「能不能装、多大」 */}
           {(isWebTool || cardSizeLabel !== '以所选安装包为准') && (
-            <span>
-              <span className="k">{isWebTool ? '使用方式' : '包体积'}</span>
-              <span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span>
+            <span className="card-size" title={isWebTool ? '在线使用，无需安装' : '当前系统推荐安装包的体积'}>
+              {isWebTool ? '免安装' : cardSizeLabel}
             </span>
           )}
-          <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
         </div>
       </div>
 
@@ -358,16 +353,6 @@ function SoftwareCardInner({
             <span className="arrow">{'\u2193'}</span> 获取安装包
           </button>
         )}
-        <Link
-          className="btn btn-ghost"
-          to={`/software/${encodeURIComponent(software.id)}`}
-          onMouseEnter={preloadDetail}
-          onFocus={preloadDetail}
-          onMouseLeave={cancelPreloadDetail}
-          title="查看详情"
-        >
-          详情
-        </Link>
       </div>
 
       {/* 下载源选择弹窗（家族父条目无自身下载地址，不渲染）：

@@ -427,9 +427,11 @@ export default function Layout() {
               <strong>MIRROR_STATION</strong>
             </Link>
 
-            {/* 搜索是全站主操作，放在左侧随手可点，右侧只留给全局状态 */}
+            {/* 搜索是全站主操作，放在左侧随手可点，右侧只留给全局状态。
+                首页已有大号搜索框，顶栏再出现一个同样的输入框等于两个入口争同一个动作，
+                所以首页收成一枚图标按钮，点开仍是同一个命令面板 */}
             <button
-              className="cmd-trigger"
+              className={`cmd-trigger${location.pathname === '/' ? ' is-compact' : ''}`}
               onClick={() => setPaletteOpen(true)}
               title="搜索软件 / 快速跳转 (Ctrl+K)"
               aria-label="打开命令面板"
@@ -564,7 +566,10 @@ export default function Layout() {
               <span>镜像下载加速站 · 官方原版 · 免费加速</span>
             </div>
           </div>
-          <span className="footer-backend">backend: <b>{getBackendHost()}</b></span>
+          {/* 后端地址属于运维信息，只在本地开发时露出 */}
+          {import.meta.env.DEV && (
+            <span className="footer-backend">backend: <b>{getBackendHost()}</b></span>
+          )}
         </div>
         <nav className="container footer-cats" aria-label="软件分类">
           {CATEGORY_META.filter((item) => item.key).map((item) => (

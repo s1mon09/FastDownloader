@@ -28,7 +28,6 @@ import { ErrorState, EmptyState, LoadingState, TopRanking } from '../components/
 import HomeCategorySidebar from '../components/home/HomeCategorySidebar';
 import { CategoryIcon, PlatformIcon } from '../components/icons';
 import HomePersonalActivity from '../components/home/HomePersonalActivity';
-import HomeQuickActions from '../components/home/HomeQuickActions';
 import DeviceProfilePanel, { type ArchitectureDetectionSource } from '../components/home/DeviceProfilePanel';
 import {
   clientSearch,
@@ -250,13 +249,6 @@ export default function HomePage() {
     if (selectMode) setSelectedIds([]);
     setSelectMode(!selectMode);
   };
-
-  const handleDiscoverSoftware = useCallback(() => {
-    const candidates = allItemsRef.current.filter((software) => !software.unavailable);
-    if (candidates.length === 0) return;
-    const software = candidates[Math.floor(Math.random() * candidates.length)];
-    navigate(`/software/${encodeURIComponent(software.id)}`);
-  }, [navigate]);
 
   // 当前设备档案。未知值仅作内部占位，不会被 UI 当作已确认的 Windows/x64。
   const [currentPlatform, setCurrentPlatform] = useState<Platform>(() => resolveInitialPlatform());
@@ -1084,47 +1076,6 @@ export default function HomePage() {
             ))}
           </div>
         )}
-
-
-        <div className="hero-secondary">
-        <section className="home-device-disclosure" aria-label="设备适配设置">
-          <button
-            type="button"
-            className="home-device-summary"
-            aria-expanded={devicePanelOpen}
-            aria-controls="home-device-panel"
-            onClick={() => setDevicePanelOpen((open) => !open)}
-          >
-            <span className="home-device-summary-copy">
-              <strong>适配</strong>
-              <span>
-                {currentPlatformKnown ? PLATFORM_LABELS_FULL[currentPlatform] : '请选择系统'}
-                {' · '}
-                {currentArchitectureKnown ? currentArchitecture : '芯片待确认'}
-              </span>
-            </span>
-            <span className="home-device-summary-action">{devicePanelOpen ? '收起' : '修改'} <span aria-hidden="true">⌄</span></span>
-          </button>
-          <div id="home-device-panel" className="home-device-panel" hidden={!devicePanelOpen}>
-            <DeviceProfilePanel
-              platform={currentPlatform}
-              architecture={currentArchitecture}
-              platformSource={platformSource}
-              source={architectureSource}
-              detecting={deviceDetectionRunning}
-              browserSummary={browserSummary}
-              onPlatformChange={handlePlatformChange}
-              onArchitectureChange={handleArchitectureChange}
-              onRedetect={handleRedetectDevice}
-            />
-          </div>
-        </section>
-
-        <HomeQuickActions
-          canDiscover={items.length > 0}
-          onDiscover={handleDiscoverSoftware}
-        />
-        </div>
         </div>
 
         {!query && !category && <TopRanking items={topRanked} stats={globalStats} />}
@@ -1242,6 +1193,17 @@ export default function HomePage() {
                 </button>
                 <button
                   type="button"
+                  className={`platform-filter-more${devicePanelOpen ? ' open' : ''}`}
+                  aria-expanded={devicePanelOpen}
+                  aria-controls="home-device-panel"
+                  onClick={() => setDevicePanelOpen((open) => !open)}
+                  title="修改系统与芯片：影响「只看本机」筛选与安装包推荐"
+                >
+                  <span aria-hidden="true">⌄</span>
+                  <span className="sr-only">修改设备适配</span>
+                </button>
+                <button
+                  type="button"
                   className={`verification-filter-toggle${onlyVerified ? ' active' : ''}`}
                   aria-pressed={onlyVerified}
                   onClick={() => setOnlyVerified((v) => !v)}
@@ -1271,6 +1233,22 @@ export default function HomePage() {
                   </label>
                 )}
               </div>
+            </div>
+          )}
+
+          {!loading && !error && devicePanelOpen && (
+            <div className="device-pop" id="home-device-panel">
+              <DeviceProfilePanel
+                platform={currentPlatform}
+                architecture={currentArchitecture}
+                platformSource={platformSource}
+                source={architectureSource}
+                detecting={deviceDetectionRunning}
+                browserSummary={browserSummary}
+                onPlatformChange={handlePlatformChange}
+                onArchitectureChange={handleArchitectureChange}
+                onRedetect={handleRedetectDevice}
+              />
             </div>
           )}
 

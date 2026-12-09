@@ -445,7 +445,7 @@ export default function SoftwareDetailPage() {
     '--cat-glow': theme.glow,
   } as CSSProperties;
   const releaseDateLabel = formatReleaseDate(software.releaseDate, true);
-  /** 本站目录自动同步时间（含时分，让用户知道版本信息的新鲜度） */
+  /** 本站同步时间并入「官方更新」的悬停说明：它是运维信息，不值得独占一个字段 */
   const syncDateLabel = formatReleaseDate(software.lastSyncedAt, true);
 
   // 该软件是否支持用户当前系统
@@ -491,9 +491,10 @@ export default function SoftwareDetailPage() {
           className="btn-back"
           type="button"
           onClick={() => navigate(-1)}
-          aria-label="返回"
+          aria-label="返回上一页"
+          title="返回上一页"
         >
-          <span className="back-arrow">{'\u2190'}</span> 返回
+          <span className="back-arrow" aria-hidden="true">{'\u2190'}</span>
         </button>
         <nav className="breadcrumb" aria-label="路径">
           <Link to="/">首页</Link>
@@ -711,29 +712,15 @@ export default function SoftwareDetailPage() {
                 {releaseDateLabel && software.releaseDate && (
                   <div className="detail-meta-item">
                     <span className="k">官方更新</span>
-                    <time className="v" dateTime={software.releaseDate} title={`官方发布时间：${software.releaseDate}`}>
+                    <time
+                      className="v"
+                      dateTime={software.releaseDate}
+                      title={`官方发布时间：${software.releaseDate}${syncDateLabel ? ` · 本站同步：${syncDateLabel}` : ''}`}
+                    >
                       {releaseDateLabel}
                     </time>
                   </div>
                 )}
-                {syncDateLabel && software.lastSyncedAt && (
-                  <div className="detail-meta-item">
-                    <span className="k">本站同步</span>
-                    <time
-                      className="v"
-                      dateTime={software.lastSyncedAt}
-                      title={`本站目录自动同步时间：${software.lastSyncedAt}`}
-                    >
-                      {syncDateLabel}
-                    </time>
-                  </div>
-                )}
-                <div className="detail-meta-item">
-                  <span className="k">支持平台</span>
-                  <span className="v">
-                    {software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')}
-                  </span>
-                </div>
               </>
             )}
             <div className="detail-meta-item">
@@ -743,20 +730,21 @@ export default function SoftwareDetailPage() {
             <div className="detail-meta-item">
               <span className="k">官方主页</span>
               <span className="v link">
-                <a href={software.homepage} target="_blank" rel="noopener noreferrer">
-                  {software.homepage}
+                <a href={software.homepage} target="_blank" rel="noopener noreferrer" title={software.homepage}>
+                  {software.homepage.replace(/^https?:\/\//, '').replace(/\/$/, '')}
                 </a>
               </span>
             </div>
           </div>
           {!isWebTool && (
-          <div className="sha-block">
-            <div className="sha-head">
+          <details className="sha-block">
+            <summary className="sha-head">
               <span className="sha-label">SHA256 校验和</span>
-              {checksumEntries.length === 1 && (
-                <CopyButton text={checksumEntries[0].cmd} label="复制校验命令" copiedLabel="已复制命令" />
-              )}
-            </div>
+              <span className="sha-state">
+                {checksumEntries.length > 0 ? `已提供 · ${checksumEntries.length} 个平台` : '官方暂未提供'}
+              </span>
+            </summary>
+            <div className="sha-body">
             {checksumEntries.length > 0 ? (
               checksumEntries.length === 1 ? (
                 <div className="sha-single">
@@ -792,7 +780,8 @@ export default function SoftwareDetailPage() {
               {' '}· <b>macOS/Linux：</b><code>shasum -a 256 "文件名"</code>
               {' '}· <b>CMD：</b><code>certutil -hashfile "文件名" SHA256</code>
             </div>
-          </div>
+            </div>
+          </details>
           )}
 
           {/* 版本依据：用可核实的事实说明「当前版本是否可视为最新」 */}
@@ -844,7 +833,7 @@ export default function SoftwareDetailPage() {
           {!isWebTool && (
           <div className="detail-report-row">
             <span className="detail-report-hint">
-              下载失败或文件无法使用？反馈后我们将核实并下线失效镜像。
+              下载失败或文件无法使用？
             </span>
             {reportState === 'done' ? (
               <span className="dl-report-done" role="status">
@@ -862,7 +851,7 @@ export default function SoftwareDetailPage() {
                 disabled={reportState === 'sending'}
                 title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
               >
-                {reportState === 'sending' ? '提交中…' : reportState === 'error' ? '提交失败，重试' : '反馈下载失效'}
+                {reportState === 'sending' ? '提交中…' : reportState === 'error' ? '重试' : '反馈失效'}
               </button>
             )}
           </div>
