@@ -185,6 +185,11 @@ export function EmptyState({
           </button>
         )}
       </div>
+      {/* 搜不到东西常常不是记错了名字，而是本来就不确定该装什么：
+          给一条「按场景整包装」的出口，比让用户继续猜关键词有用 */}
+      <Link className="empty-kits-link" to="/kits">
+        不确定该装什么？看看按场景打包的装机清单 →
+      </Link>
     </div>
   );
 }

@@ -383,6 +383,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .empty-category-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 9px; }
 .empty-category-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 11px 0 8px; border: 1px solid var(--line); border-radius: var(--radius-pill); background: var(--bg-panel); color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600; transition: border-color var(--dur-fast), background var(--dur-fast), color var(--dur-fast); }
 .empty-category-chip:hover { border-color: color-mix(in srgb, var(--accent) 30%, var(--line)); background: color-mix(in srgb, var(--accent) 6%, var(--bg-panel)); color: var(--accent); }
+/* 空结果页的第三个出口：不选具体软件，直接按场景取一整套 */
+.empty-kits-link { margin-top: 16px; color: var(--text-muted); font-size: var(--fs-sm); text-decoration: underline; text-underline-offset: 3px; }
+.empty-kits-link:hover { color: var(--accent); }
 .empty-category-icon { display: grid; place-items: center; color: var(--text-faint); }
 .empty-category-chip:hover .empty-category-icon { color: var(--accent); }
 
