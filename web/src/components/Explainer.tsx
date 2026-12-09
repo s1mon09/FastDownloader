@@ -54,29 +54,6 @@ export default function Explainer({
   );
 }
 
-/** 步骤指引条 — 在区块顶部显示完整操作流：1→2→3→4 */
-export function StepsStrip({
-  steps,
-}: {
-  steps: { n: number; label: ReactNode }[];
-}) {
-  return (
-    <div className="steps-strip" role="navigation" aria-label="操作步骤">
-      {steps.map((s, i) => (
-        <span key={i} className="step-item">
-          <span className="step-num">{s.n}</span>
-          <span>{s.label}</span>
-          {i < steps.length - 1 && (
-            <span className="step-arrow" aria-hidden="true">
-              {'\u2192'}
-            </span>
-          )}
-        </span>
-      ))}
-    </div>
-  );
-}
-
 /** 区块小标题说明 — 紧贴 section-title 下方，解释该区块用途 */
 export function SectionExplainer({ children }: { children: ReactNode }) {
   return <div className="section-explainer">{children}</div>;

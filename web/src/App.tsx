@@ -12,15 +12,16 @@ const UpdatesPage = lazy(() => import('./pages/UpdatesPage'));
 const DownloadHistoryPage = lazy(() => import('./pages/DownloadHistoryPage'));
 const ToolsPage = lazy(() => import('./pages/ToolsPage'));
 
-/** 懒加载回退：紧凑型骨架屏 */
+/**
+ * 懒加载回退：占满一屏的骨架屏。
+ *
+ * 高度必须撑满视口，否则加载期页脚会被顶进首屏，正文到达后再被推走，
+ * 移动端会记录一次约 0.35 的布局位移（CLS）。撑满后页脚始终在首屏之外。
+ */
 function PageSkeleton() {
   return (
-    <div className="page-head">
-      <div className="page-eyebrow">加载中</div>
-      <h1 className="page-title">
-        加载中…
-        <span className="cursor" aria-hidden="true" />
-      </h1>
+    <div className="page-skeleton page-head" aria-busy="true" aria-live="polite">
+      <h1 className="page-title">加载中…</h1>
     </div>
   );
 }

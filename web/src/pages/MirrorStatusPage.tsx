@@ -403,7 +403,6 @@ export default function MirrorStatusPage() {
   return (
     <>
       <div className="page-head reveal">
-        <div className="page-eyebrow">运行状态</div>
         <h1 className="page-title">镜像可用性看板</h1>
         <p className="page-sub">
           汇总所有国内镜像源，从你的网络实时测速，帮你挑出最快的源。每个镜像只探测一次，
@@ -426,7 +425,7 @@ export default function MirrorStatusPage() {
       ) : (
         <>
           {/* 工具栏 + 汇总 */}
-          <div className="status-toolbar reveal" style={{ animationDelay: '90ms' }}>
+          <div className="status-toolbar reveal">
             <div className="status-summary">
               <span className="status-chip">
                 共 <b>{summary.total}</b> 个镜像

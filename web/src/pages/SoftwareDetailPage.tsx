@@ -97,7 +97,7 @@ function DetailLoading({ info }: { info?: SoftwareEntry | null }) {
       <div className="skeleton-line w-25" style={{ height: 12, marginBottom: 24 }} />
       <div className="detail-skel-grid">
         {Array.from({ length: 3 }).map((_, i) => (
-          <div className="skeleton-card reveal" key={i} style={{ animationDelay: `${i * 90}ms` }}>
+          <div className="skeleton-card" key={i}>
             <div className="skeleton-card-head">
               <span className="sk-dot" />
               <span className="sk-dot" />
@@ -486,7 +486,7 @@ export default function SoftwareDetailPage() {
   return (
     <>
       {/* 返回按钮 + 面包屑 */}
-      <div className="detail-topbar reveal" style={{ animationDelay: '0ms' }}>
+      <div className="detail-topbar reveal">
         <button
           className="btn-back"
           type="button"
@@ -509,7 +509,7 @@ export default function SoftwareDetailPage() {
 
       {/* 家族成员回链：直链进入某成员页时，提供返回家族页选择其他版本的入口 */}
       {software.familyId && !family && (
-        <div className="detail-family-back reveal" style={{ animationDelay: '30ms' }}>
+        <div className="detail-family-back reveal">
           <Link to={`/software/${encodeURIComponent(software.familyId)}`}>
             属于「{software.name.replace(/[\s-]*\d[\d.]*$/, '').trim() || software.name}」家族
             <span className="dfb-arrow" aria-hidden="true">· 查看全部版本 →</span>
@@ -539,7 +539,7 @@ export default function SoftwareDetailPage() {
       )}
 
       {/* 软件信息卡 */}
-      <section className="panel reveal detail-header-panel" style={{ ...catStyle, animationDelay: '60ms' }}>
+      <section className="panel reveal detail-header-panel" style={catStyle}>
         <div className="panel-head">
           <span className="label">软件信息</span>
         </div>
@@ -601,7 +601,7 @@ export default function SoftwareDetailPage() {
 
       {/* 家族版本选择器：选择后下方下载/校验和/历史版本同步切换 */}
       {family && family.memberEntries && (
-        <div className="reveal" style={{ animationDelay: '90ms' }}>
+        <div className="reveal">
           <FamilyVariantPicker
             members={family.memberEntries}
             selectedId={selectedVariant}
@@ -614,7 +614,7 @@ export default function SoftwareDetailPage() {
       {/* 下载与镜像源 — 固定始终可见区域（不在选项里） */}
       <section
         className="panel reveal download-zone"
-        style={{ ...catStyle, animationDelay: '120ms' }}
+        style={catStyle}
         aria-label={isWebTool ? '在线使用入口' : '下载与镜像源'}
       >
         <div className="panel-head">
@@ -880,18 +880,18 @@ export default function SoftwareDetailPage() {
 
       {/* 一条命令安装 — 在线工具无安装包，不展示 */}
       {!isWebTool && (
-        <section className="reveal" style={{ animationDelay: '135ms' }}>
+        <section className="reveal">
           <OneLineInstall software={software} />
         </section>
       )}
 
       {/* 开发者接口 — 元数据 API 与更新订阅，服务脚本 / CI 自动化 */}
-      <section className="reveal" style={{ animationDelay: '142ms' }}>
+      <section className="reveal">
         <DeveloperPanel software={software} />
       </section>
 
       {/* 内容深度：镜像机制说明，既服务搜索引擎（可见正文），也帮助首次来访者理解下载方式 */}
-      <section className="reveal" style={{ animationDelay: '150ms' }}>
+      <section className="reveal">
         <article className="content-card">
           <header className="content-card-head">
             <h2 className="content-card-title">
@@ -909,7 +909,7 @@ export default function SoftwareDetailPage() {
 
       {/* 相关软件 */}
       {related.length > 0 && (
-        <section className="reveal" style={{ animationDelay: '180ms' }}>
+        <section className="reveal">
           <article className="content-card">
             <header className="content-card-head">
               <h2 className="content-card-title">
@@ -944,7 +944,7 @@ export default function SoftwareDetailPage() {
 
       {/* 历史版本 — 平铺展示，始终可见；在线工具没有版本归档 */}
       {!isWebTool && (
-      <section className="reveal" style={{ animationDelay: '240ms' }}>
+      <section className="reveal">
         <article className="content-card">
           <header className="content-card-head">
             <h2 className="content-card-title">

@@ -178,7 +178,7 @@ export default function UpdatesPage() {
       <LiveUpdateStream />
 
       {!loading && !error && (
-        <div className="updates-toolbar reveal" style={{ animationDelay: '60ms' }}>
+        <div className="updates-toolbar reveal">
             <div className="updates-count">
               共 <b>{visibleFeed.length}</b> 条动态
               {datedCount > 0 && <span className="updates-count-note">其中 {datedCount} 条含官方发行时间</span>}
@@ -236,14 +236,13 @@ export default function UpdatesPage() {
         </div>
       ) : (
         <ol className="updates-feed">
-          {visibleFeed.map((entry, i) => {
+          {visibleFeed.map((entry) => {
             const theme = categoryTheme(entry.software.category);
             return (
               <li
                 key={entry.software.id}
                 className="updates-item reveal"
                 style={{
-                  animationDelay: `${Math.min(i * 30, 480)}ms`,
                   ['--cat-color' as string]: theme.color,
                   ['--cat-glow' as string]: theme.glow,
                 }}

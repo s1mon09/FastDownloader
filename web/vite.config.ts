@@ -75,6 +75,14 @@ export default defineConfig(({ mode }) => {
       workbox: {
         // 预缓存应用 shell
         navigateFallback: '/index.html',
+        // 只预缓存应用自身资源。二维码解码包（130KB）只有打开二维码工具才会用到，
+        // 放进预缓存等于让每次访问都多下一份；它由下方 lazy-chunks 运行时缓存兜底。
+        // 文件解密 Worker 仍保留预缓存：它是工具箱默认工具，且 Worker 脚本的请求
+        // 不一定经过 Service Worker，靠运行时缓存无法保证离线可用。
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,webmanifest}'],
+        // 软件图标已有 software-icons 的 CacheFirst 运行时缓存，且只有可见卡片会用到，
+        // 一次全部预缓存没有意义。
+        globIgnores: ['**/jsQR-*.js', '**/software-icons/**'],
         // 新版本 SW 立即激活并接管所有已打开页面（配合 main.tsx 的
         // controllerchange 重载，确保发版后用户秒级看到新版本，
         // 而不是停留在旧预缓存 shell 直到手动刷新/重开）
@@ -117,6 +125,18 @@ export default defineConfig(({ mode }) => {
               expiration: {
                 maxAgeSeconds: 31536000, // 品牌图标基本不变，长期缓存
                 maxEntries: 140,
+              },
+            },
+          },
+          {
+            // 按需加载的路由/工具 chunk：首次访问后长期缓存，保证离线可用
+            urlPattern: /\/assets\/.*\.js$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'lazy-chunks',
+              expiration: {
+                maxAgeSeconds: 2592000, // 30 天（文件名带内容哈希）
+                maxEntries: 40,
               },
             },
           },

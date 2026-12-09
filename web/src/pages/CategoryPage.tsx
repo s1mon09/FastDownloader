@@ -4,7 +4,6 @@ import { CATEGORY_META } from '../../../shared/constants';
 import { getCatalog } from '../api';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
 import SoftwareCard from '../components/SoftwareCard';
-import { CategoryIcon } from '../components/icons';
 import type { SoftwareEntry } from '../types';
 
 /** 站点规范域名（与详情页 / prerender 保持一致） */
@@ -108,12 +107,6 @@ export default function CategoryPage() {
       </nav>
 
       <div className="page-head">
-        <div className="page-eyebrow">
-          <span className="page-eyebrow-icon" aria-hidden="true">
-            <CategoryIcon category={meta.key} size={14} />
-          </span>
-          分类目录
-        </div>
         <h1 className="page-title">
           {meta.label}
         </h1>

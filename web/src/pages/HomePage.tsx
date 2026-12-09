@@ -1302,11 +1302,10 @@ export default function HomePage() {
       ) : (
         <>
           <div className="grid">
-            {renderedItems.map((sw, i) => (
+            {renderedItems.map((sw) => (
               <div
                 key={sw.id}
-                className="reveal"
-                style={{ animationDelay: `${Math.min((i % cardBatch) * 40, 480)}ms` }}
+                className="reveal"
               >
                 <SoftwareCard
                   software={sw}
@@ -1339,7 +1338,7 @@ export default function HomePage() {
       {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
       {!query && !category && <TopRanking items={topRanked} />}
 
-      <div className="home-status-wrap reveal" ref={statusSectionRef} style={{ animationDelay: '300ms' }}>
+      <div className="home-status-wrap reveal" ref={statusSectionRef}>
         {statusVisible ? (
           <Suspense fallback={<div className="status-dashboard-placeholder" aria-hidden="true" />}>
             <StatusDashboard />
@@ -1405,7 +1404,7 @@ export default function HomePage() {
 
       {/* 全局统计栏 */}
       {globalStats && (
-        <section className="stats-bar reveal" style={{ animationDelay: '120ms' }}>
+        <section className="stats-bar reveal">
           <div className="stats-item">
             <span className="stats-k">总下载次数</span>
             <span className="stats-v">

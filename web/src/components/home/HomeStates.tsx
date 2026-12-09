@@ -43,7 +43,7 @@ export function LoadingState() {
       <LoadingQuips />
       <div className="skeleton-grid">
         {[0, 1, 2, 3].map((index) => (
-          <div className="skeleton-card" key={index} style={{ animationDelay: `${index * 80}ms` }}>
+          <div className="skeleton-card" key={index}>
             <div className="skeleton-card-head">
               <span className="sk-dot" />
               <span className="sk-dot" />

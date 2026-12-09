@@ -116,7 +116,7 @@ export default function GithubPage() {
       </div>
 
       {/* 输入区 */}
-      <form className="gh-input-card reveal" style={{ animationDelay: '120ms' }} onSubmit={handleSubmit}>
+      <form className="gh-input-card reveal" onSubmit={handleSubmit}>
         <label className="gh-input-label" htmlFor="gh-url-input">
           GitHub 地址
         </label>
