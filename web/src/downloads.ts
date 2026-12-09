@@ -70,6 +70,23 @@ export function getDownloadHistory(): DownloadRecord[] {
 }
 
 /**
+ * 读取某平台上「下载过」的软件 id 集合。
+ * 装机清单用它给条目加一个小勾：换机时最想知道的是「这台机器上哪些已经取过」。
+ * 记录只存在本机，换设备或清过缓存就为空，故仅作提示，不影响任何操作。
+ */
+export function getDownloadedIds(platform: string): Set<string> {
+  try {
+    return new Set(
+      getDownloadHistory()
+        .filter((record) => record.platform === platform)
+        .map((record) => record.id),
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/**
  * 读取某软件「最近一次」下载记录的版本号。
  * 下载历史按最近下载倒序存储，故取第一条匹配 id 的记录即可；无记录返回 null。
  */

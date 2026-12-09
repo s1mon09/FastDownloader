@@ -8,11 +8,13 @@ import { detectBrowserDeviceProfile } from '../deviceDetection';
 import { formatFileSize } from '../utils';
 import { softwareIconUrl } from '../softwareIcons';
 import { getFavorites } from '../favorites';
-import { KITS, resolveKit } from '../kits';
+import { getDownloadedIds } from '../downloads';
+import { KITS, buildKitShareText, resolveKit } from '../kits';
 import type { KitDefinition, ResolvedKit } from '../kits';
 import type { Platform, SoftwareEntry } from '../types';
 import { resolveInitialPlatform } from '../platform';
 import BatchDownloadQueue from '../components/BatchDownloadQueue';
+import CopyButton from '../components/CopyButton';
 
 const PLATFORM_NAMES: Record<Platform, string> = {
   windows: 'Windows',
@@ -27,6 +29,20 @@ const PLATFORM_SHORT: Record<Platform, string> = {
 };
 
 const SITE_ORIGIN = 'https://kodao.site';
+
+/** 从地址栏读平台：分享出去的 /kits/?p=macos 要让对方直接落到同一平台 */
+function readPlatformParam(): Platform | null {
+  const value = new URLSearchParams(window.location.search).get('p');
+  return value === 'windows' || value === 'macos' || value === 'linux' ? value : null;
+}
+
+/** 切换平台时同步地址栏，方便用户直接复制当前视图的链接 */
+function writePlatformParam(platform: Platform) {
+  const url = new URL(window.location.href);
+  if (url.searchParams.get('p') === platform) return;
+  url.searchParams.set('p', platform);
+  window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+}
 
 /**
  * 条目图标。
@@ -46,16 +62,20 @@ function KitCard({
   kit,
   platform,
   queued,
+  downloaded,
   onAdd,
   onSwitchPlatform,
 }: {
   kit: ResolvedKit;
   platform: Platform;
   queued: boolean;
+  /** 本机在当前平台下载过的软件 id */
+  downloaded: Set<string>;
   onAdd: () => void;
   onSwitchPlatform: (platform: Platform) => void;
 }) {
   const { definition } = kit;
+  const sharedText = buildKitShareText(kit, platform, SITE_ORIGIN);
 
   /* 当前平台一款都没有时（例如在 Linux 上看 Windows 新机清单），
      不再铺一屏「仅 Win」的灰条目：收成一行说明 + 切平台的入口。 */
@@ -64,8 +84,10 @@ function KitCard({
     return (
       <article className="kit-card kit-card-off">
         <header className="kit-card-head">
-          <h2 className="kit-name">{definition.name}</h2>
-          <p className="kit-tagline">{definition.tagline}</p>
+          <div className="kit-card-title">
+            <h2 className="kit-name">{definition.name}</h2>
+            <p className="kit-tagline">{definition.tagline}</p>
+          </div>
         </header>
         <p className="kit-off-hint">
           这套清单的 {kit.unsupported.length} 款软件只提供 {PLATFORM_NAMES[target]} 版本。
@@ -83,8 +105,12 @@ function KitCard({
   return (
     <article className="kit-card">
       <header className="kit-card-head">
-        <h2 className="kit-name">{definition.name}</h2>
-        <p className="kit-tagline">{definition.tagline}</p>
+        <div className="kit-card-title">
+          <h2 className="kit-name">{definition.name}</h2>
+          <p className="kit-tagline">{definition.tagline}</p>
+        </div>
+        {/* 清单是给别人看的：复制成纯文本可直接发到聊天窗口 */}
+        <CopyButton className="kit-share" label="复制清单" copiedLabel="已复制" text={sharedText} />
       </header>
 
       <ul className="kit-items">
@@ -94,6 +120,9 @@ function KitCard({
               <KitIcon software={software} />
               <span className="kit-item-name">{software.name}</span>
             </Link>
+            {downloaded.has(software.id) && (
+              <span className="kit-item-done" title="你在这台设备下载过">已下载</span>
+            )}
             <span className="kit-item-size">{formatFileSize(software.size)}</span>
           </li>
         ))}
@@ -149,10 +178,12 @@ export default function KitsPage() {
     (readCachedCatalog() ?? []).length > 0 ? 'ready' : 'loading',
   );
   const [retryToken, setRetryToken] = useState(0);
-  const [platform, setPlatform] = useState<Platform>(() => resolveInitialPlatform());
+  const [platform, setPlatform] = useState<Platform>(() => readPlatformParam() ?? resolveInitialPlatform());
   // 架构未知时批量队列会把每一项都标成「需选择架构」：先取一次本机检测结果，实在拿不到才留空
   const [architecture, setArchitecture] = useState<DeviceArchitecture | null>(() => readArchitecturePref());
-  const userPickedPlatform = useRef(false);
+  // 链接里已经指定平台时以链接为准，不再让本机检测覆盖用户的分享意图
+  const userPickedPlatform = useRef(readPlatformParam() !== null);
+  const [downloaded, setDownloaded] = useState<Set<string>>(() => getDownloadedIds(platform));
   const [queuedKit, setQueuedKit] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [queueItems, setQueueItems] = useState<SoftwareEntry[]>([]);
@@ -192,6 +223,17 @@ export default function KitsPage() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    const refresh = () => setDownloaded(getDownloadedIds(platform));
+    refresh();
+    window.addEventListener('downloads-change', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('downloads-change', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, [platform]);
 
   useEffect(() => {
     const prevTitle = document.title;
@@ -250,6 +292,7 @@ export default function KitsPage() {
   const handleSwitchPlatform = (next: Platform) => {
     userPickedPlatform.current = true;
     setPlatform(next);
+    writePlatformParam(next);
   };
 
   const handleQueue = (kit: ResolvedKit) => {
@@ -318,6 +361,7 @@ export default function KitsPage() {
               kit={favoriteKit}
               platform={platform}
               queued={queuedKit === favoriteKit.definition.id}
+              downloaded={downloaded}
               onAdd={() => handleQueue(favoriteKit)}
               onSwitchPlatform={handleSwitchPlatform}
             />
@@ -328,6 +372,7 @@ export default function KitsPage() {
               kit={kit}
               platform={platform}
               queued={queuedKit === kit.definition.id}
+              downloaded={downloaded}
               onAdd={() => handleQueue(kit)}
               onSwitchPlatform={handleSwitchPlatform}
             />

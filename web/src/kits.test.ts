@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import catalog from '../../shared/catalog.json';
-import { KITS, resolveKit } from './kits';
+import { KITS, buildKitShareText, resolveKit } from './kits';
 import type { SoftwareEntry } from './types';
 
 const entries = catalog as SoftwareEntry[];
@@ -65,5 +65,35 @@ describe('装机清单', () => {
     expect(resolved.available.map((software) => software.name)).toEqual(
       kit.items.filter((name) => resolved.available.some((software) => software.name === name)),
     );
+  });
+});
+
+describe('清单分享文本', () => {
+  it('首行写明清单、平台与合计体积，末尾落到同平台的清单页', () => {
+    const kit = resolveKit(KITS[0], entries, 'windows');
+    const text = buildKitShareText(kit, 'windows', 'https://example.com');
+    const lines = text.split('\n');
+    expect(lines[0]).toContain(KITS[0].name);
+    expect(lines[0]).toContain('Windows');
+    expect(text).toContain('https://example.com/kits/?p=windows');
+    // 正文每条一行，条数与本平台可用条目一致
+    expect(lines.filter((line) => /^\d+\. /.test(line))).toHaveLength(kit.available.length);
+  });
+
+  it('不把当前平台装不了的软件写进正文，只补一句说明', () => {
+    const kit = resolveKit(KITS[0], entries, 'linux');
+    const text = buildKitShareText(kit, 'linux', 'https://example.com');
+    const body = text.split('\n').filter((line) => /^\d+\. /.test(line));
+    expect(body).toHaveLength(kit.available.length);
+    for (const software of kit.unsupported) {
+      expect(body.some((line) => line.includes(`. ${software.name} `))).toBe(false);
+    }
+    if (kit.unsupported.length > 0) expect(text).toContain(`另有 ${kit.unsupported.length} 款`);
+  });
+
+  it('不同平台生成不同链接', () => {
+    const macText = buildKitShareText(resolveKit(KITS[0], entries, 'macos'), 'macos');
+    expect(macText).toContain('/kits/?p=macos');
+    expect(macText).not.toContain('/kits/?p=windows');
   });
 });

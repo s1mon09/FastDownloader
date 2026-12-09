@@ -10,6 +10,7 @@
  */
 
 import type { Platform, SoftwareEntry } from './types';
+import { formatFileSize } from './utils';
 
 export interface KitDefinition {
   /** 清单标识，用于 DOM id 与埋点 */
@@ -114,6 +115,39 @@ export function resolveKit(
     missing,
     totalSize: available.reduce((sum, software) => sum + (software.size || 0), 0),
   };
+}
+
+const PLATFORM_TEXT: Record<Platform, string> = {
+  windows: 'Windows',
+  macos: 'macOS',
+  linux: 'Linux',
+};
+
+/** 清单默认站点，复制出去的文本里用它拼可回访的链接 */
+export const KITS_ORIGIN = 'https://kodao.site';
+
+/**
+ * 把清单拼成一段可以直接发给朋友的纯文本。
+ *
+ * 只写名称与体积，不逐条写链接：一条长 URL 会让整段文本在聊天窗口里散成乱码，
+ * 末尾给一个带平台参数的清单页链接，对方点开就能按同一平台重新取一遍。
+ */
+export function buildKitShareText(
+  kit: ResolvedKit,
+  platform: Platform,
+  origin: string = KITS_ORIGIN,
+): string {
+  const lines = [
+    `${kit.definition.name} · ${PLATFORM_TEXT[platform]} · ${kit.available.length} 款 ≈ ${formatFileSize(kit.totalSize)}`,
+  ];
+  kit.available.forEach((software, index) => {
+    lines.push(`${index + 1}. ${software.name}  ${formatFileSize(software.size)}`);
+  });
+  if (kit.unsupported.length > 0) {
+    lines.push(`（另有 ${kit.unsupported.length} 款仅提供其他平台版本）`);
+  }
+  lines.push('', `来自 MIRROR_STATION 装机清单：${origin}/kits/?p=${platform}`);
+  return lines.join('\n');
 }
 
 /** 名称归一化：忽略大小写与首尾空白，避免清单与目录因排版差异匹配不上 */

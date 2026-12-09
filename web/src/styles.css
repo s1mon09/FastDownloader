@@ -1592,9 +1592,12 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .kits-platform.active { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); font-weight: 600; }
 .kits-toolbar-hint { margin-left: auto; color: var(--text-faint); font-size: var(--fs-xs); }
 
-.kits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-.kit-card { display: flex; flex-direction: column; padding: 18px 18px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-panel); }
-.kit-card-head { margin-bottom: 12px; }
+/* 两列按内容高度自上而下填充。清单卡片高度差很大（7 款的短、12 款的长），
+   grid 按行对齐会在矮卡片下面留出一大片空白，columns 能贴着排满。 */
+.kits-grid { columns: 2; column-gap: 16px; }
+.kit-card { display: flex; flex-direction: column; break-inside: avoid; margin: 0 0 16px; padding: 18px 18px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-panel); }
+.kit-card-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.kit-card-title { min-width: 0; flex: 1 1 auto; }
 .kit-name { margin: 0; font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.01em; }
 .kit-tagline { margin: 5px 0 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.5; }
 /* 条目两列排：九项的清单也只用五行，卡片之间高度接近，扫读时不用来回折返 */
@@ -1609,7 +1612,19 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .kit-item-link { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-main); font-size: var(--fs-xs); }
 .kit-item-link:hover .kit-item-name { color: var(--accent); }
 .kit-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 本机下载过的条目挂一个文字标记：只加勾在手机上无从辨认，文字才说得清 */
+.kit-item-done { flex: 0 0 auto; margin-left: 1px; color: color-mix(in srgb, var(--accent) 78%, var(--text-muted)); font-size: var(--fs-2xs); line-height: 1; white-space: nowrap; }
+/* 复制清单是次要操作：与标题同排，弱化到接近说明文字的程度 */
+.kit-share { flex: 0 0 auto; min-height: 26px; padding: 0 6px; margin: -2px -4px 0 0; border-color: transparent; background: transparent; color: var(--text-muted); font-size: var(--fs-2xs); font-weight: 500; }
+.kit-share:hover { border-color: transparent; background: var(--bg-raised); color: var(--accent); }
 .kit-item-size { flex: 0 0 auto; margin-left: auto; padding-left: 6px; color: var(--text-faint); font-family: var(--font-mono); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 卡片本身变窄时（半屏 900px、手机）条目改单列。
+   用容器查询而不是视口断点：卡片宽度由列数和页面边距共同决定，
+   同一视口下两列与单列的卡片宽度差很远，只有按卡片自己的宽度判断才准。 */
+.kit-card { container-type: inline-size; }
+@container (max-width: 460px) {
+  .kit-items { grid-template-columns: minmax(0, 1fr); }
+}
 /* 当前平台没有安装包的条目保留但压暗：让用户看到清单全貌，又不会被误认为可下载 */
 .kit-item-off { opacity: 0.45; }
 .kit-note { margin: 8px 0 0; color: var(--text-faint); font-size: var(--fs-2xs); }
@@ -1817,7 +1832,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 
 /* 清单卡片的基础样式在文件前部，断点必须写在文件末尾才能覆盖它 */
 @media (max-width: 860px) {
-  .kits-grid { grid-template-columns: minmax(0, 1fr); }
+  .kits-grid { columns: 1; }
   .kits-toolbar-hint { margin-left: 0; }
 }
 @media (max-width: 560px) {
