@@ -540,9 +540,6 @@ export default function SoftwareDetailPage() {
 
       {/* 软件信息卡 */}
       <section className="panel reveal detail-header-panel" style={catStyle}>
-        <div className="panel-head">
-          <span className="label">软件信息</span>
-        </div>
         <div className="panel-body detail-header">
           <h1 className="detail-title">
             {software.name}
@@ -559,10 +556,6 @@ export default function SoftwareDetailPage() {
             </button>
           </h1>
           <div className="detail-tags">
-            <span className="tag" style={catStyle}>
-              <CategoryIcon category={software.category} size={12} />
-              {CATEGORY_LABELS[software.category] ?? software.category}
-            </span>
             {isWebTool ? (
               <span className="pf-tag" title="无需安装，浏览器打开即用">
                 <CategoryIcon category="web" size={11} /> 网页
@@ -645,7 +638,7 @@ export default function SoftwareDetailPage() {
             <p className="dl-intent-sub">
               {isWebTool
                 ? `${software.name} 在线工具 · 无需下载安装 · 浏览器打开即用 · 免费`
-                : `${software.name} ${software.version} 官方原版 · 支持 ${software.platforms.map((p) => PLATFORM_LABELS[p] ?? p).join(' / ')} · ${formatFileSize(software.size)} · 国内镜像加速，免费下载`}
+                : `${software.name} ${software.version} 官方原版 · 国内镜像加速，免费下载`}
             </p>
           </div>
           {isWebTool ? (

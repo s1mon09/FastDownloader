@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import type { SoftwareEntry } from '../types';
-import { CATEGORY_LABELS } from '../types';
 import { CATEGORY_META } from '../../../shared/constants';
 import { getCatalog, ApiError } from '../api';
 import { readCachedCatalog, writeCachedCatalog } from '../catalogCache';
@@ -31,6 +30,26 @@ interface UpdateFeedItem {
   relativeLabel: string;
   /** 目录自动同步日期文本（人工维护条目为空） */
   syncLabel: string;
+}
+
+/** 动态流分页：248 条一次铺开会滚出上万像素，首屏先给一页，其余按需追加 */
+const FEED_PAGE_SIZE = 40;
+
+/** 时间档位：按「多久以前」分组比按日历日更贴合「最近更新」的阅读方式 */
+const FEED_BUCKETS = ['今天', '昨天', '近 7 天', '近 30 天', '更早', '时间未知'] as const;
+type FeedBucket = (typeof FEED_BUCKETS)[number];
+
+function feedBucket(timestamp: number): FeedBucket {
+  if (!timestamp) return '时间未知';
+  const now = Date.now();
+  const startOfToday = new Date(now).setHours(0, 0, 0, 0);
+  const startOfItemDay = new Date(timestamp).setHours(0, 0, 0, 0);
+  const days = Math.round((startOfToday - startOfItemDay) / 86_400_000);
+  if (days <= 0) return '今天';
+  if (days === 1) return '昨天';
+  if (days <= 7) return '近 7 天';
+  if (days <= 30) return '近 30 天';
+  return '更早';
 }
 
 /** 由目录条目构建动态流展示模型 */
@@ -82,6 +101,8 @@ export default function UpdatesPage() {
   const [category, setCategory] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [favorites, setFavorites] = useState<FavoriteItem[]>([]);
+  /** 已展示条数：筛选变化时回到第一页 */
+  const [visibleCount, setVisibleCount] = useState(FEED_PAGE_SIZE);
   /** 是否已有可展示数据（用于区分「首次加载失败」与「后台刷新失败」） */
   const hasDataRef = useRef(false);
 
@@ -161,6 +182,27 @@ export default function UpdatesPage() {
     [favorites, items],
   );
 
+  // 切换筛选后回到第一页，避免「筛选后仍停在第 200 条」的空列表
+  useEffect(() => {
+    setVisibleCount(FEED_PAGE_SIZE);
+  }, [category, favoritesOnly]);
+
+  /** 已加载的条目按时间档位聚合，组内保持原有排序 */
+  const groupedFeed = useMemo(() => {
+    const buckets = new Map<FeedBucket, UpdateFeedItem[]>();
+    for (const entry of visibleFeed.slice(0, visibleCount)) {
+      const bucket = feedBucket(entry.timestamp);
+      const list = buckets.get(bucket);
+      if (list) list.push(entry);
+      else buckets.set(bucket, [entry]);
+    }
+    return FEED_BUCKETS
+      .filter((bucket) => buckets.has(bucket))
+      .map((bucket) => ({ bucket, items: buckets.get(bucket)! }));
+  }, [visibleFeed, visibleCount]);
+
+  const remaining = Math.max(0, visibleFeed.length - visibleCount);
+
   // 有明确发行时间的条目数（用于顶部说明）
   const datedCount = useMemo(() => feed.filter((f) => f.isRelease).length, [feed]);
 
@@ -223,7 +265,7 @@ export default function UpdatesPage() {
       )}
 
       {loading ? (
-        <div className="state">
+        <div className="state state-fill">
           <LoadingQuips />
         </div>
       ) : error ? (
@@ -235,78 +277,83 @@ export default function UpdatesPage() {
           <p>当前筛选条件下没有可展示的软件。</p>
         </div>
       ) : (
-        <ol className="updates-feed">
-          {visibleFeed.map((entry) => {
-            const theme = categoryTheme(entry.software.category);
-            return (
-              <li
-                key={entry.software.id}
-                className="updates-item reveal"
-                style={{
-                  ['--cat-color' as string]: theme.color,
-                  ['--cat-glow' as string]: theme.glow,
-                }}
-              >
-                <span className="updates-dot" aria-hidden="true" />
-                <Link
-                  className="updates-item-body"
-                  to={`/software/${encodeURIComponent(entry.software.id)}`}
-                >
-                  <div className="updates-item-head">
-                    <span className="updates-name">{entry.software.name}</span>
-                    <span className="updates-version">v{entry.software.version}</span>
-                    {favoriteMap.get(entry.software.id)?.version
-                      && hasNewerVersion(favoriteMap.get(entry.software.id)!.version!, entry.software.version) && (
-                      <span className="updates-new-badge">收藏有新版本</span>
-                    )}
-                    <span className="tag updates-cat">
-                      {CATEGORY_LABELS[entry.software.category] ?? entry.software.category}
-                    </span>
-                  </div>
-                  <div className="updates-item-meta">
-                    <span className="updates-desc">{entry.software.description}</span>
-                  </div>
-                  <div className="updates-item-foot">
-                    {entry.isRelease ? (
-                      <span className="updates-date">
-                        <span className="updates-date-badge updates-date-release">官方更新</span>
-                        <time dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
-                        {entry.relativeLabel && <span className="updates-relative">· {entry.relativeLabel}</span>}
-                        {entry.syncLabel && entry.software.lastSyncedAt && (
-                          <span
-                            className="updates-sync"
-                            title={`本站目录自动同步时间：${entry.software.lastSyncedAt}`}
-                          >
-                            本站同步 {entry.syncLabel}
+        <>
+          {groupedFeed.map(({ bucket, items: groupItems }) => (
+            <section className="updates-group" key={bucket}>
+              <h2 className="updates-group-head">
+                <span className="updates-group-title">{bucket}</span>
+                <span className="updates-group-count">{groupItems.length} 条</span>
+              </h2>
+              <ol className="updates-feed">
+                {groupItems.map((entry) => {
+                  const theme = categoryTheme(entry.software.category);
+                  const favoriteVersion = favoriteMap.get(entry.software.id)?.version;
+                  // 只有目录明显落后于官方发布（超过 2 天）时才提示，避免每条都写「本站同步」
+                  const syncBehind = Boolean(
+                    entry.isRelease
+                    && entry.software.releaseDate
+                    && entry.software.lastSyncedAt
+                    && Date.parse(entry.software.lastSyncedAt) - Date.parse(entry.software.releaseDate) > 2 * 86_400_000,
+                  );
+                  const source = entry.isRelease ? '官方发布' : entry.isManual ? '人工维护' : '本站同步';
+                  return (
+                    <li
+                      key={entry.software.id}
+                      className="updates-item"
+                      style={{
+                        ['--cat-color' as string]: theme.color,
+                        ['--cat-glow' as string]: theme.glow,
+                      }}
+                    >
+                      <span className="updates-dot" aria-hidden="true" />
+                      <Link
+                        className="updates-item-body"
+                        to={`/software/${encodeURIComponent(entry.software.id)}`}
+                      >
+                        <div className="updates-item-head">
+                          <span className="updates-name">{entry.software.name}</span>
+                          <span className="updates-version">v{entry.software.version}</span>
+                          {favoriteVersion && hasNewerVersion(favoriteVersion, entry.software.version) && (
+                            <span className="updates-new-badge">收藏有新版本</span>
+                          )}
+                          <span className="updates-source">{source}</span>
+                          {entry.relativeLabel && (
+                            <span className="updates-relative-head">{entry.relativeLabel}</span>
+                          )}
+                        </div>
+                        <p className="updates-desc">{entry.software.description}</p>
+                        <div className="updates-item-foot">
+                          <span className="updates-date">
+                            {entry.isRelease ? (
+                              <time dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
+                            ) : entry.isManual ? (
+                              <span>版本由项目目录维护</span>
+                            ) : entry.software.lastSyncedAt ? (
+                              <time dateTime={entry.software.lastSyncedAt}>{entry.syncLabel}</time>
+                            ) : (
+                              <span>时间未知</span>
+                            )}
+                            {syncBehind && <span className="updates-sync">本站目录待同步</span>}
                           </span>
-                        )}
-                        {entry.isManual && <span className="updates-date-badge updates-date-sync">人工维护</span>}
-                      </span>
-                    ) : entry.isManual ? (
-                      <span className="updates-date">
-                        <span className="updates-date-badge updates-date-sync">人工维护</span>
-                        <span className="updates-relative">版本由项目目录维护，不参与自动同步</span>
-                      </span>
-                    ) : (
-                      <span className="updates-date">
-                        <span className="updates-date-badge updates-date-sync">本站同步</span>
-                        {entry.syncLabel && entry.software.lastSyncedAt ? (
-                          <>
-                            <time dateTime={entry.software.lastSyncedAt}>{entry.syncLabel}</time>
-                            {entry.relativeLabel && <span className="updates-relative">· {entry.relativeLabel}</span>}
-                          </>
-                        ) : (
-                          <span className="updates-relative">{entry.relativeLabel || '时间未知'}</span>
-                        )}
-                      </span>
-                    )}
-                    <span className="updates-size">{formatFileSize(entry.software.size)}</span>
-                  </div>
-                </Link>
-              </li>
-            );
-          })}
-        </ol>
+                          <span className="updates-size">{formatFileSize(entry.software.size)}</span>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ))}
+          {remaining > 0 && (
+            <button
+              type="button"
+              className="updates-more"
+              onClick={() => setVisibleCount((count) => count + FEED_PAGE_SIZE)}
+            >
+              加载更多<span className="updates-more-count">还有 {remaining} 条</span>
+            </button>
+          )}
+        </>
       )}
     </>
   );

@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, memo, lazy, Suspense } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import type { SoftwareEntry, Platform } from '../types';
-import { CATEGORY_LABELS, PLATFORM_LABELS } from '../types';
+import { PLATFORM_LABELS } from '../types';
 import { categoryTheme, formatFileSize, formatReleaseDate } from '../utils';
 import { highlight } from '../search';
 import { isFavorite, toggleFavorite } from '../favorites';
@@ -198,36 +198,7 @@ function SoftwareCardInner({
         ) : (
           <span className="card-monogram" aria-hidden="true">{software.name.trim().slice(0, 1).toUpperCase()}</span>
         )}
-        <span className="card-head-copy">
-          <span className="card-category">
-            <CategoryIcon category={software.category} size={13} />
-            {CATEGORY_LABELS[software.category] ?? software.category}
-          </span>
-        </span>
-        {selectable && !isWebTool && (
-          <input
-            type="checkbox"
-            className="card-select-input"
-            checked={Boolean(selected)}
-            onChange={() => onToggleSelect?.(software.id)}
-            aria-label={`选择 ${software.name}`}
-            title={selected ? '取消选择' : '加入批量下载'}
-          />
-        )}
-        <button
-          type="button"
-          className={`fav-star${favorited ? ' active' : ''}`}
-          onClick={handleToggleFav}
-          aria-pressed={favorited}
-          aria-label={favorited ? '取消收藏' : '收藏软件'}
-          title={favorited ? '取消收藏' : '收藏到收藏夹'}
-        >
-          {favorited ? '\u2605' : '\u2606'}
-        </button>
-      </div>
-
-      <div className="card-body">
-        <div className="card-title-row">
+        <div className="card-title">
           <h3 className="card-name">
             {nameHtml ? (
               <Link
@@ -257,7 +228,29 @@ function SoftwareCardInner({
             {isWebTool ? '在线' : `v${software.version}`}
           </span>
         </div>
+        {selectable && !isWebTool && (
+          <input
+            type="checkbox"
+            className="card-select-input"
+            checked={Boolean(selected)}
+            onChange={() => onToggleSelect?.(software.id)}
+            aria-label={`选择 ${software.name}`}
+            title={selected ? '取消选择' : '加入批量下载'}
+          />
+        )}
+        <button
+          type="button"
+          className={`fav-star${favorited ? ' active' : ''}`}
+          onClick={handleToggleFav}
+          aria-pressed={favorited}
+          aria-label={favorited ? '取消收藏' : '收藏软件'}
+          title={favorited ? '取消收藏' : '收藏到收藏夹'}
+        >
+          {favorited ? '\u2605' : '\u2606'}
+        </button>
+      </div>
 
+      <div className="card-body">
         <p className="card-desc" title={software.description}>{software.description}</p>
 
         <div className="card-tag-row">
@@ -317,7 +310,14 @@ function SoftwareCardInner({
         </div>
 
         <div className="card-meta">
-          <span><span className="k">{isWebTool ? '使用方式' : '包体积'}</span><span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span></span>
+          {/* 只有当卡片确实对应一个具体安装包时才显示体积：
+              其余情况「以所选安装包为准」是每张卡都一样的废话，占位置却没有信息 */}
+          {(isWebTool || cardSizeLabel !== '以所选安装包为准') && (
+            <span>
+              <span className="k">{isWebTool ? '使用方式' : '包体积'}</span>
+              <span className="v">{isWebTool ? '浏览器打开' : cardSizeLabel}</span>
+            </span>
+          )}
           <span><span className="k">厂商</span><span className="v">{software.vendor}</span></span>
         </div>
       </div>

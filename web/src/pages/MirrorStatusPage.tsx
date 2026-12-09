@@ -98,6 +98,18 @@ function latencyText(state: LatencyState): string {
 }
 
 /**
+ * 延迟信号格（1–4 格）：比纯数字更快扫读。
+ * 4 格 <150ms、3 格 <400ms、2 格 <900ms、1 格更慢，超时与待测为 0 格。
+ */
+function latencyBars(state: LatencyState): number {
+  if (typeof state !== 'number' || state <= 0) return 0;
+  if (state < 150) return 4;
+  if (state < 400) return 3;
+  if (state < 900) return 2;
+  return 1;
+}
+
+/**
  * 镜像可用性看板 /status
  *
  * 汇总所有可测镜像源，并「从你当前网络」逐一测速（HEAD 探测），
@@ -389,6 +401,7 @@ export default function MirrorStatusPage() {
       total: allUrls.length,
       ok,
       fail,
+      tested: ok + fail,
       avg: ok > 0 ? Math.round(sum / ok) : null,
       fastest,
     };
@@ -417,30 +430,54 @@ export default function MirrorStatusPage() {
           <p>{loadError}</p>
         </div>
       ) : loading && targets.length === 0 ? (
-        <div className="state reveal">
+        // 撑满视口：否则加载期页脚会落在首屏内，数据到达后被推出视口，
+        // 记一次约 0.4 的布局位移
+        <div className="state state-fill">
           <div className="scanner" />
           <h3>正在加载镜像清单</h3>
           <p>正在获取可测镜像列表...</p>
         </div>
       ) : (
         <>
-          {/* 工具栏 + 汇总 */}
+          {/* 工具栏 + 汇总：一个总数、一条可用率分布条、两个关键指标 */}
           <div className="status-toolbar reveal">
-            <div className="status-summary">
-              <span className="status-chip">
-                共 <b>{summary.total}</b> 个镜像
-              </span>
-              <span className="status-chip ok">
-                可用 <b>{summary.ok}</b>
-              </span>
-              <span className="status-chip fail">
-                超时 <b>{summary.fail}</b>
-              </span>
-              {summary.fastest && (
-                <span className="status-chip fast">
-                  最快 <b>{nameByUrl.get(summary.fastest.url) ?? '镜像'}</b>
-                  <span className="dim"> {summary.fastest.latency}ms</span>
+            <div className="status-overview">
+              <div className="status-score">
+                <span className="status-score-v">
+                  {summary.tested > 0 ? `${summary.ok}/${summary.tested}` : summary.total}
                 </span>
+                <span className="status-score-k">
+                  {summary.tested > 0
+                    ? `可用${summary.fail > 0 ? ` · ${summary.fail} 个超时` : ''}`
+                    : '个镜像 · 未测速'}
+                </span>
+              </div>
+              {summary.tested > 0 ? (
+                <div
+                  className="status-meter"
+                  role="img"
+                  aria-label={`共 ${summary.total} 个镜像，可用 ${summary.ok}，超时 ${summary.fail}，待测 ${summary.total - summary.tested}`}
+                >
+                  {summary.ok > 0 && <i className="status-meter-seg ok" style={{ flexGrow: summary.ok }} />}
+                  {summary.fail > 0 && <i className="status-meter-seg fail" style={{ flexGrow: summary.fail }} />}
+                  {summary.total - summary.tested > 0 && (
+                    <i className="status-meter-seg idle" style={{ flexGrow: summary.total - summary.tested }} />
+                  )}
+                </div>
+              ) : (
+                <p className="status-hint">从你的网络实测每个镜像的延迟，结果按快慢分档</p>
+              )}
+              {summary.tested > 0 && (
+                <div className="status-facts">
+                  <span>
+                    <b>{summary.avg == null ? '—' : `${summary.avg}ms`}</b>
+                    <em>平均延迟</em>
+                  </span>
+                  <span>
+                    <b>{summary.fastest ? `${summary.fastest.latency}ms` : '—'}</b>
+                    <em>{summary.fastest ? `最快 ${nameByUrl.get(summary.fastest.url) ?? '镜像'}` : '最快镜像'}</em>
+                  </span>
+                </div>
               )}
             </div>
             <button
@@ -449,7 +486,7 @@ export default function MirrorStatusPage() {
               disabled={testingAll || allUrls.length === 0}
               title="重新测量所有镜像的延迟"
             >
-              {testingAll ? '⏳ 测速中...' : hasResult ? '⚡ 全部测速' : '⚡ 开始测速'}
+              {testingAll ? '测速中…' : hasResult ? '重新测速' : '开始测速'}
             </button>
           </div>
 
@@ -506,7 +543,16 @@ export default function MirrorStatusPage() {
                                 data-fail={isFail ? 'true' : 'false'}
                               />
                               <span className="status-row-name">{m.name}</span>
-                              <span className="status-latency" style={{ color: latencyColor(state) }}>
+                              <span
+                                className="status-latency"
+                                style={{ color: latencyColor(state) }}
+                                title={isOk ? `延迟 ${state}ms` : undefined}
+                              >
+                                <span className="lat-signal" aria-hidden="true">
+                                  {[1, 2, 3, 4].map((n) => (
+                                    <i key={n} className={n <= latencyBars(state) ? 'on' : undefined} />
+                                  ))}
+                                </span>
                                 {latencyText(state)}
                               </span>
                             </div>

@@ -144,7 +144,7 @@ export default function CategoryPage() {
       </nav>
 
       {state === 'loading' && (
-        <div className="state">
+        <div className="state state-fill">
           <div className="empty-mark">[LOADING]</div>
           <h3>正在加载 {meta.label} 软件…</h3>
         </div>

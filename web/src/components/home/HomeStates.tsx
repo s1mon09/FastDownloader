@@ -6,7 +6,14 @@ import { CategoryIcon } from '../icons';
 import LoadingQuips from '../LoadingQuips';
 
 /** 热门下载排行 — 展示下载量 Top 5（仅统计有下载记录的软件） */
-export function TopRanking({ items }: { items: RankedItem[] }) {
+export function TopRanking({
+  items,
+  stats,
+}: {
+  items: RankedItem[];
+  /** 全站下载统计，与排行同源，合并显示避免页面上多出一块孤立数字 */
+  stats?: { totalDownloads: number; uniqueSoftware: number; lastUpdated: string | null } | null;
+}) {
   const ranked = items.filter((item) => item.downloads > 0).slice(0, 5);
   if (ranked.length === 0) return null;
 
@@ -14,7 +21,11 @@ export function TopRanking({ items }: { items: RankedItem[] }) {
     <section className="recent-section rank-section reveal" aria-label="热门下载排行">
       <div className="recent-head">
         <span className="recent-title rank-title">{'\u2666'} 热门下载</span>
-        <span className="rank-hint">按下载量实时排序</span>
+        <span className="rank-hint">
+          {stats
+            ? `累计 ${stats.totalDownloads.toLocaleString()} 次 · ${stats.uniqueSoftware} 款软件`
+            : '按下载量实时排序'}
+        </span>
       </div>
       <div className="recent-chips">
         {ranked.map((item, index) => (

@@ -83,9 +83,10 @@ export default function HomePersonalActivity({
     <>
       <section className="profile-bar reveal" aria-label="本机数据备份与迁移">
         <div className="profile-bar-text">
-          <span className="profile-bar-title">{'\u21c4'} 本机数据</span>
+          <span className="profile-bar-title">本机数据</span>
           <span className="profile-bar-note">
-            收藏、下载历史与设备偏好只保存在本机；可导出备份，换浏览器时一键导入
+            <b>{favorites.length}</b> 收藏 · <b>{recentViews.length}</b> 浏览 · <b>{downloads.length}</b> 下载
+            <span className="profile-bar-sep">仅存本机，可导出迁移</span>
           </span>
         </div>
         <div className="profile-bar-actions">

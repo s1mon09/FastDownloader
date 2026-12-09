@@ -181,11 +181,10 @@ export default function StatusDashboard() {
   const visibleIssues = issues.slice(0, 8);
 
   return (
-    <section id="service-status" className={`status-dashboard status-level-${status} ${hasProblem ? 'has-warning' : ''}`} aria-label="运行状态中心">
+    <section id="service-status" className={`status-dashboard status-state-${status} ${hasProblem ? 'has-warning' : ''}`} aria-label="运行状态中心">
       <div className="status-dashboard-head">
         <div>
-          <span className="status-dashboard-eyebrow">运行状态</span>
-          <h2 className="status-dashboard-title">运行状态中心</h2>
+          <h2 className="status-dashboard-title">运行状态</h2>
           <p className="status-dashboard-sub">{summary?.impact ?? '正在汇总服务、镜像和数据状态…'}</p>
         </div>
         <div className="status-dashboard-head-actions">
@@ -296,9 +295,11 @@ export default function StatusDashboard() {
       </details>
 
       <div className="status-dashboard-foot">
-        <span>目录 {summary ? summary.health.catalogCount : '--'} 条</span>
-        <span>镜像采样：{formatTime(summary?.freshness.mirrors)}</span>
-        <span>最近检查：{formatTime(refreshedAt)}</span>
+        <span>
+          目录 {summary ? summary.health.catalogCount : '--'} 条 ·
+          镜像采样 {formatTime(summary?.freshness.mirrors)} ·
+          更新于 {formatTime(refreshedAt)}
+        </span>
         {loadState === 'error' && <span>状态摘要暂时不可用</span>}
         <Link to="/status" className="status-dashboard-link">镜像与反馈明细 →</Link>
       </div>

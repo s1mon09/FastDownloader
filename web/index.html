@@ -108,6 +108,25 @@
          控制台产生 net::ERR_ABORTED 报错，并让首屏多出一个必定失败的第三方请求（还会阻塞渲染）。
          字体改用系统字体栈（见 styles.css 的 --font-sans / --font-mono / --font-display 令牌），
          本机已安装 Inter / JetBrains Mono / Major Mono Display 时仍会优先使用，视觉无强制降级。 -->
+    <!-- 首屏数据预取：首页的数据请求不必等 React 挂载后才发出。
+         这里在解析 HTML 时就把 /api/home 发出去，主包执行完即可直接消费，
+         弱网下能把「卡片出现」提前一个 RTT；非首页路径不发起，避免其他页面多打一次接口。
+         失败或无预取时，前端会照常自行请求，不影响功能。 -->
+    <script>
+      (function () {
+        if (location.pathname !== '/') return;
+        var base = '%VITE_API_BASE%';
+        if (!base || base.indexOf('%') === 0) {
+          // 未注入环境变量（开发模式）：本地走 Worker，线上走正式 API
+          var local = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+          base = local ? 'http://localhost:8787' : 'https://api.kodao.site';
+        }
+        window.__homePrefetch = fetch(base.replace(/\/$/, '') + '/api/home', { credentials: 'omit' })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .catch(function () { return null; });
+      })();
+    </script>
+
     <title>镜像下载加速平台 | 国内镜像一键加速下载</title>
   </head>
   <body>

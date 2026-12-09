@@ -362,6 +362,20 @@ export interface HomeBootstrap {
   topRanked: RankedItem[];
 }
 
+/** /api/home 的原始响应结构（stats / topRanked 各包一层 data） */
+interface HomeBootstrapBody {
+  catalog: SoftwareEntry[];
+  stats: { data: GlobalStats };
+  topRanked: { data: RankedItem[] };
+}
+
+declare global {
+  interface Window {
+    /** index.html 在解析阶段就发出的 /api/home 预取（可能不存在或为 null） */
+    __homePrefetch?: Promise<HomeBootstrapBody | null>;
+  }
+}
+
 /**
  * 首页首屏聚合请求。
  *
@@ -373,11 +387,12 @@ export interface HomeBootstrap {
  * getGlobalStats / getTopRanked 时直接命中，不再产生网络请求。
  */
 export async function getHomeBootstrap(): Promise<HomeBootstrap> {
-  const body = await request<{
-    catalog: SoftwareEntry[];
-    stats: { data: GlobalStats };
-    topRanked: { data: RankedItem[] };
-  }>('/api/home');
+  // 首页 HTML 里的预取（见 index.html）：主包执行完数据往往已到，
+  // 省掉「挂载后才发请求」这一整个往返；失败或不存在时退回正常请求。
+  const prefetched = typeof window === 'undefined' ? null : await window.__homePrefetch?.catch(() => null) ?? null;
+  const body: HomeBootstrapBody = prefetched && Array.isArray(prefetched.catalog) && prefetched.catalog.length > 0
+    ? prefetched
+    : await request<HomeBootstrapBody>('/api/home');
   const stats = body.stats.data;
   const topRanked = body.topRanked.data;
   globalStatsCache = { at: Date.now(), data: stats };

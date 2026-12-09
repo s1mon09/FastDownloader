@@ -1336,7 +1336,7 @@ export default function HomePage() {
       </div>
 
       {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
-      {!query && !category && <TopRanking items={topRanked} />}
+      {!query && !category && <TopRanking items={topRanked} stats={globalStats} />}
 
       <div className="home-status-wrap reveal" ref={statusSectionRef}>
         {statusVisible ? (
@@ -1402,31 +1402,6 @@ export default function HomePage() {
         </Suspense>
       )}
 
-      {/* 全局统计栏 */}
-      {globalStats && (
-        <section className="stats-bar reveal">
-          <div className="stats-item">
-            <span className="stats-k">总下载次数</span>
-            <span className="stats-v">
-              {globalStats.totalDownloads.toLocaleString()}
-            </span>
-          </div>
-          <div className="stats-sep" />
-          <div className="stats-item">
-            <span className="stats-k">有下载记录的软件</span>
-            <span className="stats-v">{globalStats.uniqueSoftware}</span>
-          </div>
-          <div className="stats-sep" />
-          <div className="stats-item">
-            <span className="stats-k">最后更新</span>
-            <span className="stats-v stats-v-sm">
-              {globalStats.lastUpdated
-                ? new Date(globalStats.lastUpdated).toLocaleString('zh-CN')
-                : '--'}
-            </span>
-          </div>
-        </section>
-      )}
     </>
   );
 }
