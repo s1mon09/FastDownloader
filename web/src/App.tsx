@@ -11,6 +11,7 @@ const MirrorStatusPage = lazy(() => import('./pages/MirrorStatusPage'));
 const UpdatesPage = lazy(() => import('./pages/UpdatesPage'));
 const DownloadHistoryPage = lazy(() => import('./pages/DownloadHistoryPage'));
 const ToolsPage = lazy(() => import('./pages/ToolsPage'));
+const KitsPage = lazy(() => import('./pages/KitsPage'));
 
 /**
  * 懒加载回退：占满一屏的骨架屏。
@@ -90,6 +91,14 @@ export default function App() {
           element={
             <Suspense fallback={<PageSkeleton />}>
               <MirrorStatusPage />
+            </Suspense>
+          }
+        />
+        <Route
+          path="/kits"
+          element={
+            <Suspense fallback={<PageSkeleton />}>
+              <KitsPage />
             </Suspense>
           }
         />

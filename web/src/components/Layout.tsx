@@ -124,9 +124,10 @@ function ThemeIcon({ pref }: { pref: ThemePref }) {
   );
 }
 
-function NavIcon({ name }: { name: 'catalog' | 'updates' | 'downloads' | 'github' | 'status' | 'tools' }) {
+function NavIcon({ name }: { name: 'catalog' | 'kits' | 'updates' | 'downloads' | 'github' | 'status' | 'tools' }) {
   const paths = {
     catalog: <><rect x="3" y="3" width="7" height="7" rx="1.5" /><rect x="14" y="3" width="7" height="7" rx="1.5" /><rect x="3" y="14" width="7" height="7" rx="1.5" /><rect x="14" y="14" width="7" height="7" rx="1.5" /></>,
+    kits: <><path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9L12 3Z" /><path d="M3.5 7.5 12 12l8.5-4.5" /><path d="M12 12v9" /></>,
     updates: <><path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" /></>,
     downloads: <><path d="M12 3v12" /><path d="m7 10 5 5 5-5" /><path d="M4 19h16" /></>,
     github: <><path d="M9 19c-4 1.5-4-2.5-6-3" /><path d="M15 22v-3.9a3.4 3.4 0 0 0-.9-2.6c3-.3 6.2-1.5 6.2-6.8A5.3 5.3 0 0 0 19.3 5 4.9 4.9 0 0 0 19.2 1S18 0.6 15 2.5a13.4 13.4 0 0 0-7 0C5 .6 3.8 1 3.8 1a4.9 4.9 0 0 0-.1 4A5.3 5.3 0 0 0 2.7 8.7c0 5.3 3.2 6.5 6.2 6.8A3.4 3.4 0 0 0 8 18.1V22" /></>,
@@ -142,6 +143,7 @@ function NavIcon({ name }: { name: 'catalog' | 'updates' | 'downloads' | 'github
 
 const NAV_ITEMS = [
   { to: '/', label: '软件目录', icon: 'catalog' as const },
+  { to: '/kits', label: '装机清单', icon: 'kits' as const },
   { to: '/updates', label: '最近更新', icon: 'updates' as const },
   { to: '/downloads', label: '历史下载', icon: 'downloads' as const },
   { to: '/github', label: 'GitHub 加速', icon: 'github' as const },

@@ -25,6 +25,7 @@ import { softwareIconUrl } from '../softwareIcons';
 /** 页面导航命令 */
 const NAV_COMMANDS = [
   { id: 'nav-home', label: '软件目录', hint: '浏览全部软件', path: '/', icon: '\u25a4', keywords: 'home catalog 首页 软件 目录 全部' },
+  { id: 'nav-kits', label: '装机清单', hint: '按场景一次装齐常用软件', path: '/kits', icon: '\u25a3', keywords: 'kits 装机 清单 场景 打包 前端 python 必备 一次装齐' },
   { id: 'nav-github', label: 'GitHub 加速', hint: '代理下载 / 加速链接', path: '/github', icon: '\u26a1', keywords: 'github 加速 proxy release raw 代理' },
   { id: 'nav-status', label: '镜像状态', hint: '镜像可用性与延迟看板', path: '/status', icon: '\u25c9', keywords: 'status mirror 镜像 状态 测速 延迟 可用' },
   { id: 'nav-updates', label: '最近更新', hint: '全站软件版本动态', path: '/updates', icon: '\u21bb', keywords: 'updates 更新 版本 最新 动态' },

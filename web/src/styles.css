@@ -1582,6 +1582,50 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .ve-detail { grid-column: 2; }
 }
 
+/* ---------- 装机清单 /kits ---------- */
+/* 平台切换：一套清单在三端都成立，先选「装到哪」比先选清单更符合顺序 */
+.kits-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.kits-toolbar-label { color: var(--text-muted); font-size: var(--fs-xs); }
+.kits-platforms { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-panel); }
+.kits-platform { min-height: 30px; padding: 0 12px; border: 0; border-radius: calc(var(--radius-sm) - 2px); background: transparent; color: var(--text-muted); font-size: var(--fs-xs); }
+.kits-platform:hover { color: var(--text-main); }
+.kits-platform.active { background: color-mix(in srgb, var(--accent) 13%, transparent); color: var(--accent); font-weight: 600; }
+.kits-toolbar-hint { margin-left: auto; color: var(--text-faint); font-size: var(--fs-xs); }
+
+.kits-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.kit-card { display: flex; flex-direction: column; padding: 18px 18px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-panel); }
+.kit-card-head { margin-bottom: 12px; }
+.kit-name { margin: 0; font-size: var(--fs-md); font-weight: 700; letter-spacing: -0.01em; }
+.kit-tagline { margin: 5px 0 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.5; }
+/* 条目两列排：九项的清单也只用五行，卡片之间高度接近，扫读时不用来回折返 */
+.kit-items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 12px; flex: 1; margin: 0; padding: 0; list-style: none; }
+.kit-item { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 27px; padding: 4px 0; }
+.kit-item-icon { flex: 0 0 auto; width: 16px; height: 16px; object-fit: contain; }
+.kit-item-dot { flex: 0 0 auto; width: 5px; height: 5px; margin: 0 5px; border-radius: 50%; background: var(--text-faint); }
+.kit-item-gap { flex: 0 0 auto; width: 16px; height: 16px; }
+/* 当前平台用不上的清单：只留标题、一句说明与切平台的入口，不占一整块 */
+.kit-card-off { align-self: start; justify-content: space-between; }
+.kit-off-hint { flex: 1 1 auto; margin: 6px 0 16px; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.7; }
+.kit-item-link { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--text-main); font-size: var(--fs-xs); }
+.kit-item-link:hover .kit-item-name { color: var(--accent); }
+.kit-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kit-item-size { flex: 0 0 auto; margin-left: auto; padding-left: 6px; color: var(--text-faint); font-family: var(--font-mono); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* 当前平台没有安装包的条目保留但压暗：让用户看到清单全貌，又不会被误认为可下载 */
+.kit-item-off { opacity: 0.45; }
+.kit-note { margin: 8px 0 0; color: var(--text-faint); font-size: var(--fs-2xs); }
+.kit-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.kit-sum { color: var(--text-muted); font-size: var(--fs-xs); }
+.kit-sum b { color: var(--text-main); font-family: var(--font-mono); font-weight: 600; }
+.kit-add { min-height: 36px; padding: 0 14px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--bg-panel)); color: var(--accent); font-size: var(--fs-xs); font-weight: 600; }
+.kit-add:hover:not(:disabled) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.kit-add.is-queued { border-color: var(--line); background: var(--bg-raised); color: var(--text-muted); }
+.kit-add:disabled { opacity: 0.5; }
+/* 队列在清单页整行铺开，不至于缩成左侧一小块 */
+.kits-page .batch-panel-wrap { scroll-margin-top: calc(var(--topbar-h) + 16px); }
+.kits-page .batch-panel { width: 100%; max-width: 820px; margin: 20px auto 0; }
+.kits-footnote { margin: 22px 0 0; color: var(--text-faint); font-size: var(--fs-xs); line-height: 1.7; }
+.kits-footnote a { color: var(--text-muted); text-decoration: underline; }
+
 /* ---------- 在线工具箱 /tools ---------- */
 .tools-layout { display: grid; grid-template-columns: 252px minmax(0, 1fr); gap: 20px; align-items: start; margin-bottom: var(--sp-8); }
 .tools-nav { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-panel); box-shadow: var(--shadow-sm); }
@@ -1765,4 +1809,20 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
     padding-block: 6px;
     margin-block: -6px;
   }
+}
+
+/* 暗色下浅紫底会被压成暗紫：与卡片主按钮一致，改成亮紫实心 */
+:root[data-theme="dark"] .kit-add:not(.is-queued) { border-color: color-mix(in srgb, var(--accent) 85%, transparent); background: color-mix(in srgb, var(--accent) 82%, transparent); color: var(--on-accent); }
+:root[data-theme="dark"] .kit-add:not(.is-queued):hover:not(:disabled) { border-color: var(--accent-strong); background: var(--accent-strong); }
+
+/* 清单卡片的基础样式在文件前部，断点必须写在文件末尾才能覆盖它 */
+@media (max-width: 860px) {
+  .kits-grid { grid-template-columns: minmax(0, 1fr); }
+  .kits-toolbar-hint { margin-left: 0; }
+}
+@media (max-width: 560px) {
+  .kit-items { grid-template-columns: minmax(0, 1fr); }
+  .kit-item { padding: 4px 0; }
+  .kit-foot { flex-direction: column; align-items: stretch; gap: 10px; }
+  .kit-add { min-height: 40px; }
 }

@@ -432,6 +432,19 @@ const STATIC_ROUTES = [
     topics: ['GitHub Releases 资产直链加速', '缓解直连超时与缓慢', '支持 releases/latest 与指定 tag'],
   },
   {
+    path: '/kits/',
+    title: '装机清单 · 前端开发 / Python / Windows 必备一次装齐 | MIRROR_STATION',
+    description:
+      '装机清单按使用场景打包常用软件：前端开发起步、Python 与 AI、Windows 新机必备、设计与音视频、终端工具箱，以及你收藏过的软件。每套清单列出软件、版本与合计体积，一键排进批量下载队列，逐个点击即可完成下载，省去逐个搜索与比对版本的反复往返；所有安装包均为官方原版，支持国内镜像加速、断点续传与 SHA256 校验。',
+    heading: '装机清单',
+    topics: [
+      '按场景打包的软件组合',
+      '标注合计体积与平台适配',
+      '一键排进批量下载队列',
+      '收藏过的软件换机一键取回',
+    ],
+  },
+  {
     path: '/updates/',
     title: '最近更新 · 全站软件版本动态流 | MIRROR_STATION',
     description:
