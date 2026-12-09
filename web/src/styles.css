@@ -626,6 +626,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
    改成主色浅底 + 主色文字，悬停才实心——层级仍然高于普通描边按钮，但不成阵列 */
 .card-foot .btn-primary { border-color: color-mix(in srgb, var(--accent) 26%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--bg-panel)); color: var(--accent); font-weight: 600; }
 .card-foot .btn-primary:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+/* 暗色下浅底会把主色压成一片暗紫：反过来用亮紫实心 + 深字，同屏对比才够 */
+:root[data-theme="dark"] .card-foot .btn-primary { border-color: color-mix(in srgb, var(--accent) 85%, transparent); background: color-mix(in srgb, var(--accent) 82%, transparent); color: var(--on-accent); }
+:root[data-theme="dark"] .card-foot .btn-primary:hover { border-color: var(--accent-strong); background: var(--accent-strong); color: var(--on-accent); }
 /* 卡片只有一个主操作；详情降级为文字链接，避免两张等重按钮把卡片压满 */
 .card-unsupported { border-style: dashed; }
 .card-unsupported .card-monogram { filter: grayscale(0.7); }
@@ -924,6 +927,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .cmd-item { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px; padding: 0 10px; border: 1px solid transparent; border-radius: var(--radius-sm); background: transparent; color: var(--text-dim); text-align: left; }
 .cmd-item.active { border-color: color-mix(in srgb, var(--accent) 18%, var(--line)); background: color-mix(in srgb, var(--accent) 7%, var(--bg-panel)); color: var(--text-main); }
 .cmd-item-icon { display: grid; place-items: center; width: 23px; height: 23px; border-radius: var(--radius-xs); background: var(--bg-input); color: var(--accent); font-family: var(--font-mono); font-size: var(--fs-xs); }
+.cmd-item-icon img { width: 15px; height: 15px; object-fit: contain; }
 .cmd-item-label { font-size: var(--fs-sm); font-weight: 600; }
 .cmd-item-hint { margin-left: auto; color: var(--text-muted); font-size: var(--fs-xs); }
 .cmd-empty { padding: 42px 20px; color: var(--text-muted); font-size: var(--fs-sm); text-align: center; }

@@ -9,6 +9,7 @@ import { clientSearch } from '../search';
 import { getRecentViews } from '../recent';
 import { getFavorites } from '../favorites';
 import { CategoryIcon } from './icons';
+import { softwareIconUrl } from '../softwareIcons';
 
 /**
  * 全局命令面板（Ctrl/Cmd+K）
@@ -42,6 +43,8 @@ interface PaletteItem {
   icon: string;
   /** 软件分类 key：存在时渲染对应的分类图标 */
   category?: string;
+  /** 软件 id：有品牌图标时优先显示，扫读比读字快 */
+  swId?: string;
   /** 跳转目标 */
   path: string;
 }
@@ -130,6 +133,7 @@ export default function CommandPalette({
           hint: `${CATEGORY_LABELS[s.category] ?? s.category} · v${s.version}`,
           icon: '\u25b8',
           category: s.category,
+          swId: s.id,
           path: `/software/${encodeURIComponent(s.id)}`,
         }));
 
@@ -145,6 +149,7 @@ export default function CommandPalette({
       hint: '最近浏览',
       icon: '\u21ba',
       category: r.category,
+      swId: r.id,
       path: `/software/${encodeURIComponent(r.id)}`,
     }));
     const favs = getFavorites().slice(0, 5).map<PaletteItem>((f) => ({
@@ -153,6 +158,7 @@ export default function CommandPalette({
       hint: '收藏',
       icon: '\u2605',
       category: f.category,
+      swId: f.id,
       path: `/software/${encodeURIComponent(f.id)}`,
     }));
     const nav = NAV_COMMANDS.map<PaletteItem>((c) => ({
@@ -264,7 +270,23 @@ export default function CommandPalette({
                       onClick={() => execute(item)}
                     >
                       <span className="cmd-item-icon" aria-hidden="true">
-                        {item.category ? <CategoryIcon category={item.category} size={13} /> : item.icon}
+                        {(() => {
+                          const src = item.swId ? softwareIconUrl(item.swId) : null;
+                          if (src) {
+                            return (
+                              <img
+                                src={src}
+                                alt=""
+                                width={15}
+                                height={15}
+                                loading="lazy"
+                                decoding="async"
+                                onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }}
+                              />
+                            );
+                          }
+                          return item.category ? <CategoryIcon category={item.category} size={13} /> : item.icon;
+                        })()}
                       </span>
                       <span className="cmd-item-label">{item.label}</span>
                       <span className="cmd-item-hint">{item.hint}</span>
