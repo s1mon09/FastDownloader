@@ -1383,10 +1383,20 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .main { padding-top: 24px; }
   .home-layout { grid-template-columns: minmax(0, 1fr); }
   .home-sidebar { position: static; }
-  .cat-nav { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* 15 个分类在平板会被摊成三五行：与手机统一成一行横滑，只占 40px */
+  .cat-nav { display: flex; flex-direction: row; gap: 6px; overflow-x: auto; padding: 2px 24px 2px 0; margin-right: -24px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
+  .cat-nav::-webkit-scrollbar { display: none; }
   .cat-nav-desc { display: none; }
-  .cat-nav-item { min-height: 44px; }
-  .home-catalog-heading { align-items: flex-start; }
+  .cat-nav-item { flex: 0 0 auto; width: auto; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
+  .cat-nav-item.active { box-shadow: none; border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
+  .cat-nav-item-collapsed { display: flex; }
+  .cat-nav-count { display: none; }
+  .category-more-toggle { display: none; }
+  .popular-searches { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -24px; padding-right: 26px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
+  .popular-searches::-webkit-scrollbar { display: none; }
+  .popular-searches-label, .popular-search-chip { flex: 0 0 auto; }
+  /* 「软件目录」与紧随其后的「软件分类」是同一层信息：标题留给读屏 */
+  .home-catalog-heading { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .status-dashboard-grid { grid-template-columns: repeat(2, 1fr); }
   .updates-toolbar { align-items: flex-start; flex-direction: column; }
   /* 15 个类别在窄屏会摊成四五行，改成横向滑动，只占一行 */
@@ -1415,25 +1425,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .hero-block { margin-bottom: 24px; }
   .hero-title { font-size: clamp(26px, 7.5vw, 32px); }
   .hero-sub { font-size: var(--fs-xs); }
-  /* 热词在窄屏放不进一行，之前被裁掉半个词：改成横滑并给出渐隐提示 */
-  .popular-searches { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -18px; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
-  .popular-searches::-webkit-scrollbar { display: none; }
-  .popular-searches-label, .popular-search-chip { flex: 0 0 auto; }
   .search-input { height: 46px; padding-left: 42px; font-size: var(--fs-base); }
   .search-icon { left: 14px; }
-  .home-catalog-heading { flex-direction: column; gap: 6px; margin-bottom: 4px; }
-  /* 窄屏「软件目录」与紧随其后的「软件分类」是同一层信息：标题保留给读屏，
-     视觉上只留一个，省下的高度直接换成一张卡片 */
-  .home-catalog-heading { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .home-catalog-side { align-items: flex-start; }
-  /* 15 个分类在窄屏铺成 8 行会吃掉近 300px，首屏连第一张卡片都看不到。
-     改成一条可横向滑动的小标签，高度降到 40px 左右。 */
-  .cat-nav { display: flex; flex-direction: row; gap: 6px; overflow-x: auto; padding: 2px 24px 2px 0; margin-right: -18px; scrollbar-width: none; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 26px), transparent); }
-  .cat-nav::-webkit-scrollbar { display: none; }
-  .cat-nav-item { flex: 0 0 auto; width: auto; min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); }
-  .cat-nav-item.active { box-shadow: none; border-color: color-mix(in srgb, var(--accent) 38%, var(--line)); }
-  .cat-nav-item-collapsed { display: flex; }
-  .cat-nav-count { display: none; }
   .category-more-toggle { display: none; }
   .results-controls { width: 100%; }
   .platform-filter-toggle { white-space: normal; }
