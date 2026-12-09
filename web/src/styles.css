@@ -1415,6 +1415,10 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .hero-block { margin-bottom: 24px; }
   .hero-title { font-size: clamp(26px, 7.5vw, 32px); }
   .hero-sub { font-size: var(--fs-xs); }
+  /* 热词在窄屏放不进一行，之前被裁掉半个词：改成横滑并给出渐隐提示 */
+  .popular-searches { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -18px; padding-right: 24px; -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent); }
+  .popular-searches::-webkit-scrollbar { display: none; }
+  .popular-searches-label, .popular-search-chip { flex: 0 0 auto; }
   .search-input { height: 46px; padding-left: 42px; font-size: var(--fs-base); }
   .search-icon { left: 14px; }
   .home-catalog-heading { flex-direction: column; gap: 6px; margin-bottom: 4px; }
