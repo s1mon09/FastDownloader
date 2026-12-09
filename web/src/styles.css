@@ -424,7 +424,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .info-banner.warn .info-banner-icon, .info-banner.danger .info-banner-icon { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 auto; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--warning) 12%, var(--bg-panel)); color: var(--warning); font-family: var(--font-mono); font-weight: 700; }
 .info-banner-title { color: var(--text-main); font-weight: 700; }
 .info-banner-text { color: var(--text-dim); }
-.copy-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-panel); color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600; }
+.copy-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-panel); color: var(--text-dim); font-size: var(--fs-xs); font-weight: 600; }
 .copy-btn:hover { border-color: var(--line-bright); color: var(--accent); }
 .copy-toast { position: fixed; left: 50%; bottom: 28px; z-index: 9999; padding: 10px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--text-main); color: var(--bg-panel); box-shadow: var(--shadow-lg); font-size: var(--fs-sm); transform: translateX(-50%); }
 
