@@ -8,6 +8,7 @@ import {
 import type { InstallCommand } from '../installCommands';
 import { getSupportedPlatforms, resolveInitialPlatform } from '../platform';
 import CopyButton from './CopyButton';
+import CodeText from './CodeText';
 
 /**
  * 详情页「一条命令安装」板块
@@ -49,9 +50,9 @@ export default function OneLineInstall({ software }: { software: SoftwareEntry }
     <div className="oneline-cmd-row" key={cmd.manager}>
       <span className="oneline-cmd-label">{cmd.label}</span>
       <div className="swap-flat-cmd">
-        <code>{cmd.command}</code>
-        <CopyButton text={cmd.command} label="复制" copiedLabel="已复制" />
+        <CodeText text={cmd.command} />
       </div>
+      <CopyButton text={cmd.command} label="复制" copiedLabel="已复制" />
     </div>
   );
 

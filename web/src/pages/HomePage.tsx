@@ -939,7 +939,7 @@ export default function HomePage() {
             aria-autocomplete="list"
             aria-controls="sg-listbox"
             aria-activedescendant={activeOptionId}
-            placeholder="搜索软件名或用途：python / 微信 / weixin / 解压 ..."
+            placeholder="搜软件名或用途：python / 解压"
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);

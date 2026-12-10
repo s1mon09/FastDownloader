@@ -851,7 +851,7 @@ export default function SoftwareDetailPage() {
                 disabled={reportState === 'sending'}
                 title="下载失败或文件无法使用时，可反馈给站长下线该镜像"
               >
-                {reportState === 'sending' ? '提交中…' : reportState === 'error' ? '重试' : '反馈失效'}
+                {reportState === 'sending' ? '提交中…' : reportState === 'error' ? '重试' : '反馈下载问题'}
               </button>
             )}
           </div>
