@@ -1400,7 +1400,6 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .home-layout { grid-template-columns: 172px minmax(0, 1fr); gap: 24px; }
   .results-bar { align-items: flex-start; flex-direction: column; gap: 8px; }
   .results-controls { justify-content: flex-start; }
-  .eco-list { columns: 1; }
 }
 @media (max-width: 1024px) {
   /* 首屏宽度不够时优先保住搜索与卡片，热榜由「大家都在搜」承担同样的入口作用 */
@@ -1439,6 +1438,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 }
 @media (max-width: 860px) {
   .container { padding: 0 24px; }
+  .eco-list { columns: 1; }
   .main { padding-top: 24px; }
   .home-layout { grid-template-columns: minmax(0, 1fr); }
   .home-sidebar { position: static; }
