@@ -1220,6 +1220,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 /* 窄屏：生态头只留「名称 + 站点数」，摘要行压成一行。
    标签不换行、超出直接截断——每行 70px 的站点在手机上要滚出 2500px */
 @media (max-width: 640px) {
+  /* 概览卡里的这行与页头副标题重复，手机上省掉 20px */
+  .status-hint { display: none; }
   .eco-head { gap: 8px; padding: 9px 12px; }
   .eco-hint { display: none; }
   .station-summary { padding: 0 12px; }

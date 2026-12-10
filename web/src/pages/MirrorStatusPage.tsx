@@ -423,8 +423,8 @@ export default function MirrorStatusPage() {
       <div className="page-head reveal">
         <h1 className="page-title">镜像可用性看板</h1>
         <p className="page-sub">
-          按生态归类、同一镜像站只列一次；点开站点可看各包管理器的配置地址。测速从你的网络实测，
-          <b>绿色又快又稳</b>，红色当前不可达 —— 首次请点「开始测速」，之后访问会自动测速。
+          按生态归类，同一镜像站只列一次。点开站点看各包管理器的配置地址；点「开始测速」
+          用你的网络实测延迟，<b>绿色到红色代表由快到慢</b>。
         </p>
       </div>
 
