@@ -10,7 +10,7 @@ import {
 } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
 import { formatFileSize } from '../utils';
-import { recordDownload } from '../downloads';
+import { getDownloadedVersions, recordDownload } from '../downloads';
 import CopyButton from './CopyButton';
 
 /**
@@ -72,6 +72,15 @@ export default function BatchDownloadQueue({
     [items, platform, architecture],
   );
 
+  // 本机下载过的条目：给出提示并允许一键跳过，重复取整套清单时不用逐个点过
+  const downloadedByPlatform = useMemo(() => {
+    const map = new Map<Platform, Map<string, string>>();
+    for (const row of rows) {
+      if (!map.has(row.rowPlatform)) map.set(row.rowPlatform, getDownloadedVersions(row.rowPlatform));
+    }
+    return map;
+  }, [rows]);
+
   if (!open || rows.length === 0) return null;
 
   const total = rows.length;
@@ -81,6 +90,11 @@ export default function BatchDownloadQueue({
   const directLinks = rows.flatMap((row) => row.directUrl ? [row.directUrl] : []);
   const unavailableCount = total - directLinks.length;
   const allLinks = directLinks.join('\n');
+
+  const skipRow = (index: number) => {
+    setSkippedIndexes((prev) => new Set(prev).add(index));
+    setStartedCount(index + 1);
+  };
 
   const handleStart = (index: number) => {
     const row = rows[index];
@@ -101,7 +115,10 @@ export default function BatchDownloadQueue({
       <header className="batch-panel-head">
         <div className="batch-panel-title">
           批量下载
-          <span className="batch-panel-progress">{done}/{total} 已发起</span>
+          <span className="batch-panel-progress">
+            {done}/{total} 已发起
+            {skippedProcessedCount > 0 ? ` · 跳过 ${skippedProcessedCount}` : ''}
+          </span>
         </div>
         <div className="batch-panel-actions">
           {directLinks.length > 0 ? (
@@ -122,6 +139,8 @@ export default function BatchDownloadQueue({
 
       <ol className="batch-list">
         {rows.map((row, index) => {
+          const downloadedVersion = downloadedByPlatform.get(row.rowPlatform)?.get(row.software.id) ?? null;
+          const wasDownloaded = downloadedVersion !== null;
           const status = skippedIndexes.has(index)
             ? 'skipped'
             : index < startedCount
@@ -137,30 +156,42 @@ export default function BatchDownloadQueue({
                   {row.software.name}
                   <em>v{row.software.version}</em>
                 </span>
+                {/* 逐段成块：窄屏下让换行发生在段落之间，而不是把「31.5 MB」拆成两行 */}
                 <span className="batch-meta">
-                  {formatFileSize(row.software.size)}
-                  {' · '}
-                  {PLATFORM_LABELS[row.rowPlatform]}
-                  {row.packageArchitecture && ` · ${architectureLabel(row.packageArchitecture, row.rowPlatform)}`}
-                  {row.needsArchitectureChoice && ' · 需选择架构'}
-                  {' · '}
-                  {status === 'started' ? '已交给浏览器' : status === 'skipped' ? '已跳过' : status === 'active' ? '等待你点击下载' : '排队中'}
+                  {/* 放在第二行开头：软件名一行有省略号，窄屏上标记会被一起裁掉 */}
+                  {downloadedVersion && (
+                    <span className="batch-flag" title={`本机下载过 v${downloadedVersion}`}>
+                      {downloadedVersion === row.software.version ? '下载过' : `下载过 v${downloadedVersion}`}
+                    </span>
+                  )}
+                  <span>{formatFileSize(row.software.size)}</span>
+                  <span>{PLATFORM_LABELS[row.rowPlatform]}</span>
+                  {row.packageArchitecture && (
+                    <span>{architectureLabel(row.packageArchitecture, row.rowPlatform)}</span>
+                  )}
+                  {row.needsArchitectureChoice && <span className="batch-meta-warn">需选择架构</span>}
+                  {/* 状态由右侧的状态位统一表达（等待 / 已发起 / 已跳过），这里不再重复 */}
                 </span>
               </div>
               {status === 'active' ? (
-                row.needsArchitectureChoice ? (
+                row.needsArchitectureChoice || wasDownloaded ? (
                   <div className="batch-row-actions">
-                    <a className="batch-start batch-choose-arch" href={row.detailUrl} onClick={onClose}>
-                      选择架构
-                    </a>
-                    <button
-                      type="button"
-                      className="batch-skip"
-                      onClick={() => {
-                        setSkippedIndexes((prev) => new Set(prev).add(index));
-                        setStartedCount(index + 1);
-                      }}
-                    >
+                    {row.needsArchitectureChoice ? (
+                      <a className="batch-start batch-choose-arch" href={row.detailUrl} onClick={onClose}>
+                        选择架构
+                      </a>
+                    ) : (
+                      <a
+                        className="batch-start"
+                        href={row.directUrl ?? undefined}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        onClick={() => handleStart(index)}
+                      >
+                        下载
+                      </a>
+                    )}
+                    <button type="button" className="batch-skip" onClick={() => skipRow(index)}>
                       跳过
                     </button>
                   </div>

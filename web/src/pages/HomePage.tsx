@@ -1318,11 +1318,11 @@ export default function HomePage() {
       {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
       <div className="home-status-wrap reveal" ref={statusSectionRef}>
         {statusVisible ? (
-          <Suspense fallback={<div className="status-dashboard-placeholder" aria-hidden="true" />}>
+          <Suspense fallback={<div className="status-dashboard-placeholder" aria-hidden="true"><span>正在读取运行状态…</span></div>}>
             <StatusDashboard />
           </Suspense>
         ) : (
-          <div className="status-dashboard-placeholder" aria-hidden="true" />
+          <div className="status-dashboard-placeholder" aria-hidden="true"><span>正在读取运行状态…</span></div>
         )}
       </div>
 

@@ -87,6 +87,25 @@ export function getDownloadedIds(platform: string): Set<string> {
 }
 
 /**
+ * 读取某平台上每个软件的「最近一次」下载版本（id → version）。
+ * 队列用它区分「已下过同一版本」和「下过旧版」——后者仍值得再点一次，
+ * 但先让用户知道手里的是哪一版，省得点开详情页比对。
+ */
+export function getDownloadedVersions(platform: string): Map<string, string> {
+  const versions = new Map<string, string>();
+  try {
+    for (const record of getDownloadHistory()) {
+      if (record.platform === platform && !versions.has(record.id)) {
+        versions.set(record.id, record.version);
+      }
+    }
+  } catch {
+    /* localStorage 不可用：当作没有下载记录 */
+  }
+  return versions;
+}
+
+/**
  * 读取某软件「最近一次」下载记录的版本号。
  * 下载历史按最近下载倒序存储，故取第一条匹配 id 的记录即可；无记录返回 null。
  */

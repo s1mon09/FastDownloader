@@ -181,17 +181,50 @@ describe('BatchDownloadQueue', () => {
 
     await user.click(screen.getByRole('button', { name: '跳过' }));
 
-    expect(screen.getByText('0/2 已发起')).toBeTruthy();
+    expect(screen.getByText(/0\/2 已发起/)).toBeTruthy();
+    expect(screen.getByText(/跳过 1/)).toBeTruthy();
     expect(screen.getByText('已跳过')).toBeTruthy();
     expect(screen.getByRole('link', { name: '下载' }).closest('li')?.textContent).toContain('软件 B');
     expect(localStorage.getItem('ms_download_history')).toBeNull();
 
     await user.click(screen.getByRole('link', { name: '下载' }));
 
-    expect(screen.getByText('1/2 已发起')).toBeTruthy();
+    expect(screen.getByText(/1\/2 已发起 · 跳过 1/)).toBeTruthy();
     const history = JSON.parse(localStorage.getItem('ms_download_history') ?? '[]');
     expect(history).toHaveLength(1);
     expect(history[0].id).toBe('beta');
+  });
+
+  it('本机下载过的条目标出版本，并可一键跳过', async () => {
+    const user = userEvent.setup();
+    localStorage.setItem(
+      'ms_download_history',
+      JSON.stringify([
+        { id: 'alpha', name: '软件 A', category: 'cli', version: '0.9.0', platform: 'windows', source: '推荐下载', downloadedAt: Date.now() },
+      ]),
+    );
+    // 直接写 localStorage 不会触发 storage 事件，手动让下载模块的缓存失效
+    window.dispatchEvent(new Event('downloads-change'));
+
+    const items = [
+      makeSoftware('alpha', '软件 A', '1.0.0'),
+      makeSoftware('beta', '软件 B', '2.0.0'),
+    ];
+
+    render(
+      <BatchDownloadQueue items={items} open onClose={vi.fn()} platform="windows" architecture="x64" />,
+    );
+
+    // 当前版本与下载记录不同，标出的是手里那一版，避免误以为已经是最新
+    expect(screen.getByText('下载过 v0.9.0')).toBeTruthy();
+
+    await user.click(screen.getByRole('button', { name: '跳过' }));
+
+    expect(screen.getByText(/0\/2 已发起/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: '下载' }).closest('li')?.textContent).toContain('软件 B');
+    // 跳过不等于下载，不应写入历史
+    const history = JSON.parse(localStorage.getItem('ms_download_history') ?? '[]');
+    expect(history).toHaveLength(1);
   });
 
   it('复制全部链接时按换行拼接各条下载地址', async () => {

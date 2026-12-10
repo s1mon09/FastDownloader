@@ -323,8 +323,12 @@ export default function UpdatesPage() {
                             <time className="updates-src-date" dateTime={entry.software.releaseDate}>{entry.dateLabel}</time>
                           )}
                           {syncBehind && <span className="updates-sync">待同步</span>}
-                          <span className="updates-relative-head">{entry.relativeLabel}</span>
-                          <span className="updates-size">{formatFileSize(entry.software.size)}</span>
+                          {/* 相对时间与体积绑成一组：分开摆时体积会单独换行，
+                              行首的「·」看着像断句，绑在一起要么同行、要么整组换行 */}
+                          <span className="updates-head-right">
+                            <span className="updates-relative-head">{entry.relativeLabel}</span>
+                            <span className="updates-size">{formatFileSize(entry.software.size)}</span>
+                          </span>
                         </div>
                         <p className="updates-desc">{entry.software.description}</p>
                       </Link>
