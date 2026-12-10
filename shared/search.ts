@@ -74,6 +74,39 @@ export function matchQuality(text: string, term: string): number {
 }
 
 /**
+ * 关键词恰好是某个类别的名字（「浏览器」「数据库」「编辑器」）时，
+ * 该类目条目在同等匹配质量下优先。搜「浏览器」时用户要的是浏览器，
+ * 不是「浏览器驱动」——后者类别是 tool，只能靠描述命中。
+ */
+const CATEGORY_INTENT_BONUS = 300;
+
+/**
+ * 名称里带这些词说明它是配件 / 附属工具。查询没命中名称时降权：
+ * ChromeDriver 不该在「浏览器」搜索里盖过 Chrome 本身，
+ * 但直接搜 chromedriver 时名称命中，不受影响。
+ */
+const ACCESSORY_NAME = /(driver|sdk|plugin|extension|addon|theme|language[- ]pack)/i;
+// 配件降权要跨过「品类词 → 具体产品」的别名命中：
+// 搜「浏览器」时 ChromeDriver 借别名 chrome 落进名称档，只降一档仍会排在
+// Firefox / Edge 前面，因此直接压到所有正常命中之后。
+const ACCESSORY_PENALTY = 2000;
+
+/** 该关键词是否是任意一个类别的名字（「浏览器」「数据库」「编辑器」） */
+export function isCategoryLabel(keyword: string): boolean {
+  const k = keyword.toLowerCase();
+  return Object.values(CATEGORY_SEARCH_LABELS).some((labels) =>
+    labels.split(/\s+/).some((label) => label.toLowerCase() === k),
+  );
+}
+
+/** 该关键词是否就是条目所属类别的名字 */
+function matchesCategoryName(category: string | undefined, keyword: string): boolean {
+  if (!category) return false;
+  const labels = (CATEGORY_SEARCH_LABELS[category] ?? '').split(/\s+/).filter(Boolean);
+  return labels.some((label) => label.toLowerCase() === keyword.toLowerCase());
+}
+
+/**
  * 单个关键词对单个条目的最佳得分；-1 表示未命中任何字段。
  *
  * 字段权重：name(0) > id(1) > 类别标签(2) > vendor(3) > platforms(4) > description(5)。
@@ -100,6 +133,18 @@ export function keywordScore(entry: SearchableEntry, keyword: string): number {
       if (quality < 0) continue;
       const score = weight * FIELD_SCALE + quality;
       if (best < 0 || score < best) best = score;
+    }
+  }
+
+  if (best >= 0) {
+    if (matchesCategoryName(entry.category, keyword)) {
+      // 只降一档内的分数，不会让描述命中越过名称命中
+      best = Math.max(0, best - CATEGORY_INTENT_BONUS);
+    }
+    // 用原始关键词判断：别名（浏览器 → chrome）只用于「把品类词指向主产品」，
+    // 不能顺带把 ChromeDriver 也算成名称命中。
+    if (matchQuality(entry.name, keyword) < 0 && ACCESSORY_NAME.test(entry.name)) {
+      best += ACCESSORY_PENALTY;
     }
   }
   return best;

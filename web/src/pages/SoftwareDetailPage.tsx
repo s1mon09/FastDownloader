@@ -11,6 +11,8 @@ import { addRecentView } from '../recent';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getDownloadedVersion, hasNewerVersion } from '../downloads';
 import { readCachedCatalog } from '../catalogCache';
+import { pickRelated } from '../related';
+import { KITS } from '../kits';
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
 import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
 import { DEVICE_PROFILE_CHANGE_EVENT } from '../architecture';
@@ -278,30 +280,35 @@ export default function SoftwareDetailPage() {
     return n > 0 ? n : 1;
   }, [software]);
 
-  // 获取同类别相关软件（排除当前，取前 6 个）
+  // 相关软件：内容相似度排序（同类优先、共享关键词、同厂商/同清单加成），
+  // 不再按目录数组顺序切前 6 个——那会把 GPU-Z、Rufus 推给 7-Zip 的用户。
   useEffect(() => {
     if (!software) return;
     let cancelled = false;
+    // 家族条目的其他版本不重复推荐
+    const excludeIds = family?.memberEntries?.map((member) => member.id) ?? [];
+    const kitItems = KITS.map((kit) => kit.items);
     const cachedAll = readCachedCatalog() ?? [];
-    const cachedRelated = cachedAll
-      .filter((entry) => entry.category === software.category && entry.id !== software.id)
-      .slice(0, 6);
-    if (cachedRelated.length > 0) {
-      setRelated(cachedRelated);
-      // 首页刚拉过全量目录时，同分类的推荐完全可以从本地缓存算出来。
-      // 只有缓存缺失（直接打开详情页/深链进入/停留超过 5 分钟）才回源，      // 避免详情页为了 6 张相关卡片再拉一次整个分类列表。
+
+    if (cachedAll.length > 0) {
+      setRelated(pickRelated(software, cachedAll, { limit: 6, excludeIds, kits: kitItems }));
       return () => { cancelled = true; };
     }
+
+    // 深链进入且没有全量缓存时，至少拉回同类列表：相似度在同类内仍然成立，
+    // 省下为 6 张卡片下载整份目录的流量。
     getCatalog({ category: software.category })
       .then((list) => {
         if (cancelled) return;
-        setRelated(list.filter((s) => s.id !== software.id).slice(0, 6));
+        // 分类接口正常会带当前条目；若被过滤掉（如在线工具无分类归属），补回去
+        const pool = list.some((item) => item.id === software.id) ? list : [software, ...list];
+        setRelated(pickRelated(software, pool, { limit: 6, excludeIds, kits: kitItems }));
       })
       .catch(() => {
         if (cancelled) setRelated([]);
       });
     return () => { cancelled = true; };
-  }, [software]);
+  }, [software, family]);
 
   // SEO：动态设置 document.title、meta description、canonical 与结构化数据
   useEffect(() => {
@@ -920,7 +927,7 @@ export default function SoftwareDetailPage() {
                 <span className="content-card-count">{related.length} 个</span>
               </h2>
               <p className="content-card-sub">
-                同类别（{CATEGORY_LABELS[software.category] ?? software.category}）的其他工具，点击可查看详情。
+                按用途与关键词相似度排序；相近条目不足时用同类工具补齐。点击可查看详情。
               </p>
             </header>
             <div className="content-card-body">

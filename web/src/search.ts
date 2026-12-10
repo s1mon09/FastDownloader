@@ -7,8 +7,11 @@
  */
 
 import type { SoftwareEntry } from './types';
-import { parseKeywords, scoreEntry } from '../../shared/search';
+import { isCategoryLabel, keywordScore, parseKeywords, scoreEntry } from '../../shared/search';
 import { SEARCH_ALIASES } from '../../shared/constants';
+
+/** 平台词：parseKeywords 已把「电脑 / 苹果电脑 / mac 版」归一成这些值 */
+const PLATFORM_KEYWORDS = new Set(['windows', 'macos', 'linux']);
 
 /** 搜索历史存储 key */
 const HISTORY_KEY = 'mirror_station_search_history';
@@ -35,6 +38,38 @@ export function clientSearch(
   // 搜索引擎式容错：完全没有命中时，按拼写相似度返回候选，
   // 让「pythn」「gti」这类漏字/错拼也能直接出结果，而不是给一个空页面。
   if (results.length === 0) return findSimilarSoftware(items, query, 8);
+
+  // 多词查询的 AND 语义会把「pdf 编辑器」压成 1 条结果：SumatraPDF 只因为
+  // 描述里没有「编辑器」就被排除。严格结果不足 3 条时，把「命中了其中几个词」
+  // 的条目补在后面——严格命中的永远在前，用户仍能先看到完全匹配的。
+  const keywords = parseKeywords(query);
+  const categoryWords = new Set(keywords.filter(isCategoryLabel));
+  if (results.length < 3 && keywords.length > 1 && categoryWords.size < keywords.length) {
+    const strictIds = new Set(results.map((r) => r.item.id));
+    // 平台是硬约束：宽松补足不能把「电脑 视频剪辑」补成 macOS 软件
+    const platformWords = keywords.filter((keyword) => PLATFORM_KEYWORDS.has(keyword));
+    const partial: Array<{ item: SoftwareEntry; hits: number; sum: number }> = [];
+    for (const item of items) {
+      if (strictIds.has(item.id)) continue;
+      if (platformWords.some((keyword) => keywordScore(item, keyword) < 0)) continue;
+      let hits = 0;
+      let sum = 0;
+      // 「命中了类别词」是弱信号：搜「pdf 编辑器」时，任何编辑器都会命中
+      // 「编辑器」，但它们与 pdf 无关，不能算部分匹配。
+      let contentHits = 0;
+      for (const keyword of keywords) {
+        const score = keywordScore(item, keyword);
+        if (score >= 0) {
+          hits++;
+          sum += score;
+          if (!categoryWords.has(keyword)) contentHits++;
+        }
+      }
+      if (contentHits > 0) partial.push({ item, hits, sum });
+    }
+    partial.sort((a, b) => (b.hits - a.hits) || (a.sum - b.sum));
+    return [...results.map((r) => r.item), ...partial.slice(0, 8).map((p) => p.item)];
+  }
 
   return results.map((r) => r.item);
 }

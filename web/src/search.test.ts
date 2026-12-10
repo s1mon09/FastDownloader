@@ -183,3 +183,32 @@ describe('highlight', () => {
     expect(highlight('C&C', '  ')).toBe('C&amp;C');
   });
 });
+
+describe('搜索排序：品类词与多词查询', () => {
+  const catalog = [
+    { id: 'chrome', name: 'Google Chrome', category: 'browser', description: 'Google Chrome 浏览器独立安装包。' },
+    { id: 'firefox', name: 'Mozilla Firefox', category: 'browser', description: 'Mozilla Firefox 浏览器离线安装包。' },
+    { id: 'chromedriver', name: 'ChromeDriver', category: 'tool', description: 'Chrome 浏览器自动化驱动，供 Selenium 控制浏览器。' },
+    { id: 'onlyoffice', name: 'ONLYOFFICE 桌面编辑器', category: 'office', description: '办公套件，可查看与编辑 PDF。' },
+    { id: 'sumatra', name: 'SumatraPDF', category: 'tool', description: '轻量 PDF 阅读器，启动快、占用小。' },
+    { id: 'vscode', name: 'Visual Studio Code', category: 'editor', description: '代码编辑器。' },
+  ] as SoftwareEntry[];
+
+  it('搜「浏览器」时主产品排在驱动之前', () => {
+    const result = clientSearch(catalog, '浏览器');
+    expect(result[0].id).toBe('chrome');
+    expect(result.map((s) => s.id).indexOf('chromedriver')).toBeGreaterThan(1);
+  });
+
+  it('直接搜 chromedriver 时仍然是它自己第一', () => {
+    expect(clientSearch(catalog, 'chromedriver')[0].id).toBe('chromedriver');
+  });
+
+  it('多词查询结果过少时，补充只命中其中一个词的条目（pdf 编辑器 → SumatraPDF）', () => {
+    const result = clientSearch(catalog, 'pdf 编辑器');
+    expect(result[0].id).toBe('onlyoffice');
+    expect(result.map((s) => s.id)).toContain('sumatra');
+    // 只有「编辑器」这个类别词命中、与 pdf 无关的 VS Code 不应被补进来
+    expect(result.map((s) => s.id)).not.toContain('vscode');
+  });
+});
