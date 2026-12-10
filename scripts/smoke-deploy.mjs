@@ -2,7 +2,7 @@
 /**
  * 部署后冒烟检查
  *
- * 在 GitHub Actions 部署完成后运行，验证两条链路真的生效：
+ * 在部署完成后运行（本地 `npm run deploy` 或 GitHub Actions），验证两条链路真的生效：
  * - Worker（api.kodao.site）：根路由、软件元数据、RSS/JSON Feed
  * - Pages（kodao.site）：首页与详情页
  *

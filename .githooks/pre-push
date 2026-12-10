@@ -1,0 +1,13 @@
+#!/bin/sh
+# 推送前守门：GitHub Actions 配额用完后，CI 不再自动跑，这里补上最低限度的检查。
+# 只做「目录校验 + 类型检查 + 双端测试」，不构建（约 1 分钟内）。
+#
+# 安装：npm run hooks:install
+# 临时跳过：SKIP_CI=1 git push
+if [ "${SKIP_CI:-0}" = "1" ]; then
+  echo "[pre-push] SKIP_CI=1，跳过本地 CI"
+  exit 0
+fi
+
+echo "[pre-push] 运行本地 CI（--quick）… 跳过请用 SKIP_CI=1 git push"
+exec node scripts/ci.mjs --quick

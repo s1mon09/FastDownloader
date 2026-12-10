@@ -1,10 +1,9 @@
 name: Software sync health monitor
 
+# 默认停用：原本每 6 小时跑一次，一个月约 120 次运行，是最纯粹的配额消耗。
+# 同样的判断已搬到本地 `npm run health`（scripts/check-health.mjs），
+# 需要定时巡检时挂到本机 cron / 任务计划即可。此处仅保留手动触发。
 on:
-  schedule:
-    # 每 6 小时巡检一次：Worker 端 health 已能实时反映同步健康度，
-    # 30 分钟一次只是重复消耗 GitHub Actions 运行次数与 API 请求。
-    - cron: '0 */6 * * *'
   workflow_dispatch:
 
 permissions:

@@ -1,8 +1,9 @@
 name: CI
+# 默认停用自动触发：GitHub Actions 分钟数已用尽，push / PR 不再自动跑，
+# 日常校验改用本地脚本 `npm run ci`（等价于下面的 workers + web 两个 job）。
+# 仅保留手动触发，配额恢复或需要看云端日志时在 Actions 页面 Run workflow。
 on:
-  push:
-    branches-ignore: [main]
-  pull_request:
+  workflow_dispatch:
 # 只读权限：CI 不需要写入仓库
 permissions:
   contents: read

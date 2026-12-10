@@ -57,7 +57,12 @@ npm --prefix workers run dev -- --var ALLOWED_ORIGINS:http://localhost:5173,http
 | `npm run dev:worker:strict` | 同上，但不注入 `ALLOWED_ORIGINS`，按 `wrangler.toml` 原样启动 |
 | `npm run dev:web` | 启动前端 Vite 开发服务器 |
 | `npm run build:web` | 前端类型检查 + 生产构建 |
-| `npm run deploy:worker` | 部署后端到 Cloudflare Workers |
+| `npm run deploy` | 本地一键发布：校验 → 构建 → Worker → Pages → 冒烟 → IndexNow |
+| `npm run deploy:worker` | 只部署后端到 Cloudflare Workers（跳过校验） |
+| `npm run ci` | 本地 CI：目录校验 + 双端类型检查 + 双端测试 + 前端生产构建 |
+| `npm run ci:quick` | 本地 CI 快速版：不含构建，供 pre-push 钩子使用 |
+| `npm run health` | 巡检线上 `/api/health` 与同步健康度，异常时退出码 1 |
+| `npm run hooks:install` | 启用 `.githooks/pre-push`，推送前自动跑 `ci:quick` |
 | `npm run validate:catalog` | 离线校验目录字段与 shared/worker 双份一致性 |
 | `npm run typecheck` | 双端 TypeScript 类型检查 |
 | `npm run typecheck:worker` | 后端类型检查 |
@@ -107,15 +112,66 @@ npm run deploy:worker
 构建命令 `npm run build`（工作目录 `web/`），产物目录 `dist/`。前端是可安装 PWA，Service Worker 会缓存目录、镜像状态和更新订阅，安装后可在断网时继续查看最近缓存的数据；顶栏安装入口标记为“离线加速包”。
 生产环境的后端地址由 [`web/.env.production`](web/.env.production) 的 `VITE_API_BASE` 指定。
 
-### GitHub Actions 自动部署
+### 本地一键发布（默认通道）
 
-`.github/workflows/deploy.yml` 在 `main` 分支推送后执行：先跑目录校验、Worker 类型检查、双端测试与 Web 生产构建（`verify`），通过后并行发布前端与后端，最后由 `smoke` 任务检查线上 API 与站点。Web 构建产物由 `verify` 上传为 artifact，`deploy-web` 只下载该产物并发布，避免后端已上线而前端构建失败。前端默认发布到 Cloudflare Pages 项目 `mirror-download-station`，后端使用 `workers/wrangler.toml` 发布到 `api.kodao.site`。在 GitHub 仓库的 Settings → Secrets and variables → Actions 中配置 `CLOUDFLARE_API_TOKEN`、`CLOUDFLARE_ACCOUNT_ID` 两个 Secrets；如果 Pages 项目名称不是 `mirror-download-station`，再配置仓库变量 `CLOUDFLARE_PAGES_PROJECT` 覆盖默认值。Token 需要 Pages 编辑、Workers 编辑和读取账号权限。
+GitHub Actions 免费分钟数用完后，仓库里的工作流已全部改为**仅手动触发**，
+push 不再自动跑校验与部署。日常改用下面两条命令，效果与原来的 `ci.yml` / `deploy.yml` 对齐：
 
-非 `main` 分支推送与 Pull Request 运行 `.github/workflows/ci.yml`；`main` 的完整校验由部署工作流承担，避免同一提交重复执行。
+```powershell
+npm run ci                 # 目录校验 + 双端类型检查 + 双端测试 + 生产构建（约 20 秒）
+npm run deploy             # 校验 → 构建 → 发布 Worker → 发布 Pages → 冒烟 → IndexNow
+npm run deploy -- --web-only     # 只改前端时用，跳过 Worker 发布
+npm run deploy -- --worker-only  # 只改后端时用，跳过前端构建与 Pages
+npm run deploy -- --skip-check   # 复用刚跑过的校验结果
+npm run deploy -- --dry-run      # 只打印将执行的命令
+```
+
+`deploy` 的失败处理与工作流一致：任一环节非零退出立即中断，不会出现「Worker 发了、Pages 没发」的静默半成品；
+冒烟失败会返回非零，IndexNow 失败只告警。发布顺序固定为 Worker 先、Pages 后。
+
+凭据按优先级取：环境变量 → 仓库根目录 `.env.local`（已在 `.gitignore`）→ 本机 `wrangler login` 登录态。
+需要无交互的 CI 式发布时，在 `.env.local` 写：
+
+```dotenv
+CLOUDFLARE_API_TOKEN=...
+CLOUDFLARE_ACCOUNT_ID=...
+# 可选，默认 mirror-download-station
+CLOUDFLARE_PAGES_PROJECT=mirror-download-station
+```
+
+Token 需要 Pages 编辑、Workers 编辑和读取账号权限。确认当前身份：在 `workers/` 下执行 `npx wrangler whoami`。
+
+推送前的最后一道门可以交给钩子（可选，不装也不影响发布）：
+
+```powershell
+npm run hooks:install      # 只改本仓库的 git config，不写全局
+# 临时跳过：$env:SKIP_CI=1; git push
+```
+
+### GitHub Actions（备用，仅手动触发）
+
+四个工作流都保留着，但触发条件已收窄为 `workflow_dispatch`，不会再随 push / PR / 定时任务消耗分钟数：
+
+| 工作流 | 原触发 | 现在的替代 |
+| --- | --- | --- |
+| `ci.yml` | push（非 main）+ PR | `npm run ci` |
+| `deploy.yml` | push main | `npm run deploy` |
+| `osv-scanner.yml` | PR + push + 每周一 | `npm run ci:audit`（npm audit） |
+| `sync-health-monitor.yml` | 每 6 小时 | `npm run health` |
+
+配额恢复后，把对应 `on:` 块改回原来的触发条件即可，任务步骤本身没有改动。
+定时巡检也可以挂到本机，避免再占用 Actions：
+
+```cron
+0 8 * * * cd /path/to/FastDownloader && /usr/bin/node scripts/check-health.mjs --quiet
+```
+
 
 ## 测试与质量检查
 
 ```powershell
+npm run ci                  # 本地 CI 全量（校验 + 类型检查 + 测试 + 生产构建）
+npm run ci:quick            # 不含构建，推送前用
 npm run check               # 目录一致性 + 双端类型检查 + 双端测试
 npm test                    # 双端单元与交互测试（vitest，无需启动 workerd）
 npm run typecheck           # 双端 TypeScript 类型检查
@@ -137,9 +193,9 @@ npm run build:web           # 前端生产构建（含预渲染）
 | RateLimit 绑定 | `DOWNLOAD_RATE_LIMIT` | 下载接口限流（每 IP 每分钟 60 次） |
 | RateLimit 绑定 | `SOURCE_HEALTH_RATE_LIMIT` | 下载源健康探测限流（每 IP 每分钟 10 次，绑定异常时拒绝请求） |
 | `web/.env.production` | `VITE_API_BASE` | 前端使用的后端地址 |
-| GitHub Actions Secret | `CLOUDFLARE_API_TOKEN` | 自动部署 Cloudflare Pages 与 Workers |
-| GitHub Actions Secret | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID |
-| GitHub Actions Variable | `CLOUDFLARE_PAGES_PROJECT` | 可选，默认 `mirror-download-station` |
+| `.env.local`（已忽略） | `CLOUDFLARE_API_TOKEN` | `npm run deploy` 发布 Pages 与 Workers |
+| `.env.local`（已忽略） | `CLOUDFLARE_ACCOUNT_ID` | Cloudflare 账号 ID |
+| `.env.local` / 环境变量 | `CLOUDFLARE_PAGES_PROJECT` | 可选，默认 `mirror-download-station` |
 
 ## 数据维护
 

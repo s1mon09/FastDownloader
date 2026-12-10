@@ -1,11 +1,9 @@
 name: OSV-Scanner
 
+# 默认停用：原每周定时扫描 + 每次 PR/push 都会消耗 Actions 分钟数。
+# 依赖漏洞检查改到本地：`npm run ci:audit`（npm audit，阻断 high/critical）。
+# 需要 OSV 的完整漏洞库结果时，再在 Actions 页面手动 Run workflow。
 on:
-  pull_request:
-  push:
-    branches: [main]
-  schedule:
-    - cron: '30 12 * * 1'
   workflow_dispatch:
 
 permissions:
