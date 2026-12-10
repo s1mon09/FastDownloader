@@ -165,7 +165,6 @@ export default function VersionHistory({
               数据同步于 {syncLabel}
             </span>
           )}
-          <span className="vh-hint">主按钮优先「本平台镜像」（服务端多源竞争，最稳）</span>
         </div>
         {versions.map((v, idx) => {
           const huawei = v.mirrorUrls?.huawei;
@@ -212,14 +211,14 @@ export default function VersionHistory({
               <div className="ver-info">
                 <span className="ver-num">v{v.version}</span>
                 <span className="ver-meta">
-                  {dateLabel && v.date ? (
+                  {dateLabel && v.date && (
                     <time className="ver-date" dateTime={v.date} title={`上游原始时间：${v.date}`}>
-                      {dateLabel} 发布
+                      {dateLabel}
                     </time>
-                  ) : (
-                    <span className="ver-date ver-date-unknown">上游未提供发布日期</span>
                   )}
-                  {primaryUrl && (
+                  {/* 只有回退到华为云/官方这类例外来源才标出来；默认的本平台镜像
+                      每个版本都一样，逐行重复只会把版本号挤小 */}
+                  {primaryUrl && primarySource !== '本平台镜像' && (
                     <span className="ver-src" title={`该版本主按钮来源：${primarySource}`}>
                       {primarySource}
                     </span>
@@ -234,9 +233,10 @@ export default function VersionHistory({
                     target="_blank"
                     rel="noopener noreferrer"
                     title={`下载 v${v.version}（${primarySource}）`}
+                    aria-label={`下载 v${v.version}`}
                     onClick={() => recordVersionDownload(v, primarySource)}
                   >
-                    <span className="arrow" aria-hidden="true">{'\u2193'}</span> 下载 v{v.version}
+                    <span className="arrow" aria-hidden="true">{'\u2193'}</span> 下载
                   </a>
                 ) : (
                   <span className="ver-no-download">

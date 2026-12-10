@@ -128,7 +128,7 @@ const PLATFORM_META: Record<string, { label: string; tagClass: string }> = {
  *
  * 布局：
  * 1. 顶部：返回 + 面包屑 + 软件信息卡 + 下载与镜像源（始终可见固定区）
- * 2. 镜像说明、相关软件与历史版本
+ * 2. 历史版本、开发者接口、镜像说明与相关软件
  *
  * SEO 适配：动态 document.title + meta description + 语义化 HTML
  */
@@ -866,6 +866,27 @@ export default function SoftwareDetailPage() {
         </section>
       )}
 
+      {/* 历史版本 — 平铺展示，始终可见；在线工具没有版本归档 */}
+      {!isWebTool && (
+      <section className="reveal">
+        <article className="content-card">
+          <header className="content-card-head">
+            <h2 className="content-card-title">
+              <span className="cc-icon">{'\u22c5'}</span>
+              历史版本
+            </h2>
+            <p className="content-card-sub">
+              最多 10 个归档版本（均为 {PLATFORM_LABELS_FULL[historyPlatform]} 版）。主按钮优先走本平台镜像，
+              点「其他源 ▾」可换源或复制链接；装最新版时可在下载弹窗里切换版本。
+            </p>
+          </header>
+          <div className="content-card-body">
+            <VersionHistory software={software} platform={historyPlatform} />
+          </div>
+        </article>
+      </section>
+      )}
+
       {/* 开发者接口 — 元数据 API 与更新订阅，服务脚本 / CI 自动化 */}
       <section className="reveal">
         <DeveloperPanel software={software} />
@@ -922,28 +943,6 @@ export default function SoftwareDetailPage() {
         </section>
       )}
 
-
-      {/* 历史版本 — 平铺展示，始终可见；在线工具没有版本归档 */}
-      {!isWebTool && (
-      <section className="reveal">
-        <article className="content-card">
-          <header className="content-card-head">
-            <h2 className="content-card-title">
-              <span className="cc-icon">{'\u22c5'}</span>
-              历史版本
-            </h2>
-            <p className="content-card-sub">
-              以下是该软件之前最多 10 个版本归档（均为 {PLATFORM_LABELS_FULL[historyPlatform]} 版）。每行主按钮优先使用<b>「本平台镜像」</b>
-              （服务端并发竞争官方/华为云/南大/阿里云，最稳定），不支持按版本代理的软件回退为华为云或官方下载；
-              点击「其他源 ▾」可查看更多镜像源，也可「复制链接」分享。下载最新版时可在下载弹窗内切换版本。
-            </p>
-          </header>
-          <div className="content-card-body">
-            <VersionHistory software={software} platform={historyPlatform} />
-          </div>
-        </article>
-      </section>
-      )}
 
       {/* 下载源选择弹窗（在线工具不需要） */}
       {!isWebTool && dlDialogOpen && (

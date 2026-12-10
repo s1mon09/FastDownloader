@@ -726,7 +726,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .ver-meta { display: flex; flex-wrap: wrap; gap: 5px 10px; color: var(--text-muted); font-size: var(--fs-xs); }
 .ver-date-unknown { color: var(--text-muted); }
 .ver-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 5px; }
-.ver-primary-btn { min-height: 44px; padding: 0 10px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 650; }
+.ver-primary-btn { min-height: 36px; padding: 0 10px; border: 1px solid var(--accent); border-radius: var(--radius-sm); background: var(--accent); color: var(--on-accent); font-size: var(--fs-xs); font-weight: 650; }
 .ver-no-download { color: var(--text-faint); font-size: var(--fs-xs); }
 .ver-other-toggle, .ver-other-link { display: inline-flex; align-items: center; min-height: 44px; border: 0; background: transparent; color: var(--text-faint); font-size: var(--fs-xs); }
 .ver-other-toggle:hover, .ver-other-link:hover { color: var(--accent); }
@@ -1019,6 +1019,10 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .updates-head-right { display: inline-flex; align-items: baseline; gap: 5px; margin-left: auto; white-space: nowrap; }
 .updates-relative-head { color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .updates-desc { display: -webkit-box; overflow: hidden; margin-top: 5px; color: var(--text-faint); font-size: var(--fs-xs); line-height: 1.65; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+/* 手机上描述压到一行：248 条动态 × 每行 20px，两行就是 5000px 的差别 */
+@media (max-width: 640px) {
+  .updates-desc { -webkit-line-clamp: 1; }
+}
 .updates-item-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px; }
 .updates-date { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--text-muted); font-size: var(--fs-2xs); }
 .updates-sync { color: var(--warning); }
@@ -1170,19 +1174,64 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 /* 分组卡片高度差很大（pip 5 条 / npm 3 条 / huggingface 1 条）：
    grid 会把矮卡片拉到与同行最高的一致，卡片里剩一大片空白；
    align-items:start 又会在列间留出空洞。改成两列瀑布流，卡片贴自身高度排。 */
-.status-groups { columns: 2; column-gap: 14px; }
-.status-group { overflow: hidden; break-inside: avoid; margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-panel); }
+/* ---------- 镜像看板：生态 → 站点 ---------- */
+/* 桌面两列瀑布流：生态卡片高度差很大（Rust 2 个站 / Python 6 个站），
+   等高 grid 会在短卡片下方留出整块空洞 */
+.eco-list { columns: 2; column-gap: 14px; }
+.eco { overflow: hidden; break-inside: avoid; margin: 0 0 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-panel); }
+.eco-head { display: flex; align-items: baseline; gap: 10px; min-height: 40px; padding: 9px 14px; border-bottom: 1px solid var(--line); background: var(--bg-raised); }
+.eco-name { margin: 0; font-size: var(--fs-sm); font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+.eco-hint { overflow: hidden; min-width: 0; color: var(--text-faint); font-family: var(--font-mono); font-size: var(--fs-2xs); text-overflow: ellipsis; white-space: nowrap; }
+.eco-stat { flex: 0 0 auto; margin-left: auto; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.station { border-top: 1px solid var(--line); }
+.station:first-child { border-top: 0; }
+.station-summary { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 13px; cursor: pointer; list-style: none; }
+.station-summary::-webkit-details-marker { display: none; }
+.station-summary:hover { background: var(--ink-a05); }
+.station-summary::after { content: ''; flex: 0 0 auto; width: 5px; height: 5px; margin-left: 1px; border-right: 1.5px solid var(--text-faint); border-bottom: 1.5px solid var(--text-faint); transform: rotate(45deg); transition: transform var(--dur-fast); }
+.station:not([open]) > .station-summary::after { transform: rotate(-45deg); }
+.station[open] > .station-summary { background: var(--ink-a05); }
+.station-dot { flex: 0 0 auto; width: 6px; height: 6px; border-radius: 50%; background: var(--text-faint); opacity: 0.5; }
+.station-dot[data-ok='true'] { background: var(--neon-green); opacity: 1; box-shadow: 0 0 0 3px color-mix(in srgb, var(--neon-green) 16%, transparent); }
+.station-dot[data-fail='true'] { background: var(--neon-pink); opacity: 1; }
+.station-name { flex: 0 1 auto; overflow: hidden; font-size: var(--fs-xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+/* 包管理器用等宽小标：一眼即可确认「这站管不管我在用的那个」 */
+.station-tags { display: flex; flex: 0 1 auto; gap: 3px; min-width: 0; overflow: hidden; }
+.station-tags i, .station-entry-mgr i { padding: 1px 4px; border-radius: 3px; background: var(--ink-a05); color: var(--text-faint); font-family: var(--font-mono); font-size: 10px; font-style: normal; line-height: 1.4; white-space: nowrap; }
+.station-lat { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 6px; margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-2xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.station-test { flex: 0 0 auto; min-height: 26px; padding: 0 6px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-faint); font-size: var(--fs-2xs); opacity: 0; transition: opacity var(--dur-fast), color var(--dur-fast), background var(--dur-fast); }
+.station:hover .station-test,
+.station:focus-within .station-test { opacity: 1; }
+.station-test:hover { background: var(--ink-a05); color: var(--accent); }
+
+/* 展开体：每个包管理器一条配置地址，可直接复制 */
+.station-body { display: grid; gap: 2px; padding: 4px 13px 11px 27px; border-top: 1px dashed var(--line); }
+/* 一条地址一行：上面是「这条地址管哪几个包管理器」，下面是地址本身。
+   地址用可断行排版而不是省略号——用户要抄的就是它，截断等于没给 */
+.station-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'mgr copy' 'url copy'; align-items: center; gap: 2px 8px; padding: 4px 0; border-top: 1px solid var(--line); }
+.station-entry:first-child { border-top: 0; }
+.station-entry-mgr { display: flex; grid-area: mgr; flex-wrap: wrap; gap: 3px; }
+.station-entry-url { grid-area: url; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.45; overflow-wrap: anywhere; }
+.station-entry .station-copy { grid-area: copy; align-self: center; min-height: 24px; padding: 0 5px; border: 0; background: transparent; color: var(--text-faint); font-size: var(--fs-2xs); }
+.station-entry .station-copy:hover { background: var(--ink-a05); color: var(--accent); }
+.station-provider { margin: 3px 0 0; color: var(--text-faint); font-size: var(--fs-2xs); }
+
+/* 窄屏：生态头只留「名称 + 站点数」，摘要行压成一行。
+   标签不换行、超出直接截断——每行 70px 的站点在手机上要滚出 2500px */
+@media (max-width: 640px) {
+  .eco-head { gap: 8px; padding: 9px 12px; }
+  .eco-hint { display: none; }
+  .station-summary { padding: 0 12px; }
+  .station-tags { flex-wrap: nowrap; }
+  .station-body { padding: 4px 12px 10px 26px; }
+}
+
+/* 诊断区块（历史 / 反馈 / 同步）复用的行容器 */
+.status-rows { display: grid; }
 .status-group-head { display: flex; align-items: center; gap: 10px; min-height: 45px; padding: 0 15px; border-bottom: 1px solid var(--line); background: var(--bg-raised); }
 .status-group-name { font-size: var(--fs-sm); font-weight: 700; }
-.status-group-fast { color: var(--success); font-size: var(--fs-xs); }
 .status-group-count { margin-left: auto; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-xs); }
-.status-rows { display: grid; }
-.status-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; min-height: 62px; padding: 10px 13px; border-top: 1px solid var(--line); }
-.status-row:first-child { border-top: 0; }
-.status-row-main { min-width: 0; }
-.status-row-head { display: flex; align-items: center; gap: 7px; }
-.status-row-name { overflow: hidden; font-size: var(--fs-xs); font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
-.status-latency { display: inline-flex; align-items: center; gap: 7px; margin-left: auto; font-family: var(--font-mono); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
 /* 信号格：一眼分出快慢，数字只作精确补充 */
 .lat-signal { display: inline-flex; align-items: flex-end; gap: 2px; height: 10px; }
 .lat-signal i { width: 2px; height: 4px; border-radius: 1px; background: currentColor; opacity: 0.16; }
@@ -1190,23 +1239,11 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .lat-signal i:nth-child(3) { height: 8px; }
 .lat-signal i:nth-child(4) { height: 10px; }
 .lat-signal i.on { opacity: 1; }
-.status-row-url, .status-row-provider { overflow: hidden; margin-top: 3px; color: var(--text-muted); font-family: var(--font-mono); font-size: var(--fs-xs); text-overflow: ellipsis; white-space: nowrap; }
-.status-row-provider { font-family: var(--font-sans); }
 .status-dot-mark { width: 7px; height: 7px; flex: 0 0 auto; border-radius: 50%; background: var(--text-muted); }
-/* 镜像行的操作降为文字按钮，且默认隐藏：50 多行 × 2 个按钮会把列表压得很吵。
-   鼠标悬停（或键盘聚焦）时才出现；触屏没有 hover，保持常显。 */
-.status-row .test-one-btn,
-.status-row .copy-btn { min-width: 0; min-height: 32px; padding: 0 6px; border: 0; border-radius: var(--radius-xs); background: transparent; color: var(--text-muted); font-size: var(--fs-xs); font-weight: 400; opacity: 0; transition: opacity var(--dur-fast), background var(--dur-fast), color var(--dur-fast); }
-.status-row:hover .test-one-btn,
-.status-row:hover .copy-btn,
-.status-row:focus-within .test-one-btn,
-.status-row:focus-within .copy-btn { opacity: 1; }
+/* 触屏没有 hover：单站测速按钮一直显示会和延迟数字抢位置，交给顶部「全部测速」 */
 @media (hover: none) {
-  .status-row .test-one-btn,
-  .status-row .copy-btn { opacity: 1; }
+  .station-test { display: none; }
 }
-.status-row .test-one-btn:hover,
-.status-row .copy-btn:hover { background: var(--ink-a05); color: var(--accent); }
 .status-more { margin-top: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-panel); }
 .status-reports { margin-bottom: 16px; }
 .status-reports-note { padding: 9px 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.7; }
@@ -1363,7 +1400,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .home-layout { grid-template-columns: 172px minmax(0, 1fr); gap: 24px; }
   .results-bar { align-items: flex-start; flex-direction: column; gap: 8px; }
   .results-controls { justify-content: flex-start; }
-  .status-groups { columns: 1; }
+  .eco-list { columns: 1; }
 }
 @media (max-width: 1024px) {
   /* 首屏宽度不够时优先保住搜索与卡片，热榜由「大家都在搜」承担同样的入口作用 */
@@ -1468,8 +1505,6 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .status-hint { grid-column: 1 / -1; }
   .status-facts { justify-content: flex-end; }
   .test-all-btn { width: 100%; }
-  .status-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .status-row .copy-btn { display: none; }
   .sync-issue { grid-template-columns: 7px minmax(0, 1fr); }
   .sync-issue time { grid-column: 2; }
   .mirror-history-row { grid-template-columns: 1fr; gap: 6px; }
@@ -1540,8 +1575,10 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .oneline-cmd-row > .oneline-cmd-label { grid-area: 1 / 1; }
   .oneline-cmd-row > .copy-btn { grid-area: 1 / 2; justify-self: end; min-height: 34px; padding: 0 10px; }
   .oneline-cmd-row > .swap-flat-cmd { grid-area: 2 / 1 / 3 / -1; border: 1px solid var(--line); }
-  .version-row { grid-template-columns: 22px minmax(0, 1fr); }
-  .ver-actions { grid-column: 2; justify-content: flex-start; }
+  /* 版本号很短，按钮没必要另起一行：留在同一行右侧，10 个版本能省下 500px */
+  .version-row { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; padding: 9px 0; }
+  .ver-actions { justify-content: flex-end; gap: 4px; }
+  .ver-primary-btn { min-height: 34px; padding: 0 8px; }
   .dl-overlay { align-items: flex-end; padding: 0; }
   .dl-dialog, .dl-dialog-body { max-height: 94vh; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .dl-dialog-header { padding: 18px 16px 15px; }
@@ -1559,11 +1596,6 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .status-dashboard-grid { grid-template-columns: 1fr; }
   .status-dashboard-head-actions { flex-wrap: wrap; }
   .status-group-head { flex-wrap: wrap; padding-top: 9px; padding-bottom: 9px; }
-  /* 「最快」独占第二行，标题与可用数仍同行，避免分组头被拆成三截 */
-  .status-group-fast { order: 3; width: 100%; }
-  /* 触屏上每行只留复制入口，重测交给顶部按钮，把宽度让给 URL */
-  .status-row .test-one-btn { display: none; }
-  .status-row { padding-left: 10px; padding-right: 10px; }
   .cmd-overlay { padding: 8vh 12px 12px; }
   .cmd-item-hint { display: none; }
   .cmd-footer { gap: 9px; }
@@ -1640,7 +1672,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .kit-item-link:hover .kit-item-name { color: var(--accent); }
 .kit-item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 本机下载过的条目挂一个文字标记：只加勾在手机上无从辨认，文字才说得清 */
-.kit-item-done { flex: 0 0 auto; margin-left: 1px; color: color-mix(in srgb, var(--accent) 78%, var(--text-muted)); font-size: var(--fs-2xs); line-height: 1; white-space: nowrap; }
+.kit-item-done { display: inline-flex; flex: 0 1 auto; align-items: baseline; gap: 3px; min-width: 0; max-width: 42%; margin-left: 7px; overflow: hidden; color: color-mix(in srgb, var(--accent) 78%, var(--text-muted)); font-size: var(--fs-2xs); line-height: 1; white-space: nowrap; text-overflow: ellipsis; }
+/* 版本号等宽并再降一档：换机时想确认的是「下过哪一版」，不是这行提示本身 */
+.kit-item-done b { overflow: hidden; color: var(--text-faint); font-family: var(--font-mono); font-weight: 500; text-overflow: ellipsis; }
 /* 复制清单是次要操作：与标题同排，弱化到接近说明文字的程度 */
 .kit-share { flex: 0 0 auto; min-height: 26px; padding: 0 6px; margin: -2px -4px 0 0; border-color: transparent; background: transparent; color: var(--text-muted); font-size: var(--fs-2xs); font-weight: 500; }
 .kit-share:hover { border-color: transparent; background: var(--bg-raised); color: var(--accent); }

@@ -4,6 +4,9 @@ import { getMirrorTargets, getMirrorHealth, getFailureReports, getSyncStatus, te
 import type { MirrorTarget, MirrorHealthSummary, FailureReportEntry, SyncStatusResponse } from '../api';
 import { formatReleaseDate } from '../utils';
 import CopyButton from '../components/CopyButton';
+import CodeText from '../components/CodeText';
+import { buildEcosystems, groupEntriesByUrl, sortStationsByLatency } from '../mirrorEcosystems';
+import type { Station } from '../mirrorEcosystems';
 
 /* ---------- 镜像清单 sessionStorage 缓存 ---------- */
 
@@ -86,7 +89,8 @@ function latencyColor(state: LatencyState): string {
   if (state < 150) return 'var(--neon-green)';
   if (state < 400) return 'var(--neon-cyan)';
   if (state < 900) return 'var(--neon-yellow)';
-  return 'var(--neon-pink)';
+  // 900ms 以上是「慢」而不是「坏」：用警示色，粉色留给真正超时的站点
+  return 'var(--warning)';
 }
 
 /** 测速状态文案 */
@@ -267,14 +271,8 @@ export default function MirrorStatusPage() {
     return [...set];
   }, [targets]);
 
-  /** url → 展示名（取首个出现的名称） */
-  const nameByUrl = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const g of targets) {
-      for (const m of g.mirrors) if (!map.has(m.url)) map.set(m.url, m.name);
-    }
-    return map;
-  }, [targets]);
+  /** 生态 → 站点 两层结构：二十多个包管理器折叠成 8 个生态、十几个站点 */
+  const ecosystems = useMemo(() => buildEcosystems(targets), [targets]);
 
   /**
    * origin → 代表探测 URL（同源镜像只探测一次）。
@@ -298,20 +296,11 @@ export default function MirrorStatusPage() {
     return map;
   }, [allUrls]);
 
-  /** 每个镜像 URL → 其 origin 的代表探测 URL（用于把测速结果映射回每个 URL） */
-  const probeUrlOf = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const u of allUrls) {
-      let origin: string;
-      try {
-        origin = new URL(u).origin;
-      } catch {
-        origin = u;
-      }
-      map.set(u, probeByOrigin.get(origin) ?? u);
-    }
-    return map;
-  }, [allUrls, probeByOrigin]);
+  /** 站点的测速状态：结果按 origin 存储，同站点的多条配置共用一次探测 */
+  const stateOfStation = useCallback(
+    (station: Station): LatencyState => latencies[probeByOrigin.get(station.origin) ?? station.origin] ?? 'idle',
+    [latencies, probeByOrigin],
+  );
 
   /** 去重后的实际探测目标：每个 origin 一个代表 URL */
   const probeTargets = useMemo(() => [...probeByOrigin.values()], [probeByOrigin]);
@@ -379,33 +368,40 @@ export default function MirrorStatusPage() {
     };
   }, []);
 
-  /** 汇总统计 */
+  /** 汇总统计：按站点（origin）计数——同一站点的多条配置只算一次 */
   const summary = useMemo(() => {
+    const nameByOrigin = new Map<string, string>();
+    for (const group of ecosystems) {
+      for (const station of group.stations) {
+        if (!nameByOrigin.has(station.origin)) nameByOrigin.set(station.origin, station.name);
+      }
+    }
     let ok = 0;
     let fail = 0;
     let sum = 0;
-    let fastest: { url: string; latency: number } | null = null;
-    for (const u of allUrls) {
-      const s = latencies[probeUrlOf.get(u) ?? u];
-      if (s == null || s === 'idle' || s === 'testing') {
-        continue;
-      } else if (s === -1) {
+    let fastest: { origin: string; name: string; latency: number } | null = null;
+    for (const [origin, probeUrl] of probeByOrigin) {
+      const state = latencies[probeUrl];
+      if (state == null || state === 'idle' || state === 'testing') continue;
+      if (state === -1) {
         fail++;
       } else {
         ok++;
-        sum += s;
-        if (!fastest || s < fastest.latency) fastest = { url: u, latency: s };
+        sum += state;
+        if (!fastest || state < fastest.latency) {
+          fastest = { origin, name: nameByOrigin.get(origin) ?? origin, latency: state };
+        }
       }
     }
     return {
-      total: allUrls.length,
+      total: probeByOrigin.size,
       ok,
       fail,
       tested: ok + fail,
       avg: ok > 0 ? Math.round(sum / ok) : null,
       fastest,
     };
-  }, [allUrls, latencies, probeUrlOf]);
+  }, [ecosystems, latencies, probeByOrigin]);
 
   /** 是否已产生过测速结果（用于区分按钮文案：开始测速 / 全部测速） */
   const hasResult = useMemo(
@@ -413,13 +409,22 @@ export default function MirrorStatusPage() {
     [latencies],
   );
 
+  /** 生态视图：测过速之后，每个生态内按延迟重排（快 → 慢 → 超时） */
+  const ecosystemView = useMemo(() => {
+    if (summary.tested === 0) return ecosystems;
+    return ecosystems.map((group) => ({
+      ...group,
+      stations: sortStationsByLatency(group.stations, stateOfStation),
+    }));
+  }, [ecosystems, summary.tested, stateOfStation]);
+
   return (
     <>
       <div className="page-head reveal">
         <h1 className="page-title">镜像可用性看板</h1>
         <p className="page-sub">
-          汇总所有国内镜像源，从你的网络实时测速，帮你挑出最快的源。每个镜像只探测一次，
-          <b>绿色代表又快又稳</b>，红色代表当前不可达；首次请点「开始测速」，之后访问会自动测速。
+          按生态归类、同一镜像站只列一次；点开站点可看各包管理器的配置地址。测速从你的网络实测，
+          <b>绿色又快又稳</b>，红色当前不可达 —— 首次请点「开始测速」，之后访问会自动测速。
         </p>
       </div>
 
@@ -448,15 +453,15 @@ export default function MirrorStatusPage() {
                 </span>
                 <span className="status-score-k">
                   {summary.tested > 0
-                    ? `可用${summary.fail > 0 ? ` · ${summary.fail} 个超时` : ''}`
-                    : '个镜像 · 未测速'}
+                    ? `个站点可用${summary.fail > 0 ? ` · ${summary.fail} 个超时` : ''}`
+                    : `个站点 · ${allUrls.length} 条配置`}
                 </span>
               </div>
               {summary.tested > 0 ? (
                 <div
                   className="status-meter"
                   role="img"
-                  aria-label={`共 ${summary.total} 个镜像，可用 ${summary.ok}，超时 ${summary.fail}，待测 ${summary.total - summary.tested}`}
+                  aria-label={`共 ${summary.total} 个站点，可用 ${summary.ok}，超时 ${summary.fail}，待测 ${summary.total - summary.tested}`}
                 >
                   {summary.ok > 0 && <i className="status-meter-seg ok" style={{ flexGrow: summary.ok }} />}
                   {summary.fail > 0 && <i className="status-meter-seg fail" style={{ flexGrow: summary.fail }} />}
@@ -465,7 +470,7 @@ export default function MirrorStatusPage() {
                   )}
                 </div>
               ) : (
-                <p className="status-hint">从你的网络实测每个镜像的延迟，结果按快慢分档</p>
+                <p className="status-hint">实测每个站点到你这里的延迟，结果按快慢分档</p>
               )}
               {summary.tested > 0 && (
                 <div className="status-facts">
@@ -475,7 +480,7 @@ export default function MirrorStatusPage() {
                   </span>
                   <span>
                     <b>{summary.fastest ? `${summary.fastest.latency}ms` : '—'}</b>
-                    <em>{summary.fastest ? `最快 ${nameByUrl.get(summary.fastest.url) ?? '镜像'}` : '最快镜像'}</em>
+                    <em>{summary.fastest ? `最快 ${summary.fastest.name}` : '最快站点'}</em>
                   </span>
                 </div>
               )}
@@ -484,7 +489,7 @@ export default function MirrorStatusPage() {
               className="test-all-btn"
               onClick={runAllManual}
               disabled={testingAll || allUrls.length === 0}
-              title="重新测量所有镜像的延迟"
+              title="重新测量所有站点的延迟"
             >
               {testingAll ? '测速中…' : hasResult ? '重新测速' : '开始测速'}
             </button>
@@ -496,58 +501,54 @@ export default function MirrorStatusPage() {
             </div>
           )}
 
-          {/* 按包管理器分组展示 */}
-          {targets.length === 0 ? (
+          {/* 按生态归类；同一生态内按站点（origin）去重。
+              同一批镜像站常常同时提供 npm / yarn / pnpm / bun，逐个包管理器铺卡片
+              会把十几个站点重复列成二十多张卡片，用户还得逐张找自己在用的那个。 */}
+          {ecosystemView.length === 0 ? (
             <div className="state reveal">
               <div className="empty-mark">[ ]</div>
               <h3>暂无可测镜像</h3>
               <p>镜像清单为空或暂时没有可用的包管理器来源，请稍后刷新重试。</p>
             </div>
-          ) : <div className="status-groups">
-            {targets.map((group) => {
-              let groupOk = 0;
-              let groupBest: { name: string; latency: number } | null = null;
-              for (const m of group.mirrors) {
-                const s = latencies[probeUrlOf.get(m.url) ?? m.url];
-                if (typeof s === 'number' && s > 0) {
-                  groupOk++;
-                  if (!groupBest || s < groupBest.latency) groupBest = { name: m.name, latency: s };
+          ) : (
+            <div className="eco-list">
+              {ecosystemView.map((eco) => {
+                let ecoOk = 0;
+                for (const station of eco.stations) {
+                  const state = stateOfStation(station);
+                  if (typeof state === 'number' && state > 0) ecoOk++;
                 }
-              }
-              return (
-                <div className="status-group reveal" key={group.manager}>
-                  <div className="status-group-head">
-                    <span className="status-group-name">{group.displayName}</span>
-                    {groupBest && (
-                      <span className="status-group-fast">
-                        ⚡ 最快 {groupBest.name} {groupBest.latency}ms
+                return (
+                  <section className="eco reveal" key={eco.id}>
+                    <header className="eco-head">
+                      <h2 className="eco-name">{eco.name}</h2>
+                      <span className="eco-hint">{eco.hint}</span>
+                      <span className="eco-stat">
+                        {summary.tested > 0
+                          ? `${ecoOk}/${eco.stations.length} 个站可用`
+                          : `${eco.stations.length} 个站 · ${eco.managerCount} 个包管理器`}
                       </span>
-                    )}
-                    <span className="status-group-count">
-                      {groupOk}/{group.mirrors.length} 可用
-                    </span>
-                  </div>
-                  <div className="status-rows">
-                    {group.mirrors.map((m) => {
-                      const state = latencies[probeUrlOf.get(m.url) ?? m.url] ?? 'idle';
-                      const isTesting = state === 'testing';
-                      const isOk = typeof state === 'number' && state > 0;
-                      const isFail = state === -1;
-                      return (
-                        <div className="status-row" key={m.url}>
-                          <div className="status-row-main">
-                            <div className="status-row-head">
-                              <span
-                                className="status-dot-mark"
-                                data-ok={isOk ? 'true' : 'false'}
-                                data-fail={isFail ? 'true' : 'false'}
-                              />
-                              <span className="status-row-name">{m.name}</span>
-                              <span
-                                className="status-latency"
-                                style={{ color: latencyColor(state) }}
-                                title={isOk ? `延迟 ${state}ms` : undefined}
-                              >
+                    </header>
+                    <div className="eco-stations">
+                      {eco.stations.map((station) => {
+                        const state = stateOfStation(station);
+                        const isTesting = state === 'testing';
+                        const isOk = typeof state === 'number' && state > 0;
+                        const isFail = state === -1;
+                        const managers = [...new Set(station.entries.map((entry) => entry.manager))];
+                        return (
+                          <details className="station" key={station.origin}>
+                            {/* 摘要行只保留「哪一站、管哪些生态、多快」；
+                                具体地址与复制按钮收进展开体，列表因此能一屏扫完 */}
+                            <summary className="station-summary">
+                              <span className="station-dot" data-ok={isOk ? 'true' : 'false'} data-fail={isFail ? 'true' : 'false'} />
+                              <span className="station-name">{station.name}</span>
+                              <span className="station-tags">
+                                {managers.map((manager) => (
+                                  <i key={manager}>{manager}</i>
+                                ))}
+                              </span>
+                              <span className="station-lat" style={{ color: latencyColor(state) }}>
                                 <span className="lat-signal" aria-hidden="true">
                                   {[1, 2, 3, 4].map((n) => (
                                     <i key={n} className={n <= latencyBars(state) ? 'on' : undefined} />
@@ -555,33 +556,50 @@ export default function MirrorStatusPage() {
                                 </span>
                                 {latencyText(state)}
                               </span>
+                              <button
+                                type="button"
+                                className="station-test"
+                                onClick={(event) => {
+                                  // summary 的点击会开合展开体，测速按钮要吃掉这次事件
+                                  event.preventDefault();
+                                  event.stopPropagation();
+                                  void testOne(probeByOrigin.get(station.origin) ?? station.origin);
+                                }}
+                                disabled={isTesting}
+                                title={`测一测 ${station.name} 的延迟`}
+                              >
+                                {isTesting ? '…' : '测速'}
+                              </button>
+                            </summary>
+                            <div className="station-body">
+                              {groupEntriesByUrl(station.entries).map((entry) => (
+                                <div className="station-entry" key={entry.url}>
+                                  <span className="station-entry-mgr">
+                                    {entry.managers.map((manager) => (
+                                      <i key={manager}>{manager}</i>
+                                    ))}
+                                  </span>
+                                  <CodeText className="station-entry-url" text={entry.url} />
+                                  <CopyButton
+                                    text={entry.url}
+                                    label="复制"
+                                    copiedLabel="已复制"
+                                    className="station-copy"
+                                    showToast={false}
+                                  />
+                                </div>
+                              ))}
+                              {station.provider && <p className="station-provider">运营方：{station.provider}</p>}
                             </div>
-                            <div className="status-row-url">{m.url}</div>
-                            {m.provider && <div className="status-row-provider">{m.provider}</div>}
-                          </div>
-                          <button
-                            type="button"
-                            className="test-one-btn"
-                            onClick={() => testOne(probeUrlOf.get(m.url) ?? m.url)}
-                            disabled={isTesting}
-                          >
-                            重测
-                          </button>
-                          <CopyButton
-                            text={m.url}
-                            label="复制地址"
-                            copiedLabel="已复制"
-                            className="test-one-btn"
-                            showToast={false}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
-          </div>}
+                          </details>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
+            </div>
+          )}
 
           {/* 次要诊断（历史 / 反馈 / 同步）默认折叠，首屏只保留测速与镜像列表 */}
           <details className="status-more reveal">

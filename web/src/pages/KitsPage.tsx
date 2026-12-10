@@ -8,7 +8,7 @@ import { detectBrowserDeviceProfile } from '../deviceDetection';
 import { formatFileSize } from '../utils';
 import { softwareIconUrl } from '../softwareIcons';
 import { getFavorites } from '../favorites';
-import { getDownloadedIds } from '../downloads';
+import { getDownloadedVersions } from '../downloads';
 import { KITS, buildKitShareText, resolveKit } from '../kits';
 import type { KitDefinition, ResolvedKit } from '../kits';
 import type { Platform, SoftwareEntry } from '../types';
@@ -69,8 +69,8 @@ function KitCard({
   kit: ResolvedKit;
   platform: Platform;
   queued: boolean;
-  /** 本机在当前平台下载过的软件 id */
-  downloaded: Set<string>;
+  /** 本机在当前平台下载过的软件：id → 最近一次下载的版本 */
+  downloaded: Map<string, string>;
   onAdd: () => void;
   onSwitchPlatform: (platform: Platform) => void;
 }) {
@@ -121,7 +121,9 @@ function KitCard({
               <span className="kit-item-name">{software.name}</span>
             </Link>
             {downloaded.has(software.id) && (
-              <span className="kit-item-done" title="你在这台设备下载过">已下载</span>
+              <span className="kit-item-done" title={`你在这台设备下载过 v${downloaded.get(software.id)}`}>
+                已下载 <b>v{downloaded.get(software.id)}</b>
+              </span>
             )}
             <span className="kit-item-size">{formatFileSize(software.size)}</span>
           </li>
@@ -183,7 +185,7 @@ export default function KitsPage() {
   const [architecture, setArchitecture] = useState<DeviceArchitecture | null>(() => readArchitecturePref());
   // 链接里已经指定平台时以链接为准，不再让本机检测覆盖用户的分享意图
   const userPickedPlatform = useRef(readPlatformParam() !== null);
-  const [downloaded, setDownloaded] = useState<Set<string>>(() => getDownloadedIds(platform));
+  const [downloaded, setDownloaded] = useState<Map<string, string>>(() => getDownloadedVersions(platform));
   const [queuedKit, setQueuedKit] = useState<string | null>(null);
   const [queueOpen, setQueueOpen] = useState(false);
   const [queueItems, setQueueItems] = useState<SoftwareEntry[]>([]);
@@ -225,7 +227,7 @@ export default function KitsPage() {
   }, []);
 
   useEffect(() => {
-    const refresh = () => setDownloaded(getDownloadedIds(platform));
+    const refresh = () => setDownloaded(getDownloadedVersions(platform));
     refresh();
     window.addEventListener('downloads-change', refresh);
     window.addEventListener('storage', refresh);
