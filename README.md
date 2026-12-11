@@ -236,6 +236,16 @@ node scripts/enrich-catalog.mjs
 }
 ```
 
+### 版本回退保护与 allowRollback
+
+纯数字版本被上游回报为更低版本时，同步会拒绝写入并报 `Refusing version rollback`，防止上游抖动把目录降级。
+个别渠道型条目是例外：上游可能短暂把更高版本标为 Stable 再修正——Chrome for Testing 的
+`channels.Stable` 就曾把 Beta 的 `160.0.8195.19` 当作稳定版发布，随后回退到 `159.0.8154.59`。
+这类回退会让条目永久卡在更高版本，而 ChromeDriver 的主版本必须与本机 Chrome 一致，等于给用户一个用不了的驱动。
+
+这类条目可显式加 `"allowRollback": true` 接受回退，回退仍会写进同步结果与 `/api/health` 的 warning，
+不会被静默吞掉。目前只有 `chromedriver` 使用该开关。
+
 部分仓库的 tag 只描述发行渠道、与安装包内版本号不一致（如 Dragonwell 的
 `dragonwell-extended-21.0.13.1.14+2_jdk-21.0.13.1-ga`），此时用 `versionRegex`
 从 `assetMatch` 命中的资产文件名中提取真实版本：

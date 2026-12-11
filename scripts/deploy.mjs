@@ -14,6 +14,7 @@
  *   node scripts/deploy.mjs --skip-smoke     # 跳过部署后冒烟
  *   node scripts/deploy.mjs --skip-indexnow  # 跳过搜索引擎提交
  *   node scripts/deploy.mjs --dry-run        # 只打印将要执行的命令
+ *   node scripts/deploy.mjs --help
  *
  * 凭据（按优先级）:
  *   1. 环境变量 CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID
@@ -23,12 +24,20 @@
  * Pages 项目名默认 mirror-download-station，可用 CLOUDFLARE_PAGES_PROJECT 覆盖。
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  createPalette,
+  formatMs,
+  loadEnvFiles,
+  nodeOptionsWithTypeStripping,
+  npmBin,
+  printHelp,
+  spawnStep,
+} from './lib/cli.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const npm = process.platform === 'win32' ? 'npm.cmd' : 'npm';
 const wranglerBin = join(
   root,
   'workers',
@@ -36,8 +45,26 @@ const wranglerBin = join(
   '.bin',
   process.platform === 'win32' ? 'wrangler.cmd' : 'wrangler',
 );
+const { dim, bold, green, red, cyan, yellow } = createPalette();
 
 const flags = new Set(process.argv.slice(2));
+if (flags.has('--help') || flags.has('-h')) {
+  printHelp({
+    usage: '用法: node scripts/deploy.mjs [--web-only | --worker-only] [--skip-check] [--skip-build] [--skip-smoke] [--skip-indexnow] [--dry-run]',
+    details: [
+      '  --web-only       只构建并发布 Pages，跳过 Worker',
+      '  --worker-only    只发布 Worker，跳过前端构建与 Pages',
+      '  --skip-check     跳过本地 CI（npm run ci）',
+      '  --skip-build     复用现有 web/dist',
+      '  --skip-smoke     跳过部署后线上冒烟',
+      '  --skip-indexnow  跳过 IndexNow 提交',
+      '  --dry-run        只打印将执行的命令，不实际发布',
+      '',
+      '凭据：.env.local 里的 CLOUDFLARE_API_TOKEN / CLOUDFLARE_ACCOUNT_ID，或本机 wrangler login。',
+    ],
+  });
+}
+
 const dryRun = flags.has('--dry-run');
 const webOnly = flags.has('--web-only');
 const workerOnly = flags.has('--worker-only');
@@ -51,62 +78,21 @@ if (webOnly && workerOnly) {
   process.exit(1);
 }
 
-/** 极简 .env 读取：只支持 KEY=VALUE，够用且不引入 dotenv 依赖 */
-function loadEnvFile(file) {
-  if (!existsSync(file)) return;
-  for (const rawLine of readFileSync(file, 'utf8').split(/\r?\n/)) {
-    const match = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(rawLine);
-    if (!match) continue;
-    let value = match[2];
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (process.env[match[1]] === undefined) process.env[match[1]] = value;
-  }
-}
-
-loadEnvFile(join(root, '.env.local'));
-loadEnvFile(join(root, '.env'));
+loadEnvFiles(root);
 
 const apiBase = process.env.VITE_API_BASE || 'https://api.kodao.site';
 const pagesProject = process.env.CLOUDFLARE_PAGES_PROJECT || 'mirror-download-station';
 const hasToken = Boolean(process.env.CLOUDFLARE_API_TOKEN);
 const hasAccount = Boolean(process.env.CLOUDFLARE_ACCOUNT_ID);
+const buildEnv = {
+  VITE_API_BASE: apiBase,
+  NODE_OPTIONS: nodeOptionsWithTypeStripping(),
+};
 
-// 与 scripts/ci.mjs 同源：Node 22 早期版本需要显式开启类型擦除，预渲染才能 import shared/*.ts。
-const [nodeMajor, nodeMinor] = process.versions.node.split('.').map(Number);
-const needsStripTypes = nodeMajor < 23 || (nodeMajor === 23 && nodeMinor < 6);
-const nodeOptions = [process.env.NODE_OPTIONS, needsStripTypes ? '--experimental-strip-types' : '']
-  .filter(Boolean)
-  .join(' ');
-const buildEnv = { VITE_API_BASE: apiBase, NODE_OPTIONS: nodeOptions };
-
-const useColor = process.stdout.isTTY && !process.env.NO_COLOR;
-const paint = (code) => (text) => (useColor ? `\u001b[${code}m${text}\u001b[0m` : text);
-const dim = paint('2');
-const bold = paint('1');
-const green = paint('32');
-const red = paint('31');
-const cyan = paint('36');
-const yellow = paint('33');
-
-function formatMs(ms) {
-  return ms < 1000 ? `${Math.round(ms)}ms` : `${(ms / 1000).toFixed(1)}s`;
-}
-
-// Windows 无法直接 spawn .cmd（npm.cmd / wrangler.cmd），必须过 shell；
-// 把参数拼成一条已加引号的命令，避免仓库路径含空格时被拆开。
-function spawnStep(cmd, cmdArgs, options) {
-  if (process.platform === 'win32') {
-    const line = [cmd, ...cmdArgs]
-      .map((part) => (/[\s"]/.test(part) ? `"${part.replace(/"/g, '\\"')}"` : part))
-      .join(' ');
-    return spawnSync(line, { ...options, shell: true });
-  }
-  return spawnSync(cmd, cmdArgs, options);
+function git(...args) {
+  return (
+    spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout?.trim() ?? ''
+  );
 }
 
 function exec(label, cmd, args, options = {}) {
@@ -123,66 +109,78 @@ function exec(label, cmd, args, options = {}) {
   });
   if (result.status !== 0) {
     console.log(`\n${red(bold('部署中断'))} · ${label} 失败（退出码 ${result.status ?? 'n/a'}）`);
-    console.log(dim('线上版本未被这次操作改动完，请按上面的报错处理后重跑。\n'));
+    console.log(dim('后续步骤未执行；已发布的部分保持原样。按上面的报错处理后重跑即可。\n'));
     process.exit(1);
   }
   console.log(`${green('✓')} ${label} ${dim(formatMs(Date.now() - started))}\n`);
 }
 
 // ---------- 预检 ----------
-console.log(`\n${bold('本地部署')} ${dim(`· ${webOnly ? '仅前端' : workerOnly ? '仅后端' : '前端 + 后端'}`)}\n`);
+const branch = git('rev-parse', '--abbrev-ref', 'HEAD') || 'unknown';
+const commit = git('rev-parse', '--short', 'HEAD') || 'unknown';
+const scope = webOnly ? '仅前端' : workerOnly ? '仅后端' : '前端 + 后端';
+
+console.log(`\n${bold('本地部署')} ${dim(`· ${scope} · ${branch}@${commit}`)}\n`);
 
 if (!existsSync(wranglerBin)) {
-  console.error(red(`找不到 wrangler（${wranglerBin}）。先在仓库根目录执行 npm --prefix workers ci。`));
+  console.error(red(`找不到 wrangler（${wranglerBin}）`));
+  console.error(dim('先安装依赖：npm ci --prefix workers\n'));
   process.exit(1);
 }
 
 if (!hasToken || !hasAccount) {
-  console.log(
-    yellow('! ') +
-      dim(
-        `未检测到 ${!hasToken ? 'CLOUDFLARE_API_TOKEN' : ''}${!hasToken && !hasAccount ? ' / ' : ''}${
-          !hasAccount ? 'CLOUDFLARE_ACCOUNT_ID' : ''
-        }，将沿用本机 wrangler 登录态。`,
-      ),
-  );
-  console.log(dim('  确认身份：node_modules/.bin/wrangler whoami（在 workers/ 下执行）'));
+  const missing = [!hasToken && 'CLOUDFLARE_API_TOKEN', !hasAccount && 'CLOUDFLARE_ACCOUNT_ID']
+    .filter(Boolean)
+    .join(' / ');
+  console.log(yellow('! ') + dim(`未检测到 ${missing}，将沿用本机 wrangler 登录态。`));
+  console.log(dim('  确认身份：cd workers && npx wrangler whoami'));
   console.log(dim('  或写入仓库根目录 .env.local：CLOUDFLARE_API_TOKEN=... / CLOUDFLARE_ACCOUNT_ID=...\n'));
-}
-
-if (!webOnly && !skipBuild && !existsSync(join(root, 'web', 'dist', 'index.html'))) {
-  // 正常路径会先构建，这里只是提示，不阻断
-  console.log(dim('web/dist 尚不存在，稍后构建会生成。\n'));
 }
 
 // Pages 的 --branch 固定为 main，无论本地在哪个分支都会覆盖生产站；
 // 分支不对时给个显眼提示，避免把实验分支发上线。
-const branchResult = spawnSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
-  cwd: root,
-  encoding: 'utf8',
-});
-const branch = branchResult.stdout?.trim();
-if (branch && branch !== 'main') {
-  console.log(
-    yellow('! ') + dim(`当前分支是 ${branch}，不是 main；发布会把这些改动直接覆盖到生产站。\n`),
-  );
+if (branch !== 'main') {
+  console.log(yellow('! ') + dim(`当前分支是 ${branch}，不是 main；发布会把这些改动直接覆盖到生产站。`));
 }
+
+const dirty = git('status', '--porcelain');
+if (dirty) {
+  const count = dirty.split('\n').filter(Boolean).length;
+  console.log(yellow('! ') + dim(`工作区有 ${count} 处未提交改动，会一并打进这次发布（构建读的是磁盘，不是 git）。`));
+}
+
+if (!workerOnly && skipBuild && existsSync(join(root, 'web', 'dist', 'index.html'))) {
+  // 复用旧产物最容易「改了没生效」：dist 比当前提交还旧时直接点出来。
+  const distTime = statSync(join(root, 'web', 'dist', 'index.html')).mtimeMs;
+  const commitTime = Number(git('log', '-1', '--format=%ct')) * 1000;
+  if (Number.isFinite(commitTime) && commitTime > 0 && distTime + 1000 < commitTime) {
+    console.log(
+      yellow('! ') +
+        dim(`web/dist 生成于 ${new Date(distTime).toLocaleString()}，早于当前提交；发布前请确认这是想上线的内容。`),
+    );
+  }
+}
+
+if ((branch !== 'main' || dirty) && !dryRun) console.log('');
 
 const startedAll = Date.now();
 
 // ---------- 1. 校验 ----------
 if (!skipCheck) {
-  exec('本地 CI（目录校验 + 类型检查 + 测试 + 构建）', process.execPath, [join(root, 'scripts', 'ci.mjs')], {
+  // worker-only 时没有前端产物要发，让 CI 省掉构建（约 2 秒，主要是省掉一次无意义的 prerender 写盘）。
+  const ciArgs = [join(root, 'scripts', 'ci.mjs')];
+  if (workerOnly) ciArgs.push('--no-build');
+  exec('本地 CI（目录校验 + 类型检查 + 测试' + (workerOnly ? '' : ' + 构建') + '）', process.execPath, ciArgs, {
     env: buildEnv,
   });
 } else if (!skipBuild) {
-  exec(`构建前端（VITE_API_BASE=${apiBase}）`, npm, ['run', 'build', '--prefix', 'web'], {
+  exec(`构建前端（VITE_API_BASE=${apiBase}）`, npmBin, ['run', 'build', '--prefix', 'web'], {
     env: buildEnv,
   });
 }
 
 if (!workerOnly && !existsSync(join(root, 'web', 'dist', 'index.html'))) {
-  console.error(red('web/dist 不存在，无法发布前端。去掉 --skip-build 重新执行。'));
+  console.error(red('web/dist 不存在，无法发布前端。去掉 --skip-build 重新执行。\n'));
   process.exit(1);
 }
 
@@ -205,7 +203,9 @@ if (!workerOnly) {
 
 // ---------- 3. 部署后验证 ----------
 if (!skipSmoke) {
-  exec('线上冒烟（API + 站点 + Service Worker）', process.execPath, [join(root, 'scripts', 'smoke-deploy.mjs')]);
+  exec('线上冒烟（API + 站点 + Service Worker）', process.execPath, [
+    join(root, 'scripts', 'smoke-deploy.mjs'),
+  ]);
 }
 
 if (!skipIndexNow && !workerOnly) {
@@ -218,11 +218,11 @@ if (!skipIndexNow && !workerOnly) {
       cwd: root,
       stdio: 'inherit',
     });
-    if (result.status !== 0) {
-      console.log(yellow('! ') + dim('IndexNow 提交失败，忽略。\n'));
-    } else {
-      console.log(`${green('✓')} IndexNow 提交完成\n`);
-    }
+    console.log(
+      result.status === 0
+        ? `${green('✓')} IndexNow 提交完成\n`
+        : `${yellow('! ')}${dim('IndexNow 提交失败，已忽略。\n')}`,
+    );
   }
 }
 
@@ -231,5 +231,12 @@ if (dryRun) {
   process.exit(0);
 }
 
-console.log(`${green(bold('部署完成'))} · 总耗时 ${formatMs(Date.now() - startedAll)}`);
-console.log(dim(`站点 https://kodao.site · 接口 https://api.kodao.site\n`));
+console.log(`${green(bold('部署完成'))} · ${branch}@${commit} · 总耗时 ${formatMs(Date.now() - startedAll)}`);
+console.log(dim('站点 https://kodao.site · 接口 https://api.kodao.site'));
+console.log(
+  dim(
+    webOnly
+      ? '回滚：Cloudflare Pages → 项目 Deployments，选中上一个成功版本 Rollback。\n'
+      : '回滚：Pages 用 Deployments 里的 Rollback；Worker 用 `wrangler rollback`（workers/ 目录下）。\n',
+  ),
+);
