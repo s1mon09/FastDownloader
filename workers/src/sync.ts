@@ -1498,12 +1498,20 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     const normalizedNewVersion = normalizeVersion(newVersion);
     const normalizedOldVersion = normalizeVersion(oldVersion);
     const plainNumericVersion = /^\d+(?:\.\d+){0,5}$/;
+    let rollbackNote: string | undefined;
     if (
       plainNumericVersion.test(normalizedNewVersion)
       && plainNumericVersion.test(normalizedOldVersion)
       && comparePlainNumericVersions(normalizedNewVersion, normalizedOldVersion) < 0
     ) {
-      throw new Error(`Refusing version rollback: ${oldVersion} -> ${newVersion}`);
+      const message = `上游版本回退 ${oldVersion} → ${newVersion}`;
+      // 个别条目（如 Chrome for Testing）上游会短暂把更高版本当成 Stable 发布再修正，
+      // 默认保护会让它永久卡在错误版本；这类条目显式允许回退，但必须留下告警。
+      if (!sync.allowRollback) {
+        throw new Error(`Refusing version rollback: ${oldVersion} -> ${newVersion}`);
+      }
+      rollbackNote = `${message}（条目已允许回退）`;
+      console.warn(`[sync] ${entry.id} ${rollbackNote}`);
     }
 
     // 校验和解析（与版本获取解耦，失败不影响版本同步）
@@ -1641,12 +1649,13 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     entry.sha256 = entry.checksums?.windows ?? '';
 
     entry.lastSyncedAt = new Date().toISOString();
+    const warningParts = rollbackNote ? [rollbackNote, ...warnings] : warnings;
     return {
       id: entry.id,
       ok: true,
       oldVersion,
       newVersion,
-      warning: warnings.length > 0 ? warnings.join('; ').slice(0, 300) : undefined,
+      warning: warningParts.length > 0 ? warningParts.join('; ').slice(0, 300) : undefined,
     };
   } catch (e) {
     return {

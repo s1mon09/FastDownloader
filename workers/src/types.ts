@@ -109,6 +109,16 @@ export interface VersionSync {
    */
   highest?: boolean;
   /**
+   * 允许版本号回退（默认 false）
+   *
+   * 默认情况下，纯数字版本（如 1.2.3）被上游回报为更旧版本时同步会报错并保留旧值，
+   * 防止上游抖动把目录整体降级。少数条目例外：上游曾把更高版本误标为 Stable
+   * 后又修正（如 Chrome for Testing 把 Beta 版本短暂当作 Stable 发布），
+   * 此时目录会永远卡在更高版本、且驱动与用户的浏览器主版本不匹配。
+   * 该条目可显式打开此开关接受回退，回退仍会写入同步 warning 供巡检发现。
+   */
+  allowRollback?: boolean;
+  /**
    * JSON 路径配置（type=json-api 时使用）
    * 使用简单的点分路径，例如 "latest.version"
    */

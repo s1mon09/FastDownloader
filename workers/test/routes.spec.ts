@@ -1163,6 +1163,30 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
     expect(out[0].platformUrls?.windows).toBe('https://dl.example.com/rollback-2.4.0.exe');
   });
 
+  it('显式允许回退的条目接受上游降级，并在结果里留下 warning', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const local = {
+      ...makeSyncEntry('rollback-allowed', 'owner/rollback', 'https://dl.example.com/rollback-{version}.exe'),
+      versionSync: { type: 'github-releases', repo: 'owner/rollback', allowRollback: true },
+    } as SoftwareEntry;
+    const lastGood = {
+      ...local,
+      version: '2.4.0',
+      originalUrl: 'https://dl.example.com/rollback-2.4.0.exe',
+      platformUrls: { windows: 'https://dl.example.com/rollback-2.4.0.exe' },
+    };
+    await env.CATALOG_CACHE.put('catalog:synced:v2', JSON.stringify([lastGood]));
+    globalThis.fetch = (async () => new Response(
+      JSON.stringify({ tag_name: 'v2.3.9', assets: [] }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    )) as typeof fetch;
+
+    const { result, catalog: out } = await syncAll([local], env);
+    expect(result.failed).toBe(0);
+    expect(out[0].version).toBe('2.3.9');
+    expect(result.results[0].warning).toContain('上游版本回退 2.4.0 → 2.3.9');
+  });
+
   it('JSON 版本源与校验和同 URL 时只请求一次，并保证版本和哈希来自同一响应', async () => {
     const env = createEnv({ SYNC_SKIP_PROBE: '1' });
     const hash = 'a'.repeat(64);

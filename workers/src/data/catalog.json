@@ -877,7 +877,8 @@
       "url": "https://googlechromelabs.github.io/chrome-for-testing/last-known-good-versions-with-downloads.json",
       "jsonPath": {
         "version": "channels.Stable.version"
-      }
+      },
+      "allowRollback": true
     }
   },
   {
