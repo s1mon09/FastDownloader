@@ -239,6 +239,15 @@ export interface VersionSync {
       linux?: string;
     };
   };
+  /**
+   * 校验和签名侧车（type=json-api / text 时使用）
+   *
+   * 有的厂商既不发校验和清单，也不在 JSON 里带哈希，而是给每个安装包附一个
+   * Sigstore bundle（`<url>.sigstore`，messageDigest 即 SHA-256）或
+   * `<url>.sha256`。置为 true 后，同步器按各平台下载 URL 探测这两种侧车。
+   * 目前 Python 官方属于前者。
+   */
+  checksumSidecar?: boolean;
 }
 
 /**

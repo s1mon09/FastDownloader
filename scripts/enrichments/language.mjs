@@ -42,6 +42,9 @@ export default {
         extract: '([\\d.]+)$',
       },
       jsonPath: { version: 'name' },
+      // python.org 不发校验和清单，但每个安装包都有 <url>.sigstore 侧车，
+      // 其中 messageDigest 即 SHA-256，同步器据此生成 checksums。
+      checksumSidecar: true,
     },
   },
   'node-v24.18.0': {

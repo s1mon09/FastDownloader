@@ -64,6 +64,7 @@ npm --prefix workers run dev -- --var ALLOWED_ORIGINS:http://localhost:5173,http
 | `npm run health` | 巡检线上 `/api/health` 与同步健康度，异常时退出码 1 |
 | `npm run hooks:install` | 启用 `.githooks/pre-push`，推送前自动跑 `ci:quick` |
 | `npm run validate:catalog` | 离线校验目录字段与 shared/worker 双份一致性 |
+| `npm run mine:checksums` | 从官方清单/签名侧车挖掘 SHA-256（`--apply` 写回，`--verify` 实测） |
 | `npm run typecheck` | 双端 TypeScript 类型检查 |
 | `npm run typecheck:worker` | 后端类型检查 |
 | `npm run typecheck:web` | 前端类型检查（`tsc --noEmit`） |
@@ -205,6 +206,39 @@ npm run build:web           # 前端生产构建（含预渲染）
 ```powershell
 node scripts/enrich-catalog.mjs
 ```
+
+### 校验和挖掘（mine:checksums）
+
+GitHub Releases 的 `SHA256SUMS` / `*.sha256` 由线上同步自动推断，无需配置；但大量
+厂商只在自己的发布页提供校验和，人工逐条找不可持续。`scripts/mine-checksums.mjs`
+按证据强度依次尝试：
+
+1. 条目已配置的 `versionSync.checksum`（官方清单，最权威）
+2. GitHub Release 资产：同名校验和文件 → `checksums.txt` / `SHA256SUMS` 汇总清单
+   （走 `releases/expanded_assets` 页面，不消耗 API 配额，且要求资产 tag 与目录版本一致）
+3. 厂商机器可读清单：`go.dev` JSON、`nodejs.org` 的 `SHASUMS256.txt`、
+   Mozilla 的 `SHA256SUMS`
+4. 安装包同目录侧车：`.sigstore`（取 `messageDigest`，Python 官方只发这个）、
+   `.sha256`、`.sha256sum`
+
+清单里的文件名必须与安装包文件名完全一致才会采用，不会拿「清单第一行」凑数。
+
+```powershell
+npm run mine:checksums                      # 只报告，不写回
+npm run mine:checksums -- --only=go-1.24.4,node-v24.18.0
+npm run mine:checksums -- --apply            # 写回 catalog.json 与 shared 镜像
+npm run mine:checksums -- --only=jq-1.8.2 --include-has --verify
+npm run mine:checksums -- --only=node-v24.18.0 --platform=windows --verify
+npm run mine:checksums -- --json=report.json            # 先出报告
+npm run mine:checksums -- --from=report.json --apply    # 审阅后写回
+```
+
+`--verify` 会真的下载安装包重算 SHA-256 再对比，是唯一能证明「用户拿到的校验值
+一定对得上」的方式，但受网络与体积限制，建议配合 `--only` 抽查，或对新接入的
+厂商跑一次。`--strict` 在出现实测不一致时返回非零退出码。
+
+> 同步器在版本号未变时保留已有校验和；版本号变更后旧哈希必然失效，会整体清空，
+> 由下一次同步或重新运行本脚本补齐。
 
 ### 版本自动同步配置（versionSync）
 

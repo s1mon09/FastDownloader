@@ -47,6 +47,11 @@ import {
 } from './syncState';
 import { SYNC_STORE_OBJECT_ID } from './syncStore';
 import { isGitHubLimited, noteGitHubResponse } from './githubLimit';
+import {
+  isChecksumAssetName,
+  parseChecksumManifest,
+  pickChecksum,
+} from './checksumManifest';
 
 export { replaceVars, normalizeVersion };
 export { derivePersistentFailures, SYNC_FAILURE_THRESHOLD } from './syncState';
@@ -301,7 +306,7 @@ interface GitHubRelease {
   id?: number;
   tag_name: string;
   published_at?: string | null;
-  assets?: Array<{ name: string; browser_download_url: string }>;
+  assets?: Array<{ name: string; browser_download_url: string; digest?: string | null }>;
 }
 
 /** 最新版本号与可选官方发行日期 */
@@ -701,37 +706,41 @@ export function matchAssetUrls(
 }
 
 /**
+ * 从 Release 资产的 digest 字段取各平台 SHA-256。
+ *
+ * GitHub 会对上传后的资产计算摘要（`sha256:<hex>`），这是平台侧的值，
+ * 比自己解析校验和文件更可靠，也不需要额外请求。老资产该字段为 null。
+ */
+export function checksumsFromAssetDigests(
+  assets: Array<{ name: string; browser_download_url: string; digest?: string | null }>,
+  assetUrls: Record<string, string> | undefined,
+): Partial<Record<'windows' | 'macos' | 'linux', string>> {
+  if (!assetUrls) return {};
+  const byUrl = new Map(assets.map((a) => [a.browser_download_url, a]));
+  const result: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
+  for (const plat of ['windows', 'macos', 'linux'] as const) {
+    const url = assetUrls[plat];
+    const digest = url ? byUrl.get(url)?.digest : undefined;
+    if (typeof digest !== 'string') continue;
+    const match = /^sha256:([a-f0-9]{64})$/i.exec(digest.trim());
+    if (match) result[plat] = match[1].toLowerCase();
+  }
+  return result;
+}
+
+/**
  * 从校验和文件内容中解析出 SHA256 十六进制摘要。
  *
- * 兼容多种官方格式：
- *   "<hash>  <filename>"            （Node.js SHASUMS256.txt、GitHub .sha256.txt）
- *   "<hash> *<filename>"            （二进制模式标记）
- *   "<hash>"                        （纯摘要）
- *   "SHA256 (<file>) = <hash>"      （OpenSSL 风格）
+ * 具体格式（GNU / BSD / 纯摘要 / PGP clearsign）由 checksumManifest 统一处理，
+ * 这里保留「指名文件」的语义：清单里没有该文件名就返回 null，绝不回退成
+ * 第一个哈希，否则会把 A 平台的哈希挂到 B 平台的安装包上。
  */
 export function parseChecksumFile(content: string, targetName?: string): string | null {
-  const text = content.trim();
-  if (!text) return null;
-  // 多文件清单（SHA256SUMS.txt / .checksums.sha256）：只取目标文件所在行，
-  // 避免把清单里第一个哈希错挂到当前平台。
-  if (targetName) {
-    const target = targetName.toLowerCase();
-    for (const line of text.split(/\r?\n/)) {
-      if (!line.toLowerCase().includes(target)) continue;
-      const openssl = /SHA256\s*\([^)]*\)\s*=\s*([a-fA-F0-9]{64})/i.exec(line);
-      if (openssl) return openssl[1].toLowerCase();
-      const hex = /(?:^|[^a-fA-F0-9])([a-fA-F0-9]{64})(?:[^a-fA-F0-9]|$)/.exec(line);
-      if (hex) return hex[1].toLowerCase();
-    }
-    // 指定了文件却匹配不到：宁可没有校验和，也不返回错误摘要
-    return null;
-  }
-  // OpenSSL 风格：SHA256 (file) = <hash>
-  const openssl = /SHA256\s*\([^)]*\)\s*=\s*([a-fA-F0-9]{64})/.exec(text);
-  if (openssl) return openssl[1].toLowerCase();
-  // 取首个 64 位十六进制串
-  const hex = /(?:^|[^a-fA-F0-9])([a-fA-F0-9]{64})(?:[^a-fA-F0-9]|$)/.exec(text);
-  return hex ? hex[1].toLowerCase() : null;
+  if (!content.trim()) return null;
+  const map = parseChecksumManifest(content);
+  if (targetName) return pickChecksum(map, targetName);
+  for (const hash of map.values()) return hash;
+  return null;
 }
 
 /**
@@ -765,6 +774,65 @@ export async function fetchChecksums(
         if (hash) result[plat] = hash;
       } catch {
         // 单个校验和文件拉取失败：静默跳过，不阻断版本同步
+      }
+    }),
+  );
+  return result;
+}
+
+/**
+ * 从 Sigstore bundle 中取出 SHA-256。
+ *
+ * Python 官方对每个安装包只发 `<file>.sigstore`（application/vnd.dev.sigstore.bundle），
+ * 其中 messageSignature.messageDigest 就是产物的 SHA-256（base64）。
+ */
+export function parseSigstoreDigest(content: string): string | null {
+  try {
+    const bundle = JSON.parse(content) as {
+      messageSignature?: { messageDigest?: { algorithm?: string; digest?: string } };
+    };
+    const digest = bundle.messageSignature?.messageDigest;
+    if (digest?.algorithm !== 'SHA2_256' || typeof digest.digest !== 'string') return null;
+    const binary = atob(digest.digest);
+    let hex = '';
+    for (let i = 0; i < binary.length; i++) {
+      hex += binary.charCodeAt(i).toString(16).padStart(2, '0');
+    }
+    return /^[a-f0-9]{64}$/.test(hex) ? hex : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * 从「安装包同 URL 的侧车文件」取 SHA-256。
+ *
+ * 依次尝试 `<url>.sigstore` 与 `<url>.sha256`，单个平台失败不影响其他平台。
+ * 仅在 versionSync.checksumSidecar 为 true 时调用。
+ */
+export async function fetchSidecarChecksums(
+  urls: Partial<Record<'windows' | 'macos' | 'linux', string>>,
+  version: string,
+  env: Env,
+): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
+  const result: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
+  await Promise.all(
+    (['windows', 'macos', 'linux'] as const).map(async (plat) => {
+      const raw = urls[plat];
+      if (!raw) return;
+      const url = replaceVars(raw, version);
+      for (const suffix of ['.sigstore', '.sha256'] as const) {
+        try {
+          const resp = await fetchWithTimeout(`${url}${suffix}`, env, 5000);
+          const text = await resp.text();
+          const hash = suffix === '.sigstore' ? parseSigstoreDigest(text) : parseChecksumFile(text);
+          if (hash) {
+            result[plat] = hash;
+            return;
+          }
+        } catch {
+          // 侧车不存在是常态
+        }
       }
     }),
   );
@@ -925,14 +993,12 @@ export function inferChecksumMatch(
   return Object.keys(result).length > 0 ? result : undefined;
 }
 
-/** 全局校验和清单文件名（SHA256SUMS / checksums.txt / xxx_checksums.txt 等） */
-const GLOBAL_CHECKSUM_NAME = /^(?:(?:[a-z0-9._-]+[._-])?(?:sha256sums?|shasums256|checksums?))(?:\.(?:txt|sha256|sum))?$/i;
-
 /**
  * 从全局校验和清单中解析各平台 SHA256。
  *
- * 发布页常见「SHA256SUMS」「checksums.txt」这类汇总文件，每行「<hash>  <filename>」。
- * 这里按已匹配到的安装包文件名构造行匹配规则，避免再为每个软件写配置。
+ * 发布页常见「SHA256SUMS」「checksums.txt」「xxx_sha256_checksums.txt」这类汇总
+ * 文件，每行「<hash>  <filename>」。先按文件名正则挑行，失败再用清单映射兜底
+ * （兼容 PGP clearsign、BSD 风格与 `*` 前缀）。
  */
 export async function fetchGlobalChecksums(
   assets: Array<{ name: string; browser_download_url: string }>,
@@ -942,22 +1008,39 @@ export async function fetchGlobalChecksums(
   if (!assetUrls) return {};
   const byUrl = new Map(assets.map((a) => [a.browser_download_url, a.name]));
   const fileMatch: { windows?: string; macos?: string; linux?: string } = {};
+  const names: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
   for (const plat of ['windows', 'macos', 'linux'] as const) {
     const url = assetUrls[plat];
     const name = url ? byUrl.get(url) : undefined;
-    if (name) fileMatch[plat] = `(^|[\\s*])${escapeRegExp(name)}$`;
+    if (!name) continue;
+    fileMatch[plat] = `(^|[\\s*])${escapeRegExp(name)}$`;
+    names[plat] = name;
   }
   if (Object.keys(fileMatch).length === 0) return {};
 
-  const lists = assets.filter((a) => GLOBAL_CHECKSUM_NAME.test(a.name));
-  for (const list of lists.slice(0, 2)) {
+  const lists = assets.filter((a) => isChecksumAssetName(a.name));
+  for (const list of lists.slice(0, 4)) {
     try {
-      const checksums = await fetchChecksumsFromText(
-        list.browser_download_url,
-        fileMatch,
-        '',
-        env,
-      );
+      const resp = await fetchWithTimeout(list.browser_download_url, env, 5000);
+      const text = await resp.text();
+      const lines = text.split(/\r?\n/);
+      const checksums: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
+      const map = parseChecksumManifest(text);
+      for (const plat of ['windows', 'macos', 'linux'] as const) {
+        const name = names[plat];
+        const pattern = fileMatch[plat];
+        if (!name || !pattern) continue;
+        let re: RegExp;
+        try {
+          re = new RegExp(pattern);
+        } catch {
+          continue;
+        }
+        // 先按行正则（清单里可能带额外说明），再用文件名映射兜底
+        const line = lines.find((l) => re.test(l));
+        const hash = (line ? parseChecksumFile(line) : null) ?? pickChecksum(map, name);
+        if (hash) checksums[plat] = hash;
+      }
       if (Object.keys(checksums).length > 0) return checksums;
     } catch {
       // 单个清单拉取/解析失败时尝试下一个，不阻断版本同步
@@ -1074,11 +1157,18 @@ async function fetchGitHubLatest(
   if (checksumMatch) {
     checksums = await fetchChecksums(assets, checksumMatch, env, platformAssetNames);
   } else {
-    // 未显式配置时自动推断：先找同名 .sha256，再找全局校验和清单
-    const inferred = inferChecksumMatch(assets, assetUrls);
-    checksums = inferred
-      ? await fetchChecksums(assets, inferred, env, platformAssetNames)
-      : await fetchGlobalChecksums(assets, assetUrls, env);
+    // 平台侧 digest 优先（GitHub 计算），缺的平台再用同名 .sha256 / 汇总清单补齐
+    const fromDigest = checksumsFromAssetDigests(assets, assetUrls);
+    const covered = Object.keys(fromDigest).length;
+    if (covered > 0 && covered === Object.keys(assetUrls ?? {}).length) {
+      checksums = fromDigest;
+    } else {
+      const inferred = inferChecksumMatch(assets, assetUrls);
+      const fromFiles = inferred
+        ? await fetchChecksums(assets, inferred, env, platformAssetNames)
+        : await fetchGlobalChecksums(assets, assetUrls, env);
+      checksums = { ...fromFiles, ...fromDigest };
+    }
   }
   let version = data.tag_name;
   if (releaseTagExtract) {
@@ -1530,6 +1620,8 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
           checksums = versionJson !== undefined
             ? parseChecksumsFromJson(versionJson, sync.checksumJson)
             : await fetchChecksumsFromJson(sync.url, sync.checksumJson, env);
+        } else if (sync.checksumSidecar) {
+          checksums = await fetchSidecarChecksums(entry.platformUrls ?? {}, newVersion, env);
         }
       } catch {
         // 校验和拉取失败：保持原值不写入新值，避免误标
@@ -1637,12 +1729,13 @@ async function syncOne(entry: SoftwareEntry, env: Env): Promise<SyncResult> {
     //   - 若从官方校验和文件解析到结果，按平台写入 checksums
     //   - 版本号变更后旧哈希必然失效：整体替换，未解析到新值的平台一律清空，
     //     否则会沿用上一版本的旧哈希，导致客户端完整性校验必然失败；
-    //   - 版本未变时合并，避免某平台校验和临时拉取失败反而清掉原本有效的旧值。
+    //   - 版本未变时合并，且「本次没抓到」不清空旧值：同一版本的哈希不会变，
+    //     临时拉取失败不该让已校验条目退回未校验（此前这里会整字段删除）。
     if (checksums && Object.keys(checksums).length > 0) {
       entry.checksums = newVersion !== oldVersion
         ? { ...checksums }
         : { ...(entry.checksums ?? {}), ...checksums };
-    } else {
+    } else if (newVersion !== oldVersion) {
       delete entry.checksums;
     }
     // 向后兼容：sha256 等价于 windows 平台的校验和（无则清空）

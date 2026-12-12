@@ -1495,6 +1495,23 @@ describe('同步容错与下载链接探测（无网络，stub fetch）', () => 
       macos: old.macos,
     });
   });
+
+  it('版本未变但校验和文件临时抓取失败：保留旧值，不让已校验条目退回未校验', async () => {
+    const env = createEnv({ SYNC_SKIP_PROBE: '1' });
+    const old = { windows: '1'.repeat(64), macos: '2'.repeat(64) };
+    const entry = makeChecksumEntry('ck-flaky', old);
+
+    globalThis.fetch = (async (input) => {
+      const url = urlOf(input);
+      if (url.includes('ver.json')) {
+        return new Response(JSON.stringify({ version: '1.0.0' }), { status: 200 });
+      }
+      return new Response('boom', { status: 500 });
+    }) as typeof fetch;
+
+    const { catalog: out } = await syncAll([entry], env);
+    expect(out.find((e) => e.id === 'ck-flaky')?.checksums).toEqual(old);
+  });
 });
 
 describe('版本无关 slug softwareSlug', () => {
