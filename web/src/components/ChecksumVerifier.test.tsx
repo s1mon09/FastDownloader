@@ -34,7 +34,7 @@ describe('ChecksumVerifier large-file handling', () => {
     render(<ChecksumVerifier />);
 
     const softwareSelect = await screen.findByLabelText('选择软件');
-    await waitFor(() => expect((softwareSelect as HTMLSelectElement).value).toBe('sample-tool'));
+    await waitFor(() => expect(softwareSelect.textContent).toContain('Sample Tool'));
     const expectedHash = screen.getByLabelText('官方 SHA256 校验和') as HTMLInputElement;
     await waitFor(() => expect(expectedHash.value).toBe(checksum));
   });

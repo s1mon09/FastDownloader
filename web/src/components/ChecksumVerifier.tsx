@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import type { DragEvent, ChangeEvent } from 'react';
 import CopyButton from './CopyButton';
+import Select from './Select';
 import PlatformAutoHint from './PlatformAutoHint';
 import Explainer, { SectionExplainer } from './Explainer';
 import { getCatalog } from '../api';
@@ -229,19 +230,16 @@ export default function ChecksumVerifier() {
                 autoComplete="off"
               />
             </div>
-            <select
-              className="verify-select"
-              aria-label="选择软件"
+            <Select
+              ariaLabel="选择软件"
               value={selectedId}
-              onChange={(e) => setSelectedId(e.target.value)}
-            >
-              <option value="">— 不指定软件 —</option>
-              {filteredCatalog.map((e) => (
-                <option key={e.id} value={e.id}>
-                  {e.name} · {e.version}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: '', label: '— 不指定软件 —' },
+                ...filteredCatalog.map((e) => ({ value: e.id, label: `${e.name} · ${e.version}` })),
+              ]}
+              onChange={setSelectedId}
+              minPopupWidth={280}
+            />
           </>
         )}
       </div>

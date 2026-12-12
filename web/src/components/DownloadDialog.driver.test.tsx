@@ -32,7 +32,7 @@ vi.mock('../api', () => ({
   getSourceHealth: vi.fn(async () => ({ sources: [], checkedAt: new Date().toISOString(), cached: false })),
 }));
 
-vi.mock('../downloads', () => ({ recordDownload: vi.fn() }));
+vi.mock('../downloads', () => ({ recordDownload: vi.fn(), getDownloadedVersion: vi.fn(() => null) }));
 
 const chromedriver = {
   id: 'chromedriver-154.0.8037.92',

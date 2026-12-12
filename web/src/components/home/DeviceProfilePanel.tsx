@@ -3,6 +3,7 @@ import { PLATFORM_LABELS } from '../../types';
 import type { DeviceArchitecture } from '../../architecture';
 import { architectureLabel, getDeviceArchitectureOptions } from '../../architecture';
 import type { PlatformDetectionSource } from '../../platform';
+import Select from '../Select';
 
 export type ArchitectureDetectionSource = 'detected' | 'manual' | 'unknown';
 
@@ -69,40 +70,34 @@ export default function DeviceProfilePanel({
       </div>
 
       <div className="device-profile-controls">
-        <label className="device-profile-select">
-          <span>系统</span>
-          <select
+        <div className="device-profile-select">
+          <span id="device-platform-label">系统</span>
+          <Select
+            ariaLabelledBy="device-platform-label"
             value={platformSource === 'unknown' || platformSource === 'unsupported' ? '' : platform}
-            onChange={(event) => onPlatformChange(event.target.value as Platform)}
-            aria-label="选择你的操作系统"
-          >
-            {(platformSource === 'unknown' || platformSource === 'unsupported') && (
-              <option value="" disabled>
-                {platformSource === 'unsupported' ? '请选择桌面系统' : '请选择目标系统'}
-              </option>
-            )}
-            {(['windows', 'macos', 'linux'] as Platform[]).map((item) => (
-              <option key={item} value={item}>{PLATFORM_LABELS[item]}</option>
-            ))}
-          </select>
-        </label>
-        <label className="device-profile-select">
-          <span>芯片</span>
-          <select
+            placeholder={platformSource === 'unsupported' ? '请选择桌面系统' : '请选择目标系统'}
+            options={(['windows', 'macos', 'linux'] as Platform[]).map((item) => ({
+              value: item,
+              label: PLATFORM_LABELS[item],
+            }))}
+            onChange={(value) => onPlatformChange(value as Platform)}
+          />
+        </div>
+        <div className="device-profile-select">
+          <span id="device-architecture-label">芯片</span>
+          <Select
+            ariaLabelledBy="device-architecture-label"
             value={source === 'unknown' ? '' : architecture}
-            onChange={(event) => onArchitectureChange(event.target.value as DeviceArchitecture)}
-            aria-label="选择你的 CPU 架构"
-          >
-            {source === 'unknown' && <option value="" disabled>请选择芯片</option>}
-            {options.map((item) => (
-              <option key={item} value={item}>
-                {item === 'arm64'
-                  ? platform === 'macos' ? 'Apple 芯片 · ARM64' : 'ARM64'
-                  : platform === 'macos' ? 'Intel · x64' : 'x64 · 64 位'}
-              </option>
-            ))}
-          </select>
-        </label>
+            placeholder="请选择芯片"
+            options={options.map((item) => ({
+              value: item,
+              label: item === 'arm64'
+                ? platform === 'macos' ? 'Apple 芯片 · ARM64' : 'ARM64'
+                : platform === 'macos' ? 'Intel · x64' : 'x64 · 64 位',
+            }))}
+            onChange={(value) => onArchitectureChange(value as DeviceArchitecture)}
+          />
+        </div>
       </div>
 
       <div className="device-profile-statuses" role="status" aria-live="polite">

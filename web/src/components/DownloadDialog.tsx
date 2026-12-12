@@ -9,7 +9,9 @@ import type { MirrorSource } from '../mirrors';
 import { ApiError, getSoftwareVersions, reportFailure, testMirrorLatency, getSourceHealth, getSoftwareById, getCachedSoftwareById } from '../api';
 import type { VersionInfo, SourceHealthResponse } from '../api';
 import { formatFileSize, formatReleaseDate, fileNameFromUrl, buildVerifyCommand } from '../utils';
-import { recordDownload } from '../downloads';
+import { recordDownload, getDownloadedVersion } from '../downloads';
+import Select from './Select';
+import type { SelectOption } from './Select';
 import { updateFavoriteVersion } from '../favorites';
 import { clearMirrorPref, readMirrorPref, rememberMirrorPref } from '../mirrorPref';
 import {
@@ -443,6 +445,35 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
   const displayVersion = isHistorical ? activeVersion : software.version;
   const latestReleaseDateLabel = formatReleaseDate(software.releaseDate);
   const syncDateLabel = formatReleaseDate(software.lastSyncedAt);
+
+  // 本机上次下载过哪个版本：直接标进下拉选项，用户不必自己比对数字大小
+  const previousDownloadVersion = useMemo(
+    () => getDownloadedVersion(software.id, software.name),
+    // 每次打开弹窗重新读一次：这份记录只在本机，不随目录变化
+    [software.id, software.name, open],
+  );
+  const versionOptions = useMemo<SelectOption[]>(() => {
+    const items: SelectOption[] = [
+      {
+        value: '',
+        label: `最新版 v${software.version}`,
+        note: latestReleaseDateLabel ?? undefined,
+        // 文字已经写了「最新版」，徽标改为「推荐」，避免同一行重复两个「最新」
+        badge: '推荐',
+        badgeTone: 'accent',
+      },
+    ];
+    for (const version of downloadableVersions) {
+      items.push({
+        value: version.version,
+        label: `v${version.version}`,
+        note: formatReleaseDate(version.date) ?? undefined,
+        badge: previousDownloadVersion === version.version ? '下载过' : undefined,
+        badgeTone: 'success',
+      });
+    }
+    return items;
+  }, [downloadableVersions, latestReleaseDateLabel, previousDownloadVersion, software.version]);
   const packageSizeLabel = !isHistorical
     && !platformChoiceRequired
     && !architectureChoiceRequired
@@ -982,22 +1013,15 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
             <>
               <div className="dl-option-row dl-option-row-version">
                 <span className="dl-option-label">版本</span>
-                <select
-                  className="dl-version-select"
+                <Select
+                  className="dl-version-picker"
+                  ariaLabel="选择要下载的版本"
                   value={activeVersion}
-                  onChange={(e) => setSelectedVersion(e.target.value)}
-                  aria-label="选择要下载的版本"
-                >
-                  <option value="">
-                    最新版 v{software.version}（推荐）{latestReleaseDateLabel ? ` · ${latestReleaseDateLabel}` : ''}
-                  </option>
-                  {downloadableVersions.map((v) => (
-                    <option key={v.version} value={v.version}>
-                      v{v.version}
-                      {v.date ? ` · ${v.date.slice(0, 10)}` : ''}
-                    </option>
-                  ))}
-                </select>
+                  options={versionOptions}
+                  onChange={setSelectedVersion}
+                  minPopupWidth={280}
+                  layout="grid"
+                />
               </div>
               {/* 说明与「复制此版本链接」并到一行：单独占一行的复制按钮在手机上会多出 44px 空行 */}
               <div className="dl-option-note dl-version-note">

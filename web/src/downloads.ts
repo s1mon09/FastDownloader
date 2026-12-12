@@ -107,13 +107,22 @@ export function getDownloadedVersions(platform: string): Map<string, string> {
 
 /**
  * 读取某软件「最近一次」下载记录的版本号。
- * 下载历史按最近下载倒序存储，故取第一条匹配 id 的记录即可；无记录返回 null。
+ * 下载历史按最近下载倒序存储，故取第一条匹配的记录即可；无记录返回 null。
+ *
+ * 先按 id 精确匹配；目录里有近一半条目的 id 带版本号（如 vscode-1.127.0），
+ * 发新版后 id 会变，此时退回到按名称匹配，避免「下载过」标记在升级后失效。
+ * 同名但不同版本的条目共用标记，文案仍是本机实际下载过的版本号，不构成误导。
  */
-export function getDownloadedVersion(id: string): string | null {
+export function getDownloadedVersion(id: string, name?: string): string | null {
   try {
     const list = getDownloadHistory();
-    const found = list.find((it) => it.id === id);
-    return found ? found.version : null;
+    const exact = list.find((it) => it.id === id);
+    if (exact) return exact.version;
+    if (name) {
+      const sameName = list.find((it) => it.name === name);
+      if (sameName) return sameName.version;
+    }
+    return null;
   } catch {
     return null;
   }

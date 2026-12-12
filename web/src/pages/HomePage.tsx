@@ -39,6 +39,7 @@ import {
   clearSearchHistory,
 } from '../search';
 import SoftwareCard from '../components/SoftwareCard';
+import Select from '../components/Select';
 const BatchDownloadQueue = lazy(() => import('../components/BatchDownloadQueue'));
 // 运行状态在首屏之外：拆成独立 chunk，并在接近视口时才挂载与请求
 const StatusDashboard = lazy(() => import('../components/StatusDashboard'));
@@ -1213,24 +1214,21 @@ export default function HomePage() {
                   {'只看已校验'}
                 </button>
                 {items.length > 1 && (
-                  <label className="sort-control">
+                  <div className="sort-control">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                       <path d="M8 4v16M8 20l-3-3M8 20l3-3M16 20V4M16 4l-3 3M16 4l3 3" />
                     </svg>
                     <span className="sort-label">排序</span>
-                    <select
-                      className="sort-select"
+                    <Select
+                      variant="inline"
+                      className="sort-picker"
+                      ariaLabel="结果排序方式"
                       value={sortBy}
-                      onChange={(e) => setSortBy(e.target.value as SortKey)}
-                      aria-label="结果排序方式"
-                    >
-                      {SORT_OPTIONS.map((o) => (
-                        <option key={o.key} value={o.key}>
-                          {o.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      options={SORT_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
+                      onChange={(value) => setSortBy(value as SortKey)}
+                      minPopupWidth={160}
+                    />
+                  </div>
                 )}
               </div>
             </div>

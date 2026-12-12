@@ -42,7 +42,7 @@ vi.mock('../api', () => ({
   })),
 }));
 
-vi.mock('../downloads', () => ({ recordDownload: vi.fn() }));
+vi.mock('../downloads', () => ({ recordDownload: vi.fn(), getDownloadedVersion: vi.fn(() => null) }));
 
 const software = {
   id: 'sample-tool',
@@ -173,12 +173,29 @@ describe('DownloadDialog user flows', () => {
     render(<DownloadDialog software={software} open onClose={() => {}} />);
 
     const versionSelect = await screen.findByRole('combobox', { name: '选择要下载的版本' });
+    await user.click(versionSelect);
     const latestOption = screen.getByRole('option', { name: /最新版 v2\.0\.0/ });
     expect(latestOption.textContent).toContain('2026');
-    await user.selectOptions(versionSelect, '1.9.0');
+    await user.click(screen.getByRole('option', { name: /v1\.9\.0/ }));
     expect(screen.getByText(/历史版本建议使用/)).toBeTruthy();
     expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('version=1.9.0');
     expect(screen.getByRole('heading', { name: /Sample Tool/ }).textContent).toContain('v1.9.0');
+  });
+
+  it('closes only the version dropdown on Escape, keeping the download dialog open', async () => {
+    setLinuxArm64Profile();
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(<DownloadDialog software={software} open onClose={onClose} />);
+
+    const versionSelect = await screen.findByRole('combobox', { name: '选择要下载的版本' });
+    await user.click(versionSelect);
+    expect(screen.getByRole('listbox')).toBeTruthy();
+
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
   it('opens the fallback-source list for a user who needs to retry', async () => {
@@ -219,7 +236,7 @@ describe('DownloadDialog user flows', () => {
     );
 
     const versionSelect = await screen.findByRole('combobox', { name: '选择要下载的版本' });
-    await waitFor(() => expect((versionSelect as HTMLSelectElement).value).toBe('1.9.0'));
+    await waitFor(() => expect(versionSelect.textContent).toContain('v1.9.0'));
     expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('version=1.9.0');
     // 历史版本可一键复制带版本的分享链接
     expect(screen.getByRole('button', { name: /复制此版本链接/ })).toBeTruthy();
@@ -276,7 +293,7 @@ describe('DownloadDialog user flows', () => {
     );
 
     const versionSelect = await screen.findByRole('combobox', { name: '选择要下载的版本' });
-    await waitFor(() => expect((versionSelect as HTMLSelectElement).value).toBe('1.8.0'));
+    await waitFor(() => expect(versionSelect.textContent).toContain('v1.8.0'));
     expect(screen.getByRole('link', { name: /立即下载/ }).getAttribute('href')).toContain('version=1.8.0');
   });
 
