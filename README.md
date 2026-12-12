@@ -214,14 +214,30 @@ GitHub Releases 的 `SHA256SUMS` / `*.sha256` 由线上同步自动推断，无�
 按证据强度依次尝试：
 
 1. 条目已配置的 `versionSync.checksum`（官方清单，最权威）
-2. GitHub Release 资产：同名校验和文件 → `checksums.txt` / `SHA256SUMS` 汇总清单
-   （走 `releases/expanded_assets` 页面，不消耗 API 配额，且要求资产 tag 与目录版本一致）
-3. 厂商机器可读清单：`go.dev` JSON、`nodejs.org` 的 `SHASUMS256.txt`、
-   Mozilla 的 `SHA256SUMS`
-4. 安装包同目录侧车：`.sigstore`（取 `messageDigest`，Python 官方只发这个）、
-   `.sha256`、`.sha256sum`
+2. **GitHub Release 资产的 `digest`**：GitHub 在接收上传时算好的 SHA-256，比解析
+   校验和文件更可信；一次 `releases/tags/{tag}` 请求同时拿到资产名与摘要
+3. API 资产清单里的官方校验和文件（`*.zip.sha256.txt` 等）——老 Release 的资产
+   没有 `digest`，但往往带校验和文件，复用同一个响应不额外消耗配额
+4. GitHub Release 页面的校验和文件与汇总清单（走 `releases/expanded_assets`，
+   不消耗 API 配额，要求资产 tag 与目录版本一致）
+5. 厂商机器可读清单：`go.dev` JSON、`nodejs.org` 的 `SHASUMS256.txt`、
+   Mozilla 的 `SHA256SUMS`、Flutter 的 `releases_*.json`
+6. 安装包同目录侧车：`.sigstore`（取 `messageDigest`，Python 官方只发这个）、
+   `.sha256`、`.sha256sum`；探不到时回退到上游原站（国内镜像不同步校验和文件）
+7. 同目录汇总清单：`SHA256SUMS` / `sha256sums.txt` / `checksums.txt`（VirtualBox、
+   GIMP 这类只在目录里放一个清单）
 
 清单里的文件名必须与安装包文件名完全一致才会采用，不会拿「清单第一行」凑数。
+
+GitHub API 匿名配额是 60 次/小时且按出口 IP 计，批量跑时建议带上令牌：
+
+```powershell
+$env:GITHUB_TOKEN = "ghp_..."   # 5000 次/小时，全量扫一遍约 110 次请求
+npm run mine:checksums -- --api-only
+```
+
+`--api-only` 只查 API 摘要（最快、最省），不带令牌时会自动按 450ms 间隔节流，
+配额耗尽则本轮的后续条目退回其它来源，不会卡死。
 
 ```powershell
 npm run mine:checksums                      # 只报告，不写回
@@ -231,6 +247,7 @@ npm run mine:checksums -- --only=jq-1.8.2 --include-has --verify
 npm run mine:checksums -- --only=node-v24.18.0 --platform=windows --verify
 npm run mine:checksums -- --json=report.json            # 先出报告
 npm run mine:checksums -- --from=report.json --apply    # 审阅后写回
+npm run mine:checksums -- --api-only --json=api.json    # 只查 GitHub 摘要（配令牌）
 ```
 
 `--verify` 会真的下载安装包重算 SHA-256 再对比，是唯一能证明「用户拿到的校验值

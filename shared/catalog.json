@@ -476,7 +476,7 @@
     "familyId": "openjdk",
     "hidden": true,
     "size": 202761552,
-    "sha256": "",
+    "sha256": "bf61e74c3dbd2da27d6415a804813c5ade87f9c838acca1edfa08ce9155bd82b",
     "platforms": [
       "windows",
       "macos",
@@ -502,6 +502,11 @@
         "macos": "^OpenJDK22U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK22U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "bf61e74c3dbd2da27d6415a804813c5ade87f9c838acca1edfa08ce9155bd82b",
+      "macos": "f3f411a4c685699980ad0ef2cac994d0450fc40d4a75d3d16b73857f76c9a982",
+      "linux": "05cd9359dacb1a1730f7c54f57e0fed47942a5292eb56a3a0ee6b13b87457a43"
     }
   },
   {
@@ -559,7 +564,7 @@
     "familyId": "openjdk",
     "hidden": true,
     "size": 196619893,
-    "sha256": "",
+    "sha256": "78406ce8ca86909634b5d07b511f6e4b5c3f91fa1b841411ae1b64f0f7761839",
     "platforms": [
       "windows",
       "macos",
@@ -585,6 +590,11 @@
         "macos": "^OpenJDK19U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK19U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "78406ce8ca86909634b5d07b511f6e4b5c3f91fa1b841411ae1b64f0f7761839",
+      "macos": "f59d4157b3b53a35e72db283659d47f14aecae0ff5936d5f8078000504299da6",
+      "linux": "3a3ba7a3f8c3a5999e2c91ea1dca843435a0d1c43737bd2f6822b2f02fc52165"
     }
   },
   {
@@ -598,7 +608,7 @@
     "familyId": "openjdk",
     "hidden": true,
     "size": 190315202,
-    "sha256": "",
+    "sha256": "0846e98eaecc62aeba57bc1a522048fe3517177e36654f5d727abf8ce174c9b7",
     "platforms": [
       "windows",
       "macos",
@@ -624,6 +634,11 @@
         "macos": "^OpenJDK18U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK18U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "0846e98eaecc62aeba57bc1a522048fe3517177e36654f5d727abf8ce174c9b7",
+      "macos": "2ed916b0c9d197a6bf71b76e84d94125023c2609e0a9b22c64553eff5c9c29c1",
+      "linux": "7d6beba8cfc0a8347f278f7414351191a95a707d46b6586e9a786f2669af0f8b"
     }
   },
   {
@@ -637,7 +652,7 @@
     "familyId": "openjdk",
     "hidden": true,
     "size": 203448494,
-    "sha256": "",
+    "sha256": "40191ffbafd8a6f9559352d8de31e8d22a56822fb41bbcf45f34e3fd3afa5f9e",
     "platforms": [
       "windows",
       "macos",
@@ -663,6 +678,11 @@
         "macos": "^OpenJDK16U-jdk_x64_mac_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$",
         "linux": "^OpenJDK16U-jdk_x64_linux_hotspot_.*\\.tar\\.gz\\.sha256\\.txt$"
       }
+    },
+    "checksums": {
+      "windows": "40191ffbafd8a6f9559352d8de31e8d22a56822fb41bbcf45f34e3fd3afa5f9e",
+      "macos": "27975d9e695cfbb93861540926f9f7bcac973a254ceecbee549706a99cbbdf95",
+      "linux": "323d6d7474a359a28eff7ddd0df8e65bd61554a8ed12ef42fd9365349e573c2c"
     }
   },
   {
@@ -791,7 +811,7 @@
     "originalUrl": "https://github.com/Tencent/TencentKona-21/releases/download/TencentKona-21.0.12/TencentKona-21.0.12.b1_jdk_windows-x86_64_signed.zip",
     "mirrorUrl": "/download/kona-21.0.12",
     "size": 209978924,
-    "sha256": "",
+    "sha256": "8d250967eaa40f66e46965ea7f3ee1c917e765647c649db473361607492592e4",
     "platforms": [
       "windows",
       "macos",
@@ -812,6 +832,11 @@
         "macos": "^TencentKona-21.*_jdk_macosx-x86_64_notarized\\.tar\\.gz$",
         "linux": "^TencentKona-21.*jdk_linux-x86_64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "8d250967eaa40f66e46965ea7f3ee1c917e765647c649db473361607492592e4",
+      "macos": "4032c58da90fc6aae8dedeb7236003798606ed830fededfe98512c525309763c",
+      "linux": "22ee6933c7110af5814edcdae25c85605cf7dd08f94419b7c6fa9ff7f0065f2e"
     }
   },
   {
@@ -1065,7 +1090,7 @@
     "originalUrl": "https://github.com/git-for-windows/git/releases/download/v2.54.0.windows.1/Git-2.54.0-64-bit.exe",
     "mirrorUrl": "/download/git-2.54.0",
     "size": 68000000,
-    "sha256": "",
+    "sha256": "2b96e7854f0520f0f6b709c21041d9801b1be44d5e1a0d9fa621b2fbc40f1983",
     "platforms": [
       "windows",
       "macos",
@@ -1085,7 +1110,10 @@
         "windows": "^Git-[\\d.]+-64-bit\\.exe$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "2b96e7854f0520f0f6b709c21041d9801b1be44d5e1a0d9fa621b2fbc40f1983"
+    }
   },
   {
     "id": "docker-desktop-4.67.0",
@@ -1166,7 +1194,7 @@
     "originalUrl": "https://github.com/ip7z/7zip/releases/download/26.02/7z2602-x64.exe",
     "mirrorUrl": "/download/7zip-26.02",
     "size": 1500000,
-    "sha256": "",
+    "sha256": "6745fa76dc2ea031596d8678f6f6b99c3c1b435b4164a63485adbbc7b8d82ef0",
     "platforms": [
       "windows"
     ],
@@ -1179,7 +1207,10 @@
       "type": "github-releases",
       "repo": "ip7z/7zip"
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "6745fa76dc2ea031596d8678f6f6b99c3c1b435b4164a63485adbbc7b8d82ef0"
+    }
   },
   {
     "id": "gpu-z-2.72.0",
@@ -1216,7 +1247,7 @@
     "originalUrl": "https://github.com/redis-windows/redis-windows/releases/download/8.10.2/Redis-8.10.2-Windows-x64-msys2-with-Service.zip",
     "mirrorUrl": "/download/redis-7.2.3",
     "size": 20342374,
-    "sha256": "",
+    "sha256": "aa43edcf35773607a29d3d5a9f6fd6825d2c8177e6e83ca91f91866a9329da27",
     "platforms": [
       "windows",
       "macos",
@@ -1235,6 +1266,9 @@
       "assetMatch": {
         "windows": "^Redis-[\\d.]+-Windows-x64-msys2-with-Service\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "aa43edcf35773607a29d3d5a9f6fd6825d2c8177e6e83ca91f91866a9329da27"
     }
   },
   {
@@ -1376,7 +1410,7 @@
     "originalUrl": "https://github.com/redis/RedisInsight/releases/download/3.8.0/Redis-Insight-win-installer.exe",
     "mirrorUrl": "/download/redis-insight-2.56.0",
     "size": 200000000,
-    "sha256": "",
+    "sha256": "8a47e3700690c63d26b7ae25cfced00fa8a2eea7a0567fd2e4605c77d2a04549",
     "platforms": [
       "windows",
       "macos",
@@ -1397,6 +1431,11 @@
         "macos": "Redis-Insight-mac-x64\\.dmg$",
         "linux": "Redis-Insight-linux-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "8a47e3700690c63d26b7ae25cfced00fa8a2eea7a0567fd2e4605c77d2a04549",
+      "macos": "32e68ba139dfbb24665874132e5d0fb9b4a5d626cd296a41d677cd713a0d5c18",
+      "linux": "baaceb8a416f1ede2d900cce501a0c71f14df4e5f96091a1f26d1f1e679cebef"
     }
   },
   {
@@ -1660,7 +1699,7 @@
     "originalUrl": "https://github.com/brave/brave-browser/releases/download/v1.100.59/BraveBrowserStandaloneSilentSetup.exe",
     "mirrorUrl": "/download/brave-1.61.101",
     "size": 173023072,
-    "sha256": "",
+    "sha256": "5a16bc8523b5c6b53f8184320804cd5578ed2e2c813e617fb73b8f1d6a080922",
     "platforms": [
       "windows",
       "macos",
@@ -1687,7 +1726,12 @@
         "linux": "^brave-browser_[\\d.]+_amd64\\.deb\\.sha256$"
       }
     },
-    "releaseDate": "2026-11-24T17:43:29.000Z"
+    "releaseDate": "2026-11-24T17:43:29.000Z",
+    "checksums": {
+      "windows": "5a16bc8523b5c6b53f8184320804cd5578ed2e2c813e617fb73b8f1d6a080922",
+      "macos": "cd74111e19714be8ab651111fa239f80be1134fcb2a3f2e74f86f2415f9bdddf",
+      "linux": "eff29257c56974a79d74aa8c168d5062557da36c0c82c8c2412de70fdcb17861"
+    }
   },
   {
     "id": "windsurf-1.0.0",
@@ -1776,7 +1820,7 @@
     "originalUrl": "https://github.com/vim/vim-win32-installer/releases/download/v9.2.1161/gvim_9.2.1161_x64.exe",
     "mirrorUrl": "/download/vim-9.0",
     "size": 10000000,
-    "sha256": "",
+    "sha256": "612348d059c4a0c38b9b74f238ed1211d85661b4d1eaea6b132c6752324f6d94",
     "platforms": [
       "windows",
       "macos",
@@ -1795,6 +1839,9 @@
       "assetMatch": {
         "windows": "^gvim_[\\d.]+_x64\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "612348d059c4a0c38b9b74f238ed1211d85661b4d1eaea6b132c6752324f6d94"
     }
   },
   {
@@ -1983,7 +2030,7 @@
     "originalUrl": "https://github.com/sharkdp/bat/releases/download/v0.26.1/bat-v0.26.1-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/bat-0.26.1",
     "size": 5000000,
-    "sha256": "",
+    "sha256": "0f729b4b6f5f28d395c641eacc2e9ff68d0096b85aa0eec344aa62425144b69b",
     "platforms": [
       "windows",
       "macos",
@@ -2004,6 +2051,11 @@
         "macos": "^bat-v[0-9.]+-x86_64-apple-darwin.tar.gz$",
         "linux": "^bat-v[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$"
       }
+    },
+    "checksums": {
+      "windows": "0f729b4b6f5f28d395c641eacc2e9ff68d0096b85aa0eec344aa62425144b69b",
+      "macos": "830d63b0bba1fa040542ec569e3cf77f60d3356b9de75116a344b061e0894245",
+      "linux": "726f04c8f576a7fd18b7634f1bbf2f915c43494c1c0f013baa3287edb0d5a2a3"
     }
   },
   {
@@ -2015,7 +2067,7 @@
     "originalUrl": "https://github.com/sharkdp/fd/releases/download/v10.5.0/fd-v10.5.0-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/fd-10.5.0",
     "size": 3500000,
-    "sha256": "",
+    "sha256": "a227701b8551c35a9931d9f6da75503cf86d88e182d71fb849a70864c5d57cd7",
     "platforms": [
       "windows",
       "macos",
@@ -2036,6 +2088,11 @@
         "macos": "^fd-v[0-9.]+-x86_64-apple-darwin.tar.gz$",
         "linux": "^fd-v[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$"
       }
+    },
+    "checksums": {
+      "windows": "a227701b8551c35a9931d9f6da75503cf86d88e182d71fb849a70864c5d57cd7",
+      "macos": "7e31028c62c6955877735d0406807aa484c2a5e6f86235a59e26c29c301da590",
+      "linux": "a1259cd129636efbc3fef123525c1b49e88fe5088c012630983c310e52fdfa95"
     }
   },
   {
@@ -2047,7 +2104,7 @@
     "originalUrl": "https://github.com/neovim/neovim/releases/download/v0.12.5/nvim-win64.zip",
     "mirrorUrl": "/download/neovim-0.12.5",
     "size": 30000000,
-    "sha256": "",
+    "sha256": "de8625ba8cf65ebf40eb80a388ba1ec8e9c15b30218821e2c639119b05920de1",
     "platforms": [
       "windows",
       "macos",
@@ -2068,6 +2125,11 @@
         "macos": "^nvim-macos-x86_64.tar.gz$",
         "linux": "^nvim-linux-x86_64.tar.gz$"
       }
+    },
+    "checksums": {
+      "windows": "de8625ba8cf65ebf40eb80a388ba1ec8e9c15b30218821e2c639119b05920de1",
+      "macos": "81f4518622cb059b450ee2e498c6a1082a222f6bd89589de5bbcf0c6a68aa3fd",
+      "linux": "bce0f56eda1f1b1db6eee8f4133d7a38813ea07933837dd1777411ca384c6875"
     }
   },
   {
@@ -2124,7 +2186,7 @@
     "originalUrl": "https://github.com/dandavison/delta/releases/download/0.19.2/delta-0.19.2-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/delta-0.19.2",
     "size": 5000000,
-    "sha256": "",
+    "sha256": "ac8ebb4a9f1cbee8b9ea897ba119808a244181adae6f3bed1f3b6b923c50b557",
     "platforms": [
       "windows",
       "macos",
@@ -2145,6 +2207,11 @@
         "macos": "^delta-[0-9.]+-aarch64-apple-darwin.tar.gz$",
         "linux": "^delta-[0-9.]+-x86_64-unknown-linux-gnu.tar.gz$"
       }
+    },
+    "checksums": {
+      "windows": "ac8ebb4a9f1cbee8b9ea897ba119808a244181adae6f3bed1f3b6b923c50b557",
+      "macos": "9be36612a5a13e9e386dc498fb8e50dc87c72ee42b63db0ea05b32f99a72a69a",
+      "linux": "8e695c5f586a8c53d6c3b01be0b4a422ed218bfed2a56191caebe373a1c18ab2"
     }
   },
   {
@@ -2156,7 +2223,7 @@
     "originalUrl": "https://github.com/duckdb/duckdb/releases/download/v2.0.1/duckdb-cli-windows-amd64.zip",
     "mirrorUrl": "/download/duckdb-1.5.6",
     "size": 19890817,
-    "sha256": "",
+    "sha256": "9df372514a06e9edbdca294cc43fdfbfc4e80799c8292d0964239cfcbb8718cf",
     "platforms": [
       "windows",
       "macos",
@@ -2165,20 +2232,25 @@
     "vendor": "DuckDB Foundation",
     "homepage": "https://duckdb.org/",
     "platformUrls": {
-      "windows": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-windows-amd64.zip",
-      "macos": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-osx-amd64.zip",
-      "linux": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-linux-amd64.zip"
+      "windows": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb-cli-windows-amd64.zip",
+      "macos": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb-cli-osx-amd64.tar.gz",
+      "linux": "https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb-cli-linux-amd64.tar.gz"
     },
     "versionSync": {
       "type": "github-releases",
       "repo": "duckdb/duckdb",
       "assetMatch": {
-        "windows": "^duckdb_cli-windows-amd64.zip$",
-        "macos": "^duckdb_cli-osx-amd64.zip$",
-        "linux": "^duckdb_cli-linux-amd64.zip$"
+        "windows": "^duckdb-cli-windows-amd64\\.zip$",
+        "macos": "^duckdb-cli-osx-amd64\\.tar\\.gz$",
+        "linux": "^duckdb-cli-linux-amd64\\.tar\\.gz$"
       }
     },
-    "releaseDate": "2026-11-20T13:35:23.000Z"
+    "releaseDate": "2026-11-20T13:35:23.000Z",
+    "checksums": {
+      "windows": "9df372514a06e9edbdca294cc43fdfbfc4e80799c8292d0964239cfcbb8718cf",
+      "macos": "f63131b6e1e69ded1a55e0b96f2f1d77658e4cf5b666346487c927820a4d53c5",
+      "linux": "b676268be4d39e4e41a904442c9796c9914e645cc085c7505f048f2c992b5eca"
+    }
   },
   {
     "id": "powershell-7.6.6",
@@ -2211,7 +2283,11 @@
         "linux": "^powershell-[0-9.]+-linux-x64.tar.gz$"
       }
     },
-    "releaseDate": "2026-11-10T19:56:18.000Z"
+    "releaseDate": "2026-11-10T19:56:18.000Z",
+    "checksums": {
+      "macos": "550a8afe52c4d6782bc60b1c26d248a851ef263594758f873bbb92baa48516df",
+      "linux": "c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb"
+    }
   },
   {
     "id": "ollama-0.35.0",
@@ -2267,7 +2343,7 @@
     "originalUrl": "https://get.helm.sh/helm-v4.3.2-windows-amd64.zip",
     "mirrorUrl": "/download/helm-3.19.0",
     "size": 20868604,
-    "sha256": "",
+    "sha256": "77c5c782aaef1abbfafe75b88412d2b6df8e4a36d14522273397f0d02c6ecc29",
     "platforms": [
       "windows",
       "macos",
@@ -2284,7 +2360,12 @@
       "type": "github-releases",
       "repo": "helm/helm"
     },
-    "releaseDate": "2026-11-13T04:51:19.000Z"
+    "releaseDate": "2026-11-13T04:51:19.000Z",
+    "checksums": {
+      "windows": "77c5c782aaef1abbfafe75b88412d2b6df8e4a36d14522273397f0d02c6ecc29",
+      "macos": "9e0068e9ae18c441d27388190ee7f53ae65eba44bfe910b40bdac44c4b51fa71",
+      "linux": "d1c0278d46beab79582d7e50f5b3dc206944ba8e577cde618513fd07daa53983"
+    }
   },
   {
     "id": "terraform-1.14.0",
@@ -2554,7 +2635,7 @@
     "originalUrl": "https://github.com/jgm/pandoc/releases/download/3.12/pandoc-3.12-windows-x86_64.msi",
     "mirrorUrl": "/download/pandoc-3.12",
     "size": 40000000,
-    "sha256": "",
+    "sha256": "a1342617c3ec4adb2e005284b566a9fde5dc20ee67012bbd9694fdda93fdfd61",
     "platforms": [
       "windows",
       "macos",
@@ -2575,6 +2656,11 @@
         "macos": "^pandoc-[\\d.]+-x86_64-macOS\\.pkg$",
         "linux": "^pandoc-[\\d.]+-linux-amd64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "a1342617c3ec4adb2e005284b566a9fde5dc20ee67012bbd9694fdda93fdfd61",
+      "macos": "751f8ec787081b25080af6269205c1aa1df3090619aa272c48ee57a601d31d26",
+      "linux": "67d7d011fed8c8543306022b985b9b2499ab9b74818df91d8727c7e9ebc5ba06"
     }
   },
   {
@@ -2660,7 +2746,7 @@
     "originalUrl": "https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_windows_amd64.exe",
     "mirrorUrl": "/download/yq-4.54.1",
     "size": 10000000,
-    "sha256": "",
+    "sha256": "b645f47ebb3a0d2fbab52998550bbd0a1706f23b5ca5f5b48e638c580bb70928",
     "platforms": [
       "windows",
       "macos",
@@ -2681,6 +2767,11 @@
         "macos": "^yq_darwin_amd64\\.tar\\.gz$",
         "linux": "^yq_linux_amd64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "b645f47ebb3a0d2fbab52998550bbd0a1706f23b5ca5f5b48e638c580bb70928",
+      "macos": "b2cc367e9f5491b3b9b191aa19ba3a3163daf99d84f90bc7bd8918010a66e69a",
+      "linux": "e68a456f90c577af3fe4960184b3a3cf5c461e0348407c10f107da3a5fec8972"
     }
   },
   {
@@ -2692,7 +2783,7 @@
     "originalUrl": "https://github.com/ninja-build/ninja/releases/download/v1.13.2/ninja-win.zip",
     "mirrorUrl": "/download/ninja-1.13.2",
     "size": 1000000,
-    "sha256": "",
+    "sha256": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65",
     "platforms": [
       "windows",
       "macos",
@@ -2713,6 +2804,11 @@
         "macos": "^ninja-mac\\.zip$",
         "linux": "^ninja-linux\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65",
+      "macos": "c99048673aa765960a99cf10c6ddb9f1fad506099ff0a0e137ad8960a88f321b",
+      "linux": "5749cbc4e668273514150a80e387a957f933c6ed3f5f11e03fb30955e2bbead6"
     }
   },
   {
@@ -2724,7 +2820,7 @@
     "originalUrl": "https://github.com/protocolbuffers/protobuf/releases/download/v36.2/protoc-36.2-win64.zip",
     "mirrorUrl": "/download/protoc-36.2",
     "size": 5000000,
-    "sha256": "",
+    "sha256": "f0c128dc0d8492eceece83bb459a4c0e316764b929ffbf1aa416357fd644edd3",
     "platforms": [
       "windows",
       "macos",
@@ -2745,6 +2841,11 @@
         "macos": "^protoc-[\\d.]+-osx-universal_binary\\.zip$",
         "linux": "^protoc-[\\d.]+-linux-x86_64\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "f0c128dc0d8492eceece83bb459a4c0e316764b929ffbf1aa416357fd644edd3",
+      "macos": "83d0dc80672f53486f54299bca6177159f9cad1fd54d4d3143eeea53c4423e1b",
+      "linux": "121f6c7afe1d4d0e3ea6aab9432038599250134cbf4474cb1167d2c7decd4278"
     }
   },
   {
@@ -2756,7 +2857,7 @@
     "originalUrl": "https://github.com/cloudflare/cloudflared/releases/download/2026.9.3/cloudflared-windows-amd64.exe",
     "mirrorUrl": "/download/cloudflared-2026.9.3",
     "size": 40000000,
-    "sha256": "",
+    "sha256": "f096265ec2fcbe9bb6e2d64268db167ced3fcbb83d894bdb9e2fcdb26f2ea7e2",
     "platforms": [
       "windows",
       "macos",
@@ -2777,6 +2878,11 @@
         "macos": "^cloudflared-darwin-amd64\\.tgz$",
         "linux": "^cloudflared-linux-amd64$"
       }
+    },
+    "checksums": {
+      "windows": "f096265ec2fcbe9bb6e2d64268db167ced3fcbb83d894bdb9e2fcdb26f2ea7e2",
+      "macos": "d1155d0837487f261183b15c1eab6c4ebcad9dc49b94675f1524c3564cea3977",
+      "linux": "77e26d8d900e0b8469f416239d14b5f296525fdf79fee6f511ef55609e3fbac2"
     }
   },
   {
@@ -2825,7 +2931,7 @@
     "originalUrl": "https://github.com/SagerNet/sing-box/releases/download/v1.14.2/sing-box-1.14.2-windows-amd64.zip",
     "mirrorUrl": "/download/sing-box-1.14.2",
     "size": 30000000,
-    "sha256": "",
+    "sha256": "c2d8bfff918755808781dfdeeb8581b6c91eb3a243d9a7b55483cfc0c0684d32",
     "platforms": [
       "windows",
       "macos",
@@ -2846,6 +2952,11 @@
         "macos": "^sing-box-[\\d.]+-darwin-amd64\\.tar\\.gz$",
         "linux": "^sing-box-[\\d.]+-linux-amd64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "c2d8bfff918755808781dfdeeb8581b6c91eb3a243d9a7b55483cfc0c0684d32",
+      "macos": "b0bfb0dc70a5fc708710b9f5ea98b9ee76d40fa4169928d25d73edc4331df2fe",
+      "linux": "a684484d7477d1437282ee411f4d131d0340aaad60a7868841ebd5d87dd8a0c6"
     }
   },
   {
@@ -2857,7 +2968,7 @@
     "originalUrl": "https://github.com/clash-verge-rev/clash-verge-rev/releases/download/v2.5.7/Clash.Verge_2.5.7_x64-setup.exe",
     "mirrorUrl": "/download/clash-verge-rev-2.5.7",
     "size": 60000000,
-    "sha256": "",
+    "sha256": "91990f1c1d7bfd3ca3de0faafef462b2305dc24afcf5c0dfcbe8d38dce0bf8b8",
     "platforms": [
       "windows",
       "macos",
@@ -2878,6 +2989,11 @@
         "macos": "^Clash\\.Verge_[\\d.]+_x64\\.dmg$",
         "linux": "^Clash\\.Verge_[\\d.]+_amd64\\.deb$"
       }
+    },
+    "checksums": {
+      "windows": "91990f1c1d7bfd3ca3de0faafef462b2305dc24afcf5c0dfcbe8d38dce0bf8b8",
+      "macos": "23937b9d11e7887281a1a052dbdcb5fc24a42179d0f5684b6186a0a55fa1a6dd",
+      "linux": "0a869eac1f065fcdc3e55a3968010361fd1500d8c38a501fb9c9b1468b458b9e"
     }
   },
   {
@@ -2889,7 +3005,7 @@
     "originalUrl": "https://github.com/obsproject/obs-studio/releases/download/33.0.3/OBS-Studio-33.0.3-Windows-x64-Installer.exe",
     "mirrorUrl": "/download/obs-studio-32.0.1",
     "size": 193809816,
-    "sha256": "",
+    "sha256": "700be33c01468c2a1e43820bbcc49ba914f570f0f82250022bb680fba43b2a67",
     "platforms": [
       "windows",
       "macos",
@@ -2911,7 +3027,11 @@
         "linux": "^OBS-Studio-[\\d.]+-Ubuntu-24\\.04-x86_64\\.deb$"
       }
     },
-    "releaseDate": "2026-11-22T01:53:18.000Z"
+    "releaseDate": "2026-11-22T01:53:18.000Z",
+    "checksums": {
+      "windows": "700be33c01468c2a1e43820bbcc49ba914f570f0f82250022bb680fba43b2a67",
+      "macos": "92212873b6f84c54285203cac3f846590ac00dfad76b312cf266100ff5edf0c8"
+    }
   },
   {
     "id": "notepad-plus-plus-8.9.8.1",
@@ -2951,7 +3071,7 @@
     "originalUrl": "https://github.com/pbatard/rufus/releases/download/v4.15/rufus-4.15.exe",
     "mirrorUrl": "/download/rufus-4.15",
     "size": 2000000,
-    "sha256": "",
+    "sha256": "84c8a437f8af89257524478489e5c85f1edf25f761d299e2bcde46ac0afbe106",
     "platforms": [
       "windows"
     ],
@@ -2966,6 +3086,9 @@
       "assetMatch": {
         "windows": "^rufus-[\\d.]+\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "84c8a437f8af89257524478489e5c85f1edf25f761d299e2bcde46ac0afbe106"
     }
   },
   {
@@ -2977,7 +3100,7 @@
     "originalUrl": "https://github.com/ventoy/Ventoy/releases/download/v1.1.17/ventoy-1.1.17-windows.zip",
     "mirrorUrl": "/download/ventoy-1.1.17",
     "size": 80000000,
-    "sha256": "",
+    "sha256": "d250e97a7595fdac4f97debc630d7a8da942319274a76cb32384596b659dbaeb",
     "platforms": [
       "windows",
       "linux"
@@ -2995,6 +3118,10 @@
         "windows": "^ventoy-[\\d.]+-windows\\.zip$",
         "linux": "^ventoy-[\\d.]+-linux\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "d250e97a7595fdac4f97debc630d7a8da942319274a76cb32384596b659dbaeb",
+      "linux": "7fb4ed08cef6a6b4d39dd19260d8c80291a78dfdf9af7d461571e23cbbc43805"
     }
   },
   {
@@ -3006,7 +3133,7 @@
     "originalUrl": "https://github.com/HandBrake/HandBrake/releases/download/1.11.2/HandBrake-1.11.2-x86_64-Win_GUI.exe",
     "mirrorUrl": "/download/handbrake-1.11.2",
     "size": 30000000,
-    "sha256": "",
+    "sha256": "6becb8e5a041941d5f2fd6fe83c66fc15b2b16190e2e79f5ad47eb4cd18df8cd",
     "platforms": [
       "windows",
       "macos"
@@ -3024,6 +3151,10 @@
         "windows": "^HandBrake-[\\d.]+-x86_64-Win_GUI\\.exe$",
         "macos": "^HandBrake-[\\d.]+\\.dmg$"
       }
+    },
+    "checksums": {
+      "windows": "6becb8e5a041941d5f2fd6fe83c66fc15b2b16190e2e79f5ad47eb4cd18df8cd",
+      "macos": "4afe27aaa77a7bbb0dcda1a335d96a5f53649f2649fb84de6982ffecc35de9d7"
     }
   },
   {
@@ -3086,7 +3217,11 @@
         "linux": "^KeePassXC-[\\d.]+-x86_64\\.AppImage$"
       }
     },
-    "releaseDate": "2026-10-23T22:32:06.000Z"
+    "releaseDate": "2026-10-23T22:32:06.000Z",
+    "checksums": {
+      "macos": "002b805ede4d9755b554987b9c482fb8bab79ec01d18d1f70dbf3114e2f9469a",
+      "linux": "b52889fd627ae7a1c609b91b2526ccd5d847ec6707ac6eb634553186dee4f705"
+    }
   },
   {
     "id": "veracrypt",
@@ -3097,7 +3232,7 @@
     "originalUrl": "https://github.com/veracrypt/VeraCrypt/releases/download/VeraCrypt_1.26.29/VeraCrypt_Setup_x64_1.26.29.msi",
     "mirrorUrl": "/download/veracrypt",
     "size": 45000000,
-    "sha256": "",
+    "sha256": "5ba6426983123cfb92bc1f09bd888fdbc0f53f300d0d9c5da52ce3aee8d474f0",
     "platforms": [
       "windows",
       "macos",
@@ -3118,6 +3253,11 @@
         "macos": "^VeraCrypt_[\\d.]+\\.dmg$",
         "linux": "^veracrypt-[\\d.]+-Ubuntu-[\\d.]+-amd64\\.deb$"
       }
+    },
+    "checksums": {
+      "windows": "5ba6426983123cfb92bc1f09bd888fdbc0f53f300d0d9c5da52ce3aee8d474f0",
+      "macos": "a316c2dcb7f42eb3b0fcccbd305ae1c2abc46df6d79e9e5bf0544719d7774ed4",
+      "linux": "5688384f062be97405829ebc193c3bb4b286f1511e5efc96d7ceab9679d895bb"
     }
   },
   {
@@ -3129,7 +3269,7 @@
     "originalUrl": "https://github.com/cryptomator/cryptomator/releases/download/1.19.3/Cryptomator-1.19.3-x64.msi",
     "mirrorUrl": "/download/cryptomator",
     "size": 60000000,
-    "sha256": "",
+    "sha256": "e303cced835e1a8a1041580eeaea3b7b3658c348d77ea53a108a95926625c41a",
     "platforms": [
       "windows",
       "macos",
@@ -3150,6 +3290,11 @@
         "macos": "^Cryptomator-[\\d.]+-arm64\\.dmg$",
         "linux": "^cryptomator-[\\d.]+-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "e303cced835e1a8a1041580eeaea3b7b3658c348d77ea53a108a95926625c41a",
+      "macos": "0bfe8c6aeb97acf638810e3e576016db510bc7bf71366dc00f3c7eea9a314f23",
+      "linux": "895d09255b5f5fe39029dba337ab0950f8609b3b7919313eeeb18d221e7e25ab"
     }
   },
   {
@@ -3287,7 +3432,7 @@
     "originalUrl": "https://download.gimp.org/gimp/v3.2/windows/gimp-3.2.8-setup.exe",
     "mirrorUrl": "/download/gimp",
     "size": 182000000,
-    "sha256": "",
+    "sha256": "1d78874295661d791eaf149982e9b3564888631ea29186da5ff99e8114020a5b",
     "platforms": [
       "windows",
       "macos",
@@ -3312,7 +3457,12 @@
       "macos": "https://download.gimp.org/gimp/v3.2/macos/gimp-{version}-x86_64.dmg",
       "linux": "https://download.gimp.org/gimp/v3.2/linux/GIMP-{version}-x86_64.AppImage"
     },
-    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z",
+    "checksums": {
+      "windows": "1d78874295661d791eaf149982e9b3564888631ea29186da5ff99e8114020a5b",
+      "macos": "7746487985d7143b190692500b58d5317b6ce916a60f8139a76df5eea1e920db",
+      "linux": "8b43dc23e58a1b66ace9dd6d4d5f7e8532f3398e6109f95a1ec0b6ad036aa250"
+    }
   },
   {
     "id": "krita",
@@ -3363,7 +3513,7 @@
     "originalUrl": "https://github.com/audacity/audacity/releases/download/Audacity-4.0.1/audacity-win-4.0.1-x86_64.msi",
     "mirrorUrl": "/download/audacity",
     "size": 70000000,
-    "sha256": "",
+    "sha256": "efb652bf04168f5d4893f28b7cefaaf5ef385d9251544540ac774e3bf54793a3",
     "platforms": [
       "windows",
       "macos",
@@ -3384,6 +3534,11 @@
         "macos": "^audacity-macOS-[\\d.]+-universal\\.dmg$",
         "linux": "^audacity-linux-[\\d.]+-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "efb652bf04168f5d4893f28b7cefaaf5ef385d9251544540ac774e3bf54793a3",
+      "macos": "473db7ce0d846d2d45df97e8e83ff4c70fc835eff6bcc9e119d8eac34f979794",
+      "linux": "ca2f04f172124d1f18ac608749854c5d31f04ab266a758c348190c05d9b2087c"
     }
   },
   {
@@ -3501,7 +3656,7 @@
     "originalUrl": "https://github.com/qbittorrent/qBittorrent/releases/download/release-5.2.4/qbittorrent_5.2.4_x64_setup.exe",
     "mirrorUrl": "/download/qbittorrent",
     "size": 41000000,
-    "sha256": "",
+    "sha256": "ef6efe581d80efeb0a77df281d93f93021fbdcc48e4d8f7b341dc864f53c30dd",
     "platforms": [
       "windows",
       "macos",
@@ -3521,6 +3676,10 @@
         "windows": "^qbittorrent_[\\d.]+_x64_setup\\.exe$",
         "linux": "^qbittorrent-[\\d.]+_x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "ef6efe581d80efeb0a77df281d93f93021fbdcc48e4d8f7b341dc864f53c30dd",
+      "linux": "9ab0e97a3245a1d596271878a75aa208049cc62be8b682aa3f3109511c5f17b7"
     }
   },
   {
@@ -3558,7 +3717,7 @@
     "originalUrl": "https://github.com/transmission/transmission/releases/download/4.1.3/transmission-4.1.3-x64.msi",
     "mirrorUrl": "/download/transmission",
     "size": 15000000,
-    "sha256": "",
+    "sha256": "c8ea492d8f46fadac26e0c05b244cabba556201d5fe348dfcf1cf036621741f8",
     "platforms": [
       "windows",
       "macos"
@@ -3576,6 +3735,10 @@
         "windows": "^transmission-[\\d.]+-x64\\.msi$",
         "macos": "^Transmission-[\\d.]+\\.dmg$"
       }
+    },
+    "checksums": {
+      "windows": "c8ea492d8f46fadac26e0c05b244cabba556201d5fe348dfcf1cf036621741f8",
+      "macos": "d622736c19990262f2ab12183e1acaa5b0dad5777ddc7db0a187c06e035a7e1a"
     }
   },
   {
@@ -3587,7 +3750,7 @@
     "originalUrl": "https://github.com/ShareX/ShareX/releases/download/v21.0.0/ShareX-21.0.0-setup-x64.exe",
     "mirrorUrl": "/download/sharex",
     "size": 10000000,
-    "sha256": "",
+    "sha256": "f213aca04d30e0e2dc7c43bc79acae8622be291cee6014a90962ed87ea5f10cc",
     "platforms": [
       "windows"
     ],
@@ -3602,6 +3765,9 @@
       "assetMatch": {
         "windows": "^ShareX-[\\d.]+-setup-x64\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "f213aca04d30e0e2dc7c43bc79acae8622be291cee6014a90962ed87ea5f10cc"
     }
   },
   {
@@ -3687,7 +3853,7 @@
     "originalUrl": "https://download.virtualbox.org/virtualbox/7.2.22/VirtualBox-7.2.22-175245-Win.exe",
     "mirrorUrl": "/download/virtualbox",
     "size": 178101352,
-    "sha256": "",
+    "sha256": "a81777d2b36380ce042a29e9c554cf032eb46a793f62e3cc82e7411e535c2c26",
     "platforms": [
       "windows",
       "macos",
@@ -3702,6 +3868,11 @@
     },
     "versionSync": {
       "type": "static"
+    },
+    "checksums": {
+      "windows": "a81777d2b36380ce042a29e9c554cf032eb46a793f62e3cc82e7411e535c2c26",
+      "macos": "8d171af268b08b3416978d09fd2d6a22866962172891d02b906ad2a87e55752f",
+      "linux": "14676e58ae57c543b9f3883fed8d266d9ec595083202c2a3acfc3cf350a21086"
     }
   },
   {
@@ -3862,7 +4033,7 @@
     "originalUrl": "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.50.1-stable.zip",
     "mirrorUrl": "/download/flutter",
     "size": 1100000000,
-    "sha256": "",
+    "sha256": "33c1e3d4dd08f1136ddb9c7976cfd2b0ab20296f1565b78ba176a4cbb4e140eb",
     "platforms": [
       "windows",
       "macos",
@@ -3893,7 +4064,12 @@
       "macos": "https://storage.googleapis.com/flutter_infra_release/releases/stable/macos/flutter_macos_{version}-stable.zip",
       "linux": "https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_{version}-stable.tar.xz"
     },
-    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z",
+    "checksums": {
+      "windows": "33c1e3d4dd08f1136ddb9c7976cfd2b0ab20296f1565b78ba176a4cbb4e140eb",
+      "macos": "5c3d3bbabc8edd58eb98605047c59c31a82895cfe7d119318d0f62cdbd5d47ed",
+      "linux": "4ad17fc8462fbcef2ba19ff4a78c0a16b7147fde1add8578e267ea62cdb92678"
+    }
   },
   {
     "id": "dotnet-sdk",
@@ -4178,7 +4354,7 @@
     "originalUrl": "https://github.com/Aleksoid1978/MPC-BE/releases/download/1.9.1/MPC-BE.1.9.1.x64-installer.zip",
     "mirrorUrl": "/download/mpc-be",
     "size": 30000000,
-    "sha256": "",
+    "sha256": "99bceb6a712f90beff2615928f332ce321bd089f2c688c9a6428207d817b24ce",
     "platforms": [
       "windows"
     ],
@@ -4193,6 +4369,9 @@
     },
     "platformUrls": {
       "windows": "https://github.com/Aleksoid1978/MPC-BE/releases/download/{version}/MPC-BE.{version}.x64-installer.zip"
+    },
+    "checksums": {
+      "windows": "99bceb6a712f90beff2615928f332ce321bd089f2c688c9a6428207d817b24ce"
     }
   },
   {
@@ -4204,7 +4383,7 @@
     "originalUrl": "https://github.com/paintdotnet/release/releases/download/v5.1.12/paint.net.5.1.12.winmsi.x64.zip",
     "mirrorUrl": "/download/paint-net",
     "size": 60000000,
-    "sha256": "",
+    "sha256": "06b19498e02ad5bf24ef1aa19f9d9021c92fe7abeec04e18aef4140eddb366e3",
     "platforms": [
       "windows"
     ],
@@ -4219,6 +4398,9 @@
     },
     "platformUrls": {
       "windows": "https://github.com/paintdotnet/release/releases/download/{version_v}/paint.net.{version}.winmsi.x64.zip"
+    },
+    "checksums": {
+      "windows": "06b19498e02ad5bf24ef1aa19f9d9021c92fe7abeec04e18aef4140eddb366e3"
     }
   },
   {
@@ -4230,7 +4412,7 @@
     "originalUrl": "https://github.com/telegramdesktop/tdesktop/releases/download/v7.2.9/td-setup-win-x64-7.2.9.exe",
     "mirrorUrl": "/download/telegram-desktop",
     "size": 80000000,
-    "sha256": "",
+    "sha256": "0e857e62fac5865469374a440e6791262c4d099032f2a38ae97a4d75792acf7d",
     "platforms": [
       "windows",
       "macos",
@@ -4251,6 +4433,11 @@
         "macos": "^td-setup-mac-[\\d.]+\\.dmg$",
         "linux": "^td-setup-linux-x64-[\\d.]+\\.tar\\.xz$"
       }
+    },
+    "checksums": {
+      "windows": "0e857e62fac5865469374a440e6791262c4d099032f2a38ae97a4d75792acf7d",
+      "macos": "526aad8d40617fafaa27acb52dd0f5df451cd4683fb7fd63666aece164282bf4",
+      "linux": "dc0698eb8011ed4e75f1fad9d55a8ab54e375c9791b9c577baa6073d9a4c50fa"
     }
   },
   {
@@ -4262,7 +4449,7 @@
     "originalUrl": "https://github.com/obsidianmd/obsidian-releases/releases/download/v1.13.7/Obsidian-1.13.7.exe",
     "mirrorUrl": "/download/obsidian",
     "size": 120000000,
-    "sha256": "",
+    "sha256": "f233dc24896b3f2d5f9e4b01111181a561d0760b2105f0a474024c5f3143a9bc",
     "platforms": [
       "windows",
       "macos",
@@ -4283,6 +4470,11 @@
         "macos": "^Obsidian-[\\d.]+\\.dmg$",
         "linux": "^Obsidian-[\\d.]+\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "f233dc24896b3f2d5f9e4b01111181a561d0760b2105f0a474024c5f3143a9bc",
+      "macos": "05daa54f5e1a4458f75da29f8faaa17e8e37ae16998432537f674c626db99bce",
+      "linux": "e0d8e0a611624de8c9c7dcd8a9e648279fb0a0d552faa1312b7e4f3a5fa72663"
     }
   },
   {
@@ -4406,7 +4598,7 @@
     "originalUrl": "https://github.com/microsoft/PowerToys/releases/download/v0.100.2/PowerToysUserSetup-0.100.2-x64.exe",
     "mirrorUrl": "/download/powertoys",
     "size": 300000000,
-    "sha256": "",
+    "sha256": "945fdf327e4d38e4ced61b0727b7ab8a1222958782982052989ddf7cb7096f62",
     "platforms": [
       "windows"
     ],
@@ -4421,6 +4613,9 @@
       "assetMatch": {
         "windows": "^PowerToysUserSetup-[\\d.]+-x64\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "945fdf327e4d38e4ced61b0727b7ab8a1222958782982052989ddf7cb7096f62"
     }
   },
   {
@@ -4621,7 +4816,7 @@
     "originalUrl": "https://github.com/JetBrains/kotlin/releases/download/v2.4.20/kotlin-compiler-2.4.20.zip",
     "mirrorUrl": "/download/kotlin-compiler",
     "size": 89729132,
-    "sha256": "",
+    "sha256": "59e9ca74c7904ef2c122b12114937673ccce68de820a663f0ed66ccf8799e0b7",
     "platforms": [
       "windows",
       "macos",
@@ -4642,6 +4837,11 @@
         "macos": "^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$",
         "linux": "^kotlin-compiler-[0-9]+\\.[0-9]+\\.[0-9]+\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "59e9ca74c7904ef2c122b12114937673ccce68de820a663f0ed66ccf8799e0b7",
+      "macos": "59e9ca74c7904ef2c122b12114937673ccce68de820a663f0ed66ccf8799e0b7",
+      "linux": "59e9ca74c7904ef2c122b12114937673ccce68de820a663f0ed66ccf8799e0b7"
     }
   },
   {
@@ -4735,7 +4935,7 @@
     "originalUrl": "https://github.com/zed-industries/zed/releases/download/v1.22.0/Zed-x86_64.exe",
     "mirrorUrl": "/download/zed",
     "size": 84005568,
-    "sha256": "",
+    "sha256": "8565827fd93034875cadc1e72b7242d41759f019f5b9e97efbbe6f1f84c429d1",
     "platforms": [
       "windows",
       "macos",
@@ -4756,6 +4956,11 @@
         "macos": "^Zed-x86_64\\.dmg$",
         "linux": "^zed-linux-x86_64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "8565827fd93034875cadc1e72b7242d41759f019f5b9e97efbbe6f1f84c429d1",
+      "macos": "e50c441122a3f16e4fd808a05c8b857dbc1f6440a26f9129cde042d9510e732b",
+      "linux": "5ce3991b34a8fad0a23625f5821cda601c7150a6cc69683c097b8d1b083abc50"
     }
   },
   {
@@ -4767,7 +4972,7 @@
     "originalUrl": "https://github.com/Kong/insomnia/releases/download/core%4013.5.0/Insomnia.Core-nsis-13.5.0.exe",
     "mirrorUrl": "/download/insomnia",
     "size": 524800768,
-    "sha256": "",
+    "sha256": "3b8280225ba96bb89258385502786801fff055673e890b39b18454d72e81332e",
     "platforms": [
       "windows",
       "macos",
@@ -4799,7 +5004,12 @@
       "macos": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.dmg",
       "linux": "https://github.com/Kong/insomnia/releases/download/core%40{version}/Insomnia.Core-{version}.deb"
     },
-    "lastSyncedAt": "2026-11-29T10:06:38.745Z"
+    "lastSyncedAt": "2026-11-29T10:06:38.745Z",
+    "checksums": {
+      "windows": "3b8280225ba96bb89258385502786801fff055673e890b39b18454d72e81332e",
+      "macos": "bf10dc8e0bd59636938b9122fc957632f74e5a8843b6f511101c9083c3a73337",
+      "linux": "943c77075cd43635468938769718af1ca39595755f5de004d7035542234ce452"
+    }
   },
   {
     "id": "minikube-1.39.0",
@@ -4944,7 +5154,7 @@
     "originalUrl": "https://github.com/janhq/jan/releases/download/v0.8.8/Jan_0.8.8_x64-setup.exe",
     "mirrorUrl": "/download/jan",
     "size": 571697752,
-    "sha256": "",
+    "sha256": "08aca371733b76200e44e95d677cdd15e96609f86f919de57b97a5358ca21e9b",
     "platforms": [
       "windows",
       "macos",
@@ -4965,6 +5175,11 @@
         "macos": "^Jan_[\\d.]+_universal\\.dmg$",
         "linux": "^Jan_[\\d.]+_amd64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "08aca371733b76200e44e95d677cdd15e96609f86f919de57b97a5358ca21e9b",
+      "macos": "7467b2c06ab1d2e0812b36ca73aebcbe8377c2d89207edaba266a2a0e39f404b",
+      "linux": "ef98314c0230e3066235fd195ff1ffdf652b85b264bbd9ddf337f99d077c9159"
     }
   },
   {
@@ -4977,7 +5192,7 @@
     "originalUrl": "https://github.com/helix-editor/helix/releases/download/25.07.1/helix-25.07.1-x86_64-windows.zip",
     "mirrorUrl": "/download/helix",
     "size": 28550028,
-    "sha256": "",
+    "sha256": "5c8325ced8bacd8418d62706f669e96d9c3578a9237526e34d546900cbc049b6",
     "platforms": [
       "windows",
       "macos",
@@ -4998,6 +5213,11 @@
         "macos": "^helix-[\\d.]+-x86_64-macos\\.tar\\.xz$",
         "linux": "^helix-[\\d.]+-x86_64-linux\\.tar\\.xz$"
       }
+    },
+    "checksums": {
+      "windows": "5c8325ced8bacd8418d62706f669e96d9c3578a9237526e34d546900cbc049b6",
+      "macos": "84dc32d617d28d32f4aa21e3aafac47bd715d1154aeb977697d4d60b887b7103",
+      "linux": "3f08e63ecd388fff657ad39722f88bb03dcf326f1f2da2700d99e1dc40ab2e8b"
     }
   },
   {
@@ -5053,7 +5273,7 @@
     "originalUrl": "https://github.com/ajeetdsouza/zoxide/releases/download/v0.10.0/zoxide-0.10.0-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/zoxide",
     "size": 545663,
-    "sha256": "",
+    "sha256": "f465ae548f8754c8e7edbc60b45fbf58c92bfe123db83d790252d6810fa5daf1",
     "platforms": [
       "windows",
       "macos",
@@ -5074,6 +5294,11 @@
         "macos": "^zoxide-[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$",
         "linux": "^zoxide-[\\d.]+-x86_64-unknown-linux-musl\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "f465ae548f8754c8e7edbc60b45fbf58c92bfe123db83d790252d6810fa5daf1",
+      "macos": "18ab7ae2633ad6e2ab79a4e665cbba1e95b7c872d44523326efb793202451dad",
+      "linux": "2d93385b99f3e82cf2701609a1bffcad863fbeb75aa3fe7eb6be4d29be68b1ae"
     }
   },
   {
@@ -5086,7 +5311,7 @@
     "originalUrl": "https://github.com/sharkdp/hyperfine/releases/download/v2.0.0/hyperfine-v2.0.0-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/hyperfine",
     "size": 632670,
-    "sha256": "",
+    "sha256": "3dec51acee1060908e67948838d6bc0a7aacde0774acebfa4afb220dcf0bc078",
     "platforms": [
       "windows",
       "macos",
@@ -5107,6 +5332,11 @@
         "macos": "^hyperfine-v[\\d.]+-x86_64-apple-darwin\\.tar\\.gz$",
         "linux": "^hyperfine-v[\\d.]+-x86_64-unknown-linux-gnu\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "3dec51acee1060908e67948838d6bc0a7aacde0774acebfa4afb220dcf0bc078",
+      "macos": "8afe204926afefa406ad320cef0672b739e5f676c623fbd6d43d779bacd684e3",
+      "linux": "ae2beda2ac99c098427e4f755244552daf20e514422889cca6d44421e2d93c87"
     }
   },
   {
@@ -5119,7 +5349,7 @@
     "originalUrl": "https://github.com/gitui-org/gitui/releases/download/v0.28.1/gitui-win.msi",
     "mirrorUrl": "/download/gitui",
     "size": 6213632,
-    "sha256": "",
+    "sha256": "6b720d82c4afaeb5ed07eb5b99c4e89868b5df59530528cb873cf1a8d2d598e3",
     "platforms": [
       "windows",
       "macos",
@@ -5140,6 +5370,11 @@
         "macos": "^gitui-mac-x86\\.tar\\.gz$",
         "linux": "^gitui-linux-x86_64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "6b720d82c4afaeb5ed07eb5b99c4e89868b5df59530528cb873cf1a8d2d598e3",
+      "macos": "27e2f558ca7ebbc7b5fc4c1f61285355d2ea4735610e906579e5b3c8736e7685",
+      "linux": "f6149b9ae203397158b0c89c13cfde718e7121d3d3cd2ebc597f93d6628d9b5b"
     }
   },
   {
@@ -5244,7 +5479,7 @@
     "originalUrl": "https://github.com/ClementTsang/bottom/releases/download/0.15.0/bottom_x86_64_installer.msi",
     "mirrorUrl": "/download/bottom",
     "size": 1912832,
-    "sha256": "",
+    "sha256": "f2988c4695a10b29e7f507564f308ecfb0221f5b0c87f6431af54894325cd815",
     "platforms": [
       "windows",
       "macos",
@@ -5265,6 +5500,11 @@
         "macos": "^bottom_x86_64-apple-darwin\\.tar\\.gz$",
         "linux": "^bottom_x86_64-unknown-linux-gnu\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "f2988c4695a10b29e7f507564f308ecfb0221f5b0c87f6431af54894325cd815",
+      "macos": "6a7f5e32fc2c272256ad5c77aa8aaede02e1e86cf3ba4715acb894d3d6d5b361",
+      "linux": "051888e0e064aa037728efed3fcf77820714f8f4dc7bea2b0179d40c54400c26"
     }
   },
   {
@@ -5277,7 +5517,7 @@
     "originalUrl": "https://github.com/usebruno/bruno/releases/download/v4.3.0/bruno_4.3.0_x64_win.exe",
     "mirrorUrl": "/download/bruno",
     "size": 123071368,
-    "sha256": "",
+    "sha256": "e1149fba7def0bd5b9654d745c769a16e62212e2683c5a6523807262b369c3c3",
     "platforms": [
       "windows",
       "macos",
@@ -5298,6 +5538,11 @@
         "macos": "^bruno_[\\d.]+_x64_mac\\.dmg$",
         "linux": "^bruno_[\\d.]+_x86_64_linux\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "e1149fba7def0bd5b9654d745c769a16e62212e2683c5a6523807262b369c3c3",
+      "macos": "d17034ae3f444215419d64dee5d5fbd28a728b54181bef4a70692cee259b722a",
+      "linux": "3c386b1007f66d875c34a2a502063fbad65c66e37409a316ebe518788b1e80bb"
     }
   },
   {
@@ -5310,7 +5555,7 @@
     "originalUrl": "https://github.com/podman-desktop/podman-desktop/releases/download/v1.30.5/podman-desktop-1.30.5-setup-x64.exe",
     "mirrorUrl": "/download/podman-desktop",
     "size": 162833128,
-    "sha256": "",
+    "sha256": "0689d9389853a5256c2b0ce7a09c012399948a5df4c9c4d4735c09de1bbe6928",
     "platforms": [
       "windows",
       "macos",
@@ -5331,6 +5576,11 @@
         "macos": "^podman-desktop-[\\d.]+-universal\\.dmg$",
         "linux": "^podman-desktop-[\\d.]+-x64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "0689d9389853a5256c2b0ce7a09c012399948a5df4c9c4d4735c09de1bbe6928",
+      "macos": "d4828c14083d3a02ddc11605841f2a2faba8941d877a8dc0b5c0b62e0e3c2164",
+      "linux": "aa616a948a8b254132e903b751a95765eeae3454cbd5b7049146b5bdeb842d3d"
     }
   },
   {
@@ -5343,7 +5593,7 @@
     "originalUrl": "https://github.com/microsoft/terminal/releases/download/v1.25.2733.0/Microsoft.WindowsTerminal_1.25.2733.0_8wekyb3d8bbwe.msixbundle",
     "mirrorUrl": "/download/windows-terminal",
     "size": 23809353,
-    "sha256": "",
+    "sha256": "cce6e9cc3c8457fa11ced1d2a7354888c7d6db83c5ace5d5891a52c95e3b21da",
     "platforms": [
       "windows"
     ],
@@ -5358,6 +5608,9 @@
       "assetMatch": {
         "windows": "^Microsoft\\.WindowsTerminal_[\\d.]+_8wekyb3d8bbwe\\.msixbundle$"
       }
+    },
+    "checksums": {
+      "windows": "cce6e9cc3c8457fa11ced1d2a7354888c7d6db83c5ace5d5891a52c95e3b21da"
     }
   },
   {
@@ -5419,7 +5672,7 @@
     "originalUrl": "https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/releases/download/v0.9.6/LibreHardwareMonitor.NET.10.zip",
     "mirrorUrl": "/download/librehardwaremonitor",
     "size": 8889121,
-    "sha256": "",
+    "sha256": "29739c4959b01b348fddad87664066634bcfd4f46e9bf41e4e916c318bcfdb99",
     "platforms": [
       "windows"
     ],
@@ -5435,7 +5688,10 @@
         "windows": "^LibreHardwareMonitor\\.NET\\.10\\.zip$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "29739c4959b01b348fddad87664066634bcfd4f46e9bf41e4e916c318bcfdb99"
+    }
   },
   {
     "id": "fan-control",
@@ -5446,7 +5702,7 @@
     "originalUrl": "https://github.com/Rem0o/FanControl.Releases/releases/download/V284/FanControl_284_net_10_0_Installer.exe",
     "mirrorUrl": "/download/fan-control",
     "size": 20884344,
-    "sha256": "",
+    "sha256": "7acd59c818ac11ce44dc7318f682c6dfaa59c8dfbfd70a44d28202a357289451",
     "platforms": [
       "windows"
     ],
@@ -5462,7 +5718,10 @@
         "windows": "^FanControl_\\d+_net_10_0_Installer\\.exe$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "7acd59c818ac11ce44dc7318f682c6dfaa59c8dfbfd70a44d28202a357289451"
+    }
   },
   {
     "id": "localsend",
@@ -5474,7 +5733,7 @@
     "originalUrl": "https://github.com/localsend/localsend/releases/download/v1.19.0/LocalSend-1.19.0-windows-x86-64.exe",
     "mirrorUrl": "/download/localsend",
     "size": 19907936,
-    "sha256": "",
+    "sha256": "0df76352124634c8d998867b813cb5ae96613f4a3b6e52d8d3e497dba63c01e0",
     "platforms": [
       "windows",
       "macos",
@@ -5495,6 +5754,11 @@
         "macos": "^LocalSend-[\\d.]+\\.dmg$",
         "linux": "^LocalSend-[\\d.]+-linux-x86-64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "0df76352124634c8d998867b813cb5ae96613f4a3b6e52d8d3e497dba63c01e0",
+      "macos": "5645789cc976298b893267c025f0945d8673baed3bb302a201eb8b96991e43d4",
+      "linux": "e72ce88383a32beec9701583c22e298037f7683f9590cea7b3a281f58c2ec2b3"
     }
   },
   {
@@ -5507,7 +5771,7 @@
     "originalUrl": "https://github.com/syncthing/syncthing/releases/download/v2.1.7/syncthing-windows-amd64-v2.1.7.zip",
     "mirrorUrl": "/download/syncthing",
     "size": 14281765,
-    "sha256": "",
+    "sha256": "3ce7da770f546a8d02b65b2e7ee31f2a3b8b7c3f990ede045590cca4172ecfe1",
     "platforms": [
       "windows",
       "macos",
@@ -5528,6 +5792,11 @@
         "macos": "^syncthing-macos-universal-v[\\d.]+\\.zip$",
         "linux": "^syncthing-linux-amd64-v[\\d.]+\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "3ce7da770f546a8d02b65b2e7ee31f2a3b8b7c3f990ede045590cca4172ecfe1",
+      "macos": "a98fb709c79412e5586c81a1586bfb256b6e5a97b067ddf7447155bcdf6aac3f",
+      "linux": "2edc416e7ed136b7c858ed5f3f02a3b8316589605e54c380228ceea7acbf0142"
     }
   },
   {
@@ -5540,7 +5809,7 @@
     "originalUrl": "https://github.com/laurent22/joplin/releases/download/v3.7.22/Joplin-Setup-3.7.22.exe",
     "mirrorUrl": "/download/joplin",
     "size": 368820432,
-    "sha256": "",
+    "sha256": "ee11551239e7d680f76c6a4ddbc2362dda850981904fdb365298e4d43bf1df4d",
     "platforms": [
       "windows",
       "macos",
@@ -5561,6 +5830,11 @@
         "macos": "^Joplin-[\\d.]+\\.dmg$",
         "linux": "^Joplin-[\\d.]+\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "ee11551239e7d680f76c6a4ddbc2362dda850981904fdb365298e4d43bf1df4d",
+      "macos": "5718f0e30ca4bacebb5f03822f2963433d1120e3581258772f2d9eba1d53633f",
+      "linux": "2b0b1ee82999f00883d21d950c2fb5dff28ccc3d2f570248b3abd40e5100dfdc"
     }
   },
   {
@@ -5573,7 +5847,7 @@
     "originalUrl": "https://github.com/agalwood/Motrix/releases/download/v2.2.1/Motrix-Setup-2.2.1.exe",
     "mirrorUrl": "/download/motrix",
     "size": 133551419,
-    "sha256": "",
+    "sha256": "fc2c066188a6bff5364b4a321dc9e1044780c6de0f2b97f2cedee09d22496acd",
     "platforms": [
       "windows",
       "macos",
@@ -5594,6 +5868,11 @@
         "macos": "^Motrix-[\\d.]+-x64\\.dmg$",
         "linux": "^Motrix-[\\d.]+-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "fc2c066188a6bff5364b4a321dc9e1044780c6de0f2b97f2cedee09d22496acd",
+      "macos": "203a61b5d40355c16c20d05ef47456e5a95ea818f9f3765540a4a294649e3c6c",
+      "linux": "0f79647d64dd05b48d481ee448dc1ffa050c3e5bab575c8f77acea323e8de151"
     }
   },
   {
@@ -5606,7 +5885,7 @@
     "originalUrl": "https://github.com/rustdesk/rustdesk/releases/download/1.5.1/rustdesk-1.5.1-x86_64.exe",
     "mirrorUrl": "/download/rustdesk",
     "size": 26211184,
-    "sha256": "",
+    "sha256": "319206042390ebfcba934cf0baa2f612f34de463c78c843b7cb8c22097c4bf7b",
     "platforms": [
       "windows",
       "macos",
@@ -5627,6 +5906,11 @@
         "macos": "^rustdesk-[\\d.]+-x86_64\\.dmg$",
         "linux": "^rustdesk-[\\d.]+-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "319206042390ebfcba934cf0baa2f612f34de463c78c843b7cb8c22097c4bf7b",
+      "macos": "457e45a26d3f0919221e6db3dfb8c6a12ca65190307b53a907c3c51b762eb008",
+      "linux": "bb8b7ccb3f50a201dccdc89b46385cff90f33e60b4730faeda9fa5504ac4dce6"
     }
   },
   {
@@ -5639,7 +5923,7 @@
     "originalUrl": "https://github.com/balena-io/etcher/releases/download/v2.1.9/balenaEtcher-2.1.9.Setup.exe",
     "mirrorUrl": "/download/etcher",
     "size": 274253464,
-    "sha256": "",
+    "sha256": "3fa63ea453e75c0338f8f1444b511f38decdd002e17922a910aec5e29b85b751",
     "platforms": [
       "windows",
       "macos",
@@ -5660,6 +5944,11 @@
         "macos": "^balenaEtcher-[\\d.]+-x64\\.dmg$",
         "linux": "^balenaEtcher-linux-x64-[\\d.]+\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "3fa63ea453e75c0338f8f1444b511f38decdd002e17922a910aec5e29b85b751",
+      "macos": "1e896b335987afda8a2b97d92a4113e18a3cf3f52a46b9ce86ec5f4d8aecc884",
+      "linux": "21ac9eb72a3f4d737623f85fc5ddd4073febb08b40e601b8051e99634da4fb09"
     }
   },
   {
@@ -5672,7 +5961,7 @@
     "originalUrl": "https://github.com/hluk/CopyQ/releases/download/v17.0.0/copyq-17.0.0-setup.exe",
     "mirrorUrl": "/download/copyq",
     "size": 19207133,
-    "sha256": "",
+    "sha256": "33585174067273b391df13c0332adb60a3797ec47bfff9c26ff7c26e7dcd85d8",
     "platforms": [
       "windows",
       "macos",
@@ -5693,6 +5982,11 @@
         "macos": "^CopyQ-[\\d.]+-macos-13\\.dmg$",
         "linux": "^CopyQ-[\\d.]+-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "33585174067273b391df13c0332adb60a3797ec47bfff9c26ff7c26e7dcd85d8",
+      "macos": "ab5b10a799741fd6c750ba5ef8dd9c6d8ff8804ff8d93a68d3facf3150f0a6b8",
+      "linux": "b63fb78eed3300af61ce2db7bf537bf12160ef86c7122147fc1c3cceb826c0d1"
     }
   },
   {
@@ -5705,7 +5999,7 @@
     "originalUrl": "https://github.com/Eugeny/tabby/releases/download/v1.0.238/tabby-1.0.238-setup-x64.exe",
     "mirrorUrl": "/download/tabby",
     "size": 169744184,
-    "sha256": "",
+    "sha256": "55d15ddd2ed4307d13359a5f9f79ea0728cead4c5c723d4a5029715ccfb7886b",
     "platforms": [
       "windows",
       "macos",
@@ -5726,6 +6020,11 @@
         "macos": "^tabby-[\\d.]+-macos-x86_64\\.dmg$",
         "linux": "^tabby-[\\d.]+-linux-x64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "55d15ddd2ed4307d13359a5f9f79ea0728cead4c5c723d4a5029715ccfb7886b",
+      "macos": "ca0cd2e7e57cf76b6b534279ee30c98bd95aab1191f6bcd85b8b9e6f83f1b7df",
+      "linux": "79efb773fef45f97cd3be200a70cb9dc690fcef8d6faa2dbc29679aa8f687d85"
     }
   },
   {
@@ -5738,7 +6037,7 @@
     "originalUrl": "https://github.com/mifi/lossless-cut/releases/download/v3.70.2/LosslessCut-win-x64.7z",
     "mirrorUrl": "/download/lossless-cut",
     "size": 151717535,
-    "sha256": "",
+    "sha256": "1740c5f17b952c04cf1b1612cf32f56c68a88105c045199526c7ea9678d309b0",
     "platforms": [
       "windows",
       "macos",
@@ -5759,6 +6058,11 @@
         "macos": "^LosslessCut-mac-x64\\.dmg$",
         "linux": "^LosslessCut-linux-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "1740c5f17b952c04cf1b1612cf32f56c68a88105c045199526c7ea9678d309b0",
+      "macos": "5504f5b1ed485d694929f64db9c41516cfe866f5dc5f8bb2afaad7d9a99d975c",
+      "linux": "e9ea00c9cf6cdda10db9d9cd13fc9ca10d61cdc046a60f5ee340db6643164a4a"
     }
   },
   {
@@ -5771,7 +6075,7 @@
     "originalUrl": "https://github.com/NickeManarin/ScreenToGif/releases/download/2.43.2/ScreenToGif.2.43.2.Setup.x64.msi",
     "mirrorUrl": "/download/screen-to-gif",
     "size": 75137024,
-    "sha256": "",
+    "sha256": "b494e929ac250d0e09cf2803cd172cc5580d9c35df179b022b451304a06df4a7",
     "platforms": [
       "windows"
     ],
@@ -5786,6 +6090,9 @@
       "assetMatch": {
         "windows": "^ScreenToGif\\.[\\d.]+\\.Setup\\.x64\\.msi$"
       }
+    },
+    "checksums": {
+      "windows": "b494e929ac250d0e09cf2803cd172cc5580d9c35df179b022b451304a06df4a7"
     }
   },
   {
@@ -5798,7 +6105,7 @@
     "originalUrl": "https://github.com/Devolutions/UniGetUI/releases/download/v2026.3.3/UniGetUI.Installer.x64.exe",
     "mirrorUrl": "/download/unigetui",
     "size": 35897696,
-    "sha256": "",
+    "sha256": "3d4e471fc85784c47220df75d14932b52b05a670390a919de611426f81a96755",
     "platforms": [
       "windows",
       "macos",
@@ -5819,6 +6126,11 @@
         "macos": "^UniGetUI\\.macos-x64\\.dmg$",
         "linux": "^UniGetUI\\.linux-x64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "3d4e471fc85784c47220df75d14932b52b05a670390a919de611426f81a96755",
+      "macos": "f9287501fc1ffb5533d5bfcada773b42f3126f6a9c9f831a463f97dee1fc0b49",
+      "linux": "c34ccb9dd57f8458de94233e5c1812ae9016d4d64914870b1c76c8f117152ea3"
     }
   },
   {
@@ -5831,7 +6143,7 @@
     "originalUrl": "https://github.com/Flow-Launcher/Flow.Launcher/releases/download/v2.1.4/Flow-Launcher-Setup.exe",
     "mirrorUrl": "/download/flow-launcher",
     "size": 101789184,
-    "sha256": "",
+    "sha256": "0e7b4ea82192702a98a10f8ec257c3830f6591b80517d291a83854c0df54fc20",
     "platforms": [
       "windows"
     ],
@@ -5846,6 +6158,9 @@
       "assetMatch": {
         "windows": "^Flow-Launcher-Setup\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "0e7b4ea82192702a98a10f8ec257c3830f6591b80517d291a83854c0df54fc20"
     }
   },
   {
@@ -5908,7 +6223,7 @@
     "originalUrl": "https://mirrors.huaweicloud.com/libreoffice/libreoffice/stable/26.8.3/win/x86_64/LibreOffice_26.8.3_Win_x86-64.msi",
     "mirrorUrl": "/download/libreoffice-26.8.3",
     "size": 0,
-    "sha256": "",
+    "sha256": "0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94",
     "platforms": [
       "windows",
       "macos",
@@ -5939,6 +6254,11 @@
       "url": "https://download.documentfoundation.org/libreoffice/stable/",
       "regex": "href=\"(\\d+\\.\\d+\\.\\d+)/\"",
       "highest": true
+    },
+    "checksums": {
+      "windows": "0e6918c273eabbdbbd800ee0dacbbf130a14c13c2e4cec861b06dd59e015bf94",
+      "macos": "66524a2350123ab7dfd48c76be86f3e8e371fb2e2acb606cd0e734e9aa455454",
+      "linux": "e7cd3538e85818ff9dd9bb65386769fde927011242aace5a144989f4000dcabf"
     }
   },
   {
@@ -5950,7 +6270,7 @@
     "originalUrl": "https://github.com/jgraph/drawio-desktop/releases/download/v32.7.4/draw.io-32.7.4-windows-installer.exe",
     "mirrorUrl": "/download/drawio-desktop-32.7.4",
     "size": 144178400,
-    "sha256": "",
+    "sha256": "f4d5cbfa71763c76c0d0834ff27064b55e6e42b28541101f091262002c608346",
     "platforms": [
       "windows",
       "macos",
@@ -5986,6 +6306,11 @@
         "macos": "^draw\\.io-universal-.*\\.dmg$",
         "linux": "^drawio-amd64-.*\\.deb$"
       }
+    },
+    "checksums": {
+      "windows": "f4d5cbfa71763c76c0d0834ff27064b55e6e42b28541101f091262002c608346",
+      "macos": "99011164c61ef107fc01081bee6120cdf946e2699cedeee2b4d8b3822a302c25",
+      "linux": "ffd8c110f1df8cde26a7fbd801212bd8381d257879f424a2191ec4cc491aa50b"
     }
   },
   {
@@ -5997,7 +6322,7 @@
     "originalUrl": "https://github.com/QL-Win/QuickLook/releases/download/4.5.0/QuickLook-4.5.0.msi",
     "mirrorUrl": "/download/quicklook-4.5.0",
     "size": 94425456,
-    "sha256": "",
+    "sha256": "130f601eab7c388025351312f949749adebc6429b1042bd2001ac32a17a2748c",
     "platforms": [
       "windows"
     ],
@@ -6012,6 +6337,9 @@
       "assetMatch": {
         "windows": "^QuickLook-.*\\.msi$"
       }
+    },
+    "checksums": {
+      "windows": "130f601eab7c388025351312f949749adebc6429b1042bd2001ac32a17a2748c"
     }
   },
   {
@@ -6023,7 +6351,7 @@
     "originalUrl": "https://github.com/WinMerge/winmerge/releases/download/v2.16.60.2/WinMerge-2.16.60.2-x64-Setup.exe",
     "mirrorUrl": "/download/winmerge-2.16.60.2",
     "size": 18728120,
-    "sha256": "",
+    "sha256": "7b31e9fe35c8be9537237ba30a6b67941855ff0a47721432cc7dde1743f20b34",
     "platforms": [
       "windows"
     ],
@@ -6044,6 +6372,9 @@
       "assetMatch": {
         "windows": "^WinMerge-[\\d.]+-x64-Setup\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "7b31e9fe35c8be9537237ba30a6b67941855ff0a47721432cc7dde1743f20b34"
     }
   },
   {
@@ -6055,7 +6386,7 @@
     "originalUrl": "https://github.com/zhongyang219/TrafficMonitor/releases/download/V1.86/TrafficMonitor_V1.86_x64.zip",
     "mirrorUrl": "/download/trafficmonitor-1.86",
     "size": 1471133,
-    "sha256": "",
+    "sha256": "948ddc12cc582e8cf0b7b32e0064544f6f711265a7671c2e47343a6a0ff4908e",
     "platforms": [
       "windows"
     ],
@@ -6077,6 +6408,9 @@
       "assetMatch": {
         "windows": "^TrafficMonitor_V[\\d.]+_x64\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "948ddc12cc582e8cf0b7b32e0064544f6f711265a7671c2e47343a6a0ff4908e"
     }
   },
   {
@@ -6204,7 +6538,7 @@
     "originalUrl": "https://github.com/arduino/arduino-ide/releases/download/2.3.11/arduino-ide_2.3.11_Windows_64bit.exe",
     "mirrorUrl": "/download/arduino-ide",
     "size": 160327776,
-    "sha256": "",
+    "sha256": "7a7f471522a1a278553bd5d233f0d7155c2ac5b3aa8f88dee2b4acb9a9bb56f0",
     "platforms": [
       "windows",
       "macos",
@@ -6225,6 +6559,11 @@
         "macos": "^arduino-ide_[0-9.]+_macOS_64bit\\.dmg$",
         "linux": "^arduino-ide_[0-9.]+_Linux_64bit\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "7a7f471522a1a278553bd5d233f0d7155c2ac5b3aa8f88dee2b4acb9a9bb56f0",
+      "macos": "30bfa077dd94cbcb6a87acd8064458530acb3fec70cbc53448645539e638c0b5",
+      "linux": "f243f8f894ebec50cbdf0e4decc4f31dd16f22254250de6243eab80ed83d3a90"
     }
   },
   {
@@ -6236,7 +6575,7 @@
     "originalUrl": "https://github.com/d2phap/ImageGlass/releases/download/10.0.6.906/ImageGlass_10.0.6.906_win-x64.msi",
     "mirrorUrl": "/download/imageglass",
     "size": 35405824,
-    "sha256": "",
+    "sha256": "c0ad65830cc75bd7bb23190c99e2fcb0d08c5ae3c5d982f1590c72539ce9e73d",
     "platforms": [
       "windows",
       "macos",
@@ -6257,6 +6596,11 @@
         "macos": "^ImageGlass_[0-9.]+_mac-arm64\\.dmg$",
         "linux": "^ImageGlass_[0-9.]+_linux-x64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "c0ad65830cc75bd7bb23190c99e2fcb0d08c5ae3c5d982f1590c72539ce9e73d",
+      "macos": "85dcc6b5ecc063590ba0b23dfbe3768561eb505f2c85f82a7df8fdbaafcba214",
+      "linux": "1680a39b1021587cf9dcb5b94d52e57625b514254002b83e7bcc3fa7b88bb459"
     }
   },
   {
@@ -6301,7 +6645,7 @@
     "originalUrl": "https://github.com/mpvnet-player/mpv.net/releases/download/v7.1.2.0/mpv.net-v7.1.2.0-setup-x64.exe",
     "mirrorUrl": "/download/mpv-net",
     "size": 38021649,
-    "sha256": "",
+    "sha256": "d9ad12a9bc007576506eb632bef0d79389eb0c25d113ab4e22dcb75e386b81d7",
     "platforms": [
       "windows"
     ],
@@ -6316,6 +6660,9 @@
       "assetMatch": {
         "windows": "^mpv\\.net-v[0-9.]+-setup-x64\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "d9ad12a9bc007576506eb632bef0d79389eb0c25d113ab4e22dcb75e386b81d7"
     }
   },
   {
@@ -6327,7 +6674,7 @@
     "originalUrl": "https://github.com/BCUninstaller/Bulk-Crap-Uninstaller/releases/download/v6.3/BCUninstaller_6.3.0_setup.exe",
     "mirrorUrl": "/download/bulk-crap-uninstaller",
     "size": 9430340,
-    "sha256": "",
+    "sha256": "d89c81f4dd029b4862fc6261262a4a9851a6948827af3e55d54e9a8c53b13d88",
     "platforms": [
       "windows"
     ],
@@ -6343,7 +6690,10 @@
         "windows": "^BCUninstaller_[0-9.]+_setup\\.exe$"
       }
     },
-    "releaseDate": "2026-09-07T23:19:19.000Z"
+    "releaseDate": "2026-09-07T23:19:19.000Z",
+    "checksums": {
+      "windows": "d89c81f4dd029b4862fc6261262a4a9851a6948827af3e55d54e9a8c53b13d88"
+    }
   },
   {
     "id": "nanazip",
@@ -6354,7 +6704,7 @@
     "originalUrl": "https://github.com/M2Team/NanaZip/releases/download/7.0.1882.0/NanaZip_7.0.1882.0_Binaries.zip",
     "mirrorUrl": "/download/nanazip",
     "size": 8458569,
-    "sha256": "",
+    "sha256": "19d98f24697f6115fc6e788cdf675e52b4b35be9916f91457a76dd32ef00e53a",
     "platforms": [
       "windows"
     ],
@@ -6369,6 +6719,9 @@
       "assetMatch": {
         "windows": "^NanaZip_[0-9.]+_Binaries\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "19d98f24697f6115fc6e788cdf675e52b4b35be9916f91457a76dd32ef00e53a"
     }
   },
   {
@@ -6381,7 +6734,7 @@
     "originalUrl": "https://github.com/AutoHotkey/AutoHotkey/releases/download/v2.0.33/AutoHotkey_2.0.33_setup.exe",
     "mirrorUrl": "/download/autohotkey-2.0.33",
     "size": 3854848,
-    "sha256": "",
+    "sha256": "1c732251b7fa979f243b49223c1fbde510ebce4c2ec54e0f85fb1625368095d8",
     "platforms": [
       "windows"
     ],
@@ -6396,6 +6749,9 @@
       "assetMatch": {
         "windows": "^AutoHotkey_[\\d.]+_setup\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "1c732251b7fa979f243b49223c1fbde510ebce4c2ec54e0f85fb1625368095d8"
     }
   },
   {
@@ -6505,7 +6861,7 @@
     "originalUrl": "https://github.com/ankitects/anki/releases/download/26.09.4/anki-26.09.4-win-x64.msi",
     "mirrorUrl": "/download/anki-26.09.4",
     "size": 201621504,
-    "sha256": "",
+    "sha256": "c35e7b90acf2929a71d70ac755a3dd0685f9fbe1a89d2f9edabb6fe7c0d91cba",
     "platforms": [
       "windows",
       "macos"
@@ -6523,6 +6879,10 @@
         "windows": "^anki-[\\d.]+-win-x64\\.msi$",
         "macos": "^anki-[\\d.]+-mac-apple\\.dmg$"
       }
+    },
+    "checksums": {
+      "windows": "c35e7b90acf2929a71d70ac755a3dd0685f9fbe1a89d2f9edabb6fe7c0d91cba",
+      "macos": "527b968b88d54cb0308d1de7a1ee193109863546e1cb62dcd016bd93bd816684"
     }
   },
   {
@@ -6535,7 +6895,7 @@
     "originalUrl": "https://github.com/HeidiSQL/HeidiSQL/releases/download/v12.22/HeidiSQL_12.22.0.7382_Setup.exe",
     "mirrorUrl": "/download/heidisql-12.22",
     "size": 17885848,
-    "sha256": "",
+    "sha256": "468055814dcedc057821f2692d28cfdde181332265240538b9acb320cae49904",
     "platforms": [
       "windows",
       "macos",
@@ -6557,7 +6917,12 @@
         "linux": "^heidisql_[\\d.]+_amd64\\.deb$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "468055814dcedc057821f2692d28cfdde181332265240538b9acb320cae49904",
+      "macos": "f93137b1658c17dacb9eee8ed20ff0be79578076ee91c6ef140dc9a2ba9617ed",
+      "linux": "d4519c1576b12ef9a5e7d524cf5a430289a8b0e1f75ee5876228dc887e5e2e15"
+    }
   },
   {
     "id": "vscodium-1.143.17232",
@@ -6607,7 +6972,7 @@
     "originalUrl": "https://github.com/valinet/ExplorerPatcher/releases/download/26100.9711.71.3/ep_setup.exe",
     "mirrorUrl": "/download/explorer-patcher-26100.9711.71.3",
     "size": 12328448,
-    "sha256": "",
+    "sha256": "25de01dfb87fb98f7b41ed64e079db9d5e827f57032a307375182bbc5c6e03cc",
     "platforms": [
       "windows"
     ],
@@ -6623,7 +6988,10 @@
         "windows": "^ep_setup\\.exe$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "25de01dfb87fb98f7b41ed64e079db9d5e827f57032a307375182bbc5c6e03cc"
+    }
   },
   {
     "id": "open-shell-4.4.198",
@@ -6635,7 +7003,7 @@
     "originalUrl": "https://github.com/Open-Shell/Open-Shell-Menu/releases/download/v4.4.198/OpenShellSetup_4_4_198.exe",
     "mirrorUrl": "/download/open-shell-4.4.198",
     "size": 9924608,
-    "sha256": "",
+    "sha256": "a4d2d4459de55b5e962ba2a14f7bb794170511649138173dfa72949837b48c3f",
     "platforms": [
       "windows"
     ],
@@ -6651,7 +7019,10 @@
         "windows": "^OpenShellSetup_[\\d_]+\\.exe$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "a4d2d4459de55b5e962ba2a14f7bb794170511649138173dfa72949837b48c3f"
+    }
   },
   {
     "id": "caddy-2.11.9",
@@ -6662,7 +7033,7 @@
     "originalUrl": "https://github.com/caddyserver/caddy/releases/download/v2.11.9/caddy_2.11.9_windows_amd64.zip",
     "mirrorUrl": "/download/caddy-2.11.9",
     "size": 18384117,
-    "sha256": "",
+    "sha256": "ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472",
     "platforms": [
       "windows",
       "macos",
@@ -6683,6 +7054,11 @@
         "macos": "^caddy_[\\d.]+_mac_amd64\\.tar\\.gz$",
         "linux": "^caddy_[\\d.]+_linux_amd64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "ad93112d335ee687100c4c9f11bced16ca590377976b7fe7883882b9e797e472",
+      "macos": "22af256a2cc45606f6bfa8786cd89130529331319665926f4e972234a658fb30",
+      "linux": "5b8cb7faf8726a2028ad96a66e54e6e81e8f361bc6175e5d22bbd997cc5177fb"
     }
   },
   {
@@ -6731,7 +7107,7 @@
     "originalUrl": "https://github.com/ONLYOFFICE/DesktopEditors/releases/download/v10.0.0/DesktopEditors_x64.exe",
     "mirrorUrl": "/download/onlyoffice-10.0.0",
     "size": 299860896,
-    "sha256": "",
+    "sha256": "e9f6df29bb09770cfc14c9ebb9bce881ff7ad9705d76b3faf038831fe248e46b",
     "platforms": [
       "windows",
       "macos",
@@ -6752,6 +7128,11 @@
         "macos": "^ONLYOFFICE-x86_64\\.dmg$",
         "linux": "^onlyoffice-desktopeditors_amd64\\.deb$"
       }
+    },
+    "checksums": {
+      "windows": "e9f6df29bb09770cfc14c9ebb9bce881ff7ad9705d76b3faf038831fe248e46b",
+      "macos": "769f514a1030aad3af0d654dff22b93ea11689afa3a59b98579a3ea19e3fa7a4",
+      "linux": "2190edb4022a2ac2f6eee0f78815520f0e4ece1e8a1097c645a6f9b225c8b59c"
     }
   },
   {
@@ -6822,7 +7203,7 @@
     "originalUrl": "https://github.com/clsid2/mpc-hc/releases/download/2.8.5/MPC-HC.2.8.5.x64.exe",
     "mirrorUrl": "/download/mpc-hc-2.8.5",
     "size": 23200143,
-    "sha256": "",
+    "sha256": "ef3b3273130f5e4312e608de0253bdc3b96187ef73655603719812973649437e",
     "platforms": [
       "windows"
     ],
@@ -6837,6 +7218,9 @@
       "assetMatch": {
         "windows": "^MPC-HC\\.[\\d.]+\\.x64\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "ef3b3273130f5e4312e608de0253bdc3b96187ef73655603719812973649437e"
     }
   },
   {
@@ -6848,7 +7232,7 @@
     "originalUrl": "https://github.com/mpv-player/mpv/releases/download/v0.42.0/mpv-v0.42.0-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/mpv-0.42.0",
     "size": 28696222,
-    "sha256": "",
+    "sha256": "8dd69cbab079086765fa5d873c09513b2834b85d146c1301718a757e8c0595ef",
     "platforms": [
       "windows",
       "macos"
@@ -6866,6 +7250,10 @@
         "windows": "^mpv-v[\\d.]+-x86_64-pc-windows-msvc\\.zip$",
         "macos": "^mpv-v[\\d.]+-macos-\\d+-arm\\.zip$"
       }
+    },
+    "checksums": {
+      "windows": "8dd69cbab079086765fa5d873c09513b2834b85d146c1301718a757e8c0595ef",
+      "macos": "be1b8d2445e6880860869c080b8710dee189721f1fa4689840db6a2c10d7be69"
     }
   },
   {
@@ -6946,7 +7334,7 @@
     "originalUrl": "https://github.com/TranslucentTB/TranslucentTB/releases/download/2026.4/TranslucentTB-portable-x64.zip",
     "mirrorUrl": "/download/translucenttb-2026.4",
     "size": 1814061,
-    "sha256": "",
+    "sha256": "7c0007cc1a1a1f6a3124fee3551fc3653a301d3162aeba78ed9ecf4cdd16aea3",
     "platforms": [
       "windows"
     ],
@@ -6962,7 +7350,10 @@
         "windows": "^TranslucentTB-portable-x64\\.zip$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "7c0007cc1a1a1f6a3124fee3551fc3653a301d3162aeba78ed9ecf4cdd16aea3"
+    }
   },
   {
     "id": "everythingtoolbar-3.5.1",
@@ -6973,7 +7364,7 @@
     "originalUrl": "https://github.com/srwi/EverythingToolbar/releases/download/3.5.1/EverythingToolbar-3.5.1-x64.exe",
     "mirrorUrl": "/download/everythingtoolbar-3.5.1",
     "size": 18961536,
-    "sha256": "",
+    "sha256": "1723f5be91e5b48ba3efeb5eac8be894fb6f0f6f55b76b87ed86ecee6475976a",
     "platforms": [
       "windows"
     ],
@@ -6988,6 +7379,9 @@
       "assetMatch": {
         "windows": "^EverythingToolbar-[\\d.]+-x64\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "1723f5be91e5b48ba3efeb5eac8be894fb6f0f6f55b76b87ed86ecee6475976a"
     }
   },
   {
@@ -6999,7 +7393,7 @@
     "originalUrl": "https://github.com/sabrogden/Ditto/releases/download/3.25.113.0/DittoSetup_3_25_113_0.exe",
     "mirrorUrl": "/download/ditto-3.25.113.0",
     "size": 5773896,
-    "sha256": "",
+    "sha256": "fc354f1e9b9d2984099d4da93b4c569866dfe9bf1f590c1313e85e07f41224d3",
     "platforms": [
       "windows"
     ],
@@ -7015,7 +7409,10 @@
         "windows": "^DittoSetup_.*\\.exe$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "fc354f1e9b9d2984099d4da93b4c569866dfe9bf1f590c1313e85e07f41224d3"
+    }
   },
   {
     "id": "peazip-11.4.0",
@@ -7026,7 +7423,7 @@
     "originalUrl": "https://github.com/peazip/PeaZip/releases/download/11.4.0/peazip-11.4.0.WIN64.exe",
     "mirrorUrl": "/download/peazip-11.4.0",
     "size": 11426050,
-    "sha256": "",
+    "sha256": "7c7e70f4bb64b0f8e6f088c33bb14d7791d9a7c1a762d062f3bfec1bbb8ac9d3",
     "platforms": [
       "windows",
       "macos",
@@ -7047,6 +7444,11 @@
         "macos": "^peazip-[\\d.]+\\.DARWIN\\.aarch64\\.dmg$",
         "linux": "^peazip_[\\d.]+\\.LINUX\\.Qt6-1_amd64\\.deb$"
       }
+    },
+    "checksums": {
+      "windows": "7c7e70f4bb64b0f8e6f088c33bb14d7791d9a7c1a762d062f3bfec1bbb8ac9d3",
+      "macos": "b31ec81e13dbe21a6189637855e55b827b2c7de046ba97060b689ace3f6248f9",
+      "linux": "d63dfeeeca7f5d78144c9d6f0921ed11c584b8c6b6e6d2e48c33ae767656dff6"
     }
   },
   {
@@ -7058,7 +7460,7 @@
     "originalUrl": "https://github.com/iina/iina/releases/download/v1.5.2/IINA.v1.5.2.dmg",
     "mirrorUrl": "/download/iina-1.5.2",
     "size": 112444318,
-    "sha256": "",
+    "sha256": "59f72c0ce3d70f929ced4e4343124705db55fb2aa1acf46d7c8dd1e5b7134b17",
     "platforms": [
       "macos"
     ],
@@ -7073,6 +7475,9 @@
       "assetMatch": {
         "macos": "^IINA\\.v?[\\d.]+\\.dmg$"
       }
+    },
+    "checksums": {
+      "macos": "59f72c0ce3d70f929ced4e4343124705db55fb2aa1acf46d7c8dd1e5b7134b17"
     }
   },
   {
@@ -7084,7 +7489,7 @@
     "originalUrl": "https://github.com/rxhanson/Rectangle/releases/download/v2.0.5/Rectangle2.0.5.dmg",
     "mirrorUrl": "/download/rectangle-2.0.5",
     "size": 4940143,
-    "sha256": "",
+    "sha256": "4dec773a2f550d64147d88e07d987ce8119bdff045f1c6993a9a5eeb9f68496c",
     "platforms": [
       "macos"
     ],
@@ -7099,6 +7504,9 @@
       "assetMatch": {
         "macos": "^Rectangle[\\d.]+\\.dmg$"
       }
+    },
+    "checksums": {
+      "macos": "4dec773a2f550d64147d88e07d987ce8119bdff045f1c6993a9a5eeb9f68496c"
     }
   },
   {
@@ -7110,7 +7518,7 @@
     "originalUrl": "https://github.com/aonez/Keka/releases/download/v1.6.8/Keka-1.6.8.dmg",
     "mirrorUrl": "/download/keka-1.6.8",
     "size": 34392393,
-    "sha256": "",
+    "sha256": "25a4daf0492b7e3bca043c8a7ba1ae97507dd8dbf872811daf74b01f16a12125",
     "platforms": [
       "macos"
     ],
@@ -7125,6 +7533,9 @@
       "assetMatch": {
         "macos": "^Keka-[\\d.]+\\.dmg$"
       }
+    },
+    "checksums": {
+      "macos": "25a4daf0492b7e3bca043c8a7ba1ae97507dd8dbf872811daf74b01f16a12125"
     }
   },
   {
@@ -7136,7 +7547,7 @@
     "originalUrl": "https://github.com/exelban/stats/releases/download/v3.1.2/Stats.dmg",
     "mirrorUrl": "/download/stats-3.1.2",
     "size": 8762918,
-    "sha256": "",
+    "sha256": "9fb5b95bc5dbe28767e88aff3c54e033cb25d5ca14332ac40e24f03a82f2bc44",
     "platforms": [
       "macos"
     ],
@@ -7152,7 +7563,10 @@
         "macos": "^Stats\\.dmg$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "macos": "9fb5b95bc5dbe28767e88aff3c54e033cb25d5ca14332ac40e24f03a82f2bc44"
+    }
   },
   {
     "id": "maccy-2.8.0",
@@ -7163,7 +7577,7 @@
     "originalUrl": "https://github.com/p0deje/Maccy/releases/download/2.8.0/Maccy.app.zip",
     "mirrorUrl": "/download/maccy-2.8.0",
     "size": 5288775,
-    "sha256": "",
+    "sha256": "e684e1ce0c60d7cffd3a2b182dc37bd7e88c29967a64a431a2c71be65b1d27e0",
     "platforms": [
       "macos"
     ],
@@ -7179,7 +7593,10 @@
         "macos": "^Maccy\\.app\\.zip$"
       }
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "macos": "e684e1ce0c60d7cffd3a2b182dc37bd7e88c29967a64a431a2c71be65b1d27e0"
+    }
   },
   {
     "id": "alttab-11.10.2",
@@ -7190,7 +7607,7 @@
     "originalUrl": "https://github.com/lwouis/alt-tab-macos/releases/download/v11.10.2/AltTab-11.10.2.zip",
     "mirrorUrl": "/download/alttab-11.10.2",
     "size": 4885500,
-    "sha256": "",
+    "sha256": "5a2a821a83be1092df0f63d2403359ef2f7d52ad39cec36d930e4c7554cc045b",
     "platforms": [
       "macos"
     ],
@@ -7205,6 +7622,9 @@
       "assetMatch": {
         "macos": "^AltTab-[\\d.]+\\.zip$"
       }
+    },
+    "checksums": {
+      "macos": "5a2a821a83be1092df0f63d2403359ef2f7d52ad39cec36d930e4c7554cc045b"
     }
   },
   {
@@ -7250,7 +7670,7 @@
     "originalUrl": "https://github.com/CalcProgrammer1/OpenRGB/releases/download/release_1.1/OpenRGB_1.1_Windows_64_8e16de2.msi",
     "mirrorUrl": "/download/openrgb",
     "size": 23345664,
-    "sha256": "",
+    "sha256": "a4ce48a5e1532750ad4f5248424d42f7f2c710775cee88db070ccdb63c549caa",
     "platforms": [
       "windows",
       "macos",
@@ -7271,6 +7691,11 @@
         "macos": "^OpenRGB_[\\d.]+_MacOS_Intel_[0-9a-f]+\\.zip$",
         "linux": "^OpenRGB_[\\d.]+_x86_64_[0-9a-f]+\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "a4ce48a5e1532750ad4f5248424d42f7f2c710775cee88db070ccdb63c549caa",
+      "macos": "5b30d3c97bced335a40593319cb4c045f1ad818a0e0ddefd92350a695a7a6fc4",
+      "linux": "d556c2273b0ef863dbee7ffdb438304b382add5d685c93c60758b42de3b0268d"
     }
   },
   {
@@ -7283,7 +7708,7 @@
     "originalUrl": "https://github.com/Molunerfinn/PicGo/releases/download/v3.0.4/PicGo-3.0.4-x64.exe",
     "mirrorUrl": "/download/picgo",
     "size": 124975736,
-    "sha256": "",
+    "sha256": "d0076547725897574b575bed809d43f3f87b6cc3278a2984d03af308e249762d",
     "platforms": [
       "windows",
       "macos",
@@ -7304,6 +7729,11 @@
         "macos": "^PicGo-[\\d.]+-x64\\.dmg$",
         "linux": "^PicGo-[\\d.]+-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "d0076547725897574b575bed809d43f3f87b6cc3278a2984d03af308e249762d",
+      "macos": "30893c9a1d76de348baf149ca2fe15136e33f18a4d304e6129218c3ac4206f46",
+      "linux": "57cd8f183c596dee01e6489d089771ef93b521b0c84cc038c13c9348a4dd8b9b"
     }
   },
   {
@@ -7349,7 +7779,7 @@
     "originalUrl": "https://github.com/rime/weasel/releases/download/0.17.4/weasel-0.17.4.0-installer.exe",
     "mirrorUrl": "/download/rime-weasel",
     "size": 12431118,
-    "sha256": "",
+    "sha256": "cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29",
     "platforms": [
       "windows"
     ],
@@ -7364,6 +7794,9 @@
       "assetMatch": {
         "windows": "^weasel-[\\d.]+-installer\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "cf509534a8f5f8af9c98ed7cbb8f135439f145a8cbe7e50ede42bb5b5ab45c29"
     }
   },
   {
@@ -7376,7 +7809,7 @@
     "originalUrl": "https://github.com/lively-community/lively/releases/download/v2.2.1.0/lively_setup_x86_full_v2210.exe",
     "mirrorUrl": "/download/lively",
     "size": 218063717,
-    "sha256": "",
+    "sha256": "98f4e96bb8e2c416384eeaf48016eadaea9dce8263b8d212052775ebcf2d7e34",
     "platforms": [
       "windows"
     ],
@@ -7391,6 +7824,9 @@
       "assetMatch": {
         "windows": "^lively_setup_x86_full_v\\d+\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "98f4e96bb8e2c416384eeaf48016eadaea9dce8263b8d212052775ebcf2d7e34"
     }
   },
   {
@@ -7403,7 +7839,7 @@
     "originalUrl": "https://github.com/SunshineStream/Sunshine/releases/download/v2026.914.233613/Sunshine-Windows-AMD64-installer.msi",
     "mirrorUrl": "/download/sunshine",
     "size": 33710080,
-    "sha256": "",
+    "sha256": "1d7fed8beecd5889dc7ff14cf9f42d6d38f37c3066c13c6c2a5f4e91847e0ccf",
     "platforms": [
       "windows",
       "macos",
@@ -7440,6 +7876,11 @@
         "macos": "^Sunshine-macOS-arm64\\.dmg$",
         "linux": "^Sunshine_[\\d.]+_x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "1d7fed8beecd5889dc7ff14cf9f42d6d38f37c3066c13c6c2a5f4e91847e0ccf",
+      "macos": "795f03a389c5726f9a7b15f501dc1ddf204b442cae565859ac83aae027a9e07c",
+      "linux": "6f80297a853bcf8cda114ff131b5c0a8c9a4d96a2a9c3dee1f04c39c54206846"
     }
   },
   {
@@ -7452,7 +7893,7 @@
     "originalUrl": "https://github.com/henrypp/simplewall/releases/download/v.3.8.7/simplewall-3.8.7-setup.exe",
     "mirrorUrl": "/download/simplewall",
     "size": 1198999,
-    "sha256": "",
+    "sha256": "1864b3e2830c5ffadefb01a25d0aedba36a9acbdb8f257a722718b0b1d1aa144",
     "platforms": [
       "windows"
     ],
@@ -7471,6 +7912,9 @@
       "assetMatch": {
         "windows": "^simplewall-[\\d.]+-setup\\.exe$"
       }
+    },
+    "checksums": {
+      "windows": "1864b3e2830c5ffadefb01a25d0aedba36a9acbdb8f257a722718b0b1d1aa144"
     }
   },
   {
@@ -7483,7 +7927,7 @@
     "originalUrl": "https://github.com/duplicati/duplicati/releases/download/v2.4.1.1_stable_2026-11-25/duplicati-2.4.1.1_stable_2026-11-25-win-x64-gui.msi",
     "mirrorUrl": "/download/duplicati",
     "size": 110167552,
-    "sha256": "",
+    "sha256": "11f908cb3c52e50215b97217d06eca752224aeb3010cecfe2e9ed867af1e7d6a",
     "platforms": [
       "windows",
       "macos",
@@ -7505,6 +7949,11 @@
         "macos": "^duplicati-.*-osx-arm64-gui\\.dmg$",
         "linux": "^duplicati-.*-linux-x64-gui\\.appimage$"
       }
+    },
+    "checksums": {
+      "windows": "11f908cb3c52e50215b97217d06eca752224aeb3010cecfe2e9ed867af1e7d6a",
+      "macos": "c976df9fa9fc912e120e5ee444cd49806e4d413c9397762f6ccc4b028f06c162",
+      "linux": "1f4fdde9ebbc898a8d6ffea2a8124e01dfad827f8d65e7ed1297ff0c64157deb"
     }
   },
   {
@@ -7517,7 +7966,7 @@
     "originalUrl": "https://github.com/moonlight-stream/moonlight-qt/releases/download/v6.2.0/MoonlightSetup-6.2.0.exe",
     "mirrorUrl": "/download/moonlight",
     "size": 55920336,
-    "sha256": "",
+    "sha256": "ee2a1b56ec83010f4f8a275bb71892a7dc7a3bc874dfaebe706b74d5d10831bd",
     "platforms": [
       "windows",
       "macos",
@@ -7543,6 +7992,11 @@
         "macos": "^Moonlight-[\\d.]+\\.dmg$",
         "linux": "^Moonlight-[\\d.]+-x86_64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "ee2a1b56ec83010f4f8a275bb71892a7dc7a3bc874dfaebe706b74d5d10831bd",
+      "macos": "43617e5210d53968fcfb4a46526d1625a9056c6fe97e731673c31193dae776fc",
+      "linux": "787b0dcbd42ae90620e76fb8d77d7c441ba6473a91c2d7fc3a0fc2466f992437"
     }
   },
   {
@@ -7588,7 +8042,13 @@
         "macos": "^clamav-[\\d.]+\\.macos\\.universal\\.pkg$",
         "linux": "^clamav-[\\d.]+\\.linux\\.x86_64\\.deb$"
       }
-    }
+    },
+    "checksums": {
+      "windows": "58876d43d212bef67c104c8d1a1caf59834e03bc3571a7bb418a27d196726d79",
+      "macos": "b69eecbfc4eba394d7ee44b07abe9d0215801c14819465876b6e5c739205fb51",
+      "linux": "fff17fb1f8917d1ea1308c9736dabe376077458aba000a5dadcce7193a8c538c"
+    },
+    "sha256": "58876d43d212bef67c104c8d1a1caf59834e03bc3571a7bb418a27d196726d79"
   },
   {
     "id": "fontforge-2025-10-09",
@@ -7621,7 +8081,13 @@
         "macos": "^FontForge-\\d{4}-\\d{2}-\\d{2}-MacOS\\.app\\.dmg$",
         "linux": "^FontForge-\\d{4}-\\d{2}-\\d{2}-Linux-x86_64\\.AppImage$"
       }
-    }
+    },
+    "checksums": {
+      "windows": "548523f08834e344bda69abb759e30c0f84a1a5ef9a5e965eb946d86a11118a3",
+      "macos": "ba9f883389188d822a36cd447e9a9940a2bf4c4254f49f9fa3aa622a69b73110",
+      "linux": "bf72ec45305c663da7d2288822b7d2cfc37846716322bdca4075273c0cef8294"
+    },
+    "sha256": "548523f08834e344bda69abb759e30c0f84a1a5ef9a5e965eb946d86a11118a3"
   },
   {
     "id": "dopamine-3.0.12",
@@ -7676,7 +8142,13 @@
         "macos": "^SHA256SUMS\\.txt$",
         "linux": "^SHA256SUMS\\.txt$"
       }
-    }
+    },
+    "checksums": {
+      "windows": "87b8db0aefc0c57390896eec0ce3966908ba7d0dad58d3d117f0f921f2ba8eb8",
+      "macos": "0497424c5a080edab0c962e91d29508b21586eee2378c80b9ad1b5e916bc2418",
+      "linux": "91b7465f54609e41f9aa3a209ef3601f9b09049cc4dca81294590887622e296d"
+    },
+    "sha256": "87b8db0aefc0c57390896eec0ce3966908ba7d0dad58d3d117f0f921f2ba8eb8"
   },
   {
     "id": "czkawka-12.0.2",
@@ -7710,7 +8182,12 @@
         "windows": "^windows_czkawka_gui_gtk_412\\.zip$",
         "linux": "^linux_czkawka_gui_x86_64$"
       }
-    }
+    },
+    "checksums": {
+      "windows": "de7e8a01cf16caf742a2da350f5c9a49477cdc75a63d05d0ea18fd1c50737285",
+      "linux": "cb97a6a0668f0d33087fc4a5d28da15a29de2ea91861db18755176fb65810072"
+    },
+    "sha256": "de7e8a01cf16caf742a2da350f5c9a49477cdc75a63d05d0ea18fd1c50737285"
   },
   {
     "id": "caesium-2.8.5",
@@ -7744,7 +8221,11 @@
         "windows": "^caesium-image-compressor-[\\d.]+-win-setup\\.exe$",
         "macos": "^caesium-image-compressor-[\\d.]+-macos\\.dmg$"
       }
-    }
+    },
+    "checksums": {
+      "macos": "c6cec65bee37047e163d6d1337f15eae7a1327e19e1cb8cda19c28ed2480cfe0"
+    },
+    "sha256": ""
   },
   {
     "id": "testdisk-7.2",

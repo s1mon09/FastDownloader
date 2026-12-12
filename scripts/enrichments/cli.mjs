@@ -181,17 +181,18 @@ export default {
   },
   'duckdb-1.5.6': {
     platformUrls: {
-      windows: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-windows-amd64.zip',
-      macos: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-osx-amd64.zip',
-      linux: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb_cli-linux-amd64.zip',
+      // 资产名用连字符，且 macOS/Linux 只有 .tar.gz（曾写成下划线与 .zip，三个平台全 404）
+      windows: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb-cli-windows-amd64.zip',
+      macos: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb-cli-osx-amd64.tar.gz',
+      linux: 'https://github.com/duckdb/duckdb/releases/download/v{version}/duckdb-cli-linux-amd64.tar.gz',
     },
     versionSync: {
       type: 'github-releases',
       repo: 'duckdb/duckdb',
       assetMatch: {
-        windows: '^duckdb_cli-windows-amd64.zip$',
-        macos: '^duckdb_cli-osx-amd64.zip$',
-        linux: '^duckdb_cli-linux-amd64.zip$',
+        windows: '^duckdb-cli-windows-amd64\\.zip$',
+        macos: '^duckdb-cli-osx-amd64\\.tar\\.gz$',
+        linux: '^duckdb-cli-linux-amd64\\.tar\\.gz$',
       },
     },
   },

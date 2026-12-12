@@ -65,6 +65,9 @@ if (args.has('help')) {
       '  --max-mb=300       单个文件超过该体积则跳过实测',
       '  --budget-mb=4000   本轮实测总流量上限',
       '  --concurrency=4    并发条目数',
+      '  --no-api           不调用 GitHub API（默认会用它取 asset digest，最权威）',
+      '  --api-only         只查 GitHub API digest（省配额，配合 GITHUB_TOKEN 全量扫）',
+      '  --api-delay=450    GitHub API 请求间隔（毫秒，无 token 默认 450）',
       '  --json=PATH        额外输出机器可读结果（可再用 --from=PATH 回填）',
       '  --from=PATH        跳过挖掘，直接使用上次 JSON 报告（需配合 --apply）',
       '  --strict           有实测不一致时以非零状态退出（CI 用）',
@@ -82,6 +85,9 @@ const CONCURRENCY = Math.max(1, Number(args.get('concurrency') ?? 4));
 const JSON_PATH = args.get('json');
 const FROM = args.get('from');
 const PLATFORMS = (args.get('platform') ?? 'windows,macos,linux').split(',').filter(Boolean);
+const NO_API = args.has('no-api');
+const API_ONLY = args.has('api-only');
+const GITHUB_TOKEN = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '';
 let budgetLeft = Number(args.get('budget-mb') ?? 4000) * 1024 * 1024;
 
 const c = createPalette();
@@ -112,6 +118,137 @@ async function fetchText(url, timeout = MANIFEST_TIMEOUT, attempts = 2) {
     }
   }
   return '';
+}
+
+/**
+ * GitHub Release 资产的 digest（GitHub 侧算好的 sha256，比解析校验和文件更权威）。
+ *
+ * 匿名配额 60 次/小时且按出口 IP 计，有 GITHUB_TOKEN 时 5000 次；每个 repo+tag
+ * 只发一次请求，同 repo 的多个条目复用缓存。配额耗尽后整轮停用 API，后续条目
+ * 退回 HTML 资产页与校验和文件，避免整轮卡死或把剩余配额烧在错误重试上。
+ */
+const apiCache = new Map();
+const apiState = { blocked: false, resetAt: 0, remaining: null, calls: 0 };
+
+const API_DELAY = Math.max(0, Number(args.get('api-delay') ?? (GITHUB_TOKEN ? 150 : 450)));
+let lastApiCall = 0;
+
+/** 无认证时 GitHub 对连续请求有二级限流，请求之间必须留间隔 */
+async function apiThrottle() {
+  const wait = lastApiCall + API_DELAY - Date.now();
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+  lastApiCall = Date.now();
+}
+
+async function githubReleaseDigests(repo, tag) {
+  const key = `${repo}@${tag}`;
+  if (apiCache.has(key)) return apiCache.get(key);
+  if (NO_API || apiState.blocked) return null;
+  const headers = { accept: 'application/vnd.github+json', 'user-agent': UA };
+  if (GITHUB_TOKEN) headers.authorization = `Bearer ${GITHUB_TOKEN}`;
+  const url = `https://api.github.com/repos/${repo}/releases/tags/${encodeURIComponent(tag)}`;
+  let resp;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await apiThrottle();
+      apiState.calls++;
+      resp = await fetch(url, { headers, signal: AbortSignal.timeout(15000) });
+    } catch {
+      apiCache.set(key, null);
+      return null;
+    }
+    const remaining = Number(resp.headers.get('x-ratelimit-remaining') ?? -1);
+    if (remaining >= 0) apiState.remaining = remaining;
+    if ((resp.status === 403 || resp.status === 429) && remaining > 0 && attempt === 0) {
+      // 二级限流（配额未耗尽）：退避一次再试，别把整轮 API 关掉
+      await new Promise((resolve) => setTimeout(resolve, 6000));
+      continue;
+    }
+    break;
+  }
+  if (resp.status === 403 || resp.status === 429) {
+    const remaining = Number(resp.headers.get('x-ratelimit-remaining') ?? 0);
+    if (remaining <= 0) {
+      apiState.blocked = true;
+      apiState.resetAt = Number(resp.headers.get('x-ratelimit-reset') ?? 0) * 1000;
+    }
+    apiCache.set(key, null);
+    return null;
+  }
+  if (!resp.ok) {
+    apiCache.set(key, null);
+    return null;
+  }
+  const json = await resp.json();
+  const digests = new Map();
+  const assets = [];
+  for (const asset of json.assets ?? []) {
+    if (typeof asset?.digest === 'string' && asset.digest.startsWith('sha256:')) {
+      digests.set(asset.name, asset.digest.slice(7));
+    }
+    if (typeof asset?.browser_download_url === 'string') {
+      assets.push({ name: String(asset.name), url: asset.browser_download_url });
+    }
+  }
+  const release = { digests, assets };
+  apiCache.set(key, release);
+  return release;
+}
+
+/** 策略 2a：按资产名取 GitHub 计算的 digest（命中即最可信） */
+async function fromGithubDigest(target, repo, tags) {
+  if (!repo) return null;
+  for (const tag of tags) {
+    const release = await githubReleaseDigests(repo, tag);
+    if (!release) continue;
+    const exact = release.digests.get(target.filename);
+    const loose = exact
+      ? null
+      : [...release.digests].find(([name]) => name.toLowerCase() === target.filename.toLowerCase())?.[1];
+    const hash = exact ?? loose;
+    if (hash) return { hash, source: 'GitHub asset digest' };
+  }
+  return null;
+}
+
+/**
+ * 策略 2b：API 返回的资产列表里找官方校验和文件。
+ *
+ * 老 Release 的资产没有 digest（GitHub 只对较新上传的资产计算），但常带
+ * `xxx.zip.sha256.txt`。这里复用同一个 release 响应，不再额外消耗配额。
+ */
+async function fromGithubApiFile(target, repo, tags) {
+  if (!repo) return null;
+  const lower = target.filename.toLowerCase();
+  for (const tag of tags) {
+    const release = await githubReleaseDigests(repo, tag);
+    if (!release || release.assets.length === 0) continue;
+    const candidates = release.assets
+      .filter((a) => isChecksumAssetName(a.name) && !isSignatureAssetName(a.name))
+      .sort((a, b) => {
+        const score = (name) => {
+          const n = name.toLowerCase();
+          if (n.startsWith(`${lower}.`)) return 0;
+          if (/checksums?|sha256sums?/.test(n)) return 1;
+          return 2;
+        };
+        return score(a.name) - score(b.name);
+      })
+      .slice(0, 3);
+    for (const candidate of candidates) {
+      try {
+        // 校验和文件在 objects.githubusercontent.com，跨境链路比 API 慢，多给点时间
+        const map = parseChecksumManifest(await fetchText(candidate.url, 20000, 3));
+        const sidecar = candidate.name.toLowerCase().startsWith(`${lower}.`);
+        const hash = pickChecksum(map, target.filename)
+          ?? (sidecar && map.size === 1 ? [...map.values()][0] : null);
+        if (hash) return { hash, source: `GitHub 资产 ${candidate.name}` };
+      } catch {
+        // 单个资产失败不影响下一个
+      }
+    }
+  }
+  return null;
 }
 
 /** GitHub Release 资产列表（expanded_assets 页面，不耗 API 配额） */
@@ -229,6 +366,23 @@ async function fromVendor(target) {
     const hash = pickChecksum(map, target.filename);
     return hash ? { hash, source: `mozilla.org ${product}` } : null;
   }
+  if (host === 'storage.googleapis.com' && target.url.includes('flutter_infra_release')) {
+    // Flutter 的发布清单里每条都带 sha256（archive 名即文件名）
+    const os = target.platform === 'windows' ? 'windows' : target.platform === 'macos' ? 'macos' : 'linux';
+    const list = JSON.parse(
+      await fetchText(
+        `https://storage.googleapis.com/flutter_infra_release/releases/releases_${os}.json`,
+        20000,
+        1,
+      ),
+    );
+    const releases = list.releases ?? [];
+    const rel =
+      releases.find((r) => r?.version === target.version) ??
+      releases.find((r) => baseName(String(r?.archive ?? '')) === target.filename);
+    const hash = typeof rel?.sha256 === 'string' && /^[a-f0-9]{64}$/i.test(rel.sha256) ? rel.sha256 : null;
+    return hash ? { hash, source: 'Flutter 发布清单' } : null;
+  }
   if (host === 'nodejs.org') {
     const version = String(target.version).replace(/^v/, '');
     const map = parseChecksumManifest(
@@ -246,30 +400,52 @@ async function fromVendor(target) {
  * 探测全部并发（不存在才是常态），每个平台取第一个命中；串行探测在
  * 没有侧车的厂商上会白等 3×5 个超时，单条目就能拖满一分钟。
  */
-const SIDECARS = ['.sigstore', '.sha256', '.sha256sum'];
+const SIDECARS = ['.sigstore', '.sha256', '.sha256.txt', '.sha256sum', '.sha256sums', '.checksums.sha256'];
+
+/**
+ * 国内镜像只同步安装包，不同步校验和文件（对 .sha256 常返回 200 的 HTML 软 404），
+ * 因此在镜像上探不到时回退到上游原站。路径一一对应，文件名不变。
+ */
+const MIRROR_FALLBACKS = [
+  [
+    /^https:\/\/mirrors\.huaweicloud\.com\/libreoffice\/libreoffice\//,
+    'https://download.documentfoundation.org/libreoffice/',
+  ],
+];
+
+function upstreamUrls(url) {
+  const out = [];
+  for (const [pattern, replacement] of MIRROR_FALLBACKS) {
+    if (pattern.test(url)) out.push(url.replace(pattern, replacement));
+  }
+  return out;
+}
 
 async function probeSidecar(target, suffix) {
   const sigstore = suffix.startsWith('.sigstore');
-  try {
-    // Sigstore bundle 是唯一来源（如 Python），给它更宽的超时与一次重试
-    const text = await fetchText(`${target.url}${suffix}`, sigstore ? 12000 : 6000, sigstore ? 2 : 1);
-    if (suffix.startsWith('.sigstore')) {
-      const bundle = JSON.parse(text);
-      const digest = bundle?.messageSignature?.messageDigest;
-      if (digest?.algorithm === 'SHA2_256' && typeof digest.digest === 'string') {
-        const hex = Buffer.from(digest.digest, 'base64').toString('hex');
-        if (/^[a-f0-9]{64}$/.test(hex)) {
-          return { platform: target.platform, hash: hex, source: `Sigstore 签名 ${suffix}` };
+  for (const base of [target.url, ...upstreamUrls(target.url)]) {
+    try {
+      // Sigstore bundle 是唯一来源（如 Python），给它更宽的超时与一次重试
+      const text = await fetchText(`${base}${suffix}`, sigstore ? 12000 : 6000, sigstore ? 2 : 1);
+      if (sigstore) {
+        const bundle = JSON.parse(text);
+        const digest = bundle?.messageSignature?.messageDigest;
+        if (digest?.algorithm === 'SHA2_256' && typeof digest.digest === 'string') {
+          const hex = Buffer.from(digest.digest, 'base64').toString('hex');
+          if (/^[a-f0-9]{64}$/.test(hex)) {
+            return { platform: target.platform, hash: hex, source: `Sigstore 签名 ${suffix}` };
+          }
         }
+        continue;
       }
-      return null;
+      const map = parseChecksumManifest(text);
+      const hash = pickChecksum(map, target.filename) ?? (map.size === 1 ? [...map.values()][0] : null);
+      if (hash) return { platform: target.platform, hash, source: `侧车 ${suffix}` };
+    } catch {
+      // 侧车不存在是常态，继续下一个候选
     }
-    const map = parseChecksumManifest(text);
-    const hash = pickChecksum(map, target.filename) ?? (map.size === 1 ? [...map.values()][0] : null);
-    return hash ? { platform: target.platform, hash, source: `侧车 ${suffix}` } : null;
-  } catch {
-    return null;
   }
+  return null;
 }
 
 async function probeSidecars(targets) {
@@ -279,6 +455,47 @@ async function probeSidecars(targets) {
   const byPlatform = {};
   for (const hit of hits) {
     if (hit && !byPlatform[hit.platform]) byPlatform[hit.platform] = hit;
+  }
+  return byPlatform;
+}
+
+/**
+ * 策略 4b：安装包所在目录下的汇总清单。
+ *
+ * VirtualBox、FileZilla 这类只在目录里放一个 SHA256SUMS，文件名不带扩展。
+ * 同目录只拉一次，再按文件名分配；匹配不到就当作没有，绝不取「第一行」。
+ */
+const DIR_MANIFESTS = ['SHA256SUMS', 'SHA256SUMS.txt', 'sha256sums.txt', 'checksums.txt'];
+
+async function probeDirManifests(targets) {
+  const byPlatform = {};
+  const dirs = new Map();
+  for (const target of targets) {
+    const cut = target.url.lastIndexOf('/');
+    if (cut < 0) continue;
+    const dir = target.url.slice(0, cut + 1);
+    if (!dirs.has(dir)) dirs.set(dir, []);
+    dirs.get(dir).push(target);
+  }
+  for (const [dir, list] of dirs) {
+    const maps = await Promise.all(
+      DIR_MANIFESTS.map(async (name) => {
+        try {
+          return { name, map: parseChecksumManifest(await fetchText(dir + name, 8000, 1)) };
+        } catch {
+          return null;
+        }
+      }),
+    );
+    for (const item of maps) {
+      if (!item || item.map.size === 0) continue;
+      for (const target of list) {
+        if (byPlatform[target.platform]) continue;
+        const hash = pickChecksum(item.map, target.filename);
+        if (hash) byPlatform[target.platform] = { hash, source: `同目录 ${item.name}` };
+      }
+      if (list.every((t) => byPlatform[t.platform])) break;
+    }
   }
   return byPlatform;
 }
@@ -312,6 +529,12 @@ function resolveUrl(url, version) {
   return replaceVars(url, String(version));
 }
 
+/** 从 GitHub 直链反推 repo（部分条目 versionSync 不是 github-releases，但资产在 GitHub） */
+function repoFromUrl(url) {
+  const match = /^https:\/\/github\.com\/([^/]+\/[^/]+)\/releases\/download\//i.exec(url);
+  return match ? match[1] : null;
+}
+
 /** 从 GitHub 资产直链反推 release tag（比拿版本号猜 vX / X 可靠） */
 function tagFromUrl(url, repo) {
   const escaped = repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -321,7 +544,10 @@ function tagFromUrl(url, repo) {
 
 function platformTargets(entry) {
   const urls = { ...(entry.platformUrls ?? {}) };
-  if (!urls.windows && entry.originalUrl) urls.windows = entry.originalUrl;
+  // originalUrl 兜底只对 Windows 条目成立：macOS 专属条目的 originalUrl 是 .dmg，
+  // 当成 windows 会把同一个哈希挂到错误平台
+  const platforms = new Set(entry.platforms ?? ['windows', 'macos', 'linux']);
+  if (!urls.windows && entry.originalUrl && platforms.has('windows')) urls.windows = entry.originalUrl;
   return ['windows', 'macos', 'linux']
     .filter((p) => PLATFORMS.includes(p) && typeof urls[p] === 'string' && urls[p])
     .map((platform) => {
@@ -334,26 +560,35 @@ async function mineEntry(entry) {
   const targets = platformTargets(entry);
   if (targets.length === 0) return { id: entry.id, skipped: '无下载链接' };
 
-  const repo = entry.versionSync?.type === 'github-releases' ? entry.versionSync.repo : null;
+  const repo =
+    (entry.versionSync?.type === 'github-releases' ? entry.versionSync.repo : null) ??
+    targets.map((t) => repoFromUrl(t.url)).find(Boolean) ??
+    null;
   const tagHint = repo ? targets.map((t) => tagFromUrl(t.url, repo)).find(Boolean) ?? null : null;
-  const release = repo ? await releaseAssets(repo, entry.version, tagHint).catch(() => null) : null;
+  const tags = [...new Set([tagHint, `v${entry.version}`, String(entry.version)].filter(Boolean))];
+  const release =
+    repo && !API_ONLY ? await releaseAssets(repo, entry.version, tagHint).catch(() => null) : null;
   const signatures = release
     ? release.assets.filter((a) => isSignatureAssetName(a.name)).map((a) => a.name)
     : [];
 
-  // GitHub 资产的校验和文件已经列过，侧车探测只对直链厂商有意义；
-  // release 页拉取失败时也不再去 github.com 上逐个试侧车（大概率被限流）
-  const sidecars = release || repo ? {} : await probeSidecars(targets);
+  // GitHub 资产的校验和文件已在 release 页列过，只有直链厂商才值得探侧车与同目录清单
+  const isGithubUrl = targets.some((t) => /^https:\/\/github\.com\//i.test(t.url));
+  const sidecars = isGithubUrl || API_ONLY ? {} : await probeSidecars(targets);
+  const dirMaps = isGithubUrl || API_ONLY ? {} : await probeDirManifests(targets);
 
   const found = {};
   for (const target of targets) {
     if (!target.filename) continue;
     let hit = null;
-    for (const strategy of [
+    const strategies = [
       () => fromExplicit(entry, target),
+      () => fromGithubDigest(target, repo, tags),
+      () => fromGithubApiFile(target, repo, tags),
       () => fromGithub(entry, target, release),
       () => fromVendor(target),
-    ]) {
+    ];
+    for (const strategy of API_ONLY ? strategies.slice(1, 3) : strategies) {
       try {
         hit = await strategy();
       } catch {
@@ -363,6 +598,10 @@ async function mineEntry(entry) {
     }
     if (!hit && sidecars[target.platform]) {
       const { hash, source } = sidecars[target.platform];
+      hit = { hash, source };
+    }
+    if (!hit && dirMaps[target.platform]) {
+      const { hash, source } = dirMaps[target.platform];
       hit = { hash, source };
     }
     if (hit) found[target.platform] = { ...hit, target };

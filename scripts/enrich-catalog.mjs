@@ -171,8 +171,11 @@ function enrichCatalog(filePath) {
     if (config) {
       entry.platformUrls = config.platformUrls;
       entry.versionSync = config.versionSync;
-      // 初始校验和（同步器每日会用官方校验和文件刷新；此处提供冷启动值）
-      if (config.checksums) {
+      // 初始校验和（同步器每日会用官方校验和文件刷新；此处只做冷启动兜底）
+      //
+      // 必须只填缺失：配置里的哈希是写死的历史版本，条目升级后早已失效，
+      // 无条件覆盖会把同步器/挖掘脚本刚核对的正确哈希打回旧值。
+      if (config.checksums && !entry.checksums) {
         entry.checksums = config.checksums;
         // 向后兼容：sha256 等价于 windows 平台
         entry.sha256 = config.checksums.windows ?? '';
