@@ -252,8 +252,8 @@ describe('DownloadDialog user flows', () => {
     expect(verifyLink.getAttribute('href')).toBe('/tools?software=sample-tool&platform=windows#checksum');
     expect(verifyLink.textContent).toContain('文件不会上传');
     const readiness = screen.getByRole('group', { name: '下载安心检查' });
-    expect(within(readiness).getByText('SHA-256 可用')).toBeTruthy();
-    expect(within(readiness).getByText('下载后核对')).toBeTruthy();
+    expect(within(readiness).getByText(/SHA-256 可用/)).toBeTruthy();
+    expect(within(readiness).getByText(/下载后核对/)).toBeTruthy();
   });
 
   it('summarizes the target package without claiming the file is already verified', async () => {
@@ -261,10 +261,11 @@ describe('DownloadDialog user flows', () => {
     render(<DownloadDialog software={software} open onClose={() => {}} />);
 
     const readiness = screen.getByRole('group', { name: '下载安心检查' });
-    expect(within(readiness).getByText('Linux')).toBeTruthy();
-    expect(within(readiness).getByText('ARM64 · 64 位')).toBeTruthy();
+    expect(within(readiness).getByText(/Linux · ARM64/)).toBeTruthy();
     expect(within(readiness).getByText('暂无官方 SHA-256')).toBeTruthy();
-    expect(within(readiness).getByText(/不代表文件已下载完成或通过校验/)).toBeTruthy();
+    // 系统与架构已经在上方选项中展示过，核对条不再重复一遍
+    expect(within(readiness).queryByText('目标系统')).toBeNull();
+    expect(within(readiness).queryByText('安装架构')).toBeNull();
     expect(screen.queryByRole('link', { name: /下载后校验文件/ })).toBeNull();
   });
 

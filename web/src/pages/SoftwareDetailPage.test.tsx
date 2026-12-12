@@ -75,7 +75,7 @@ describe('SoftwareDetailPage prerender fallback', () => {
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toContain('Python');
     expect(await screen.findByText('当前显示预渲染内容')).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^下载/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^选择系统后下载|^下载 / })).toBeTruthy();
     expect(screen.getByText('a'.repeat(64))).toBeTruthy();
     expect(screen.queryByText('无法获取软件信息')).toBeNull();
   });
@@ -175,6 +175,32 @@ describe('SoftwareDetailPage prerender fallback', () => {
 
     expect(screen.getByText('本机不支持')).toBeTruthy();
     expect(screen.getByTitle(/不支持 macOS/)).toBeTruthy();
+  });
+
+  it('spells out the detected platform on the download button', async () => {
+    vi.mocked(getPrerenderEntry).mockReturnValue(null);
+    vi.mocked(getSoftwareById).mockResolvedValue(PRERENDERED);
+    act(() => rememberPlatform('windows'));
+
+    renderAt();
+
+    expect(await screen.findByRole('button', { name: /下载 Windows 版/ })).toBeTruthy();
+    expect(screen.getByText(/已按本机系统预选/)).toBeTruthy();
+  });
+
+  it('asks which system to use when the software has no build for this device', async () => {
+    vi.mocked(getPrerenderEntry).mockReturnValue({
+      ...PRERENDERED,
+      platforms: ['windows'],
+      platformUrls: { windows: PRERENDERED.originalUrl },
+    });
+    vi.mocked(getSoftwareById).mockRejectedValue(new Error('offline'));
+    act(() => rememberPlatform('macos'));
+
+    renderAt();
+
+    expect(await screen.findByRole('button', { name: /选择系统后下载/ })).toBeTruthy();
+    expect(screen.getByText(/该软件不提供 macOS 版/)).toBeTruthy();
   });
 
   it('opens the download dialog with the version and platform from a history link', async () => {

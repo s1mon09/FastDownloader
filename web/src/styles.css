@@ -657,6 +657,9 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .dl-intent-sub { margin-top: 6px; color: var(--text-faint); font-size: var(--fs-sm); line-height: 1.7; }
 /* 一页宽的紫色横条会把版面压成两截：主按钮按内容取宽，桌面左对齐，窄屏再铺满 */
 .dl-main-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: auto; min-width: 210px; min-height: 46px; margin-top: 14px; padding: 0 30px; border-radius: var(--radius); font-size: var(--fs-sm); font-weight: 650; }
+/* 按钮下方一行说明「已经替你选好了什么」：字体比正文小一档，不抢主按钮 */
+.dl-main-note { display: flex; align-items: center; gap: 7px; margin-top: 9px; color: var(--text-faint); font-size: var(--fs-xs); line-height: 1.6; }
+.dl-main-note-dot { flex: 0 0 5px; width: 5px; height: 5px; border-radius: 50%; background: var(--success); }
 /* 规格说明：用留白分组代替表格线，条目数量不齐时也不会出现空格子 */
 /* 字段收敛成一行四项：平台已在标题下用标签说清，同步时间并进「官方更新」的悬停说明 */
 .detail-meta-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px 22px; margin-top: 16px; padding: 15px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised); }
@@ -793,6 +796,10 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .dl-option-value { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; color: var(--text-main); font-size: var(--fs-sm); }
 .dl-option-value small { color: var(--text-faint); font-size: var(--fs-xs); }
 .dl-option-note { margin: 0; padding: 8px 12px 10px 64px; border-top: 1px solid var(--line); color: var(--text-muted); font-size: var(--fs-xs); }
+/* 版本说明与「复制此版本链接」同一行：复制按钮单独占一行在手机上会多出 44px */
+.dl-version-note { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dl-version-note > span { min-width: 0; line-height: 1.5; }
+.dl-version-note .dl-version-copy { flex: 0 0 auto; min-height: 32px; padding: 0 8px; }
 .dl-arch-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .dl-arch-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-panel); color: var(--text-dim); font-size: var(--fs-sm); }
 .dl-arch-chip:hover { border-color: var(--line-bright); color: var(--text-main); }
@@ -862,20 +869,29 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .dl-sha-actions { display: flex; gap: 5px; }
 .dl-sha-copy { border: 0; background: transparent; color: var(--accent); font-size: var(--fs-xs); }
 .dl-sha-unverified-text { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.7; }
-.dl-readiness { margin: 12px 24px 0; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised); }
-.dl-readiness-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
-.dl-readiness-head strong { color: var(--text-main); font-size: var(--fs-sm); }
-.dl-readiness-head strong span { margin-right: 5px; color: var(--accent); }
-.dl-readiness-head > span { color: var(--text-muted); font-size: var(--fs-xs); }
-.dl-readiness-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
-.dl-readiness-item { display: grid; align-content: start; gap: 4px; min-width: 0; padding: 9px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-panel); }
-.dl-readiness-label { color: var(--text-muted); font-size: var(--fs-xs); }
-.dl-readiness-value { overflow-wrap: anywhere; color: var(--text-main); font-size: var(--fs-xs); line-height: 1.5; }
-.dl-readiness-status { color: var(--text-muted); font-size: var(--fs-xs); }
-.dl-readiness-status.ready { color: var(--success); }
-.dl-readiness-status.attention { color: var(--warning); }
-.dl-readiness-status.pending { color: var(--warning); }
-.dl-readiness-note { margin: 9px 0 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.5; }
+/* 下载信息核对：一行说完「下的是哪个包 + 有没有校验和」，
+   不再重复上方已选好的系统/芯片（原 3 格卡片在手机上占近 200px，把主按钮挤出首屏） */
+.dl-readiness { display: flex; flex-direction: column; gap: 6px; margin: 12px 24px 0; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--bg-raised); }
+.dl-readiness-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; min-width: 0; }
+.dl-readiness-mark { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 50%; font-size: var(--fs-2xs); font-weight: 700; }
+.dl-readiness-mark.ok { background: color-mix(in srgb, var(--success) 14%, transparent); color: var(--success); }
+.dl-readiness-mark.warn { background: color-mix(in srgb, var(--warning) 16%, transparent); color: var(--warning); }
+.dl-readiness-target { color: var(--text-main); font-size: var(--fs-sm); font-weight: 600; }
+.dl-readiness-file { margin-left: auto; color: var(--text-muted); font-size: var(--fs-xs); }
+.dl-readiness-file.ok { color: var(--success); }
+.dl-readiness-file.warn { color: var(--warning); }
+.dl-readiness-note { margin: 0; color: var(--text-muted); font-size: var(--fs-xs); line-height: 1.5; }
+/* 预选说明：一句话告诉用户「不用再配置」，避免把下拉当成必选项 */
+.dl-preset-hint { display: flex; align-items: center; gap: 6px; margin: 0; padding: 9px 12px 0; color: var(--text-muted); font-size: var(--fs-xs); }
+.dl-preset-check { color: var(--success); font-weight: 700; }
+/* 浏览器驱动版本比对：匹配时一行绿字，不匹配时给出可操作的解释 */
+.dl-driver-note { display: flex; align-items: flex-start; gap: 7px; margin: 12px 24px 0; padding: 10px 12px; border-radius: var(--radius-sm); font-size: var(--fs-xs); line-height: 1.6; }
+.dl-driver-note.ok { border: 1px solid color-mix(in srgb, var(--success) 26%, var(--line)); background: color-mix(in srgb, var(--success) 8%, var(--bg-raised)); color: var(--success); }
+.dl-driver-note.bad { display: block; border: 1px solid color-mix(in srgb, var(--warning) 30%, var(--line)); background: color-mix(in srgb, var(--warning) 9%, var(--bg-raised)); color: var(--text-dim); }
+.dl-driver-note.bad strong { display: block; color: var(--warning); font-size: var(--fs-xs); }
+.dl-driver-note.bad span { display: block; margin-top: 3px; }
+.dl-driver-note a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.dl-driver-mark { flex: 0 0 auto; font-weight: 700; }
 .dl-sha-details { margin: 16px 24px 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-raised); }
 .dl-checksum-cta { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 56px; margin: 10px 24px 0; padding: 10px 14px; border: 1px solid color-mix(in srgb, var(--accent) 26%, var(--line)); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 5%, var(--bg-panel)); color: var(--text-main); }
 .dl-checksum-cta:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, var(--bg-panel)); color: var(--text-main); }
@@ -1556,8 +1572,6 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .history-item-actions { padding-left: 0; }
   .history-detail-btn { flex: 0 0 auto; }
   .history-open-btn { flex: 1; }
-  .dl-readiness-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .dl-readiness-item:last-child { grid-column: 1 / -1; }
   .panel-body { padding: 17px; }
   .panel-head { padding: 0 15px; }
   .detail-header { padding: 19px; }
@@ -1586,7 +1600,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .dl-dialog-header { padding: 18px 16px 15px; }
   .dl-header-info { gap: 10px; }
   .dl-header-icon { width: 38px; height: 38px; border-radius: var(--radius); }
-  .dl-architecture-notice, .dl-installer-notice, .dl-options, .dl-primary, .dl-advanced, .dl-sha-details { margin-left: 16px; margin-right: 16px; }
+  .dl-architecture-notice, .dl-installer-notice, .dl-options, .dl-primary, .dl-advanced, .dl-sha-details, .dl-readiness, .dl-driver-note { margin-left: 16px; margin-right: 16px; }
   .dl-footer, .dl-sticky-feedback { padding-left: 16px; padding-right: 16px; }
   .dl-title { font-size: var(--fs-md); }
   .dl-platform-btn { gap: 5px; font-size: var(--fs-xs); }

@@ -14,8 +14,8 @@ import { readCachedCatalog } from '../catalogCache';
 import { pickRelated } from '../related';
 import { KITS } from '../kits';
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
-import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
-import { DEVICE_PROFILE_CHANGE_EVENT } from '../architecture';
+import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL, detectPlatform, readPlatformPref } from '../platform';
+import { DEVICE_PROFILE_CHANGE_EVENT, readArchitecturePref, architectureLabel } from '../architecture';
 import CopyButton from '../components/CopyButton';
 import LoadingQuips from '../components/LoadingQuips';
 import Explainer from '../components/Explainer';
@@ -170,8 +170,15 @@ export default function SoftwareDetailPage() {
   const [related, setRelated] = useState<SoftwareEntry[]>([]);
   // 当前用户系统：用于高亮对应平台标签并提示「本机不支持」，与卡片行为保持一致
   const [currentPlatform, setCurrentPlatform] = useState(() => resolveInitialPlatform());
+  // 系统是「识别出来的/用户选过的」还是兜底默认值：决定下载按钮写「下载 Windows 版」还是「选择系统后下载」
+  const [platformConfirmed, setPlatformConfirmed] = useState(
+    () => Boolean(readPlatformPref()) || detectPlatform().detected,
+  );
   useEffect(() => {
-    const syncPlatform = () => setCurrentPlatform(resolveInitialPlatform());
+    const syncPlatform = () => {
+      setCurrentPlatform(resolveInitialPlatform());
+      setPlatformConfirmed(Boolean(readPlatformPref()) || detectPlatform().detected);
+    };
     window.addEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncPlatform);
     return () => window.removeEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncPlatform);
   }, []);
@@ -279,6 +286,41 @@ export default function SoftwareDetailPage() {
     const n = MIRROR_SOURCES.filter((s) => getMirrorUrl(s, software) !== null).length;
     return n > 0 ? n : 1;
   }, [software]);
+
+  /**
+   * 下载按钮直接写清「下载哪个系统的版本」。
+   *
+   * 之前按钮只有「下载」两个字：弹窗里其实早已按 UA 选好了平台与架构，
+   * 但用户在点开之前完全看不出来，会误以为要自己挑安装包。
+   * 这里把识别结果前置到按钮上，并区分三种情况：
+   *   1. 识别/记忆到系统且该软件支持 → 「下载 Windows 版」
+   *   2. 系统没识别出来 → 「选择系统后下载」
+   *   3. 识别到了但该软件不提供 → 「查看其他系统版本」
+   */
+  const ctaPlatform = useMemo(() => {
+    if (!software) return null;
+    const supported = getSupportedPlatforms(software);
+    return supported.includes(currentPlatform) ? currentPlatform : null;
+  }, [software, currentPlatform]);
+  // 只有多平台/多架构时弹窗里才有可改的选项，单平台条目不能承诺「可在弹窗里改」
+  const ctaHasChoice = useMemo(
+    () => (software ? getSupportedPlatforms(software).length > 1 : false),
+    [software],
+  );
+  const ctaLabel = !software
+    ? '下载'
+    : !platformConfirmed || !ctaPlatform
+      ? '选择系统后下载'
+      : `下载 ${PLATFORM_LABELS_FULL[ctaPlatform]} 版`;
+  const ctaNote = !software
+    ? ''
+    : !platformConfirmed
+      ? '未识别到系统，打开后可手动选择 Windows / macOS / Linux'
+      : !ctaPlatform
+        ? `该软件不提供 ${PLATFORM_LABELS_FULL[currentPlatform]} 版，可在弹窗里查看其他系统`
+        : `${readArchitecturePref() ? `${architectureLabel(readArchitecturePref()!, ctaPlatform)} · ` : ''}${
+          ctaHasChoice ? '已按本机系统预选，可在弹窗里改' : '已按本机系统预选'
+        }`;
 
   // 相关软件：内容相似度排序（同类优先、共享关键词、同厂商/同清单加成），
   // 不再按目录数组顺序切前 6 个——那会把 GPU-Z、Rufus 推给 7-Zip 的用户。
@@ -695,8 +737,14 @@ export default function SoftwareDetailPage() {
               type="button"
               onClick={() => setDlDialogOpen(true)}
             >
-              下载 <span className="arrow">{'\u2193'}</span>
+              {ctaLabel} <span className="arrow">{'\u2193'}</span>
             </button>
+          )}
+          {!isWebTool && !officiallyUnavailable && ctaNote && (
+            <p className="dl-main-note">
+              <span className="dl-main-note-dot" aria-hidden="true" />
+              {ctaNote}
+            </p>
           )}
           <div className="detail-meta-grid">
             {isWebTool ? (

@@ -36,6 +36,7 @@ import {
 } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
 import { detectBrowserDeviceProfile } from '../deviceDetection';
+import { evaluateDriverMatch } from '../browserDriver';
 import CopyButton from './CopyButton';
 import DownloadReadinessCard from './DownloadReadinessCard';
 import DownloadInstallGuide from './DownloadInstallGuide';
@@ -184,6 +185,9 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
   const [sourceHealth, setSourceHealth] = useState<SourceHealthResponse | null>(null);
   // 品牌图标加载失败时回退为首字母，避免弹窗头部出现破图
   const [iconFailed, setIconFailed] = useState(false);
+  // 本机浏览器名称与版本：浏览器驱动（ChromeDriver 等）必须与浏览器主版本一致，
+  // 用户通常不知道自己的浏览器版本，这里读 UA 直接比对。
+  const [browserProfile, setBrowserProfile] = useState<{ browserName: string; browserVersion: string | null } | null>(null);
   const iconUrl = softwareIconUrl(software.id);
 
   // 打开或切换软件时把内容区滚回顶部，保证用户先看到主下载按钮
@@ -246,10 +250,12 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
       setDeviceArchitectureKnown(false);
       setArchitectureWasDetected(false);
     }
-    if (savedPlatform && savedArchitecture) return;
+    // 平台与芯片都有记忆值时不需要写回，但浏览器版本仍要读一次（驱动匹配用）。
     let cancelled = false;
     detectBrowserDeviceProfile().then((profile) => {
       if (cancelled) return;
+      setBrowserProfile({ browserName: profile.browserName, browserVersion: profile.browserVersion });
+      if (savedPlatform && savedArchitecture) return;
       if (!requestedPlatform && !readPlatformPref()) {
         const fallback = detectPlatform();
         if (profile.platform) {
@@ -360,6 +366,12 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
   );
 
   const platformChoiceRequired = !platformKnown;
+
+  // 浏览器驱动与本机浏览器的版本比对：只在「确实是这类驱动 + 确实读到浏览器版本」时给出提示
+  const driverMatch = useMemo(
+    () => (browserProfile ? evaluateDriverMatch(software, browserProfile) : null),
+    [software, browserProfile],
+  );
   const architectureOptions = useMemo(
     () => platformKnown ? getArchitectureOptions(software, selectedPlatform) : [],
     [software, selectedPlatform, platformKnown],
@@ -374,6 +386,13 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
         )
     : null;
   const architectureChoiceRequired = platformKnown && architectureOptions.length > 0 && activeArchitecture === null;
+
+  // 弹窗顶部的「已预选」说明：告诉用户不需要再配置，直接下载即可
+  const presetHint = platformKnown && !architectureChoiceRequired
+    ? `${readPlatformPref() ? '沿用上次选择' : '已按你的设备预选'}：${PLATFORM_LABELS[selectedPlatform]}${
+      deviceArchitectureKnown ? ` · ${architectureLabel(deviceArchitecture, selectedPlatform)}` : ''
+    }`
+    : '';
 
   // 打开弹窗或系统/芯片档案变化时，默认切换到与本机匹配的官方资产。
   useEffect(() => {
@@ -864,6 +883,12 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
         {/* 下载选项：系统、芯片、版本合并为紧凑分组，说明文字不再铺满弹窗 */}
         {(supportedPlatforms.length > 1 || platformChoiceRequired || architectureOptions.length > 0 || canSelectVersion) && (
         <div className="dl-options">
+          {presetHint && (
+            <p className="dl-preset-hint">
+              <span className="dl-preset-check" aria-hidden="true">✓</span>
+              {presetHint}
+            </p>
+          )}
           {(supportedPlatforms.length > 1 || platformChoiceRequired) && (
             <div className="dl-option-row">
               <span className="dl-option-label">系统</span>
@@ -954,34 +979,41 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
           )}
 
           {canSelectVersion && (
-            <div className="dl-option-row dl-option-row-version">
-              <span className="dl-option-label">版本</span>
-              <select
-                className="dl-version-select"
-                value={activeVersion}
-                onChange={(e) => setSelectedVersion(e.target.value)}
-                aria-label="选择要下载的版本"
-              >
-                <option value="">
-                  最新版 v{software.version}{latestReleaseDateLabel ? ` · ${latestReleaseDateLabel}` : ''}
-                </option>
-                {downloadableVersions.map((v) => (
-                  <option key={v.version} value={v.version}>
-                    v{v.version}
-                    {v.date ? ` · ${v.date.slice(0, 10)}` : ''}
+            <>
+              <div className="dl-option-row dl-option-row-version">
+                <span className="dl-option-label">版本</span>
+                <select
+                  className="dl-version-select"
+                  value={activeVersion}
+                  onChange={(e) => setSelectedVersion(e.target.value)}
+                  aria-label="选择要下载的版本"
+                >
+                  <option value="">
+                    最新版 v{software.version}（推荐）{latestReleaseDateLabel ? ` · ${latestReleaseDateLabel}` : ''}
                   </option>
-                ))}
-              </select>
-              <CopyButton
-                text={versionShareUrl}
-                label="复制此版本链接"
-                copiedLabel="已复制链接"
-                className="dl-version-copy"
-              />
-            </div>
-          )}
-          {canSelectVersion && isHistorical && (
-            <p className="dl-option-note">历史版本建议使用「本平台镜像」下载</p>
+                  {downloadableVersions.map((v) => (
+                    <option key={v.version} value={v.version}>
+                      v{v.version}
+                      {v.date ? ` · ${v.date.slice(0, 10)}` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {/* 说明与「复制此版本链接」并到一行：单独占一行的复制按钮在手机上会多出 44px 空行 */}
+              <div className="dl-option-note dl-version-note">
+                <span title="旧版本用于兼容老系统或特定插件；不确定用途时保持最新版即可。">
+                  {isHistorical
+                    ? '历史版本建议使用「本平台镜像」下载'
+                    : '拿不准就用「最新版」'}
+                </span>
+                <CopyButton
+                  text={versionShareUrl}
+                  label="复制此版本链接"
+                  copiedLabel="已复制链接"
+                  className="dl-version-copy"
+                />
+              </div>
+            </>
           )}
         </div>
         )}
@@ -1029,6 +1061,27 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
               </span>
             </div>
           </div>
+        )}
+
+        {driverMatch && (
+          driverMatch.matched ? (
+            <p className="dl-driver-note ok">
+              <span className="dl-driver-mark" aria-hidden="true">✓</span>
+              已识别本机 {driverMatch.browserLabel} {driverMatch.browserMajor}，与当前驱动主版本一致
+            </p>
+          ) : (
+            <div className="dl-driver-note bad" role="note">
+              <strong>
+                本机 {driverMatch.browserLabel} 是 {driverMatch.browserMajor}，这里的驱动是 {driverMatch.driverMajor}
+              </strong>
+              <span>
+                驱动只能控制同主版本的浏览器，版本不一致时 Selenium 会报 session not created。
+                建议先升级 {driverMatch.browserLabel}，或到
+                <a href={software.homepage} target="_blank" rel="noopener noreferrer">官方页面</a>
+                下载 {driverMatch.browserMajor}.x 的驱动。
+              </span>
+            </div>
+          )
         )}
 
         <DownloadReadinessCard
