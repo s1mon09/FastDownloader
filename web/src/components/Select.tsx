@@ -30,8 +30,6 @@ interface SelectProps {
   /** 触发按钮的无障碍名称；也可改用 ariaLabelledBy 关联页面上的可见标题 */
   ariaLabel?: string;
   ariaLabelledBy?: string;
-  /** field：表单字段（44px 高、带边框）；inline：工具条里的轻量下拉 */
-  variant?: 'field' | 'inline';
   className?: string;
   placeholder?: string;
   disabled?: boolean;
@@ -57,7 +55,6 @@ export default function Select({
   onChange,
   ariaLabel,
   ariaLabelledBy,
-  variant = 'field',
   className = '',
   placeholder = '请选择',
   disabled = false,
@@ -308,7 +305,7 @@ export default function Select({
     : null;
 
   return (
-    <div className={`ui-select variant-${variant}${className ? ` ${className}` : ''}`} ref={wrapperRef}>
+    <div className={`ui-select${className ? ` ${className}` : ''}`} ref={wrapperRef}>
       <button
         ref={triggerRef}
         id={triggerId}

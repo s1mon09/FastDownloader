@@ -8,14 +8,13 @@ import {
   clearPlatformPref,
   detectPlatform,
   getSupportedPlatforms,
-  PLATFORM_LABELS_FULL,
   readPlatformPref,
   rememberPlatform,
   resolveInitialPlatform,
 } from '../platform';
 import type { PlatformDetectionSource } from '../platform';
+import { deviceFullLabel } from '../deviceLabel';
 import {
-  architectureLabel,
   clearArchitecturePref,
   DEVICE_PROFILE_CHANGE_EVENT,
   readArchitecturePref,
@@ -26,7 +25,8 @@ import type { DeviceArchitecture } from '../architecture';
 import { detectBrowserDeviceProfile } from '../deviceDetection';
 import { ErrorState, EmptyState, LoadingState, TopRanking } from '../components/home/HomeStates';
 import HomeCategorySidebar from '../components/home/HomeCategorySidebar';
-import { CategoryIcon, PlatformIcon } from '../components/icons';
+import ResultsToolbar from '../components/home/ResultsToolbar';
+import { CategoryIcon } from '../components/icons';
 import HomePersonalActivity from '../components/home/HomePersonalActivity';
 import DeviceProfilePanel, { type ArchitectureDetectionSource } from '../components/home/DeviceProfilePanel';
 import {
@@ -39,7 +39,6 @@ import {
   clearSearchHistory,
 } from '../search';
 import SoftwareCard from '../components/SoftwareCard';
-import Select from '../components/Select';
 const BatchDownloadQueue = lazy(() => import('../components/BatchDownloadQueue'));
 // 运行状态在首屏之外：拆成独立 chunk，并在接近视口时才挂载与请求
 const StatusDashboard = lazy(() => import('../components/StatusDashboard'));
@@ -56,7 +55,6 @@ import {
   readPlatformFilterPref,
   readSortPref,
   readVerifiedFilterPref,
-  SORT_OPTIONS,
   writePlatformFilterPref,
   writeVerifiedFilterPref,
   writeSortPref,
@@ -910,7 +908,10 @@ export default function HomePage() {
         <div className="hero-primary">
         <section className="hero">
           <h1 className="hero-title">镜像下载加速站</h1>
-          <p className="hero-sub">搜索软件，自动匹配系统与芯片，从多个下载源里挑一条能用的线路。</p>
+          <p className="hero-sub">
+            搜软件，自动匹配你的系统与芯片。
+            <span className="hero-sub-more">从多个下载源里挑一条能用的线路。</span>
+          </p>
         </section>
 
         <div className="search-wrap search-hero">
@@ -1093,9 +1094,6 @@ export default function HomePage() {
             : ''}
       </div>
 
-      {/* 同步异常属于目录健康度信息，放在目录区之前提示，不抢占首屏标题与搜索的注意力 */}
-      <SyncAlertBar />
-
       <div className="home-catalog-heading">
         <div className="home-catalog-heading-main">
           <div>
@@ -1120,118 +1118,37 @@ export default function HomePage() {
         <HomeCategorySidebar groups={sidebarGroups} category={category} onSelect={setCategory} />
 
         <div className="home-main" aria-busy={loading}>
-          {/* 结果条：计数 + 本机平台筛选 + 排序 */}
+          {/* 结果条：左边是当前筛选，右边只留两个入口 */}
           {!loading && !error && (
-            <div className="results-bar">
-              <div className="results-count">
-                <span>
-                  <b>{visibleItems.length}</b> 款软件
-                </span>
-                {onlyMyPlatform && currentPlatformKnown && items.length !== visibleItems.length && (
-                  <span className="filtered-note">
-                    已隐藏 {items.length - visibleItems.length} 个不支持 {PLATFORM_LABELS_FULL[currentPlatform]}{currentArchitectureKnown ? ` · ${architectureLabel(currentArchitecture, currentPlatform)}` : ''} 的软件
-                  </span>
-                )}
-                {onlyVerified && (
-                  <span className="results-tag results-tag-verified">仅显示已提供 SHA256</span>
-                )}
-                {activeCategory && activeCategory.key && (
-                  <span className="results-tag">{activeCategory.label}</span>
-                )}
-                {debouncedQuery && (
-                  <span className="results-tag">关键词: {debouncedQuery}</span>
-                )}
-                {(debouncedQuery || category || onlyMyPlatform || onlyVerified) && (
-                  <button type="button" className="results-clear" onClick={resetFilters} title="清除搜索与全部筛选条件">
-                    清除筛选
-                    <span aria-hidden="true"> ×</span>
-                  </button>
-                )}
-              </div>
-              <div className="results-controls">
-                {visibleItems.length > 0 && (
-                  <button
-                    type="button"
-                    className={`batch-toggle${selectMode ? ' active' : ''}`}
-                    aria-pressed={selectMode}
-                    onClick={handleToggleSelectMode}
-                    title="勾选多个软件，按顺序逐个发起下载"
-                  >
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M12 3v12" />
-                      <path d="m7 10 5 5 5-5" />
-                      <path d="M4 19h16" />
-                    </svg>
-                    {selectMode ? '退出批量选择' : '批量下载'}
-                  </button>
-                )}
-                <button
-                  type="button"
-                  className={`platform-filter-toggle${onlyMyPlatform && currentPlatformKnown ? ' active' : ''}`}
-                  aria-pressed={onlyMyPlatform && currentPlatformKnown}
-                  onClick={() => {
-                    // 系统未知时不再静默禁用：直接展开设备设置，给用户一条明确的处理路径
-                    if (!currentPlatformKnown) {
-                      setDevicePanelOpen(true);
-                      return;
-                    }
-                    setOnlyMyPlatform((v) => !v);
-                  }}
-                  title={!currentPlatformKnown
-                    ? '系统尚未识别，点击展开设备适配设置并选择操作系统'
-                    : currentArchitectureKnown
-                      ? '按系统筛选全部目录；芯片仅对已维护官方架构的条目生效'
-                      : '当前芯片未识别，此筛选仅按操作系统过滤'}
-                >
-                  {currentPlatformKnown
-                    ? <PlatformIcon platform={currentPlatform} size={13} />
-                    : <CategoryIcon category="system" size={13} />}
-                  {!currentPlatformKnown
-                    ? platformSource === 'unsupported' ? '检测到移动设备（请选择桌面系统）' : '请先确认操作系统'
-                    : currentArchitectureKnown
-                      ? `只看本机 · ${PLATFORM_LABELS_FULL[currentPlatform]} ${currentArchitecture}`
-                    : `只看 ${PLATFORM_LABELS_FULL[currentPlatform]} 可用项`}
-                </button>
-                <button
-                  type="button"
-                  className={`platform-filter-more${devicePanelOpen ? ' open' : ''}`}
-                  aria-expanded={devicePanelOpen}
-                  aria-controls="home-device-panel"
-                  onClick={() => setDevicePanelOpen((open) => !open)}
-                  title="修改系统与芯片：影响「只看本机」筛选与安装包推荐"
-                >
-                  <span aria-hidden="true">⌄</span>
-                  <span className="sr-only">修改设备适配</span>
-                </button>
-                <button
-                  type="button"
-                  className={`verification-filter-toggle${onlyVerified ? ' active' : ''}`}
-                  aria-pressed={onlyVerified}
-                  onClick={() => setOnlyVerified((v) => !v)}
-                  title="只显示目录中有官方 SHA-256 校验和的软件"
-                >
-                  <CategoryIcon category="security" size={13} />
-                  {'只看已校验'}
-                </button>
-                {items.length > 1 && (
-                  <div className="sort-control">
-                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M8 4v16M8 20l-3-3M8 20l3-3M16 20V4M16 4l-3 3M16 4l3 3" />
-                    </svg>
-                    <span className="sort-label">排序</span>
-                    <Select
-                      variant="inline"
-                      className="sort-picker"
-                      ariaLabel="结果排序方式"
-                      value={sortBy}
-                      options={SORT_OPTIONS.map((o) => ({ value: o.key, label: o.label }))}
-                      onChange={(value) => setSortBy(value as SortKey)}
-                      minPopupWidth={160}
-                    />
-                  </div>
-                )}
-              </div>
-            </div>
+            <ResultsToolbar
+              total={items.length}
+              visible={visibleItems.length}
+              device={{
+                platform: currentPlatform,
+                architecture: currentArchitectureKnown ? currentArchitecture : null,
+                known: currentPlatformKnown,
+                architectureKnown: currentArchitectureKnown,
+                source: platformSource,
+                panelOpen: devicePanelOpen,
+              }}
+              filters={{ onlyMyPlatform, onlyVerified, selectMode, sortBy }}
+              tags={
+                <>
+                  {activeCategory && activeCategory.key && (
+                    <span className="results-tag">{activeCategory.label}</span>
+                  )}
+                  {debouncedQuery && <span className="results-tag">关键词: {debouncedQuery}</span>}
+                </>
+              }
+              onReset={
+                debouncedQuery || category || onlyMyPlatform || onlyVerified ? resetFilters : undefined
+              }
+              onTogglePlatform={() => setOnlyMyPlatform((v) => !v)}
+              onToggleDevicePanel={() => setDevicePanelOpen((open) => !open)}
+              onToggleVerified={() => setOnlyVerified((v) => !v)}
+              onToggleSelectMode={handleToggleSelectMode}
+              onSortChange={setSortBy}
+            />
           )}
 
           {!loading && !error && devicePanelOpen && (
@@ -1268,7 +1185,7 @@ export default function HomePage() {
           }))}
           hint={
             onlyMyPlatform && currentPlatformKnown && items.length > 0
-              ? `已过滤掉不支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitectureKnown ? ` · ${currentArchitecture}` : ''} 的软件，可关闭筛选查看全部。`
+              ? `已过滤掉不支持 ${deviceFullLabel(currentPlatform, currentArchitectureKnown ? currentArchitecture : null)} 的软件，可关闭筛选查看全部。`
               : undefined
           }
           onReset={
@@ -1312,6 +1229,9 @@ export default function HomePage() {
           )}
         </div>
       </div>
+
+      {/* 同步异常放到目录之后：首屏应当先是软件，运维侧的异常紧邻下方状态区即可看到 */}
+      <SyncAlertBar />
 
       {/* 次级信息区放在目录之后，避免状态明细与个人记录挤占首屏下载空间 */}
       <div className="home-status-wrap reveal" ref={statusSectionRef}>

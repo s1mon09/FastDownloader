@@ -7,7 +7,8 @@ import { categoryTheme, formatFileSize, formatReleaseDate } from '../utils';
 import { highlight } from '../search';
 import { isFavorite, toggleFavorite } from '../favorites';
 import { getDownloadedVersion, hasNewerVersion } from '../downloads';
-import { getSupportedPlatforms, PLATFORM_LABELS_FULL } from '../platform';
+import { getSupportedPlatforms } from '../platform';
+import { deviceFullLabel } from '../deviceLabel';
 import { architectureLabel, recommendPackageArchitecture, supportsDeviceArchitecture } from '../architecture';
 import type { DeviceArchitecture } from '../architecture';
 import { prefetchSoftwareById } from '../api';
@@ -284,7 +285,7 @@ function SoftwareCardInner({
             </span>
           )}
           {!supportsCurrent && currentPlatform && (
-            <span className="card-unsupported-badge" title={`目录暂未标注该软件支持 ${PLATFORM_LABELS_FULL[currentPlatform]}${currentArchitecture ? ` · ${currentArchitecture}` : ''}，请核对官方下载要求`}>
+            <span className="card-unsupported-badge" title={`目录暂未标注该软件支持 ${deviceFullLabel(currentPlatform, currentArchitecture)}，请核对官方下载要求`}>
               暂无本机版本
             </span>
           )}
@@ -298,13 +299,14 @@ function SoftwareCardInner({
               暂不可用
             </span>
           )}
-          {/* 已提供校验和是常态，不再占用一个标签位；只把「未验证」这一需要用户注意的状态显性化 */}
-          {!isWebTool && !hasChecksum && (
+          {/* 目录里 93% 的条目没有官方校验和，逐个标「未验证」等于给所有卡片加同一句噪音，
+              还会让人误以为站点不可信。只标稀有的正向状态：有 SHA-256 才显示「已校验」。 */}
+          {!isWebTool && hasChecksum && (
             <span
-              className="card-verification-badge unverified"
-              title="官方暂未提供 SHA-256，下载后请到官网核对签名"
+              className="card-verification-badge verified"
+              title="官方提供了 SHA-256，下载后可在「文件校验」里核对"
             >
-              未验证
+              已校验
             </span>
           )}
           {/* 体积是选包时的实用信息，但不足以独占一行：并入标签行右侧，
