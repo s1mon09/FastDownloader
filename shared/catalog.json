@@ -877,7 +877,8 @@
     },
     "checksums": {
       "windows": "e17b7bead097bf372a5c75df17815b0a2f30b777a019d25eff7706b21421f7fa",
-      "linux": "b048069aaa3a99b84f5b957b162cc181a32a4330cbc35402766363c5be76ae48"
+      "linux": "b048069aaa3a99b84f5b957b162cc181a32a4330cbc35402766363c5be76ae48",
+      "macos": "7a8aa93fa45d1721908477abf4732a32637d420ffcb66ada9fb6456440b0d9e1"
     }
   },
   {

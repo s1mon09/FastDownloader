@@ -826,10 +826,17 @@ async function main() {
   }
 
   const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
+  // 已有 sha256 但缺平台哈希的条目同样要挖：只给 Windows 填过、macOS/Linux
+  // 仍空着的情况很常见，用 sha256 是否存在当开关会永远补不上。
+  const needsHash = (entry) => {
+    const platforms = entry.platforms ?? [];
+    if (platforms.length === 0) return !entry.sha256;
+    return platforms.some((platform) => !entry.checksums?.[platform]);
+  };
   let rows = catalog.filter((entry) => {
     if (entry.webTool || entry.unavailable) return false;
     if (ONLY.size > 0) return ONLY.has(entry.id);
-    return INCLUDE_HAS || !entry.sha256;
+    return INCLUDE_HAS || needsHash(entry);
   });
   if (LIMIT > 0) rows = rows.slice(0, LIMIT);
 
