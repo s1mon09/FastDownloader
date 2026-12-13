@@ -999,7 +999,7 @@
     "originalUrl": "https://update.code.visualstudio.com/1.148.0/win32-x64-user/stable",
     "mirrorUrl": "/download/vscode-1.127.0",
     "size": 95000000,
-    "sha256": "",
+    "sha256": "1161ab3a843639b8551f28cd0b2c054dbb8da76efcb19dc313f01aa6485fc105",
     "platforms": [
       "windows",
       "macos",
@@ -1038,7 +1038,12 @@
       "macos": "https://update.code.visualstudio.com/{version}/darwin/stable",
       "linux": "https://update.code.visualstudio.com/{version}/linux-x64/stable"
     },
-    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z",
+    "checksums": {
+      "windows": "1161ab3a843639b8551f28cd0b2c054dbb8da76efcb19dc313f01aa6485fc105",
+      "macos": "ab9e4fff1b9c211697b417c034197f929c1ea05395919dbf06e76b9730a20669",
+      "linux": "eec9b2fef7f202ea964c29f4ad27a0925f5980e4b9932207a6555cd875661105"
+    }
   },
   {
     "id": "jetbrains-toolbox-3.6.1",
@@ -1124,7 +1129,7 @@
     "originalUrl": "https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe",
     "mirrorUrl": "/download/docker-desktop-4.67.0",
     "size": 623969712,
-    "sha256": "",
+    "sha256": "2316010b90643b9b762b57bb3b1711994a1b508478513d24cb63d6b24a9e2862",
     "platforms": [
       "windows",
       "macos",
@@ -1147,6 +1152,11 @@
     "historicalVersions": false,
     "versionSync": {
       "type": "static"
+    },
+    "checksums": {
+      "windows": "2316010b90643b9b762b57bb3b1711994a1b508478513d24cb63d6b24a9e2862",
+      "macos": "8d1ae815ade25846b8d886bd5925b1552543cb74866a54062c29dee0588e8a65",
+      "linux": "adefd45681a224a57734e818476b9b2e45a4c00ad74afbe232831e3acdab46af"
     }
   },
   {
@@ -1520,7 +1530,7 @@
     "originalUrl": "https://github.com/denoland/deno/releases/download/v2.9.8/deno-x86_64-pc-windows-msvc.zip",
     "mirrorUrl": "/download/deno-1.39.0",
     "size": 42917472,
-    "sha256": "",
+    "sha256": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf",
     "platforms": [
       "windows",
       "macos",
@@ -1550,7 +1560,8 @@
     "releaseDate": "2026-10-21T15:04:56.000Z",
     "checksums": {
       "macos": "4b2f5edd2639b7470f034238b321d7002d8dfb4726d8558f52c17afac370eb2c",
-      "linux": "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609"
+      "linux": "e890975bc2549807bbcc0b584ffafda72cc7c93349dd99c80483dd784f6c4609",
+      "windows": "cba84b26e0df5ae7f74fc66b86a95b866872a86292ebd84fa1e959927edd93bf"
     }
   },
   {
@@ -3366,7 +3377,7 @@
     "originalUrl": "https://download.mozilla.org/?product=thunderbird-161.0&os=win64&lang=en-US",
     "mirrorUrl": "/download/thunderbird",
     "size": 60000000,
-    "sha256": "",
+    "sha256": "36cafeefec4657c2df37dac4d12a3abf80ffdc47345912369f6019a31bba8e70",
     "platforms": [
       "windows",
       "macos",
@@ -3391,7 +3402,12 @@
       "macos": "https://download.mozilla.org/?product=thunderbird-{version}&os=osx&lang=en-US",
       "linux": "https://download.mozilla.org/?product=thunderbird-{version}&os=linux64&lang=en-US"
     },
-    "lastSyncedAt": "2026-11-29T09:52:42.542Z"
+    "lastSyncedAt": "2026-11-29T09:52:42.542Z",
+    "checksums": {
+      "windows": "36cafeefec4657c2df37dac4d12a3abf80ffdc47345912369f6019a31bba8e70",
+      "macos": "bbeb4b6682efcc8164c1f5d6795e9793839e106bdfd0a8d13ab4e8d8af9f98f4",
+      "linux": "dabba4ad768d14d3d840947ed966377a0978e3c16546fe429ac371ca2ae5c055"
+    }
   },
   {
     "id": "vlc",
@@ -3913,7 +3929,7 @@
     "originalUrl": "https://the.earth.li/~sgtatham/putty/latest/w64/putty-64bit-0.85-installer.msi",
     "mirrorUrl": "/download/putty",
     "size": 4000000,
-    "sha256": "",
+    "sha256": "2213ebacf962b709411d654a40087508a694756bc4e41c5a1c24ad86596b2511",
     "platforms": [
       "windows"
     ],
@@ -3926,6 +3942,9 @@
       "type": "text",
       "url": "https://the.earth.li/~sgtatham/putty/latest/",
       "regex": "putty-([\\d.]+)\\.tar\\.gz"
+    },
+    "checksums": {
+      "windows": "2213ebacf962b709411d654a40087508a694756bc4e41c5a1c24ad86596b2511"
     }
   },
   {
@@ -4223,7 +4242,7 @@
     "originalUrl": "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip",
     "mirrorUrl": "/download/ffmpeg",
     "size": 130000000,
-    "sha256": "",
+    "sha256": "d990a47dffc4e4ecbb091e5ab0f52e3e67c222b8132c34dccfc2467130714836",
     "platforms": [
       "windows",
       "linux"
@@ -4236,6 +4255,10 @@
     },
     "versionSync": {
       "type": "static"
+    },
+    "checksums": {
+      "windows": "d990a47dffc4e4ecbb091e5ab0f52e3e67c222b8132c34dccfc2467130714836",
+      "linux": "14aaf1af7309e7bd7bef6147c626941d981077507f9e3b2fc92a79ba83ffe8d2"
     }
   },
   {
@@ -5110,7 +5133,7 @@
     "originalUrl": "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize/v5.8.3/kustomize_v5.8.3_windows_amd64.zip",
     "mirrorUrl": "/download/kustomize-5.8.3",
     "size": 6500000,
-    "sha256": "",
+    "sha256": "763c4040ff01435bfce39661072452ebdf1cf2808bb91f5708ab4420834fbd42",
     "platforms": [
       "windows",
       "macos",
@@ -5142,6 +5165,11 @@
         "macos": "^kustomize_v[\\d.]+_darwin_amd64\\.tar\\.gz$",
         "linux": "^kustomize_v[\\d.]+_linux_amd64\\.tar\\.gz$"
       }
+    },
+    "checksums": {
+      "windows": "763c4040ff01435bfce39661072452ebdf1cf2808bb91f5708ab4420834fbd42",
+      "macos": "d08fb85846c3d977f0e2a66e7ff45f1b5264c294685e5e726e1a8bdfe0da8dee",
+      "linux": "cb9e31198d3f63b44848bd0afc4c8efc56e6cfef9c93a4a39a211940e6decd61"
     }
   },
   {
@@ -6502,7 +6530,7 @@
     "originalUrl": "https://github.com/FreeCAD/FreeCAD/releases/download/1.1.4/FreeCAD_1.1.4-Windows-x86_64-py311-installer.exe",
     "mirrorUrl": "/download/freecad",
     "size": 519314976,
-    "sha256": "",
+    "sha256": "845f7101d33faf257a82a0cadc5f4f3804441f46ee493eb32b92fcf9c7147a24",
     "platforms": [
       "windows",
       "macos",
@@ -6526,7 +6554,8 @@
     },
     "checksums": {
       "macos": "e173d0dcf47a5166b59cbb33adccf54cd751eb9ceaa2c86486230d0d079648c1",
-      "linux": "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434"
+      "linux": "f6dc6ba676e5ac96a565ebc8d657232f94c6158e85b4352141bd1a46f6b43434",
+      "windows": "845f7101d33faf257a82a0cadc5f4f3804441f46ee493eb32b92fcf9c7147a24"
     }
   },
   {
@@ -6764,7 +6793,7 @@
     "originalUrl": "https://github.com/windirstat/windirstat/releases/download/release/v2.9.3/WinDirStat-x64.msi",
     "mirrorUrl": "/download/windirstat-2.9.3",
     "size": 2486272,
-    "sha256": "",
+    "sha256": "96c4c4beb63c7c5ad6b1a206f96560d7a9a2b6063f3cd175a82f392977a9af5d",
     "platforms": [
       "windows"
     ],
@@ -6781,7 +6810,10 @@
       },
       "releaseTagExtract": "v([\\d.]+)$"
     },
-    "historicalVersions": false
+    "historicalVersions": false,
+    "checksums": {
+      "windows": "96c4c4beb63c7c5ad6b1a206f96560d7a9a2b6063f3cd175a82f392977a9af5d"
+    }
   },
   {
     "id": "logseq-2.0.2",
@@ -7144,7 +7176,7 @@
     "originalUrl": "https://github.com/GopeedLab/gopeed/releases/download/v2.0.0/Gopeed-v2.0.0-windows-amd64.exe",
     "mirrorUrl": "/download/gopeed-2.0.0",
     "size": 39683597,
-    "sha256": "",
+    "sha256": "afd8283bf34c9532f5033a29b5838d80652dfdbd8a932b4111404c18e36b9307",
     "platforms": [
       "windows",
       "macos",
@@ -7165,6 +7197,11 @@
         "macos": "^Gopeed-v[\\d.]+-macos-arm64\\.dmg$",
         "linux": "^Gopeed-v[\\d.]+-linux-amd64\\.AppImage$"
       }
+    },
+    "checksums": {
+      "windows": "afd8283bf34c9532f5033a29b5838d80652dfdbd8a932b4111404c18e36b9307",
+      "macos": "f82fc70fbbe7c36079d4a43a5f0a2f17345e5f3a55a4a2a7c6ac5964551c2ffd",
+      "linux": "bd36351e9733c5d5ea238cd470265d402a1692c5848e05be2917a3280ead4670"
     }
   },
   {
@@ -7176,7 +7213,7 @@
     "originalUrl": "https://github.com/rizonesoft/Notepad3/releases/download/RELEASE_7.26.602.1/Notepad3_7.26.602.1_x64_Setup.exe",
     "mirrorUrl": "/download/notepad3-7.26.602.1",
     "size": 4882616,
-    "sha256": "",
+    "sha256": "9cf68b38bcc1aa679050b9069174ab222383ba004c37bdd47056cafc71626be9",
     "platforms": [
       "windows"
     ],
@@ -7192,6 +7229,9 @@
         "windows": "^Notepad3_[\\d.]+_x64_Setup\\.exe$"
       },
       "releaseTagExtract": "_([\\d.]+)$"
+    },
+    "checksums": {
+      "windows": "9cf68b38bcc1aa679050b9069174ab222383ba004c37bdd47056cafc71626be9"
     }
   },
   {

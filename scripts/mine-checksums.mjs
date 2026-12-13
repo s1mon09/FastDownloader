@@ -195,9 +195,37 @@ async function githubReleaseDigests(repo, tag) {
   return release;
 }
 
+/** 通用 GitHub API 读取（带节流与配额熔断），失败返回 null */
+async function githubApiJson(url) {
+  if (NO_API || apiState.blocked) return null;
+  const headers = { accept: 'application/vnd.github+json', 'user-agent': UA };
+  if (GITHUB_TOKEN) headers.authorization = `Bearer ${GITHUB_TOKEN}`;
+  try {
+    await apiThrottle();
+    apiState.calls++;
+    const resp = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+    if (resp.status === 403 || resp.status === 429) {
+      const remaining = Number(resp.headers.get('x-ratelimit-remaining') ?? 0);
+      if (remaining <= 0) {
+        apiState.blocked = true;
+        apiState.resetAt = Number(resp.headers.get('x-ratelimit-reset') ?? 0) * 1000;
+      }
+      return null;
+    }
+    return resp.ok ? await resp.json() : null;
+  } catch {
+    return null;
+  }
+}
+
 /** 策略 2a：按资产名取 GitHub 计算的 digest（命中即最可信） */
-async function fromGithubDigest(target, repo, tags) {
+async function fromGithubDigest(target, repo, tags, pageDigests) {
   if (!repo) return null;
+  // 资产页直接标了 sha256:<hash>，先用它，省一次 API 配额
+  const fromPage =
+    pageDigests?.get(target.filename) ??
+    [...(pageDigests ?? [])].find(([name]) => name.toLowerCase() === target.filename.toLowerCase())?.[1];
+  if (fromPage) return { hash: fromPage, source: 'GitHub 资产摘要' };
   for (const tag of tags) {
     const release = await githubReleaseDigests(repo, tag);
     if (!release) continue;
@@ -251,7 +279,13 @@ async function fromGithubApiFile(target, repo, tags) {
   return null;
 }
 
-/** GitHub Release 资产列表（expanded_assets 页面，不耗 API 配额） */
+/**
+ * GitHub Release 资产列表（expanded_assets 页面，不耗 API 配额）。
+ *
+ * 页面里每个资产旁边都标了 GitHub 计算的摘要（`sha256:<hash>`），老 Release
+ * 也可能有；直接拿它当哈希，比再调 API 或解析校验和文件都稳。资产名从
+ * `aria-label="Copy to clipboard digest for <name>"` 取，避免和相邻行串台。
+ */
 async function releaseAssets(repo, version, tagHint) {
   const tags = [...new Set([tagHint, `v${version}`, version].filter(Boolean))];
   for (const tag of tags) {
@@ -272,7 +306,18 @@ async function releaseAssets(repo, version, tagHint) {
           url: `https://github.com${match[1]}`,
         });
       }
-      if (assets.length > 0) return { tag, assets };
+      const digests = new Map();
+      const digestRe = /aria-label="Copy to clipboard digest for ([^"]+)"[^>]*?value="sha256:([a-f0-9]{64})"/g;
+      for (const match of html.matchAll(digestRe)) {
+        const name = match[1]
+          .replace(/&amp;/g, '&')
+          .replace(/&quot;/g, '"')
+          .replace(/&#39;/g, "'")
+          .replace(/&lt;/g, '<')
+          .replace(/&gt;/g, '>');
+        if (!digests.has(name)) digests.set(name, match[2]);
+      }
+      if (assets.length > 0) return { tag, assets, digests };
     } catch {
       // 尝试下一个 tag 形式
     }
@@ -352,7 +397,7 @@ async function fromVendor(target) {
     const file = release.files.find((f) => f?.filename === target.filename);
     return typeof file?.sha256 === 'string' ? { hash: file.sha256, source: 'go.dev JSON' } : null;
   }
-  if (host.endsWith('mozilla.net') || host.endsWith('mozilla.org')) {
+  if ((host.endsWith('mozilla.net') || host.endsWith('mozilla.org')) && host !== 'download.mozilla.org') {
     // Mozilla 每个版本目录下有 SHA256SUMS（相对路径 + 哈希），按文件名匹配
     const product = /\/pub\/(firefox|thunderbird)\//.exec(target.url)?.[1];
     if (!product) return null;
@@ -390,6 +435,50 @@ async function fromVendor(target) {
     );
     const hash = pickChecksum(map, target.filename);
     return hash ? { hash, source: 'nodejs.org 清单' } : null;
+  }
+  if (host === 'download.mozilla.org') {
+    // 文件名由 mozillaDownloadName 还原，这里只负责按 en-US 过滤后匹配
+    const product = /[?&]product=(thunderbird|firefox)-/.exec(target.url)?.[1];
+    const version = String(target.version);
+    if (!product) return null;
+    const text = await fetchText(
+      `https://archive.mozilla.org/pub/${product}/releases/${version}/SHA256SUMS`,
+      20000,
+      2,
+    );
+    // 同一文件名在几十种语言目录下重复出现，必须只取 en-US，否则会拿到别的语言包哈希
+    const enUs = text.split(/\r?\n/).filter((line) => line.includes('/en-US/'));
+    const hash = pickChecksum(parseChecksumManifest(enUs.join('\n')), target.filename);
+    return hash ? { hash, source: `mozilla.org ${product} SHA256SUMS` } : null;
+  }
+  if (host === 'the.earth.li' && target.url.includes('/putty/')) {
+    const map = parseChecksumManifest(
+      await fetchText(`https://the.earth.li/~sgtatham/putty/${target.version}/sha256sums`, 12000, 2),
+    );
+    const hash = pickChecksum(map, target.filename);
+    return hash ? { hash, source: 'putty sha256sums' } : null;
+  }
+  if (host === 'update.code.visualstudio.com') {
+    // VS Code 的更新接口按 commit 取，返回体里直接给了 sha256hash
+    const segments = new URL(target.url).pathname.split('/').filter(Boolean);
+    const [version, platform] = segments;
+    if (!version || !platform) return null;
+    const latestUrl = `https://update.code.visualstudio.com/api/update/${platform}/stable/latest`;
+    const latest = JSON.parse(await fetchText(latestUrl, 12000, 1));
+    let info = latest?.productVersion === version ? latest : null;
+    if (!info) {
+      // 目录版本落后于线上时，先按 tag 找 commit，再查该 commit 的元数据
+      const ref = await githubApiJson(
+        `https://api.github.com/repos/microsoft/vscode/git/ref/tags/${encodeURIComponent(version)}`,
+      );
+      const commit = ref?.object?.sha;
+      if (!commit) return null;
+      info = JSON.parse(
+        await fetchText(`https://update.code.visualstudio.com/api/update/${platform}/stable/${commit}`, 12000, 1),
+      );
+    }
+    const hash = typeof info?.sha256hash === 'string' ? info.sha256hash.toLowerCase() : null;
+    return hash && /^[a-f0-9]{64}$/.test(hash) ? { hash, source: 'VS Code 更新接口' } : null;
   }
   return null;
 }
@@ -535,11 +624,38 @@ function repoFromUrl(url) {
   return match ? match[1] : null;
 }
 
-/** 从 GitHub 资产直链反推 release tag（比拿版本号猜 vX / X 可靠） */
+/**
+ * 从 GitHub 资产直链反推 release tag（比拿版本号猜 vX / X 可靠）。
+ *
+ * 部分仓库用带斜杠的 tag（kustomize/v5.8.3），所以取「download/ 之后、资产名
+ * 之前」的整段，而不是第一个路径段。
+ */
 function tagFromUrl(url, repo) {
   const escaped = repo.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = new RegExp(`^https://github\\.com/${escaped}/releases/download/([^/]+)/`, 'i').exec(url);
+  const match = new RegExp(`^https://github\\.com/${escaped}/releases/download/(.+)/[^/]+$`, 'i').exec(url);
   return match ? decodeURIComponent(match[1]) : null;
+}
+
+/**
+ * Mozilla 的下载链接是 `?product=&os=&lang=` 查询串，路径里没有文件名。
+ * 它的安装包命名是固定的，按 os 还原出文件名，供清单匹配与日志使用。
+ */
+function mozillaDownloadName(url, version) {
+  const product = /[?&]product=(thunderbird|firefox)-/.exec(url)?.[1];
+  const os = /[?&]os=([\w-]+)/.exec(url)?.[1];
+  if (!product || !os) return '';
+  const v = String(version);
+  if (product === 'thunderbird') {
+    if (os === 'win64' || os === 'win32') return `Thunderbird Setup ${v}.exe`;
+    if (os === 'osx') return `Thunderbird ${v}.dmg`;
+    if (os === 'linux64') return `thunderbird-${v}.tar.xz`;
+  }
+  if (product === 'firefox') {
+    if (os === 'win64' || os === 'win32') return `Firefox Setup ${v}.exe`;
+    if (os === 'osx') return `Firefox ${v}.dmg`;
+    if (os === 'linux64') return `firefox-${v}.tar.xz`;
+  }
+  return '';
 }
 
 function platformTargets(entry) {
@@ -552,7 +668,12 @@ function platformTargets(entry) {
     .filter((p) => PLATFORMS.includes(p) && typeof urls[p] === 'string' && urls[p])
     .map((platform) => {
       const url = resolveUrl(urls[platform], entry.version);
-      return { platform, url, filename: baseName(url), version: entry.version };
+      return {
+        platform,
+        url,
+        filename: baseName(url) || mozillaDownloadName(url, entry.version),
+        version: entry.version,
+      };
     });
 }
 
@@ -583,7 +704,7 @@ async function mineEntry(entry) {
     let hit = null;
     const strategies = [
       () => fromExplicit(entry, target),
-      () => fromGithubDigest(target, repo, tags),
+      () => fromGithubDigest(target, repo, tags, release?.digests),
       () => fromGithubApiFile(target, repo, tags),
       () => fromGithub(entry, target, release),
       () => fromVendor(target),

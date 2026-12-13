@@ -619,6 +619,13 @@ if (JSON_OUT) {
 } else {
   console.log(`[catalog-check] 目录 ${catalog.length} 条：自动同步 ${syncedEntries} 条，static ${staticEntries.length} 条，在线工具 ${webToolEntries.length} 条`);
   console.log(`[catalog-check] 下载链接 ${allLinkResults.length} 个：ok ${ok.length}，unknown ${unknown.length}，broken ${broken.length}`);
+  const hashEntries = catalog.filter((e) => Object.keys(e.checksums ?? {}).length > 0);
+  const fullHash = hashEntries.filter((e) => (e.platforms ?? []).every((p) => e.checksums?.[p])).length;
+  const hashCount = hashEntries.reduce((sum, e) => sum + Object.keys(e.checksums).length, 0);
+  const downloadable = catalog.length - webToolEntries.length;
+  console.log(
+    `[catalog-check] SHA-256 覆盖 ${hashEntries.length}/${downloadable} 个可下载条目（三平台齐全 ${fullHash}），共 ${hashCount} 个平台校验和`,
+  );
   if (resolverResults.length > 0) {
     console.log(`[catalog-check] 运行时解析条目 ${resolverResults.length} 个：${resolverResults.map((r) => `${r.id}=${r.verdict}`).join(', ')}`);
   }
