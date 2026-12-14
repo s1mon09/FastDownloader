@@ -49,6 +49,7 @@ import { SYNC_STORE_OBJECT_ID } from './syncStore';
 import { isGitHubLimited, noteGitHubResponse } from './githubLimit';
 import {
   isChecksumAssetName,
+  normalizeChecksumText,
   parseChecksumManifest,
   pickChecksum,
 } from './checksumManifest';
@@ -853,7 +854,7 @@ export async function fetchChecksumsFromText(
 ): Promise<Partial<Record<'windows' | 'macos' | 'linux', string>>> {
   const url = replaceVars(urlTemplate, version);
   const resp = await fetchWithTimeout(url, env, 8000);
-  const lines = (await resp.text()).split(/\r?\n/);
+  const lines = normalizeChecksumText(await resp.text()).split(/\r?\n/);
   const result: Partial<Record<'windows' | 'macos' | 'linux', string>> = {};
   for (const plat of ['windows', 'macos', 'linux'] as const) {
     const pattern = fileMatch[plat];

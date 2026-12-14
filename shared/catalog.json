@@ -1454,7 +1454,7 @@
     "name": "Miniconda",
     "description": "Miniconda Python 环境管理工具（Conda 精简版），用于创建和管理独立的 Python 虚拟环境。",
     "category": "runtime",
-    "version": "26.9.4-1",
+    "version": "26.9.4",
     "originalUrl": "https://repo.anaconda.com/miniconda/Miniconda3-py310_26.9.4-1-Windows-x86_64.exe",
     "mirrorUrl": "/download/miniconda-23.1.0",
     "size": 154875984,
@@ -1468,7 +1468,7 @@
     "homepage": "https://docs.conda.io/en/latest/miniconda.html",
     "platformUrls": {
       "windows": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Windows-x86_64.exe",
-      "macos": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-MacOSX-x86_64.pkg",
+      "macos": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-MacOSX-arm64.pkg",
       "linux": "https://repo.anaconda.com/miniconda/Miniconda3-py310_{version}-1-Linux-x86_64.sh"
     },
     "versionSync": {
@@ -2282,7 +2282,7 @@
     "vendor": "Microsoft Corporation",
     "homepage": "https://github.com/PowerShell/PowerShell",
     "platformUrls": {
-      "windows": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/PowerShell-{version}-win-x64.msi",
+      "windows": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/PowerShell-{version}-win-x64.zip",
       "macos": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/powershell-{version}-osx-x64.pkg",
       "linux": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/powershell-{version}-linux-x64.tar.gz"
     },
@@ -2290,15 +2290,24 @@
       "type": "github-releases",
       "repo": "PowerShell/PowerShell",
       "assetMatch": {
-        "windows": "^PowerShell-[0-9.]+-win-x64.msi$",
+        "windows": "^PowerShell-[0-9.]+-win-x64\\.zip$",
         "macos": "^powershell-[0-9.]+-osx-x64.pkg$",
         "linux": "^powershell-[0-9.]+-linux-x64.tar.gz$"
+      },
+      "checksum": {
+        "url": "https://github.com/PowerShell/PowerShell/releases/download/v{version}/hashes.sha256",
+        "fileMatch": {
+          "windows": "PowerShell-{version}-win-x64\\.zip$",
+          "macos": "powershell-{version}-osx-x64\\.pkg$",
+          "linux": "powershell-{version}-linux-x64\\.tar\\.gz$"
+        }
       }
     },
     "releaseDate": "2026-11-10T19:56:18.000Z",
     "checksums": {
       "macos": "550a8afe52c4d6782bc60b1c26d248a851ef263594758f873bbb92baa48516df",
-      "linux": "c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb"
+      "linux": "c89d9c682d2c403dfe726f3df948e359675235a5bd6fab535776de69729ca0cb",
+      "windows": "7c74e03b20a75b59715847439d046a6214b1863ee79b187872980f139bb4a05f"
     }
   },
   {
@@ -2384,8 +2393,8 @@
     "name": "Terraform",
     "description": "HashiCorp Terraform 基础设施即代码工具，用声明式配置管理云资源。",
     "category": "devops",
-    "version": "1.14.0",
-    "originalUrl": "https://github.com/hashicorp/terraform/releases/download/v1.14.0/terraform_1.14.0_windows_amd64.zip",
+    "version": "1.17.3",
+    "originalUrl": "https://releases.hashicorp.com/terraform/1.17.3/terraform_1.17.3_windows_amd64.zip",
     "mirrorUrl": "/download/terraform-1.14.0",
     "size": 32000000,
     "sha256": "6fb3806d0bb4682d8226997b24a1cfdfdc864113013342fcb22f681cdaaea4b2",
@@ -2397,17 +2406,15 @@
     "vendor": "HashiCorp",
     "homepage": "https://www.terraform.io/",
     "platformUrls": {
-      "windows": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_windows_amd64.zip",
-      "macos": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip",
-      "linux": "https://github.com/hashicorp/terraform/releases/download/v{version_no_v}/terraform_{version_no_v}_linux_amd64.zip"
+      "windows": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_windows_amd64.zip",
+      "macos": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_darwin_amd64.zip",
+      "linux": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_linux_amd64.zip"
     },
     "versionSync": {
-      "type": "github-releases",
-      "repo": "hashicorp/terraform",
-      "assetMatch": {
-        "windows": "^terraform_[\\d.]+_windows_amd64\\.zip$",
-        "macos": "^terraform_[\\d.]+_darwin_amd64\\.zip$",
-        "linux": "^terraform_[\\d.]+_linux_amd64\\.zip$"
+      "type": "json-api",
+      "url": "https://checkpoint-api.hashicorp.com/v1/check/terraform",
+      "jsonPath": {
+        "version": "current_version"
       },
       "checksum": {
         "url": "https://releases.hashicorp.com/terraform/{version_no_v}/terraform_{version_no_v}_SHA256SUMS",
@@ -2419,9 +2426,9 @@
       }
     },
     "checksums": {
-      "windows": "6fb3806d0bb4682d8226997b24a1cfdfdc864113013342fcb22f681cdaaea4b2",
-      "macos": "bcb92ac63ab038ed633fe99a86553a9f4595d078dd607ad0b0145d7e65d153d1",
-      "linux": "33ac217458ba8b44ce2813553083bc132c9a07e41a79c2e3627977682d283093"
+      "windows": "21755094fca331f6e29c07f8cb43fbf2827416ed35798eea32fcf6dade10b1b9",
+      "macos": "f5dc415ff9368b0856f3c97c90191bf4715f9f9cfcbd6e9c9926515cd1f9f2c4",
+      "linux": "c020da3e2b9e6ab1484119034bfe4233aa2b1669fc10e2455edded020ccd0510"
     }
   },
   {
@@ -2915,7 +2922,7 @@
     "vendor": "fatedier",
     "homepage": "https://github.com/fatedier/frp",
     "platformUrls": {
-      "windows": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.tar.gz",
+      "windows": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_windows_amd64.zip",
       "macos": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_darwin_amd64.tar.gz",
       "linux": "https://github.com/fatedier/frp/releases/download/v{version}/frp_{version}_linux_amd64.tar.gz"
     },
@@ -2923,15 +2930,15 @@
       "type": "github-releases",
       "repo": "fatedier/frp",
       "assetMatch": {
-        "windows": "^frp_[\\d.]+_windows_amd64\\.tar\\.gz$",
+        "windows": "^frp_[\\d.]+_windows_amd64\\.zip$",
         "macos": "^frp_[\\d.]+_darwin_amd64\\.tar\\.gz$",
         "linux": "^frp_[\\d.]+_linux_amd64\\.tar\\.gz$"
       }
     },
     "checksums": {
-      "windows": "9e5062e3e5cf07e67144a3a4acf175ef6a2486f3605dd6cf288bae34ab39819f",
       "macos": "1b1b4e2f1836e21e8733f1dddaacd4ed9ae67d7dbee39046b9d7b7eda6253637",
-      "linux": "84f27e39f11169f7adcef8e8b70c9329de17747b1f14dad9fb95eef5682ea716"
+      "linux": "84f27e39f11169f7adcef8e8b70c9329de17747b1f14dad9fb95eef5682ea716",
+      "windows": "9e5062e3e5cf07e67144a3a4acf175ef6a2486f3605dd6cf288bae34ab39819f"
     }
   },
   {
@@ -3028,7 +3035,7 @@
     "platformUrls": {
       "windows": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-Windows-x64-Installer.exe",
       "macos": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-macOS-Apple.dmg",
-      "linux": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-Ubuntu-24.04-x86_64.deb"
+      "linux": "https://github.com/obsproject/obs-studio/releases/download/{version}/OBS-Studio-{version}-Ubuntu-26.04-x86_64.deb"
     },
     "versionSync": {
       "type": "github-releases",
@@ -3036,13 +3043,14 @@
       "assetMatch": {
         "windows": "^OBS-Studio-[\\d.]+-Windows-x64-Installer\\.exe$",
         "macos": "^OBS-Studio-[\\d.]+-macOS-Apple\\.dmg$",
-        "linux": "^OBS-Studio-[\\d.]+-Ubuntu-24\\.04-x86_64\\.deb$"
+        "linux": "^OBS-Studio-[\\d.]+-Ubuntu-26\\.04-x86_64\\.deb$"
       }
     },
     "releaseDate": "2026-11-22T01:53:18.000Z",
     "checksums": {
       "windows": "700be33c01468c2a1e43820bbcc49ba914f570f0f82250022bb680fba43b2a67",
-      "macos": "92212873b6f84c54285203cac3f846590ac00dfad76b312cf266100ff5edf0c8"
+      "macos": "92212873b6f84c54285203cac3f846590ac00dfad76b312cf266100ff5edf0c8",
+      "linux": "5056f517efafcf720047fb3848e5c04398ddbd9caea548f5e2024ed32c97689a"
     }
   },
   {
@@ -3207,7 +3215,7 @@
     "originalUrl": "https://github.com/keepassxreboot/keepassxc/releases/download/2.8.0/KeePassXC-2.8.0-x64.msi",
     "mirrorUrl": "/download/keepassxc",
     "size": 69419008,
-    "sha256": "",
+    "sha256": "4f105af5ba780428718c8be5614cf95deceed5cb3b474a9bd624c5df81cec6e5",
     "platforms": [
       "windows",
       "macos",
@@ -3216,7 +3224,7 @@
     "vendor": "KeePassXC Team",
     "homepage": "https://keepassxc.org/",
     "platformUrls": {
-      "windows": "https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-Win64.msi",
+      "windows": "https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-x64.msi",
       "macos": "https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-x86_64.dmg",
       "linux": "https://github.com/keepassxreboot/keepassxc/releases/download/{version}/KeePassXC-{version}-x86_64.AppImage"
     },
@@ -3224,7 +3232,7 @@
       "type": "github-releases",
       "repo": "keepassxreboot/keepassxc",
       "assetMatch": {
-        "windows": "^KeePassXC-[\\d.]+-Win64\\.msi$",
+        "windows": "^KeePassXC-[\\d.]+-x64\\.msi$",
         "macos": "^KeePassXC-[\\d.]+-x86_64\\.dmg$",
         "linux": "^KeePassXC-[\\d.]+-x86_64\\.AppImage$"
       }
@@ -3232,7 +3240,8 @@
     "releaseDate": "2026-10-23T22:32:06.000Z",
     "checksums": {
       "macos": "002b805ede4d9755b554987b9c482fb8bab79ec01d18d1f70dbf3114e2f9469a",
-      "linux": "b52889fd627ae7a1c609b91b2526ccd5d847ec6707ac6eb634553186dee4f705"
+      "linux": "b52889fd627ae7a1c609b91b2526ccd5d847ec6707ac6eb634553186dee4f705",
+      "windows": "4f105af5ba780428718c8be5614cf95deceed5cb3b474a9bd624c5df81cec6e5"
     }
   },
   {
@@ -4542,8 +4551,8 @@
     "name": "LM Studio",
     "description": "在本地运行大语言模型的桌面应用，一键下载并管理开源模型。",
     "category": "ai",
-    "version": "1.2.3-7",
-    "originalUrl": "https://lmstudio.ai/download/bionic/latest/win32/x64",
+    "version": "1.2.6-2",
+    "originalUrl": "https://bionic-installers.lmstudio.ai/win32/x64/1.2.6-2/Bionic-1.2.6-2-x64.exe",
     "mirrorUrl": "/download/lm-studio",
     "size": 803448504,
     "sha256": "",
@@ -4555,12 +4564,14 @@
     "vendor": "LM Studio",
     "homepage": "https://lmstudio.ai/",
     "platformUrls": {
-      "windows": "https://installers.lmstudio.ai/win32/x64/{version}/LM-Studio-{version}-x64.exe",
-      "macos": "https://installers.lmstudio.ai/darwin/arm64/{version}/LM-Studio-{version}-arm64.dmg",
-      "linux": "https://installers.lmstudio.ai/linux/x64/{version}/LM-Studio-{version}-x64.AppImage"
+      "windows": "https://bionic-installers.lmstudio.ai/win32/x64/{version}/Bionic-{version}-x64.exe",
+      "macos": "https://bionic-installers.lmstudio.ai/darwin/arm64/{version}/Bionic-{version}-arm64.dmg",
+      "linux": "https://bionic-installers.lmstudio.ai/linux/x64/{version}/Bionic-{version}-x64.AppImage"
     },
     "versionSync": {
-      "type": "static"
+      "type": "redirect",
+      "url": "https://lmstudio.ai/download/bionic/latest/win32/x64",
+      "versionRegex": "x64/([0-9]+\\.[0-9]+\\.[0-9]+-[0-9]+)/"
     }
   },
   {
@@ -6859,12 +6870,11 @@
     "name": "Calibre",
     "description": "开源电子书管理工具，支持电子书格式转换、元数据整理、阅读与推送到 Kindle 等阅读器。",
     "category": "tool",
-    "version": "9.19.0",
-    "releaseDate": "2026-11-21",
-    "originalUrl": "https://github.com/kovidgoyal/calibre/releases/download/v9.19.0/calibre-64bit-9.19.0.msi",
+    "version": "9.20.0",
+    "originalUrl": "https://github.com/kovidgoyal/calibre/releases/download/v9.20.0/calibre-64bit-9.20.0.msi",
     "mirrorUrl": "/download/calibre-9.19.0",
     "size": 291713024,
-    "sha256": "",
+    "sha256": "bfc1e32611813f39241e297ad90c174cf80b27cda0003cbde904dbd19e20ca3b",
     "platforms": [
       "windows",
       "macos"
@@ -6872,8 +6882,8 @@
     "vendor": "Kovid Goyal",
     "homepage": "https://calibre-ebook.com/",
     "platformUrls": {
-      "windows": "https://github.com/kovidgoyal/calibre/releases/download/v9.19.0/calibre-64bit-9.19.0.msi",
-      "macos": "https://github.com/kovidgoyal/calibre/releases/download/v9.19.0/calibre-9.19.0.dmg"
+      "windows": "https://github.com/kovidgoyal/calibre/releases/download/v{version}/calibre-64bit-{version}.msi",
+      "macos": "https://github.com/kovidgoyal/calibre/releases/download/v{version}/calibre-{version}.dmg"
     },
     "versionSync": {
       "type": "github-releases",
@@ -6882,6 +6892,10 @@
         "windows": "^calibre-64bit-[\\d.]+\\.msi$",
         "macos": "^calibre-[\\d.]+\\.dmg$"
       }
+    },
+    "checksums": {
+      "windows": "bfc1e32611813f39241e297ad90c174cf80b27cda0003cbde904dbd19e20ca3b",
+      "macos": "f8537b8c34f9694eecead09343683ba6f0cebee029926d376ea18c510f998faf"
     }
   },
   {

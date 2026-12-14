@@ -58,6 +58,13 @@ describe('校验和清单解析', () => {
     const map = parseChecksumManifest(`${HASH_A}  ./dist/tool.zip\n`);
     expect(pickChecksum(map, 'tool.zip')).toBe(HASH_A);
   });
+
+  it('兼容 UTF-16LE 编码的清单（字符间夹 NUL）', () => {
+    const line = `${HASH_B} *PowerShell-7.7.0-win-x64.zip\r\n`;
+    const utf16 = [...line].map((ch) => `${ch}\u0000`).join('');
+    const map = parseChecksumManifest(utf16);
+    expect(pickChecksum(map, 'PowerShell-7.7.0-win-x64.zip')).toBe(HASH_B);
+  });
 });
 
 describe('校验和资产名识别', () => {

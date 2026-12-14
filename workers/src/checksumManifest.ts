@@ -64,10 +64,24 @@ function setHash(map: ChecksumMap, name: string, hash: string): void {
  * PGP clearsign 文件里的 `-----BEGIN PGP SIGNATURE-----` 之后是 base64，
  * 逐行跳过，避免把签名块里的字符误识别成哈希。
  */
+/**
+ * 统一清单文本编码。
+ * 个别项目（如 PowerShell 的 hashes.sha256）用 UTF-16LE 保存清单，按 UTF-8
+ * 读进来每个字符之间会夹一个 NUL，逐行正则全部匹配不上。去掉 NUL 与 BOM 后
+ * 再解析；ASCII 清单内容天然不含 NUL，因此对其他格式没有影响。
+ */
+export function normalizeChecksumText(content: string): string {
+  let text = content;
+  if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  if (text.includes('\u0000')) text = text.replace(/\u0000/g, '');
+  return text;
+}
+
 export function parseChecksumManifest(content: string): ChecksumMap {
   const map: ChecksumMap = new Map();
+  const text = normalizeChecksumText(content);
   let inSignatureBlock = false;
-  for (const raw of content.split(/\r?\n/)) {
+  for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line) continue;
     if (/^-----BEGIN PGP SIGNATURE-----/i.test(line)) {
