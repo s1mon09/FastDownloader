@@ -280,6 +280,51 @@ export default function SoftwareDetailPage() {
   // 在线工具：无安装包，页面主操作改为「打开网站」
   const isWebTool = Boolean(software?.webTool);
 
+  // 手机端底部常驻下载条：详情页内容很长，主下载按钮滚出视口后仍需一键可达。
+  // 只在主按钮滚到视口上方后出现，尚未看到过下载区时不该提前跳出来。
+  const [mainCtaEl, setMainCtaEl] = useState<HTMLElement | null>(null);
+  const [showMobileCta, setShowMobileCta] = useState(false);
+  useEffect(() => {
+    if (!software || isWebTool || !mainCtaEl) {
+      setShowMobileCta(false);
+      return;
+    }
+    if (typeof IntersectionObserver === 'undefined' || typeof window.matchMedia !== 'function') return;
+    // 底部下载条只在窄屏出现，桌面端不挂观察器，避免滚动时白白触发重渲染
+    const media = window.matchMedia('(max-width: 860px)');
+    let observer: IntersectionObserver | null = null;
+    const sync = () => {
+      observer?.disconnect();
+      observer = null;
+      if (!media.matches) {
+        setShowMobileCta(false);
+        return;
+      }
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          setShowMobileCta(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+        },
+        { threshold: 0 },
+      );
+      observer.observe(mainCtaEl);
+    };
+    sync();
+    media.addEventListener?.('change', sync);
+    return () => {
+      observer?.disconnect();
+      media.removeEventListener?.('change', sync);
+    };
+  }, [software, isWebTool, mainCtaEl]);
+  // 底栏会盖住页面最底部，给返回顶部按钮和页脚让出空间；离页时清掉标记
+  useEffect(() => {
+    if (!showMobileCta) return;
+    document.body.classList.add('has-mobile-cta');
+    return () => document.body.classList.remove('has-mobile-cta');
+  }, [showMobileCta]);
+  const preloadDownloadDialog = useCallback(() => {
+    void import('../components/DownloadDialog');
+  }, []);
+
   // 当前软件可用的镜像源数量（与下载对话框一致）
   const mirrorCount = useMemo(() => {
     if (!software) return 1;
@@ -708,6 +753,8 @@ export default function SoftwareDetailPage() {
                 className="btn btn-cyan"
                 style={{ marginLeft: 10 }}
                 onClick={() => setDlDialogOpen(true)}
+                onMouseEnter={preloadDownloadDialog}
+                onTouchStart={preloadDownloadDialog}
               >
                 下载新版本
               </button>
@@ -724,6 +771,7 @@ export default function SoftwareDetailPage() {
             </a>
           ) : officiallyUnavailable ? (
             <a
+              ref={setMainCtaEl}
               className="dl-main-btn"
               href={software.homepage}
               target="_blank"
@@ -733,9 +781,13 @@ export default function SoftwareDetailPage() {
             </a>
           ) : (
             <button
+              ref={setMainCtaEl}
               className="dl-main-btn"
               type="button"
               onClick={() => setDlDialogOpen(true)}
+              onMouseEnter={preloadDownloadDialog}
+              onFocus={preloadDownloadDialog}
+              onTouchStart={preloadDownloadDialog}
             >
               {ctaLabel} <span className="arrow">{'\u2193'}</span>
             </button>
@@ -998,6 +1050,40 @@ export default function SoftwareDetailPage() {
         </section>
       )}
 
+
+      {/* 手机端底部常驻下载条：主按钮滚出视口后出现，桌面端 CSS 隐藏 */}
+      {!isWebTool && showMobileCta && (
+        <div className="mobile-cta-bar" role="region" aria-label="快速下载">
+          <div className="mobile-cta-info">
+            <span className="mobile-cta-name">{software.name}</span>
+            <span className="mobile-cta-meta">
+              {officiallyUnavailable
+                ? '前往官方网站下载'
+                : `${ctaPlatform ? `${PLATFORM_LABELS_FULL[ctaPlatform]} 版 · ` : ''}${formatFileSize(software.size)}`}
+            </span>
+          </div>
+          {officiallyUnavailable ? (
+            <a
+              className="btn btn-primary mobile-cta-btn"
+              href={software.homepage}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              前往官网 <span className="arrow">{'\u2197'}</span>
+            </a>
+          ) : (
+            <button
+              className="btn btn-primary mobile-cta-btn"
+              type="button"
+              onClick={() => setDlDialogOpen(true)}
+              onMouseEnter={preloadDownloadDialog}
+              onTouchStart={preloadDownloadDialog}
+            >
+              {ctaLabel} <span className="arrow">{'\u2193'}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* 下载源选择弹窗（在线工具不需要） */}
       {!isWebTool && dlDialogOpen && (

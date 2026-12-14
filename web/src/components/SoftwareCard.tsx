@@ -205,6 +205,7 @@ function SoftwareCardInner({
               <Link
                 to={`/software/${encodeURIComponent(software.id)}`}
                 onMouseEnter={preloadDetail}
+                onTouchStart={preloadDetail}
                 onFocus={preloadDetail}
                 onMouseLeave={cancelPreloadDetail}
                 dangerouslySetInnerHTML={{ __html: nameHtml }}
@@ -213,6 +214,7 @@ function SoftwareCardInner({
               <Link
                 to={`/software/${encodeURIComponent(software.id)}`}
                 onMouseEnter={preloadDetail}
+                onTouchStart={preloadDetail}
                 onFocus={preloadDetail}
                 onMouseLeave={cancelPreloadDetail}
               >
@@ -335,6 +337,7 @@ function SoftwareCardInner({
             className="btn btn-primary grow"
             to={`/software/${encodeURIComponent(software.id)}`}
             onMouseEnter={preloadDetail}
+            onTouchStart={preloadDetail}
             onFocus={preloadDetail}
             onMouseLeave={cancelPreloadDetail}
             title={`进入详情页选择 ${software.members?.length} 个版本下载`}
@@ -347,6 +350,7 @@ function SoftwareCardInner({
             type="button"
             onClick={handleDownloadClick}
             onMouseEnter={preloadDownloadDialog}
+            onTouchStart={preloadDownloadDialog}
             onFocus={preloadDownloadDialog}
             title={recommendedArchitecture
               ? `获取 ${architectureLabel(recommendedArchitecture, currentPlatform)} 安装包`
