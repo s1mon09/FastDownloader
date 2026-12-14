@@ -16,7 +16,7 @@ interface DownloadReadinessCardProps {
  *
  * 原来是一张 3 格卡片（目标系统 / 安装架构 / 文件完整性），在手机上要占近 200px，
  * 但前两格与上方「系统」「芯片」选项完全重复，把主下载按钮挤到了折叠线以下。
- * 现在压成一行：左边一句话说清「下的是哪个包」，右边只留真正新增的信息（校验和）。
+ * 现在压成一行：左边一句话说清「下的是哪个包」，右边只在有官方校验值时给正向提示。
  * 只有出现未决状态（系统/架构待选、芯片需核对）时才补一行提示。
  */
 export default function DownloadReadinessCard({
@@ -56,9 +56,13 @@ export default function DownloadReadinessCard({
           {platformChoiceRequired || architecturePending ? '!' : '✓'}
         </span>
         <span className="dl-readiness-target">{target}</span>
-        <span className={`dl-readiness-file ${checksumAvailable ? 'ok' : 'warn'}`}>
-          {checksumAvailable ? 'SHA-256 可用 · 下载后核对' : '暂无官方 SHA-256'}
-        </span>
+        {/* 没有官方校验值的条目占 93%：不在这里逐个提醒「暂无」，避免普通用户
+            误以为文件有问题；缺失说明已收在下方「文件校验」折叠区里 */}
+        {checksumAvailable ? (
+          <span className="dl-readiness-file ok">官方校验值可用 · 下载后核对</span>
+        ) : !platformChoiceRequired && !architecturePending ? (
+          <span className="dl-readiness-file ok">可直接下载</span>
+        ) : null}
       </div>
       {hint && <p className="dl-readiness-note">{hint}</p>}
     </div>

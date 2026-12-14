@@ -269,7 +269,7 @@ describe('DownloadDialog user flows', () => {
     expect(verifyLink.getAttribute('href')).toBe('/tools?software=sample-tool&platform=windows#checksum');
     expect(verifyLink.textContent).toContain('文件不会上传');
     const readiness = screen.getByRole('group', { name: '下载安心检查' });
-    expect(within(readiness).getByText(/SHA-256 可用/)).toBeTruthy();
+    expect(within(readiness).getByText(/官方校验值可用/)).toBeTruthy();
     expect(within(readiness).getByText(/下载后核对/)).toBeTruthy();
   });
 
@@ -279,7 +279,7 @@ describe('DownloadDialog user flows', () => {
 
     const readiness = screen.getByRole('group', { name: '下载安心检查' });
     expect(within(readiness).getByText(/Linux · ARM64/)).toBeTruthy();
-    expect(within(readiness).getByText('暂无官方 SHA-256')).toBeTruthy();
+    expect(within(readiness).queryByText(/校验值/)).toBeNull();
     // 系统与架构已经在上方选项中展示过，核对条不再重复一遍
     expect(within(readiness).queryByText('目标系统')).toBeNull();
     expect(within(readiness).queryByText('安装架构')).toBeNull();

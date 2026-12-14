@@ -64,17 +64,22 @@ export default function OneLineInstall({ software }: { software: SoftwareEntry }
 
   return (
     <article className="content-card oneline-install">
-      <header className="content-card-head">
-        <h2 className="content-card-title">
-          <span className="cc-icon">{'\u2325'}</span>
-          一条命令安装
-        </h2>
-        <p className="content-card-sub">
-          已按你的系统预选包管理器，复制下面任意一条命令粘贴到终端执行即可安装。
-          包管理器中的版本由社区仓库维护，可能与官网最新版略有差异。
-        </p>
-      </header>
-      <div className="content-card-body">
+      {/* 面向普通用户默认收起：终端命令对多数访客是干扰，需要的人点开即可 */}
+      <details className="fold-panel">
+        <summary className="fold-summary">
+          <span className="fold-summary-main">
+            <h2 className="content-card-title">
+              <span className="cc-icon">{'\u2325'}</span>
+              一条命令安装
+              <span className="fold-tag">适合熟悉命令行的用户</span>
+            </h2>
+            <span className="fold-sub">
+              用包管理器一行命令安装，自动跟随系统；普通用户直接用页面上的下载按钮即可。
+            </span>
+          </span>
+          <span className="fold-toggle" aria-hidden="true">{'\u25be'}</span>
+        </summary>
+        <div className="content-card-body">
         {platforms.length > 1 && (
           <div className="swap-pf-tabs" role="tablist" aria-label="选择操作系统">
             {platforms.map((p) => (
@@ -120,7 +125,8 @@ export default function OneLineInstall({ software }: { software: SoftwareEntry }
                 : 'apt 适用于 Debian / Ubuntu 系；snap 需系统已启用 snapd。'}
           </p>
         )}
-      </div>
+        </div>
+      </details>
     </article>
   );
 }

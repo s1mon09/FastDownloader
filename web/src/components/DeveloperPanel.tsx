@@ -36,16 +36,22 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
 
   return (
     <article className="content-card dev-panel">
-      <header className="content-card-head">
-        <h2 className="content-card-title">
-          <span className="cc-icon">{'\u003C\u002F\u003E'}</span>
-          开发者接口
-        </h2>
-        <p className="content-card-sub">
-          用脚本获取本软件的版本、各平台下载地址、下载命令与校验状态，或订阅更新自动发现新版本。
-        </p>
-      </header>
-      <div className="content-card-body">
+      {/* 脚本 / CI 场景才用得到，默认收起，避免普通用户在一堆接口地址前发懵 */}
+      <details className="fold-panel">
+        <summary className="fold-summary">
+          <span className="fold-summary-main">
+            <h2 className="content-card-title">
+              <span className="cc-icon">{'\u003C\u002F\u003E'}</span>
+              开发者接口
+              <span className="fold-tag">脚本 / 自动化</span>
+            </h2>
+            <span className="fold-sub">
+              用脚本获取版本与各平台下载地址、订阅更新；普通用户无需查看。
+            </span>
+          </span>
+          <span className="fold-toggle" aria-hidden="true">{'\u25be'}</span>
+        </summary>
+        <div className="content-card-body">
         <div className="oneline-cmd-row">
           <span className="oneline-cmd-label">元数据 API</span>
           <div className="swap-flat-cmd">
@@ -92,7 +98,8 @@ export default function DeveloperPanel({ software }: { software: SoftwareEntry }
             </p>
           </div>
         </details>
-      </div>
+        </div>
+      </details>
     </article>
   );
 }

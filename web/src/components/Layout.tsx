@@ -171,7 +171,11 @@ export default function Layout() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarPinned, setSidebarPinned] = useState(() => {
     try {
-      return window.localStorage.getItem('ms_sidebar_pinned') === 'true';
+      const saved = window.localStorage.getItem('ms_sidebar_pinned');
+      if (saved !== null) return saved === 'true';
+      // 首次访问：宽屏直接展开带文字的导航。普通用户很难从图标猜出
+      // 「合集 / 工具 / 状态」分别是什么，鼠标悬停才展开文字太隐蔽。
+      return typeof window !== 'undefined' && window.innerWidth >= 1180;
     } catch {
       return false;
     }

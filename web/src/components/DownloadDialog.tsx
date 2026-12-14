@@ -1304,7 +1304,7 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
           <summary className="dl-sha-summary">
             <span className="dl-sha-summary-title">文件校验</span>
             <span className={`dl-sha-summary-state ${checksum ? 'ok' : 'warn'}`}>
-              {checksum ? 'SHA-256 已提供' : '官方未提供 SHA-256'}
+              {checksum ? '官方校验值已提供' : '官方未提供'}
             </span>
           </summary>
           {checksum ? (
@@ -1317,7 +1317,7 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
             </div>
           ) : (
             <p className="dl-sha-unverified-text">
-              官方暂未提供 SHA-256；文件可以下载，但本站无法确认下载内容与官方发布包一致。建议优先打开官网核对签名。
+              官方暂未提供 SHA-256 校验值；文件可以正常下载，但本站无法确认它与官方发布包完全一致。如需额外确认，可前往官网核对。
             </p>
           )}
         </details>
@@ -1331,7 +1331,7 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
           >
             <span className="dl-checksum-cta-copy">
               <strong>下载后校验文件</strong>
-              <small>选择本地文件，与官方 SHA-256 对比；文件不会上传</small>
+              <small>选择本地文件，与官方校验值比对；文件不会上传</small>
             </span>
             <span className="dl-checksum-cta-arrow" aria-hidden="true">→</span>
           </Link>

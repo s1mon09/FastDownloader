@@ -1714,7 +1714,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .ve-badge { padding: 1px 8px; border-radius: var(--radius-pill); font-size: var(--fs-xs); font-weight: 600; border: 1px solid transparent; }
 .ve-high { color: var(--success); background: rgba(18, 128, 92, 0.1); border-color: rgba(18, 128, 92, 0.25); }
 .ve-medium { color: var(--warning); background: rgba(150, 90, 11, 0.1); border-color: rgba(150, 90, 11, 0.25); }
-.ve-low { color: var(--danger); background: rgba(189, 54, 82, 0.1); border-color: rgba(189, 54, 82, 0.25); }
+.ve-low { color: var(--warning); background: rgba(150, 90, 11, 0.1); border-color: rgba(150, 90, 11, 0.25); }
 .ve-freshness { color: var(--text-faint); font-size: var(--fs-xs); }
 .ve-body { padding: 0 14px 14px; }
 .ve-summary { margin: 0 0 10px; color: var(--text-dim); font-size: var(--fs-sm); }
@@ -2035,3 +2035,19 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   body.has-mobile-cta .back-to-top { bottom: calc(78px + env(safe-area-inset-bottom, 0px)); }
   body.has-mobile-cta .footer { padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }
+
+
+/* ---------- 可折叠的技术板块 ----------
+   命令行安装、开发者接口默认收起：普通用户看到终端命令和接口地址只会困惑，
+   需要的人点一下就能展开，展开后的内容与之前完全一致。 */
+.fold-panel > summary { display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; list-style: none; }
+.fold-panel > summary::-webkit-details-marker { display: none; }
+.fold-panel > summary:hover .fold-toggle { color: var(--accent); }
+.fold-summary-main { display: flex; flex-direction: column; min-width: 0; }
+.fold-summary .content-card-title { flex-wrap: wrap; row-gap: 4px; }
+.fold-tag { padding: 1px 7px; border: 1px solid var(--line); border-radius: var(--radius-xs); color: var(--text-muted); font-family: var(--font-sans); font-size: var(--fs-2xs); font-weight: 500; }
+.fold-sub { margin-top: 5px; color: var(--text-faint); font-size: var(--fs-sm); line-height: 1.6; }
+.fold-toggle { flex: 0 0 auto; color: var(--text-muted); font-size: 11px; transition: transform var(--dur-fast); }
+.fold-panel[open] .fold-toggle { transform: rotate(180deg); }
+.fold-panel[open] > summary { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.fold-panel[open] > .content-card-body { padding: 16px 0 0; }

@@ -31,13 +31,13 @@ const DownloadDialog = lazy(() => import('../components/DownloadDialog'));
 const SITE_ORIGIN = 'https://kodao.site';
 
 /** 版本证据的可信度文案 */
-const EVIDENCE_CONFIDENCE_LABEL = { high: '高', medium: '中', low: '低' } as const;
+const EVIDENCE_CONFIDENCE_LABEL = { high: '已确认', medium: '基本确认', low: '待确认' } as const;
 /** 版本证据的新鲜度文案 */
 const FRESHNESS_LABEL = {
-  fresh: '近期已核对',
-  aging: '一段时间未核对',
-  stale: '数据可能过期',
-  unknown: '缺少核对时间',
+  fresh: '近期核对过',
+  aging: '有一段时间未核对',
+  stale: '建议到官网确认最新版',
+  unknown: '暂无核对时间',
 } as const;
 
 /**
@@ -666,12 +666,14 @@ export default function SoftwareDetailPage() {
                 </span>
               ))
             )}
-            {!isWebTool && (
+            {/* 与卡片一致：只标正向状态。93% 的条目没有官方校验值，逐个标「未验证」
+                只会让普通用户以为软件不可信；缺失信息放进「文件校验」里解释 */}
+            {!isWebTool && checksumEntries.length > 0 && (
               <span
-                className={`detail-verification-badge ${checksumEntries.length > 0 ? 'verified' : 'unverified'}`}
-                title={checksumEntries.length > 0 ? '当前目录至少提供一个平台的官方 SHA-256' : '官方暂未提供 SHA-256，安装前请到官网核对签名'}
+                className="detail-verification-badge verified"
+                title="官方提供了 SHA-256 校验值，下载后可在「文件校验」里核对"
               >
-                {checksumEntries.length > 0 ? 'SHA256 已提供' : '未验证'}
+                含官方校验值
               </span>
             )}
             {!supportsCurrent && (
@@ -832,7 +834,7 @@ export default function SoftwareDetailPage() {
             )}
             <div className="detail-meta-item">
               <span className="k">厂商</span>
-              <span className="v">{software.vendor}</span>
+              <span className="v" title={software.vendor}>{software.vendor}</span>
             </div>
             <div className="detail-meta-item">
               <span className="k">官方主页</span>
@@ -846,9 +848,9 @@ export default function SoftwareDetailPage() {
           {!isWebTool && (
           <details className="sha-block">
             <summary className="sha-head">
-              <span className="sha-label">SHA256 校验和</span>
+              <span className="sha-label">文件校验</span>
               <span className="sha-state">
-                {checksumEntries.length > 0 ? `已提供 · ${checksumEntries.length} 个平台` : '官方暂未提供'}
+                {checksumEntries.length > 0 ? `含官方校验值 · ${checksumEntries.length} 个平台` : '官方未提供'}
               </span>
             </summary>
             <div className="sha-body">
@@ -895,9 +897,9 @@ export default function SoftwareDetailPage() {
           {!isWebTool && software.versionEvidence && (
             <details className="version-evidence">
               <summary>
-                <span className="ve-title">版本依据</span>
+                <span className="ve-title">版本信息核对</span>
                 <span className={`ve-badge ve-${software.versionEvidence.confidence}`}>
-                  可信度 {EVIDENCE_CONFIDENCE_LABEL[software.versionEvidence.confidence]}
+                  {EVIDENCE_CONFIDENCE_LABEL[software.versionEvidence.confidence]}
                 </span>
                 <span className="ve-freshness">
                   {FRESHNESS_LABEL[software.versionEvidence.freshness]}
@@ -983,8 +985,8 @@ export default function SoftwareDetailPage() {
               历史版本
             </h2>
             <p className="content-card-sub">
-              最多 10 个归档版本（均为 {PLATFORM_LABELS_FULL[historyPlatform]} 版）。主按钮优先走本平台镜像，
-              点「其他源 ▾」可换源或复制链接；装最新版时可在下载弹窗里切换版本。
+              需要旧版本或兼容老软件时在这里选（最多 10 个，均为 {PLATFORM_LABELS_FULL[historyPlatform]} 版）。
+              平时直接下载上方最新版即可；每个版本都可以换源或复制链接。
             </p>
           </header>
           <div className="content-card-body">
