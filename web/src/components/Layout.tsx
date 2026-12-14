@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { SyntheticEvent } from 'react';
-import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { NavLink, Outlet, Link, useNavigate, useLocation, useNavigationType } from 'react-router-dom';
 import { API_BASE, checkHealth, getGlobalStats } from '../api';
 import { getThemePref, setThemePref, applyTheme, watchSystemTheme, type ThemePref } from '../theme';
 import CommandPalette from './CommandPalette';
@@ -159,6 +159,9 @@ const NAV_ITEMS = [
 export default function Layout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const navigationType = useNavigationType();
+  const scrollPositions = useRef(new Map<string, number>());
+  const activeKeyRef = useRef(location.key);
   const [showTop, setShowTop] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const helpPanelRef = useRef<HTMLDivElement>(null);
@@ -192,11 +195,37 @@ export default function Layout() {
     setThemePrefState(next);
   }, [themePref]);
 
-  // 路由切换时滚动到顶部（React Router v6 不自动滚动），并收起移动端菜单
+  // 记住每个历史条目的滚动位置：从详情页返回目录时回到原来的位置，而不是被甩回顶部
   useEffect(() => {
-    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    activeKeyRef.current = location.key;
+    const onScroll = () => {
+      scrollPositions.current.set(activeKeyRef.current, window.scrollY);
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, [location.key]);
+
+  // 路由切换：前进/新开页面回到顶部，后退/前进（POP）尽量恢复上次位置，并收起移动端菜单
+  useEffect(() => {
     setMenuOpen(false);
-  }, [location.pathname]);
+    const saved = navigationType === 'POP' ? scrollPositions.current.get(location.key) : undefined;
+    if (!saved) {
+      window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+      return;
+    }
+    // 返回时目录可能还在异步加载，页面高度不足会滚不到位：逐帧重试几帧等内容撑开
+    let attempts = 0;
+    let raf = 0;
+    const restore = () => {
+      window.scrollTo({ top: saved, left: 0, behavior: 'auto' });
+      if (Math.abs(window.scrollY - saved) > 2 && attempts < 12) {
+        attempts++;
+        raf = requestAnimationFrame(restore);
+      }
+    };
+    raf = requestAnimationFrame(restore);
+    return () => cancelAnimationFrame(raf);
+  }, [location.key, navigationType]);
 
   useEffect(() => {
     try {
@@ -245,7 +274,7 @@ export default function Layout() {
       window.removeEventListener('online', probe);
       window.removeEventListener('offline', onOffline);
     };
-  }, [location.pathname]);
+  }, []);
 
   // 全局键盘快捷键
   useEffect(() => {

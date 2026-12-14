@@ -40,7 +40,11 @@ function showToast(message: string) {
     document.body.appendChild(toastEl);
   }
   toastEl.textContent = message;
-  toastEl.classList.add('show');
+  // 先让浏览器以隐藏态完成一次布局，再加 show，滑入过渡才会真正播放
+  if (!toastEl.classList.contains('show')) {
+    void toastEl.offsetWidth;
+    toastEl.classList.add('show');
+  }
   toastTimer = setTimeout(() => {
     if (toastEl) toastEl.classList.remove('show');
     // 隐藏动画完成后从 DOM 移除，避免常驻
