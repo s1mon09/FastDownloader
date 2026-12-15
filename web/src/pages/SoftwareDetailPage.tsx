@@ -14,7 +14,7 @@ import { readCachedCatalog } from '../catalogCache';
 import { pickRelated } from '../related';
 import { KITS } from '../kits';
 import { MIRROR_SOURCES, getMirrorUrl, resolveDownloadUrl } from '../mirrors';
-import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL, detectPlatform, readPlatformPref } from '../platform';
+import { resolveInitialPlatform, getSupportedPlatforms, PLATFORM_LABELS_FULL, detectPlatform, readPlatformPref, rememberPlatform } from '../platform';
 import { DEVICE_PROFILE_CHANGE_EVENT, readArchitecturePref, architectureLabel } from '../architecture';
 import CopyButton from '../components/CopyButton';
 import LoadingQuips from '../components/LoadingQuips';
@@ -164,6 +164,8 @@ export default function SoftwareDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [detailRetry, setDetailRetry] = useState(0);
   const [dlDialogOpen, setDlDialogOpen] = useState(false);
+  // 主按钮旁的系统切换器：系统识别错了（或识别成不支持的系统）时不进弹窗也能直接改
+  const [platformSwitcherOpen, setPlatformSwitcherOpen] = useState(false);
   const [favorited, setFavorited] = useState(() => initialEntry ? isFavorite(initialEntry.id) : false);
   // 用户最近一次下载的版本号（初始为 null，避免在预渲染/SSR 阶段访问 localStorage）
   const [downloadedVersion, setDownloadedVersion] = useState<string | null>(null);
@@ -364,7 +366,9 @@ export default function SoftwareDetailPage() {
       : !ctaPlatform
         ? `该软件不提供 ${PLATFORM_LABELS_FULL[currentPlatform]} 版，可在弹窗里查看其他系统`
         : `${readArchitecturePref() ? `${architectureLabel(readArchitecturePref()!, ctaPlatform)} · ` : ''}${
-          ctaHasChoice ? '已按本机系统预选，可在弹窗里改' : '已按本机系统预选'
+          readPlatformPref()
+            ? ctaHasChoice ? '已按你上次选择的系统预设，可在弹窗里改' : '已按你上次选择的系统预设'
+            : ctaHasChoice ? '已按本机系统预选，可在弹窗里改' : '已按本机系统预选'
         }`;
 
   // 相关软件：内容相似度排序（同类优先、共享关键词、同厂商/同清单加成），
@@ -795,10 +799,42 @@ export default function SoftwareDetailPage() {
             </button>
           )}
           {!isWebTool && !officiallyUnavailable && ctaNote && (
-            <p className="dl-main-note">
-              <span className="dl-main-note-dot" aria-hidden="true" />
-              {ctaNote}
-            </p>
+            <div className="dl-main-note-wrap">
+              <p className="dl-main-note">
+                <span className="dl-main-note-dot" aria-hidden="true" />
+                <span>{ctaNote}</span>
+                {ctaHasChoice && (
+                  <button
+                    type="button"
+                    className="dl-main-note-switch"
+                    aria-expanded={platformSwitcherOpen}
+                    onClick={() => setPlatformSwitcherOpen((open) => !open)}
+                  >
+                    {platformSwitcherOpen ? '收起' : '系统不对？切换'}
+                  </button>
+                )}
+              </p>
+              {ctaHasChoice && platformSwitcherOpen && (
+                <div className="dl-main-platform-switch" role="group" aria-label="切换目标系统">
+                  {getSupportedPlatforms(software).map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      className={`dl-platform-chip${currentPlatform === p ? ' active' : ''}`}
+                      aria-pressed={currentPlatform === p}
+                      onClick={() => {
+                        // 复用弹窗的手动平台记忆：跨页面生效，同时触发 detail 页的平台状态刷新
+                        rememberPlatform(p);
+                        setPlatformSwitcherOpen(false);
+                      }}
+                    >
+                      <PlatformIcon platform={p} size={14} />
+                      {PLATFORM_LABELS_FULL[p]}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           )}
           <div className="detail-meta-grid">
             {isWebTool ? (

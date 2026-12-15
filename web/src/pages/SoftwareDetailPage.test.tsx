@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -185,7 +185,31 @@ describe('SoftwareDetailPage prerender fallback', () => {
     renderAt();
 
     expect(await screen.findByRole('button', { name: /下载 Windows 版/ })).toBeTruthy();
-    expect(screen.getByText(/已按本机系统预选/)).toBeTruthy();
+    expect(screen.getByText(/已按你上次选择的系统预设/)).toBeTruthy();
+  });
+
+  it('lets people switch the target system inline and updates the primary button', async () => {
+    vi.mocked(getPrerenderEntry).mockReturnValue(null);
+    vi.mocked(getSoftwareById).mockResolvedValue({
+      ...PRERENDERED,
+      platformUrls: {
+        windows: 'https://www.python.org/ftp/python/3.14.0/python-3.14.0-amd64.exe',
+        macos: 'https://www.python.org/ftp/python/3.14.0/python-3.14.0-macos11.pkg',
+        linux: 'https://www.python.org/ftp/python/3.14.0/Python-3.14.0.tar.xz',
+      },
+    } as SoftwareEntry);
+    act(() => rememberPlatform('windows'));
+
+    renderAt();
+
+    expect(await screen.findByRole('button', { name: /下载 Windows 版/ })).toBeTruthy();
+    await userEvent.click(screen.getByRole('button', { name: '系统不对？切换' }));
+    const group = screen.getByRole('group', { name: '切换目标系统' });
+    await userEvent.click(within(group).getByRole('button', { name: /macOS/ }));
+
+    expect(screen.getByRole('button', { name: /下载 macOS 版/ })).toBeTruthy();
+    expect(localStorage.getItem('ms_platform_pref')).toBe('macos');
+    expect(screen.queryByRole('group', { name: '切换目标系统' })).toBeNull();
   });
 
   it('asks which system to use when the software has no build for this device', async () => {
