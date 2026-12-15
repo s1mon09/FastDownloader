@@ -273,6 +273,35 @@ describe('DownloadDialog user flows', () => {
     expect(within(readiness).getByText(/下载后核对/)).toBeTruthy();
   });
 
+  it('says the checksum will appear after choosing a system instead of claiming the vendor did not provide one', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+    });
+    try {
+      const checksummedSoftware = {
+        ...software,
+        checksums: { windows: 'b'.repeat(64), linux: 'c'.repeat(64) },
+      } as SoftwareEntry;
+
+      render(<DownloadDialog software={checksummedSoftware} open onClose={() => {}} />);
+
+      expect(await screen.findByText('选好系统后显示')).toBeTruthy();
+      expect(screen.queryByText('官方未提供')).toBeNull();
+      // 展开后的说明同样指向「先选系统」，而不是下定论说官方没提供
+      expect(screen.getByText(/先在上方选择系统和架构/)).toBeTruthy();
+
+      // 目录里完全没有校验值的软件，选系统前也直接如实说「官方未提供」
+      cleanup();
+      render(<DownloadDialog software={software} open onClose={() => {}} />);
+      expect(screen.getByText('官方未提供')).toBeTruthy();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'userAgent', original);
+      else delete (navigator as { userAgent?: string }).userAgent;
+    }
+  });
+
   it('summarizes the target package without claiming the file is already verified', async () => {
     setLinuxArm64Profile();
     render(<DownloadDialog software={software} open onClose={() => {}} />);

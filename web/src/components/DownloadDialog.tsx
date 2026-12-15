@@ -485,14 +485,29 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
   // 在线引导安装器（非完整离线包）：需要在 UI 明确说明，避免用户误以为拿到了完整安装包
   const isBootstrapper = software.installerType === 'bootstrapper';
 
-  // 当前平台/当前版本的官方 SHA256 校验码（历史版本校验和不同，故仅当前版本展示）
-  const checksum = useMemo(() => {
-    if (isHistorical || platformChoiceRequired || architectureChoiceRequired) return '';
-    if (activeArchitecture && activeArchitecture !== 'x64' && activeArchitecture !== 'universal') return '';
+  // 当前平台/当前版本的官方 SHA256 校验码（历史版本校验和不同，故仅当前版本展示）。
+  // 不能只分「有/没有」两态：系统或架构还没选定时，目录里虽有校验值，但尚未对应到
+  // 具体安装包，此时写「官方未提供」会与详情页的「含官方校验值」自相矛盾。
+  const checksumState = useMemo<{
+    state: 'ready' | 'pending' | 'unavailable';
+    hash: string;
+    reason?: 'arch' | 'historical';
+  }>(() => {
+    if (platformChoiceRequired || architectureChoiceRequired) {
+      // 目录里压根没有校验值时不吊胃口：选完系统也拿不到，直接说明未提供
+      const hasAny = Boolean(software.sha256 || Object.values(software.checksums ?? {}).some(Boolean));
+      return hasAny ? { state: 'pending', hash: '' } : { state: 'unavailable', hash: '' };
+    }
+    if (isHistorical) return { state: 'unavailable', hash: '', reason: 'historical' };
+    // 目录只记录默认（x64）安装包的哈希，其他架构不能套用同一份校验值
+    if (activeArchitecture && activeArchitecture !== 'x64' && activeArchitecture !== 'universal') {
+      return { state: 'unavailable', hash: '', reason: 'arch' };
+    }
     const byPlatform = software.checksums?.[selectedPlatform];
-    if (byPlatform) return byPlatform;
-    return selectedPlatform === 'windows' ? (software.sha256 ?? '') : '';
+    const hash = byPlatform || (selectedPlatform === 'windows' ? (software.sha256 ?? '') : '');
+    return hash ? { state: 'ready', hash } : { state: 'unavailable', hash: '' };
   }, [software, selectedPlatform, isHistorical, activeArchitecture, platformChoiceRequired, architectureChoiceRequired]);
+  const checksum = checksumState.hash;
 
   // 校验命令：带当前平台的真实下载文件名，复制后可直接粘贴执行
   const shaCommand = useMemo(() => {
@@ -1303,8 +1318,16 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
         <details className="dl-sha-details">
           <summary className="dl-sha-summary">
             <span className="dl-sha-summary-title">文件校验</span>
-            <span className={`dl-sha-summary-state ${checksum ? 'ok' : 'warn'}`}>
-              {checksum ? '官方校验值已提供' : '官方未提供'}
+            <span
+              className={`dl-sha-summary-state ${
+                checksumState.state === 'ready' ? 'ok' : checksumState.state === 'pending' ? 'pending' : 'warn'
+              }`}
+            >
+              {checksumState.state === 'ready'
+                ? '官方校验值已提供'
+                : checksumState.state === 'pending'
+                  ? '选好系统后显示'
+                  : '官方未提供'}
             </span>
           </summary>
           {checksum ? (
@@ -1317,7 +1340,13 @@ export default function DownloadDialog({ software: softwareProp, open, onClose, 
             </div>
           ) : (
             <p className="dl-sha-unverified-text">
-              官方暂未提供 SHA-256 校验值；文件可以正常下载，但本站无法确认它与官方发布包完全一致。如需额外确认，可前往官网核对。
+              {checksumState.state === 'pending'
+                ? '先在上方选择系统和架构，这里会显示对应安装包的官方 SHA-256 校验值。'
+                : checksumState.reason === 'arch'
+                  ? '官方只提供了默认架构安装包的校验值，当前架构暂无法核对；文件可以正常下载，如需额外确认，可前往官网核对。'
+                  : checksumState.reason === 'historical'
+                    ? '历史版本未记录官方 SHA-256 校验值；文件可以正常下载，如需额外确认，可前往官网核对。'
+                    : '官方暂未提供 SHA-256 校验值；文件可以正常下载，但本站无法确认它与官方发布包完全一致。如需额外确认，可前往官网核对。'}
             </p>
           )}
         </details>

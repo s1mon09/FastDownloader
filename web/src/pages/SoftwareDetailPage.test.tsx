@@ -212,6 +212,36 @@ describe('SoftwareDetailPage prerender fallback', () => {
     expect(screen.queryByRole('group', { name: '切换目标系统' })).toBeNull();
   });
 
+  it('tells phone visitors the installer is for a computer and asks for a desktop system', async () => {
+    const original = Object.getOwnPropertyDescriptor(navigator, 'userAgent');
+    Object.defineProperty(navigator, 'userAgent', {
+      configurable: true,
+      get: () => 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+    });
+    try {
+      vi.mocked(getPrerenderEntry).mockReturnValue(null);
+      vi.mocked(getSoftwareById).mockResolvedValue({
+        ...PRERENDERED,
+        platformUrls: {
+          windows: 'https://www.python.org/ftp/python/3.14.0/python-3.14.0-amd64.exe',
+          macos: 'https://www.python.org/ftp/python/3.14.0/python-3.14.0-macos11.pkg',
+          linux: 'https://www.python.org/ftp/python/3.14.0/Python-3.14.0.tar.xz',
+        },
+      } as SoftwareEntry);
+
+      renderAt();
+
+      expect(await screen.findByRole('button', { name: /选择电脑系统后下载/ })).toBeTruthy();
+      expect(screen.getByText(/检测到你在手机上访问：安装包用于电脑/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: '选择电脑系统' })).toBeTruthy();
+      // 还没选定电脑系统时，不能把目录里 Windows 安装包的大小当成所有平台的体积
+      expect(screen.getByText('以所选安装包为准')).toBeTruthy();
+    } finally {
+      if (original) Object.defineProperty(navigator, 'userAgent', original);
+      else delete (navigator as { userAgent?: string }).userAgent;
+    }
+  });
+
   it('asks which system to use when the software has no build for this device', async () => {
     vi.mocked(getPrerenderEntry).mockReturnValue({
       ...PRERENDERED,

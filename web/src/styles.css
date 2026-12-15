@@ -968,6 +968,7 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
 .dl-sha-summary-title { font-weight: 600; }
 .dl-sha-summary-state { margin-left: auto; color: var(--text-faint); }
 .dl-sha-summary-state.ok { color: var(--success); }
+.dl-sha-summary-state.pending { color: var(--text-muted); }
 .dl-sha-summary-state.warn { color: var(--warning); }
 .dl-sha-details .dl-sha, .dl-sha-details .dl-sha-unverified-text { padding: 0 12px 12px; }
 .dl-sticky-feedback { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 24px; border-top: 1px solid var(--line); background: var(--bg-raised); }
@@ -1558,6 +1559,8 @@ kbd { display: inline-flex; align-items: center; justify-content: center; min-wi
   .cmd-trigger { min-width: 34px; width: 34px; margin-left: auto; padding: 0; justify-content: center; }
   .topbar-status { margin-left: 0; }
   .cmd-trigger-label, .cmd-trigger kbd, .kbd-hint-btn, .status-dot-label { display: none; }
+  /* 手机没有物理键盘，搜索框里的 `/` 快捷键提示只会占用输入空间 */
+  .search-kbd { display: none; }
   .status-dot { width: 40px; padding: 0; justify-content: center; }
   .hero-block { margin-bottom: 24px; }
   .hero-title { font-size: clamp(26px, 7.5vw, 32px); }

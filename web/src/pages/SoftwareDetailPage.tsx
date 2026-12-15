@@ -176,10 +176,17 @@ export default function SoftwareDetailPage() {
   const [platformConfirmed, setPlatformConfirmed] = useState(
     () => Boolean(readPlatformPref()) || detectPlatform().detected,
   );
+  // 明确检测到手机/平板等非桌面设备：提示要选的是「电脑系统」，而非「未识别到系统」
+  const [mobileDevice, setMobileDevice] = useState(
+    () => !readPlatformPref() && Boolean(detectPlatform().unsupported),
+  );
   useEffect(() => {
     const syncPlatform = () => {
+      const pref = readPlatformPref();
+      const detection = detectPlatform();
       setCurrentPlatform(resolveInitialPlatform());
-      setPlatformConfirmed(Boolean(readPlatformPref()) || detectPlatform().detected);
+      setPlatformConfirmed(Boolean(pref) || detection.detected);
+      setMobileDevice(!pref && Boolean(detection.unsupported));
     };
     window.addEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncPlatform);
     return () => window.removeEventListener(DEVICE_PROFILE_CHANGE_EVENT, syncPlatform);
@@ -357,12 +364,21 @@ export default function SoftwareDetailPage() {
   const ctaLabel = !software
     ? '下载'
     : !platformConfirmed || !ctaPlatform
-      ? '选择系统后下载'
+      ? mobileDevice ? '选择电脑系统后下载' : '选择系统后下载'
       : `下载 ${PLATFORM_LABELS_FULL[ctaPlatform]} 版`;
+  // 目录里的 size 只对应主平台（通常是 Windows）安装包，切换到其他平台或尚未选定系统时不能照搬
+  const primaryPlatform = software
+    ? (software.platforms.includes('windows') ? 'windows' : software.platforms[0])
+    : null;
+  const detailSizeLabel = software && platformConfirmed && ctaPlatform && ctaPlatform === primaryPlatform
+    ? formatFileSize(software.size)
+    : '以所选安装包为准';
   const ctaNote = !software
     ? ''
     : !platformConfirmed
-      ? '未识别到系统，打开后可手动选择 Windows / macOS / Linux'
+      ? mobileDevice
+        ? '检测到你在手机上访问：安装包用于电脑，请先选择电脑系统'
+        : '未识别到系统，打开后可手动选择 Windows / macOS / Linux'
       : !ctaPlatform
         ? `该软件不提供 ${PLATFORM_LABELS_FULL[currentPlatform]} 版，可在弹窗里查看其他系统`
         : `${readArchitecturePref() ? `${architectureLabel(readArchitecturePref()!, ctaPlatform)} · ` : ''}${
@@ -810,7 +826,7 @@ export default function SoftwareDetailPage() {
                     aria-expanded={platformSwitcherOpen}
                     onClick={() => setPlatformSwitcherOpen((open) => !open)}
                   >
-                    {platformSwitcherOpen ? '收起' : '系统不对？切换'}
+                    {platformSwitcherOpen ? '收起' : mobileDevice ? '选择电脑系统' : '系统不对？切换'}
                   </button>
                 )}
               </p>
@@ -852,7 +868,7 @@ export default function SoftwareDetailPage() {
               <>
                 <div className="detail-meta-item">
                   <span className="k">文件大小</span>
-                  <span className="v">{formatFileSize(software.size)}</span>
+                  <span className="v">{detailSizeLabel}</span>
                 </div>
                 {releaseDateLabel && software.releaseDate && (
                   <div className="detail-meta-item">
